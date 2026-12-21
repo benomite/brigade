@@ -76,36 +76,34 @@ export function proofMaker(deps: {
   sendBack: (issue: Issue, reason: string) => Promise<unknown>;
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
 }) {
-  const { git, clone } = deps, failed = new Set<string>(); // a tool's failure, kept for the commit it failed on: the tool runs again only at a new commit
-  const brokenBase = new Set<string>(); // a tool that failed on the base, kept for the base commit and the head: it runs again when either moves (#6116)
+  const { git, clone } = deps, failed = new Set<string>(); // a tool's failure, kept for the base commit and the head it failed on: the tool runs again when either moves (#6116)
   // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges.
   return async (issue: Issue, head: string, folder: string): Promise<boolean> => {
     const base = deps.base(issue), n = issue.number;
     const name = coveredTool(deps.settings(), (await git(clone, [..."diff --name-only --no-renames -z".split(" "), `origin/${base}...${head}`])).split("\0").filter(Boolean));
     if (name === null) return true;
-    const hold = async (why: string) => {
+    const say = async (why: string, text: string) => {
       const marker = `<!-- kitchen-proof: ${why} -->`;
-      if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, `The pass cannot make the proof of this delivery with the tool “${name}”: ${why} The pass judges it without screens, for the chef to check on screen.`, `\n\n${marker}`);
+      if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, text, `\n\n${marker}`);
     };
+    const hold = (why: string) => say(why, `The pass cannot make the proof of this delivery with the tool “${name}”: ${why} The pass judges it without screens, for the chef to check on screen.`);
+    const broken = `${(await git(clone, ["rev-parse", `origin/${base}`]).catch(() => "")).trim()}:${head}`;
     const { tools, run } = deps, declared = (await tools?.declared()) ?? [], lack = tools && checkTool(name, declared, tools.station());
     // A tool this kitchen cannot run says so on the ticket, once, and the pass is launched without screens: nothing is held for a proof nobody can make (#6114).
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
-    else if (failed.has(head)) return false; // its reason is already on the ticket
-    const baseSha = (await git(clone, ["rev-parse", `origin/${base}`]).catch(() => "")).trim(), broken = `${baseSha}:${head}`;
-    if (brokenBase.has(broken)) return false;
+    else if (failed.has(broken)) return false; // its reason is already on the ticket
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
     const unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
       const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
-      if (typeof pictures === "string" && side === "after") { failed.add(head); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
+      if (typeof pictures === "string" && side === "after") { failed.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // A tool that fails on the base says nothing of the delivery, and the chef is never asked to judge blind: the failure is reported on the ticket, and the proof is made again when the base or the delivery moves (#6116).
       if (typeof pictures === "string") {
-        brokenBase.add(broken);
-        const marker = `<!-- kitchen-proof-base: ${broken} -->`;
-        if (!(await deps.comments(n)).some((body) => body.includes(marker))) await deps.comment(n, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`, `\n\n${marker}`);
+        failed.add(broken);
+        await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);
         return false;
       }
       taken[side] = pictures;

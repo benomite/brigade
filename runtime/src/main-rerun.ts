@@ -2,7 +2,8 @@
 // test that passes on rerun never holds the kitchen until a person reruns it. The commits already rerun are kept in
 // `main-reruns.json` in the project's state, so a restart does not rerun one twice; a rerun that is red again is left to
 // the supervisor's reading of the base.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
+import { readJson } from "./read-json.ts";
 import type { Gestures } from "./kitchen/github.ts";
 
 const RED = new Set(["failure", "timed_out"]);
@@ -12,7 +13,7 @@ export function mainRerun({ file, head, act, log }: Deps) {
   return async function rerunRedMain(): Promise<void> {
     const sha = await head();
     if (sha === undefined) return;
-    const done: string[] = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : [];
+    const done: string[] = readJson(file, []);
     if (done.includes(sha)) return;
     const runs = await act.runs(sha);
     // Still running, or green: nothing to rerun yet. Only the latest run of each workflow counts.

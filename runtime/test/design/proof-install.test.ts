@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import { PROOF_DIR } from "../../src/design/proof.ts";
@@ -105,9 +106,25 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   script(join(s.folder, "scripts", "tool", "outil.sh"), `[ -f "$BRIGADE_WORKTREE/engine/godot" ] || { echo "Godot not found" >&2; exit 4; }; mkdir -p "$3"; echo png > "$3/a.png"`);
   assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
   const lines = readFileSync(s.log, "utf8").trim().split("\n");
-  assert.equal(lines.length, 2, lines.join("\n"));
-  assert.match(lines[0] as string, /^setup 7 \S+base-1$/);
-  assert.equal(lines[1], "tool");
+  assert.equal(lines.length, 3, lines.join("\n"));
+  assert.equal(lines[0], "tool"); // the setup runs in the enclosure too
+  assert.match(lines[1] as string, /^setup 7 \S+base-1$/);
+  assert.equal(lines[2], "tool");
   script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "no network" >&2; exit 5`);
   assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5: no network/);
+});
+
+const noBwrap = (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return false; } catch { return "skipped: bubblewrap does not run here"; } })();
+
+test("the project's setup runs in the tool's enclosure: it writes in its folder, and a write outside it fails the preparation (#6116)", { skip: noBwrap }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, base = join(s.folder, "..", "base"), outside = join(s.folder, "..", "outside");
+  const { BRIGADE_SANDBOX_BIN: _stub, ...env } = s.env, run = proofRun(s.clone, env, "linux");
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `mkdir -p "$3"; echo png > "$3/a.png"`);
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `touch "$2/engine"`);
+  assert.equal(await run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
+  assert.ok(existsSync(join(s.folder, "engine")));
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `touch "${outside}"`);
+  assert.match(await run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 1/);
+  assert.equal(existsSync(outside), false);
 });

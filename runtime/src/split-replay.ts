@@ -1,7 +1,8 @@
 // A split stopped partway is finished from what exists at the next turn, a few times: then its ticket waits for
 // the supervisor and the run is forgotten. The count lives in the run's `applied.json`.
-import { readFileSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readJson } from "./read-json.ts";
 import { LABELS } from "./kitchen/decide.ts";
 import { parseActions } from "./final-answer.ts";
 import { parseAgentActions, type Applied } from "./kitchen/agents.ts";
@@ -10,7 +11,7 @@ import type { SplitStopped } from "./split.ts";
 
 const SPLIT_TRIES = 5; // turns a stopped split is replayed before its ticket is parked
 
-export const readApplied = (file: string): Applied | undefined => { try { return JSON.parse(readFileSync(file, "utf8")) as Applied; } catch { return undefined; } };
+export const readApplied = (file: string) => readJson<Applied | undefined>(file, undefined);
 
 // True while the run is kept to be replayed; false once its ticket is parked and the run can be forgotten.
 export async function replayStoppedSplit(dir: string, error: SplitStopped, { act, log }: { act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void }): Promise<boolean> {
