@@ -7,6 +7,7 @@ import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { annoncerEnService } from "../mise-a-jour/en-service.ts";
+import { failedReturnTeller } from "../mise-a-jour/failed-return.ts";
 import { identityOf, stationPublisher } from "../account/github/publication.ts";
 import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
@@ -103,27 +104,37 @@ if (import.meta.main) {
   annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers(), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
   let names: string[] = [];
-  const publish = stationPublisher({ root, gh: ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env), engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
+  const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env);
+  const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
+  // On a box, the station's update directory (`BRIGADE_MISE_A_JOUR_DIR`): a return that failed too is told to the chef.
+  const updateDir = process.env.BRIGADE_MISE_A_JOUR_DIR;
+  const tellFailedReturn = updateDir ? failedReturnTeller({ dir: updateDir, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error }) : async () => {};
   const file = projectsFile(root);
+  const open = (project: KitchenProject) => { try { return kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { return { refused: `not opened — ${(error as Error).message}` }; } };
   for (;;) {
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
     names = projects.map((project) => project.name);
     void publish();
+    void tellFailedReturn();
     footing.check();
     startTurn(claudeBin);
-    for (const project of projects) {
+    // Every project is opened (served or refused) before any turn runs: a long turn never hides the next projects from `en-service`, which the station's update waits for (#6149).
+    const opened = projects.flatMap((project) => {
+      const served = open(project);
+      if ("refused" in served) {
+        if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused);
+        refusals.set(project.name, served.refused);
+        const cause = (served as { cause?: RefusalCode }).cause;
+        if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
+        return [];
+      }
+      refusals.delete(project.name); causes.delete(project.name);
+      kitchens.set(project.name, served);
+      return [{ project, served }];
+    });
+    for (const { project, served } of opened) {
       try {
-        const served = kitchens.get(project.name) ?? kitchenOf(project);
-        if ("refused" in served) {
-          if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused);
-          refusals.set(project.name, served.refused);
-          const cause = (served as { cause?: RefusalCode }).cause;
-          if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
-          continue;
-        }
-        refusals.delete(project.name); causes.delete(project.name);
-        kitchens.set(project.name, served);
         await served.lock.check();
         await served.readBase();
         await served.kitchen.turn(); failures.delete(project.name);
