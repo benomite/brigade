@@ -52,6 +52,11 @@ test("a PR whose GitHub Actions workflow still runs is pending even when every c
   assert.deepEqual(checksOf(green), { checks: "success", failing: [] });
 });
 
+test("a red verdict carries when its last check ended, a check run's or a commit status's (#6139)", () => {
+  const nodes = [{ __typename: "CheckRun", name: "tests runtime", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2026-12-21T17:18:00Z" }, { __typename: "StatusContext", context: "deploy", state: "SUCCESS", createdAt: "2026-12-21T17:17:00Z" }];
+  assert.deepEqual(checksOf({ state: "FAILURE", contexts: { nodes } }), { checks: "failure", failing: ["tests runtime"], redAt: Date.parse("2026-12-21T17:18:00Z") });
+});
+
 test("an unfinished Actions suite is flagged even when a check run also reads unfinished, so the runs' verdict can apply (#5497)", () => {
   const stale = { state: "PENDING", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "IN_PROGRESS", conclusion: null }] } };
   assert.deepEqual(checksOf(stale, [{ status: "IN_PROGRESS", app: { slug: "github-actions" } }]), { checks: "pending", failing: [], suite: true });
@@ -163,6 +168,13 @@ test("readState tells an epic with a branch is split even when its split comment
   } } };
   const state = await readState(async () => JSON.stringify(answer), "o/r");
   assert.deepEqual(state.issues.map((one) => one.split), [true, true, undefined]);
+});
+
+test("readState gives each issue the time of its last comment, none without one (#6139)", async () => {
+  const node = (number: number, nodes: Array<{ body: string; createdAt: string }>) => ({ number, title: "t", body: "", authorAssociation: "OWNER", labels: { nodes: [{ name: "in-pass" }] }, comments: { totalCount: nodes.length, nodes } });
+  const answer = { data: { repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(1, [{ body: "a", createdAt: "2026-12-21T17:00:00Z" }, { body: "b", createdAt: "2026-12-21T17:20:00Z" }]), node(2, [])] }, pullRequests: { nodes: [] }, refs: { nodes: [] } } } };
+  const state = await readState(async () => JSON.stringify(answer), "o/r");
+  assert.deepEqual(state.issues.map((one) => one.saidAt), [Date.parse("2026-12-21T17:20:00Z"), undefined]);
 });
 
 const ALERT = "publier-app: v1.4.0 was not published, a build failed";

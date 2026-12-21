@@ -55,8 +55,9 @@ test("failure: the failed jobs (not one allowed to fail) and the tail of each tr
     assert.match(log?.log ?? "", /✖ the duration guard: 3000 ms, limit 2000 ms\n {2}- test\/a\.ts/);
     assert.doesNotMatch(log?.log ?? "", /\x1b|section_start/);
     assert.deepEqual((await ci.failedLogs("cook/1-github")).map((one) => one.name), ["test"]);
-    assert.deepEqual(checksOf([pipe(5, "failed")], ["test"]), { checks: "failure", failing: ["test"] });
-    assert.deepEqual(checksOf([pipe(5, "failed")]), { checks: "failure", failing: ["pipeline #5"] });
+    // A red verdict carries when its last red pipeline ended (#6139).
+    assert.deepEqual(checksOf([pipe(5, "failed")], ["test"]), { checks: "failure", failing: ["test"], redAt: Date.parse("2026-01-01T00:00:00Z") });
+    assert.deepEqual(checksOf([pipe(5, "failed")]), { checks: "failure", failing: ["pipeline #5"], redAt: Date.parse("2026-01-01T00:00:00Z") });
   } finally { world.close(); }
 });
 

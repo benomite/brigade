@@ -9,11 +9,31 @@ import { coveredTool, NO_DISPLAY, proofMaker, proofRef, PROOF_DIR, type ProofRun
 import { coveringReview, decided, parseReview, reviewsOfOldKeys, type KitchenSettings } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
+import { dependsOn } from "../../src/shared/dependencies.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
 
 const settings = { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) };
 const TOOL: Tool = { name: "capture", command: "scripts/capture.sh", hosts: [], capability: "navigateur-headless" };
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
+
+// The tickets the kitchen opens and links to repair a tool (#6127): opened from #100 on; `refuse` makes the next opening fail as GitHub would.
+type Repairs = ReturnType<typeof repairs>;
+function repairs() {
+  const opened: Array<{ number: number; title: string; body: string; labels: string[] }> = [], blocks: Array<[number, number]> = [];
+  let refusals = 0;
+  const tickets = {
+    labelled: async (label: string) => opened.filter((one) => one.labels.includes(label)).map((one) => ({ number: one.number, title: one.title, open: true })),
+    ensureLabels: async () => {},
+    open: async (title: string, body: string, labels: string[] = []) => {
+      if (refusals > 0) throw new Error(`gh: HTTP 502 (refusal ${refusals--})`);
+      opened.push({ number: 100 + opened.length, title, body, labels });
+      return 99 + opened.length;
+    },
+    blockers: async (ticket: number) => blocks.filter(([one]) => one === ticket).map(([, by]) => by),
+    block: async (ticket: number, by: number) => void blocks.push([ticket, by]),
+  };
+  return { opened, blocks, tickets, refuse: () => void refusals++ };
+}
 
 // A clone with a remote: `main` with a screen and a code file, `feature` that changes `changed`, and the folders the pass runs the tool in.
 function scene(changed: Record<string, string>) {
@@ -47,8 +67,8 @@ function scene(changed: Record<string, string>) {
     return null;
   };
   const station = (capabilities: string[]) => ({ station: () => ({ name: "station-1", capabilities: new Set(capabilities), secrets: new Set<string>() }), declared: async () => [TOOL] });
-  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings }) => proofMaker({
-    git, clone, base: () => "main", settings: () => options.settings ?? settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }),
+  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings; tickets?: Repairs["tickets"] }) => proofMaker({
+    git, clone, base: () => "main", settings: () => options.settings ?? settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }), ...(options.tickets === undefined ? {} : { tickets: options.tickets }),
     baseFolder: async () => folders.base, sendBack: async (_issue, reason) => { sentBack.push(reason); }, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
   });
   const issue = { number: 7, title: "t", labels: [], trusted: true, dependsOn: [] };
@@ -107,7 +127,7 @@ test("with no station that has the capability, the pass says so on the ticket, n
   assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*cannot run here/);
 });
 
-test("a tool that fails on the base is never shown as «no display»: it is reported on the ticket once, and the pass is launched all the same with an unseen proof that names the failure (#6116, #6128)", async () => {
+test("a tool that fails on the base is never shown as «no display»: with no rail to put its repair on, it is reported on the ticket once, and the pass is launched all the same with an unseen proof that names the failure (#6116, #6128)", async () => {
   const failing = scene({ "app/vue/card.txt": "two\n" });
   const make = failing.maker({ run: async () => "it exited with 1: Godot not found" });
   assert.equal(await make(failing.issue, failing.head, failing.folders.head), true, "the pass is not held");
@@ -122,6 +142,68 @@ test("a tool that fails on the base is never shown as «no display»: it is repo
   const notPng: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), writeFileSync(join(folder, PROOF_DIR, "card.png"), "just text"), null);
   assert.equal(await text.maker({ run: notPng })(text.issue, text.head, text.folders.head), true);
   assert.match(text.comments[0] as string, /card\.png is not a PNG image/);
+});
+
+test("a tool that fails on the base puts one repair ticket on the rail per reason, with the reason, never for the chef: each held delivery is blocked by it and says so, by its number (#6127)", async () => {
+  const fix = repairs(), one = scene({ "app/vue/card.txt": "two\n" }), two = scene({ "app/vue/card.txt": "three\n" }), other = scene({ "app/vue/card.txt": "four\n" });
+  const stopped = (tail: string) => async () => `preparing the folder failed: the project's worktree setup was stopped after 600 s: npm warn ${tail}`;
+  assert.equal(await one.maker({ run: stopped("41% fetched"), tickets: fix.tickets })(one.issue, one.head, one.folders.head), false);
+  assert.equal(await two.maker({ run: stopped("97% fetched"), tickets: fix.tickets })({ ...two.issue, number: 8 }, two.head, two.folders.head), false);
+  assert.deepEqual(fix.opened.map((ticket) => [ticket.number, ticket.title, ticket.labels]), [[100, "Repair the proof tool “capture”: on the base, preparing the folder failed: the project's worktree setup was stopped after 600 s", ["fire", "prio:0", "proof-repair"]]], "one ticket for one reason, whatever the tail of what the tool said; on the rail, never parked for the chef");
+  assert.match(fix.opened[0]?.body as string, /worktree setup was stopped after 600 s: npm warn 41% fetched/, "with the reason it got");
+  assert.deepEqual(dependsOn(fix.opened[0]?.body as string), [], "the repair waits for no delivery");
+  assert.deepEqual(fix.blocks, [[7, 100], [8, 100]], "each held delivery is blocked by it: its card says «waits for #100»");
+  for (const comments of [one.comments, two.comments]) {
+    assert.equal(comments.length, 1);
+    assert.match(comments[0] as string, /^The proof tool “capture” fails on the base.*#100 repairs it, on the rail, and this delivery waits for it/s);
+    assert.doesNotMatch(comments[0] as string, /chef/, "nothing asks the chef to repair the tool");
+  }
+  assert.equal(await other.maker({ run: async () => "it exited with 1: Godot not found", tickets: fix.tickets })({ ...other.issue, number: 9 }, other.head, other.folders.head), false);
+  assert.deepEqual(fix.opened.map((ticket) => ticket.title), ["Repair the proof tool “capture”: on the base, preparing the folder failed: the project's worktree setup was stopped after 600 s", "Repair the proof tool “capture”: on the base, it exited with 1"], "another reason, another ticket");
+  assert.deepEqual(fix.blocks.at(-1), [9, 101]);
+});
+
+test("a repair ticket GitHub refuses to open is opened at the next turn, without running the tool again; then the delivery is told once (#6127)", async () => {
+  const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
+  let calls = 0;
+  const make = s.maker({ run: async () => (calls++, "it exited with 1: Godot not found"), tickets: fix.tickets });
+  fix.refuse();
+  await assert.rejects(make(s.issue, s.head, s.folders.head), /HTTP 502/);
+  assert.deepEqual([fix.opened.length, s.comments.length], [0, 0]);
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(calls, 1, "the tool ran once");
+  assert.deepEqual([fix.opened.length, fix.blocks.length, s.comments.length], [1, 1, 1]);
+});
+
+test("once the repair is merged, the held delivery gets its proof with its screens, with no gesture from the chef (#6127)", async () => {
+  const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
+  let repaired = false;
+  const draw = s.run({ card: { base: "same", head: "other" } });
+  const make = s.maker({ run: async (folder, tool, npm, setup) => (folder === s.folders.base && !repaired ? "it exited with 1: Godot not found" : draw(folder, tool, npm, setup)), tickets: fix.tickets });
+  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  // The repair is merged: the base moves, and the delivery is asked again by the next pass the kitchen launches.
+  repaired = true;
+  s.sh(s.clone, "checkout", "-q", "main");
+  writeFileSync(join(s.clone, "setup.sh"), "repaired\n");
+  s.sh(s.clone, "add", "-A");
+  s.sh(s.clone, "commit", "-qm", "the repair");
+  s.sh(s.clone, "push", "-q", "origin", "main");
+  s.sh(s.clone, "fetch", "-q", "origin");
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.deepEqual(review.screens.map((one: { name: string; before: string; after: string }) => [one.name, one.before, one.after]), [["card", "card-before.png", "card-after.png"]]);
+  assert.equal(fix.opened.length, 1);
+});
+
+test("the repair's own delivery is proved by its head alone: the failure on its base is the one it repairs, and no other repair is opened (#6127)", async () => {
+  const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
+  const draw = s.run({ card: { base: "same", head: "fixed" } });
+  const run: ProofRun = async (folder, tool, npm, setup) => (folder === s.folders.base ? "it exited with 1: Godot not found" : draw(folder, tool, npm, setup));
+  assert.equal(await s.maker({ run, tickets: fix.tickets })({ ...s.issue, labels: ["in-pass", "proof-repair"] }, s.head, s.folders.head), true);
+  assert.equal(fix.opened.length, 0);
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.deepEqual(review.screens.map((one: { name: string; before: string | null; after: string }) => [one.name, one.before, one.after]), [["card", null, "card-after.png"]]);
 });
 
 test("a screen whose only change is a sample that is gone holds nothing: the ticket says so and the pass is launched with an unseen proof (#6128)", async () => {
