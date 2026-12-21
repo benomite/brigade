@@ -326,7 +326,7 @@ test("an ordinary child of an epic is judged without captures, whatever its body
   const child = designKitchen({ design: "chef", body: "Epic: #7" });
   await turnsUntil(() => child.ticket.closed, child.kitchen.turn);
   assert.equal(child.fake.prs[0]?.merged, true, child.lines.join("\n"));
-  assert.ok(!/# Les captures de cette livraison/.test(child.inputs.find((one) => one.kind === "pass")?.input ?? ""));
+  assert.match(child.inputs.find((one) => one.kind === "pass")?.input ?? "", /# Les captures de cette livraison[^\n]*\n\nLa cuisine n'a fait aucune preuve[^\n]*ne refuse jamais[^\n]*parce que cette preuve manque/);
   const old = designKitchen({ design: "chef", body: "Epic: #7\n\nCaptures of epic #7" });
   await turnsUntil(() => old.ticket.closed, old.kitchen.turn);
   assert.equal(old.fake.prs[0]?.merged, true, old.lines.join("\n"));

@@ -91,7 +91,8 @@ export function proofMaker(deps: {
 }) {
   // A tool's failure, kept for the base commit and the head it failed on: the tool runs again when either moves (#6116). A failure on the base keeps its reason
   // until the delivery is told which ticket repairs it, so a GitHub error tells it again at the next turn, never by running the tool again.
-  const { git, clone } = deps, failed = new Map<string, string>();
+  // A hold nothing lifts is never kept (#6156): once the ticket is told, a delivery that still comes back (no repair blocks it) is launched with an unseen proof that says why.
+  const { git, clone } = deps, failed = new Map<string, string>(), told = new Set<string>();
   // The runs of a proof, by ticket and by base and head: a turn does not wait for them, and the next turns go on
   // without them, the ticket held, until they end (#6153); then the turn that reviews it again uses them.
   const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean }>();
@@ -131,16 +132,17 @@ export function proofMaker(deps: {
       failed.set(broken, reason);
       const fix = await repair(deps.tickets as NonNullable<typeof deps.tickets>, n, name, reason);
       await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(reason.slice(0, 500))} The tool needs repair: #${fix} repairs it, on the rail, and this delivery waits for it (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);
-      failed.set(broken, "");
+      told.add(broken);
       return false;
     };
     const { tools, run } = deps, declared = (await tools?.declared()) ?? [], lack = tools && checkTool(name, declared, tools.station());
     // A tool this kitchen cannot run says so on the ticket, once, and the pass is launched without screens: nothing is held for a proof nobody can make (#6114).
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
-    else if (failed.has(broken)) return failed.get(broken) ? tell(failed.get(broken) as string) : false; // its reason is already on the ticket, or told again
+    else if (failed.has(broken) && !told.has(broken)) return tell(failed.get(broken) as string); // told again: a GitHub error did not let it be told
     const taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
     let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
+    if (!cannot && failed.has(broken)) unmade = `the proof tool “${name}” failed here: ${visible((failed.get(broken) as string).slice(0, 300))}`;
     let shots: Shots = { said: "" };
     if (unmade === "") {
       const at = `${n} ${broken}`;
@@ -160,7 +162,7 @@ export function proofMaker(deps: {
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       const pictures = shots[side] as Map<string, Output> | string;
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
-      if (typeof pictures === "string" && side === "after") { failed.set(broken, ""); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
+      if (typeof pictures === "string" && side === "after") { failed.set(broken, pictures); told.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // The repair itself is proved by its head alone: the failure on its base is the one it repairs, so every screen it draws is new.
       if (typeof pictures === "string" && issue.labels.includes(REPAIR_LABEL)) continue;
       if (typeof pictures === "string" && deps.tickets !== undefined) return tell(pictures);
