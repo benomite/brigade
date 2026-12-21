@@ -5,12 +5,19 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { capturesGate, checkCaptures, checkChosen, checkSketches, sketchesDelivery } from "../../src/design/captures.ts";
+import { capturesGate, checkCaptures, checkChosen, checkSketches, proofRefusals, sketchesDelivery } from "../../src/design/captures.ts";
 import { SKETCHES_OPENING } from "../../src/shared/design/decisions.ts";
 import { answerBody, requestMarker, reviewHash, type KitchenSettings } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
+
+test("a refusal that cites only the kitchen's missing proof is told apart from a refusal for the code (#6169)", () => {
+  for (const reason of ["docs/captures/6168/review.json is missing: the kitchen's capture proof is absent", "No review.json under docs/captures/12 and no PNG, base or head", "the capture proof (docs/captures/9/review.json) was not found"]) assert.equal(proofRefusals().again(1, "h", reason), true, reason);
+  for (const reason of ["the export is missing a test for the second criterion", "src/a.ts swallows the error of the login"]) assert.equal(proofRefusals().again(1, "h", reason), false, reason);
+  const refusals = proofRefusals();
+  assert.deepEqual([1, 2, 3].map(() => refusals.again(1, "h", "review.json is missing")), [true, true, false]);
+});
 
 const FOLDER = "docs/captures/7";
 const png = (width: number, height: number, size = 0) => {
