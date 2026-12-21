@@ -51,10 +51,13 @@ export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: st
 
 // The same limits as `bwrapArgs`, in Seatbelt: the last rule that matches wins, so each allow comes after the deny that it
 // cuts into. Paths are parameters (`-D`), never spliced in the profile text.
-export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[]): string[] {
+// `display` (DISPLAY_RULE): the pass's proof tool draws (Godot): it may look up the window server and the GPU services of the Mac, and no other system service (#6102).
+const DISPLAY_RULE = "(allow mach-lookup (global-name \"com.apple.windowserver.active\") (global-name \"com.apple.CARenderServer\") (global-name \"com.apple.CoreDisplay.master\") (global-name \"com.apple.MTLCompilerService\") (global-name \"com.apple.gpumemd.source\") (global-name \"com.apple.cvmsServ\"))";
+export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden: string[], display = false): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
-  const ways = [...new Set([folder, objects].flatMap((path) => { const up: string[] = []; for (let at = path; ; at = dirname(at)) { up.push(at); if (at === dirname(at)) break; } return up; }))];
+  const up = (path: string): string[] => (path === dirname(path) ? [path] : [path, ...up(dirname(path))]);
+  const ways = [...new Set([folder, objects].flatMap(up))];
   const profile = [
     "(version 1)", "(allow default)", "(deny network*)",
     // Nothing here asks the system to start a program outside the sandbox (`open`, LaunchServices) or reaches a system service:
@@ -71,6 +74,7 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden:
     '(allow file-read* (subpath (param "FOLDER")))',
     // git resolves its folder and the objects path component by component (lstat): the metadata of each folder above them, not their content.
     ...ways.map((_, i) => `(allow file-read-metadata (literal (param "WAY${i}")))`),
+    display ? DISPLAY_RULE : "",
   ].join("\n");
   return ["-D", `FOLDER=${folder}`, "-D", `PARENT=${parent}`, "-D", `CLONE=${home}`, "-D", `OBJECTS=${objects}`, ...hidden.flatMap((path, i) => ["-D", `HIDDEN${i}=${path}`]), ...ways.flatMap((way, i) => ["-D", `WAY${i}=${way}`]), "-p", profile];
 }
