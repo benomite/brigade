@@ -824,3 +824,19 @@ test("open unparked fire tickets with prio and spent labels, no agent, no PR: a 
   assert.ok(numbers.some((n) => fake.issues.get(n)?.labels.includes("taken") || fake.issues.get(n)?.closed === true), lines.join("\n"));
   assert.ok(lines.some((line) => /the epic branches could not be kept green — .*time limit/.test(line)), lines.join("\n"));
 });
+
+test("an in-pass ticket with a green, conflict-free PR gets its pass while a cook for another ticket is running (#6128)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const [first, second] = [fake.add("First", ["fire", "prio:1"]), fake.add("Second", ["fire", "prio:2"])] as [number, number];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [], slow = join(root, "slow-agent.sh");
+  writeFileSync(slow, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, {
+    places: () => 2,
+    launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "cook" && basename(cwd) === `${second}-github` ? slow : agent, args: [], input, cwd, env, secrets: {} }),
+  });
+  await turnsUntil(() => lines.includes(`#${first} in review (PR #100)`) || fake.issues.get(first)?.closed === true, kitchen.turn);
+  assert.ok(lines.includes(`#${second} taken`), lines.join("\n"));
+  assert.ok(lines.includes(`#${first} in review (PR #100)`), lines.join("\n"));
+});

@@ -94,17 +94,17 @@ export function proofMaker(deps: {
     if (cannot) await hold(cannot);
     else if (failed.has(broken)) return false; // its reason is already on the ticket
     const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
-    const unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
+    let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
       const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
-      // A tool that fails on the base says nothing of the delivery, and the chef is never asked to judge blind: the failure is reported on the ticket, and the proof is made again when the base or the delivery moves (#6116).
+      // A tool that fails on the base says nothing of the delivery: the failure is reported on the ticket, and the pass is launched all the same, with an unseen proof that says why (the chef checks on screen). Nothing is held for a proof that cannot be made (#6116, #6128).
       if (typeof pictures === "string") {
-        failed.add(broken);
-        await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass makes the proof again when the base or the delivery changes.`);
-        return false;
+        await say(`base ${broken}`, `The proof tool “${name}” fails on the base, so the pass cannot make the proof of this delivery: ${visible(pictures.slice(0, 500))} The tool needs repair (its project's setup, \`.claude/brigade/worktree-setup.sh\`, prepares the folders it runs in); the pass judges the delivery without screens, for the chef to check on screen.`);
+        unmade = `the proof tool “${name}” fails on the base: ${visible(pictures.slice(0, 300))}`;
+        break;
       }
       taken[side] = pictures;
     }
@@ -119,7 +119,7 @@ export function proofMaker(deps: {
       else differing.push(screen);
     }
     // A screen whose only change is a sample or a build that is gone shows nothing: it is never read as "no change".
-    if (lost.length > 0) { await hold(`${lost.join(", ")} lost a sample or a build, which a review cannot show.`); return false; }
+    if (lost.length > 0) { const why = `${lost.join(", ")} lost a sample or a build, which a review cannot show.`; await hold(why); unmade = `the proof tool “${name}” cannot show it: ${why}`; differing.length = 0; }
     // More screens than a review holds (a shared colour or CSS): the first ones are shown, and each says how many differ, for the judge to read the diff.
     const unshown = differing.slice(LIMITS.screens).map((one) => one.name);
     const note = unshown.length === 0 ? "" : overflowNote(differing.length, unshown);
