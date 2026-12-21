@@ -65,9 +65,7 @@ function outputsOf(folder: string): Map<string, Output> | string {
   }
   return outputs;
 }
-const same = (a: Output | undefined, b: Output | undefined) =>
-  a !== undefined && b !== undefined && (a.png ?? Buffer.alloc(0)).equals(b.png ?? Buffer.alloc(0)) && (a.png === undefined) === (b.png === undefined)
-  && a.audio?.ext === b.audio?.ext && (a.audio?.bytes ?? Buffer.alloc(0)).equals(b.audio?.bytes ?? Buffer.alloc(0)) && a.build === b.build;
+const key = (one: Output | undefined) => JSON.stringify([one?.png?.toString("base64"), one?.audio?.ext, one?.audio?.bytes.toString("base64"), one?.build]);
 
 export function proofMaker(deps: {
   git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
@@ -103,7 +101,7 @@ export function proofMaker(deps: {
     const differing: ReviewScreen[] = [], lost: string[] = [];
     for (const stem of [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
       const [before, after] = [taken.before.get(stem), taken.after.get(stem)];
-      if (same(before, after) || (before === undefined && after === undefined)) continue;
+      if (key(before) === key(after)) continue;
       const screen: ReviewScreen = { name: stem, note: "Changed on screen.", before: before?.png === undefined ? null : `${stem}-before.png`, after: after?.png === undefined ? null : `${stem}-after.png`, ...(after?.audio === undefined ? {} : { sample: `${stem}-sample.${after.audio.ext}` }), ...(after?.build === undefined ? {} : { build: after.build }) };
       if (filesOf(screen).length === 0 && screen.build === undefined) lost.push(stem);
       else differing.push(screen);

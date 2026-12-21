@@ -163,7 +163,7 @@ export function openKitchen(options: KitchenOptions) {
     }
     const epic = issue.labels.includes(LABELS.epic);
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log, counts ? tries : undefined) : sendBack(issue, reason, counts));
-    if (epic && pr !== undefined) await userChangesInBody(act, pr.number, inert(run.result)).catch((error: Error) => log(`#${issue.number} user changes not added to PR #${pr.number} — ${error.message}`));
+    if (epic && pr !== undefined) await upkeep(() => userChangesInBody(act, pr.number, inert(run.result)), `#${issue.number} user changes not added to PR #${pr.number}`);
     if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
     // The CI read now: red goes back to a cook, unfinished waits. A pass that ended while kitchen.json cannot be read merges nothing: its ticket stays in-pass.
@@ -182,8 +182,9 @@ export function openKitchen(options: KitchenOptions) {
   const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number), zones: baseFor(issue) !== base ? [] : decided(settings()).zones, chefRelease: decided(settings()).release, judges: decided(settings()).judges, design: baseFor(issue) === base && decided(settings()).design ? settings() : null, comments: (n) => act.comments(n), merge, log });
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
-    await closeMergedChild(act, issue).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
-    await closeDelivered(act, issue, pr, options.settings?.()?.providers ?? GITHUB).catch(unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`)));
+    const notClosed = unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`));
+    await closeMergedChild(act, issue).catch(notClosed);
+    await closeDelivered(act, issue, pr, options.settings?.()?.providers ?? GITHUB).catch(notClosed);
     await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved]).catch(unlessTemporary(() => ""));
     await tickets.remove(issue.number).catch(() => "");
     log(`#${issue.number} merged (PR #${pr})`);
@@ -266,6 +267,7 @@ export function openKitchen(options: KitchenOptions) {
   let waitedQuota = false; // the quota wait, said once
   // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
   const upkeep = (step: () => Promise<unknown>, what: string) => step().catch((error: Error) => log(`${what} — ${error.message}`)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
+  const epicDeps = { act, git, clone: options.clone, worktrees: options.worktrees, base, log };
   async function turn() {
     await upkeep(publishAllowlist, "the allowlist could not be published");
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
@@ -274,7 +276,7 @@ export function openKitchen(options: KitchenOptions) {
     ({ epicBranches } = state);
     if (listed.finished.length > 0) {
       // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it.
-      await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
+      await upkeep(() => unstickCi(state), "a pending CI could not be started again");
       const issues = new Map(state.issues.map((issue) => [issue.number, issue])), prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
       for (const run of listed.finished) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
@@ -297,20 +299,21 @@ export function openKitchen(options: KitchenOptions) {
       }
       state = await keepEpicLabels(await act.queue(), act, log);
     }
-    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy: listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])) }, state.issues, act, mask);
+    const busy = listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue]));
+    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy }, state.issues, act, mask);
     // A run still on disk (running, or ended with its answer kept for GitHub) holds its ticket from the merged-ticket sweep.
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
-    const publishing = kept.waiting();
-    await upkeep(() => kept.retry(new Map(state.issues.map((issue) => [issue.number, issue]))), "the kept deliveries could not be retried");
-    await rerunMain().catch((error: Error) => log(`a red main could not be run again — ${error.message}`));
-    await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await unstickCi(state).catch((error: Error) => log(`a pending CI could not be started again — ${error.message}`));
+    const publishing = kept.waiting(), issues = new Map(state.issues.map((issue) => [issue.number, issue]));
+    await upkeep(() => kept.retry(issues), "the kept deliveries could not be retried");
+    await upkeep(rerunMain, "a red main could not be run again");
+    await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
     await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
-    await closeOrphanPrs(new Set(state.issues.map((one) => one.number)), state.prs, new Set(listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue])))).catch((error: Error) => log(`the pull requests of closed tickets could not be closed — ${error.message}`));
+    await upkeep(() => closeOrphanPrs(new Set(issues.keys()), state.prs, new Set(busy)), "the pull requests of closed tickets could not be closed");
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");
     await upkeep(() => closeFinishedEpics(state.issues, (n) => act.comments(n), act, log, state.epicBranches), "the finished epics could not be closed");
-    await upkeep(() => keepEpicBranchesGreen(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, mask, log }), "the epic branches could not be kept green");
-    await upkeep(() => syncEpicBranches(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, state: options.state, now, log }), "the epic branches could not be synced");
-    await upkeep(() => openFinishedEpics(state, { act, git, clone: options.clone, worktrees: options.worktrees, base, log }), "the finished epics could not be opened");
+    await upkeep(() => keepEpicBranchesGreen(state, { ...epicDeps, mask }), "the epic branches could not be kept green");
+    await upkeep(() => syncEpicBranches(state, { ...epicDeps, state: options.state, now }), "the epic branches could not be synced");
+    await upkeep(() => openFinishedEpics(state, epicDeps), "the finished epics could not be opened");
     await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
@@ -343,7 +346,7 @@ export function openKitchen(options: KitchenOptions) {
       return !skipped;
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
-    const issues = new Map(state.issues.map((issue) => [issue.number, issue])), prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
+    const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
     for (const action of actions) {
       try {
         await execute(action, issues, prs);
@@ -354,7 +357,7 @@ export function openKitchen(options: KitchenOptions) {
       }
     }
     await upkeep(async () => { stuckReasons = await stuckTakes.stuck(decided, takeFailed); for (const [n, why] of stuckReasons) notTaken = new Map(notTaken).set(n, why); }, "the takes that fail could not be explained");
-    await sweepClosedWorktrees(new Set(state.issues.map((one) => one.number))).catch((error: Error) => log(`the worktrees of closed tickets could not be swept — ${error.message}`));
+    await upkeep(() => sweepClosedWorktrees(new Set(issues.keys())), "the worktrees of closed tickets could not be swept");
     await closer.run();
   }
 

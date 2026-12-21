@@ -23,6 +23,9 @@ export class SplitStopped extends Error {
 }
 
 // The children a stopped split already opened: the latest issues of a trusted author whose body ends on `Split from #<n>.`, in order.
+const sayOnce = async (act: Gestures, n: number, said: string) => {
+  if (!(await act.comments(n)).some((one) => one.body.trim() === said)) await act.comment(n, said);
+};
 async function opened(act: Gestures, n: number): Promise<number[]> {
   const from = new RegExp(`^Split from #${n}\\.$`, "m");
   return (await act.latest()).filter((one) => one.trusted).filter((one) => from.test(one.body)).map((one) => one.number).sort((a, b) => a - b);
@@ -48,7 +51,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
       all.push(found?.number ?? await act.open(ticket.title, `${siblingDependencies(ticket.body, all)}\n\nEpic: #${issue.number}\nSplit from #${issue.number}.`, labels));
     }
     const said = `${says}added ${all.map((n) => `#${n}`).join(", ")} as children of this epic.`;
-    if (!(await act.comments(issue.number)).some((one) => one.body.trim() === said)) await act.comment(issue.number, said);
+    await sayOnce(act, issue.number, said);
     context.issues.set(issue.number, { ...issue, children: [...(issue.children ?? []), ...all] });
     return all;
   }
@@ -67,7 +70,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
     for (const ticket of tickets.slice(children.length)) children.push(await act.open(ticket.title, `${siblingDependencies(ticket.body, children)}\n\nEpic: #${issue.number}\nSplit from #${issue.number}.`, labels));
     await act.labels(issue.number, [LABELS.epic], [LABELS.ready]);
     const said = `${says}split into ${children.map((n) => `#${n}`).join(", ")}.`;
-    if (!(await act.comments(issue.number)).some((one) => one.body.trim() === said)) await act.comment(issue.number, said);
+    await sayOnce(act, issue.number, said);
     // The rest of the same answer sees it as an epic of its group: a second lone ticket of the group waits for it.
     context.issues.set(issue.number, { ...issue, labels: [...issue.labels.filter((label) => label !== LABELS.ready), LABELS.epic], split: true, children });
     return children;
@@ -84,7 +87,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
   }
   // Its replacements are named before it closes: a kitchen stopped between its closing and the closing's comment still leaves them said.
   const said = `${says}split into ${replacements}, children of #${issue.epic}: they replace this ticket, which closes.`;
-  if (!(await act.comments(n)).some((one) => one.body.trim() === said)) await act.comment(n, said);
+  await sayOnce(act, n, said);
   // Not planned: the epic's progress never counts a replaced ticket as work done.
   await act.close(n, `${says}Closed: replaced by ${replacements}.`, "not planned");
   return all;
