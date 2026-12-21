@@ -38,7 +38,7 @@ export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: st
     "--ro-bind", "/", "/", "--dev", "/dev", "--proc", "/proc",
     // What the agents' sandbox hides: a file is an empty one, a folder an empty place (the mounts below bring back what a step needs).
     ...hidden.flatMap((path) => (statSync(path).isDirectory() ? [] : ["--ro-bind", "/dev/null", path])),
-    ...hidden.flatMap((path) => (statSync(path).isDirectory() ? ["--tmpfs", path] : [])),
+    ...hidden.flatMap((path) => (statSync(path).isDirectory() ? ["--perms", "1777", "--tmpfs", path] : [])), // 1777: a private /tmp is open to all, as a real one (with a setuid bwrap it would be root's)
     // The other tickets' folders are an empty place; so is the clone, but for the objects the repository borrows.
     ...(parent === "/" ? [] : ["--tmpfs", parent]),
     "--tmpfs", home, "--ro-bind", objects, objects, "--remount-ro", home,
