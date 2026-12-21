@@ -3,7 +3,7 @@
 // 1 December, as its transcript recorded it (each text cut at 300 characters): two commands ran, then Claude Code refused
 // every one ("task output swap refused (tasks dir moved or linked)"), and the pass still answered `VERDICT: merge`.
 import assert from "node:assert/strict";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -103,42 +103,68 @@ test("a pass with one command refused for another reason: its VERDICT: merge is 
   assert.ok(!k.lines.some((line) => line.includes("reviewed again")), k.lines.join("\n"));
 });
 
-// A ticket for a cook; each cook answers `stream` (a file of stream lines) and leaves a commit.
+// A ticket for a cook; each cook answers `stream` (a file of stream lines), leaves a commit and adds a line to a file it
+// never commits. Each launch records its input, the conversation it resumes, and that uncommitted file as the cook finds it.
 function kitchenOfCook(stream: string) {
   const { root, clone } = origin();
   const agent = join(root, "lost-cook.sh");
-  writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\ngit checkout -q -b cook/1-github 2>/dev/null\necho work > feature.txt\ngit add feature.txt\ngit -c user.email=c@k -c user.name=cook commit -qm "#1 — work"\ncat '${stream.replaceAll("\\", "/")}'\n`, { mode: 0o755 });
+  writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\ngit checkout -q -b cook/1-github 2>/dev/null\necho work > feature.txt\ngit add feature.txt\ngit -c user.email=c@k -c user.name=cook commit -qm "#1 — work"\necho draft >> draft.txt\ncat '${stream.replaceAll("\\", "/")}'\n`, { mode: 0o755 });
   const fake = fakeGh();
   const issue = fake.add("Do it", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  let cooks = 0;
+  const cooks: { cwd: string; input: string; resume: string | undefined; draft: string | null }[] = [];
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "cook") cooks += 1; return { command: agent, args: [], input, cwd, env, secrets: {} }; },
+    launch: (kind: Kind, cwd, _write, _calibration, input, _brigade, resume) => {
+      if (kind === "cook") cooks.push({ cwd, input, resume, draft: existsSync(join(cwd, "draft.txt")) ? readFileSync(join(cwd, "draft.txt"), "utf8") : null });
+      return { command: agent, args: [], input, cwd, env, secrets: {} };
+    },
     places: () => 2, secrets: {}, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
-  return { fake, ticket: fake.issues.get(issue) as NonNullable<ReturnType<typeof fake.issues.get>>, lines, kitchen, cooks: () => cooks };
+  return { fake, ticket: fake.issues.get(issue) as NonNullable<ReturnType<typeof fake.issues.get>>, lines, kitchen, cooks };
 }
 
-test("a cook that could run no command: its work is not delivered, a new cook takes the ticket with no try, and the third in a row parks it for the supervisor (#5563)", async () => {
-  const lost = streamOf([bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "git commit"), result("t2", SWAP, true), JSON.stringify({ type: "result", result: "STUCK: Bash is unusable on my station" })]);
-  const k = kitchenOfCook(lost);
+const SESSION = JSON.stringify({ type: "system", subtype: "init", cwd: "/wt/1-github", session_id: "0b5e5510-6132-4a1e-9c3f-5c00c0c0c0c0" });
+const LOST_COOK = [bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "git commit"), result("t2", SWAP, true), JSON.stringify({ type: "result", result: "STUCK: Bash is unusable on my station" })];
+
+test("a cook that could run no command starts again in place, on its folder as it left it and its own conversation, the ticket says it once, and the third in a row parks it for the supervisor (#5563, #6132)", async () => {
+  const k = kitchenOfCook(streamOf([SESSION, ...LOST_COOK]));
   await turnsUntil(() => k.ticket.labels.includes("parked"), k.kitchen.turn, 20);
-  const said = k.lines.filter((line) => line.startsWith("#1 sent to a cook again") || line.startsWith("#1 parked"));
+  const said = k.lines.filter((line) => line.startsWith("#1 its cook starts again") || line.startsWith("#1 parked") || line.startsWith("#1 back on the rail") || line.startsWith("#1 taken"));
   assert.deepEqual(said, [
-    "#1 sent to a cook again, no try counted — Claude Code refused every command of its cook (1/3)",
-    "#1 sent to a cook again, no try counted — Claude Code refused every command of its cook (2/3)",
+    "#1 taken",
+    "#1 its cook starts again in place, no try counted — Claude Code refused every command of its cook (1/3)",
+    "#1 its cook starts again in place, no try counted — Claude Code refused every command of its cook (2/3)",
     "#1 parked for the supervisor — 3 cooks in a row could run no command",
   ], k.lines.join("\n"));
-  assert.equal(k.cooks(), 3);
+  // The same folder each time, the uncommitted work of the cook before still in it, and the same conversation continued.
+  assert.equal(k.cooks.length, 3);
+  assert.deepEqual(k.cooks.map((cook) => cook.cwd), Array(3).fill(k.cooks[0]?.cwd));
+  assert.deepEqual(k.cooks.map((cook) => cook.draft), [null, "draft\n", "draft\ndraft\n"]);
+  assert.deepEqual(k.cooks.map((cook) => cook.resume), [undefined, "0b5e5510-6132-4a1e-9c3f-5c00c0c0c0c0", "0b5e5510-6132-4a1e-9c3f-5c00c0c0c0c0"]);
+  assert.match(k.cooks[1]?.input ?? "", /^# Ta session reprend/);
+  assert.equal(k.ticket.comments.filter((body) => body.includes("Claude Code refused every command of its cook")).length, 2, k.ticket.comments.join("\n---\n"));
+  assert.match(k.ticket.comments.find((body) => body.includes("starts again in place")) ?? "", /^Claude Code refused every command of its cook \("task output swap refused"\): its cook starts again in place/);
+  assert.match(k.ticket.comments.at(-1) ?? "", /^Parked for the supervisor: Claude Code refused every command of its cook 3 times in a row/);
+  assert.ok(!k.ticket.comments.some((body) => body.startsWith("Sent back to a cook")), k.ticket.comments.join("\n---\n"));
   assert.deepEqual(k.ticket.labels.filter((label) => label.startsWith("try:") || label === "taken" || label === "in-pass" || label === "parked:chef"), []);
   assert.ok(!k.ticket.comments.some((body) => body.startsWith("Parked for the supervisor by its cook")), "the cook's own STUCK is not used");
 });
 
+test("a lost cook whose conversation has no id is requeued, and a new cook takes the ticket in its folder, no try counted (#6132)", async () => {
+  const k = kitchenOfCook(streamOf(LOST_COOK));
+  await turnsUntil(() => k.cooks.length >= 2, k.kitchen.turn, 20);
+  assert.ok(k.lines.includes("#1 back on the rail — its cook is gone"), k.lines.join("\n"));
+  assert.deepEqual(k.cooks.map((cook) => [cook.resume, cook.draft]), [[undefined, null], [undefined, "draft\n"]]);
+  assert.match(k.cooks[1]?.input ?? "", /# Ton ticket/);
+  assert.deepEqual(k.ticket.labels.filter((label) => label.startsWith("try:")), []);
+});
+
 test("a cook whose shell came back after a refusal is delivered as before (#5563)", async () => {
-  const ran = streamOf([bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "ls"), result("t2", "ok"), JSON.stringify({ type: "result", result: "Done." })]);
+  const ran = streamOf([SESSION, bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "ls"), result("t2", "ok"), JSON.stringify({ type: "result", result: "Done." })]);
   const k = kitchenOfCook(ran);
   await turnsUntil(() => k.lines.some((line) => line.startsWith("#1 delivered") || line.startsWith("#1 sent back")), k.kitchen.turn, 20);
-  assert.ok(!k.lines.some((line) => line.includes("sent to a cook again")), k.lines.join("\n"));
+  assert.ok(!k.lines.some((line) => line.includes("starts again in place")), k.lines.join("\n"));
+  assert.equal(k.cooks.length, 1);
 });
