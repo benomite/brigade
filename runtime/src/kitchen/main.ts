@@ -112,6 +112,13 @@ if (import.meta.main) {
     void publish();
     footing.check();
     startTurn(claudeBin);
+    const failed = (name: string, error: unknown) => {
+      const message = (error as Error).message, turns = (failures.get(name)?.message === message ? failures.get(name)!.turns : 0) + 1;
+      log(name)(`turn failed — ${message}`); failures.set(name, { message, turns });
+      if (turns >= 2) refusals.set(name, `turn failed ${turns} times in a row — ${message}`);
+    };
+    // Every project is served before any turn runs: one long turn (a proof waiting on its setup) never hides the others from the station's update, which rolls back a version whose projects are not all served (#6149).
+    const turning: [string, Served][] = [];
     for (const project of projects) {
       try {
         const served = kitchens.get(project.name) ?? kitchenOf(project);
@@ -124,14 +131,15 @@ if (import.meta.main) {
         }
         refusals.delete(project.name); causes.delete(project.name);
         kitchens.set(project.name, served);
+        turning.push([project.name, served]);
+      } catch (error) { failed(project.name, error); }
+    }
+    for (const [name, served] of turning) {
+      try {
         await served.lock.check();
         await served.readBase();
-        await served.kitchen.turn(); failures.delete(project.name);
-      } catch (error) {
-        const message = (error as Error).message, turns = (failures.get(project.name)?.message === message ? failures.get(project.name)!.turns : 0) + 1;
-        log(project.name)(`turn failed — ${message}`); failures.set(project.name, { message, turns });
-        if (turns >= 2) refusals.set(project.name, `turn failed ${turns} times in a row — ${message}`);
-      }
+        await served.kitchen.turn(); failures.delete(name);
+      } catch (error) { failed(name, error); }
     }
     await sleep(TURN_MS);
   }
