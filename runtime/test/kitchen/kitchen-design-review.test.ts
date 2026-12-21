@@ -317,6 +317,16 @@ test("in `chef`, a proof tool that fails on the base is repaired on the rail: th
   assert.equal(k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)), false);
 });
 
+test("a proof that throws at every turn (the repair of the tool cannot be opened) holds no pass: the pass is launched within two turns, its proof unseen (#6173, regression of #6166)", async () => {
+  const k = designKitchen({ design: "chef", failing: true });
+  const gh = k.fake.gh;
+  k.fake.gh = async (args, input) => { if (args[0] === "issue" && args[1] === "create") throw new Error("gh issue create: HTTP 422: Validation Failed"); return gh(args, input); };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 2; i++) await kitchen.turn();
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited past two turns with no pass\n${k.lines.join("\n")}`);
+});
+
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
