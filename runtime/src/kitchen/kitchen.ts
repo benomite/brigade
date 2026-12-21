@@ -234,7 +234,9 @@ export function openKitchen(options: KitchenOptions) {
       case "review": {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const judged = await reviews.head(wt);
-        if (baseFor(issue) === base && !(await proving(issue as Issue, judged, wt))) return log(`#${action.issue} review held back (PR #${action.pr}): the pass cannot make its proof`);
+        // A proof that fails for a cause that is not GitHub's passing error (its repair ticket cannot be opened, a ref cannot be pushed) holds nothing: it would fail again at every retry, the pass never launched (#6173).
+        const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch((error: Error) => { if (isTemporary(error)) throw error; log(`#${action.issue} its proof could not be made, the pass is launched with an unseen proof — ${error.message}`); return true; }));
+        if (!made) return log(`#${action.issue} review held back (PR #${action.pr}): the pass cannot make its proof`);
         const captures = await gate(issue as Issue, judged);
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures });
