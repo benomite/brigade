@@ -68,7 +68,7 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const state = reviewState(await k.comments(n), request);
   if (state.kind === "approved") return k.merge(issue, pr, head);
   // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one.
-  if (state.kind === "ask" || state.kind === "send-back") await k.act.comment(n, requestBody(request, { screens: shown ? seen.review.screens.length : unseen ? "unseen" : 0, risky: protectedFiles, release: released }), `\n\n${requestMarker(request)}`);
+  if (state.kind === "ask" || state.kind === "send-back") await k.act.comment(n, requestBody(request, { screens: shown ? seen.review.screens.length : unseen ? seen.reason : 0, risky: protectedFiles, release: released }), `\n\n${requestMarker(request)}`);
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
 

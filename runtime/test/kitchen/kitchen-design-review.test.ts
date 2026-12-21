@@ -551,7 +551,7 @@ test("a proof with no display to render is not a `no-change`: it parks for the c
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
   assert.equal(mergedAt(k), false, k.lines.join("\n"));
   assert.equal(designRequests(k.ticket).length, 1);
-  assert.match(designRequests(k.ticket)[0] as string, /it changes screens/);
+  assert.match(designRequests(k.ticket)[0] as string, /it changes screens no display here could render: .*no GPU here/);
   assert.match(k.inputs.filter((one) => one.kind === "pass")[0]?.input ?? "", /Aucun écran n.a pu être rendu.*no GPU here|no GPU here.*Aucun écran n.a pu être rendu/);
 });
 
