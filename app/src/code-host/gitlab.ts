@@ -43,6 +43,7 @@ export function gitlabHost<T>(project: string, read: (path: string) => Promise<T
       if (one !== null && how.ok(one)) return reshape(one, (data) => ({ type: "file", name: object(data).file_name, path: object(data).file_path, content: object(data).content, encoding: object(data).encoding, sha: object(data).last_commit_id }));
       return reshape(await read(`${tree}/tree?path=${encodeURIComponent(path)}&${at}&per_page=100`), (data) => (Array.isArray(data) ? data.map((entry) => ({ name: object(entry).name, path: object(entry).path, sha: object(entry).id, type: object(entry).type === "tree" ? "dir" : "file" })) : data));
     },
+    pullFiles: async (number, page) => reshape(await read(`${mrs}/${number}/diffs?per_page=100&page=${page}`), (data) => (Array.isArray(data) ? data.map((one) => ({ filename: object(one).new_path })) : data)),
     branchHead: async (name) => reshape(await read(branch(name)), (data) => ({ object: { sha: object(object(data).commit).id } })),
     createBranch: (name, commit) => write!("POST", `${tree}/branches`, { branch: name, ref: commit }), deleteBranch: (name) => write!("DELETE", branch(name)),
     writeFile: async (method, path, body) => {

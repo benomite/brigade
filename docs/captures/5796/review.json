@@ -1,0 +1,12 @@
+{
+  "source": "80667a77caae2c32dae73e9859eb20eeefc1cbdc",
+  "screens": [
+    { "name": "Reviews in the project's settings", "note": "Settings lists one row per review: the files it covers, the proof it asks for (none, capture, sample, build), who judges (the chef, a login, the pass).", "before": null, "after": "reglages-reviews.png" },
+    { "name": "Review card in TODO", "note": "The judge is the chef: the review card sits in the chef's TODO with its Review button.", "before": null, "after": "review-todo.png" },
+    { "name": "Review card under Awaiting others", "note": "The judge is another human (alice): the same card sits under Awaiting others, saying who it awaits.", "before": null, "after": "review-attente-autres.png" },
+    { "name": "Review with captures as proof", "note": "Before and after captures of each screen.", "before": null, "after": "review-preuve-captures.png" },
+    { "name": "Review with a reference image", "note": "The proof image sits next to the reference image of the rule that applies.", "before": null, "after": "review-preuve-reference.png" },
+    { "name": "Review with an audio sample", "note": "The sample plays in a player.", "before": null, "after": "review-preuve-sample.png" },
+    { "name": "Review with a build link", "note": "The build to try is a link.", "before": null, "after": "review-preuve-build.png" }
+  ]
+}

@@ -9,6 +9,7 @@ export function githubHost<T>(repository: string, read: (path: string) => Promis
     pull: (delivery) => read(`${base}/pulls/${delivery}`), openPulls: () => pages(read, `${base}/pulls?state=open`), closedOnEpic: (epic) => pages(read, `${base}/pulls?state=closed&base=${encodeURIComponent(`epic/${epic}`)}`),
     closedPulls: (since) => pages(read, `${base}/pulls?state=closed&sort=updated&direction=desc`, undefined, (last) => Date.parse(String(last.updated_at)) < since),
     checks: (ref) => Promise.all(["check-runs", "status"].map((what) => read(`${base}/commits/${encodeURIComponent(ref)}/${what}?per_page=100`))) as Promise<[T, T]>,
+    pullFiles: (delivery, page) => read(`${base}/pulls/${delivery}/files?per_page=100&page=${page}`),
     file: (path, ref) => read(`${base}/contents/${path}${ref ? `?ref=${encodeURIComponent(ref)}` : ""}`),
     branchHead: (branch) => read(`${base}/git/ref/heads/${branch}`),
     createBranch: (name, commit) => write!("POST", `${base}/git/refs`, { ref: `refs/heads/${name}`, sha: commit }),

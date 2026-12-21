@@ -118,7 +118,7 @@ describe("a design request's card", () => {
     assert.equal(shown?.design, "review");
     assert.deepEqual(shown?.choix, []);
     assert.equal(shown?.repondre, undefined);
-    assert.match(shown?.question ?? "", /Review the design of PR #12/);
+    assert.match(shown?.question ?? "", /Review PR #12/);
     const sent: string[] = [];
     const client: ClientOfTheAnswer = { lire: async () => ({ status: 200, data: [] }), ecrire: async (method, path) => (sent.push(`${method} ${path}`), { status: 200, data: {} }) };
     const refused = await answerOnGithub({ depot: REPOSITORY, ticket: 41, chef: card, reponse: { question: shown?.question ?? null, texte: "merge" }, client });

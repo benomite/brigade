@@ -21,18 +21,28 @@ describe("the kitchen's settings under Settings", () => {
     const seen = await read({}, asked);
     assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.brigade/tools.json?ref=trunk", "/repos/o/p/contents/.claude/brigade/reseau?ref=trunk", "/repos/o/p/contents/.claude/brigade/projet.json?ref=trunk"]);
     const shown = text(seen);
-    for (const line of ["default: none", "default: auto", "default: auto: the pass alone judges the screens", "default: Anthropic and GitHub only"]) assert.match(shown, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-    assert.equal((shown.match(/default: none/g) ?? []).length, 2);
+    for (const line of ["default: none", "default: Anthropic and GitHub only"]) assert.match(shown, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+    assert.equal((shown.match(/default: none/g) ?? []).length, 1);
+    assert.doesNotMatch(shown, /risk|release|design|screens/);
   });
 
   test("a project that sets them shows its values, the design mode and its screens, and the hosts it opens", async () => {
     const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".brigade/tools.json": '{"tools":[{"name":"godot","command":"tools/godot.sh","hosts":["registry.npmjs.org"],"secret":"GODOT_TOKEN","capability":"export"},{"name":"lint","command":"tools/lint.sh","hosts":["lint.example.org"]}]}', ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
     const shown = text(seen);
-    assert.match(shown, /ci\//);
-    assert.match(shown, /chef: you approve every visible change/);
-    assert.match(shown, /app\/src\/vue\//);
+    assert.match(shown, /ci\/ → none → the chef/);
+    assert.match(shown, /every file → none → the chef/);
+    assert.match(shown, /app\/src\/vue\/ → captures → the chef/);
+    assert.match(shown, /3 of the reviews come from the old keys/);
+    for (const row of ["risk", "release", "design", "screens"]) assert.ok(!shownKitchenSettings(seen).rows.some((one) => one.key === row));
     for (const part of [/godot: tools\/godot\.sh/, /registry\.npmjs\.org/, /secret: GODOT_TOKEN/, /capability: export/, /lint: tools\/lint\.sh/, /lint\.example\.org/]) assert.match(shown, part);
     assert.doesNotMatch(shown, /default:/);
+  });
+
+  test("a file with reviews shows each on one line: files, proof, judge; no line about old keys", async () => {
+    const seen = await read({ ".brigade/kitchen.json": '{"reviews":[{"paths":["ci/"],"proof":null,"judge":"chef"},{"paths":[],"proof":"tests","judge":"pass"},{"paths":["docs/"],"judge":"alice"}]}' });
+    const shown = shownKitchenSettings(seen);
+    assert.deepEqual(shown.rows.filter((one) => one.name.startsWith("review ")).map((one) => [one.value, one.control]), [["ci/ → none → the chef", undefined], ["every file → tests → the pass", undefined], ["docs/ → none → alice", undefined]]);
+    assert.doesNotMatch(shown.header ?? "", /old keys/);
   });
 
   test("each tool of the tools row is its own line, not one block with a line break the page collapses", async () => {
@@ -167,24 +177,24 @@ describe("a setting the kitchen applies is changed by a pull request", () => {
   test("until the pull request is merged the tab shows the base branch's value; once merged, the new one", async () => {
     const files = { ".brigade/kitchen.json": '{"design":"auto"}' };
     const fake = github(files);
-    assert.match(await shownOf(files), /default: auto: the pass alone judges/);
+    assert.match(await shownOf(files), /default: none/);
     await propose(fake.client, { key: "design", value: "chef" });
-    assert.match(await shownOf(files), /default: auto: the pass alone judges/);
+    assert.match(await shownOf(files), /default: none/);
     fake.merge([...fake.branches.keys()][0]!);
     const merged = await shownOf(files);
-    assert.match(merged, /chef: you approve every visible change/);
-    assert.doesNotMatch(merged, /default: auto: the pass/);
+    assert.match(merged, /every file → captures → the chef/);
+    assert.doesNotMatch(merged, /default: none/);
   });
 
   test("the row says it was proposed and links the pull request, and its control offers the value in force", () => {
-    const shown = shownKitchenSettings({ settings: { risk: [], release: "auto", design: "auto", screens: [] }, tools: { tools: [], legacyHosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
+    const shown = shownKitchenSettings({ settings: { reviews: [] }, tools: { tools: [], legacyHosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
+    shown.rows.push({ name: "design", key: "design", value: "auto", does: "", problems: [], control: { kind: "choice", options: ["auto", "chef"], current: "auto" } });
     const opened: string[] = [];
     const rows = rowsOfKitchenSettings(documentOfFakes, shown, { etats: new Map([["design", { pr: "https://github.com/o/p/pull/7", numero: 7 }]]), ouvrir: (url) => opened.push(url) });
     const design = rows.find((one) => (one as Fake).dataset.cle === "design") as Fake;
     assert.match(design.textContent, /proposed as a pull request|proposed in/);
     assert.match(design.textContent, /pull request #7/);
     assert.deepEqual(shown.rows.find(({ key }) => key === "design")!.control, { kind: "choice", options: ["auto", "chef"], current: "auto" });
-    assert.deepEqual(shown.rows.find(({ key }) => key === "screens")!.control, { kind: "list", items: [] });
   });
 
   test("a value the kitchen would refuse is refused naming why, and no pull request is opened", async () => {

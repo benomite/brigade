@@ -5,6 +5,6 @@ const refused = () => Promise.resolve({ status: 404, data: { message: "no code h
 export const noCodeHost = (): CodeHost => ({
   pull: () => Promise.resolve(null), openPulls: () => Promise.resolve([]), closedPulls: () => Promise.resolve([]), closedOnEpic: () => Promise.resolve([]),
   checks: () => Promise.resolve([null, null]), branchHead: () => Promise.resolve(null),
-  file: refused, findPulls: () => Promise.resolve([]), setPullState: refused, repository: refused,
+  file: refused, pullFiles: refused, findPulls: () => Promise.resolve([]), setPullState: refused, repository: refused,
   createBranch: refused, writeFile: refused, openPull: refused, deleteBranch: refused,
 });

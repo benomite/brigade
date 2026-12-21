@@ -10,17 +10,16 @@ export const FAULT_REPLAYS: Array<Replay & { fault: string }> = [
   {
     fault: "old-approval-merges-new-code",
     name: "the chef approves what a request showed; the same ticket is delivered again, and its new code must wait for a new approval",
-    seed: 50,
+    seed: 58,
     rule: "approval-not-for-this-change",
     steps: [
       { op: "habit", act: "good-risk" },
-      { op: "file", label: "fire", after: 0 },
+      { op: "file", label: "fire" },
       { op: "turn", minutes: 61 },
-      { op: "crash", call: 14, landed: true },
-      { op: "crash", call: 28, landed: false },
-      { op: "unpark", ticket: 2 },
-      { op: "turn", minutes: 20 },
-      { op: "chef", ticket: 0, answer: "merge", lift: true },
+      { op: "turn", minutes: 5 },
+      { op: "crash", call: 8, landed: true },
+      { op: "chef", ticket: 2, answer: "gesture-merge", lift: true },
+      { op: "push", ticket: 0 },
     ],
   },
   {

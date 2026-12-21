@@ -26,32 +26,43 @@ is set on the box and no restart is needed.
 
 ### `.brigade/kitchen.json`
 
-One JSON object, read by `readSettings` in `runtime/src/shared/design/review-file.ts`. Every key is optional.
+One JSON object, read by `readSettings` in `runtime/src/shared/design/review-file.ts`. Its one key to write is `reviews`: a list of reviews, in the words of [the glossary](glossary.md) (a **review** is files, a proof and a judge). A review says: when a pull request changes these files, this proof is made, and this judge decides.
 
-| Key | Values | Default | What it does |
+| Key of a review | Values | Default | What it does |
 |---|---|---|---|
-| `risk` | a list of paths, relative to the repository's root; a file is in a zone when its path starts with one of them (`runtime/src/lock/` for a folder, `runtime/src/chef-approval.ts` for a file) | `[]`: no zone | A pull request that changes a file in one of these zones is not merged by the pass: it is held for the chef's approval, who sees the change to those files. It applies to the pull requests aimed at the base branch. |
-| `release` | `"chef"` or `"auto"` | `"auto"` (any other value counts as `"auto"`) | `"chef"`: an epic's pull request is held for the chef's approval over the whole pull request, not only the files in `risk`. `"auto"`: only the `risk` zones are held. |
-| `design` | `"chef"` or `"auto"` | `"auto"` (any other value counts as `"chef"`, and the kitchen warns of it) | `"chef"`: the chef approves each visible change before the merge. A delivery that touches `screens` carries captures (`docs/captures/<n>/review.json` and its images), a cook may ask the chef to choose between sketches first, and the pass holds a green design delivery for the chef. `"auto"`: none of this; the pass merges a green delivery itself. |
-| `screens` | a list of paths, relative to the repository's root, matched by prefix as in `risk` | `[]` | Which files make a change visible. With `design` at `"chef"`, a delivery that changes one of them must carry captures. Empty: every delivery must carry captures (or say in `review.json` why nothing changes on screen). |
+| `paths` | a list of paths, relative to the repository's root; a file is covered when its path starts with one of them (`runtime/src/lock/` for a folder, `runtime/src/chef-approval.ts` for a file) | required | The files the review covers. A pull request that changes one of them gets the review. An empty list covers every file. |
+| `proof` | the name of a tool declared in `.brigade/tools.json` (`"capture"`), or `null` | `null` | What is shown to the judge besides the change. With a tool, the pass makes the proof itself with that tool, on a station that has its capability: for `capture`, `docs/captures/<n>/review.json` and its images, in a commit of their own (`refs/brigade/proof/<n>`); no cook commits them. With no station that has the capability, the ticket says so, naming it, and nothing merges. `null`: the judge sees the change alone. |
+| `judge` | `"chef"`, `"pass"`, or the login of a human of the project on the code host | `"chef"` | Who decides. `"chef"`: the delivery is held for the chef's approval, on one card. A login: the same card goes to that human (*Awaiting others* for the chef). `"pass"`: the pass decides alone and the delivery merges when green. |
+| `reference` | a path, relative to the repository's root | none | The image the proof is shown next to, so the judge sees the proof against what it should look like. |
+| `epic` | `true` or `false` | `false` | `true`: the review covers an epic's pull request as a whole (any file), not the pull requests of its tickets. |
 
-`risk` and `screens` must be lists of strings; any other type makes the file unreadable. A key the kitchen does
-not know is ignored.
+`reviews` must be a list of such objects; any other shape, or a `judge` that is not `"chef"`, `"pass"` or a login, makes the file unreadable. A key the kitchen does not know is ignored. The reviews are shown in the project's Settings, under the level `project`.
 
-**A missing file** is the defaults above: no zone, nothing held for the chef, no captures. **A file that cannot be
-read** (not valid JSON, not an object, `risk` or `screens` not a list) merges nothing: the pass starts none, no
-approved ticket is taken and no sketches are asked, until the file is fixed. A cook still starts.
+**A missing file** is no review: nothing held for the chef, no captures. **A file that cannot be read** (not valid JSON, not an object, `reviews` malformed) merges nothing: the pass starts none, no approved ticket is taken and no sketches are asked, until the file is fixed. A cook still starts.
 
-Example:
+Example, which is Brigade's own file in short:
 
 ```json
 {
-  "risk": ["runtime/src/lock/", ".github/"],
-  "release": "chef",
-  "design": "chef",
-  "screens": ["app/src/vue/"]
+  "reviews": [
+    { "paths": ["runtime/src/lock/", ".github/"], "proof": null, "judge": "chef" },
+    { "paths": ["app/src/vue/"], "proof": "capture", "judge": "chef" }
+  ]
 }
 ```
+
+The first review holds for the chef every pull request that changes a file of its paths. The second makes the captures of a delivery that changes a screen and holds it for the chef too.
+
+**The old keys are translated on read.** A file written before `reviews` still works: the kitchen reads the old keys as reviews, and adds them after the ones `reviews` lists. Write `reviews` in a new file; nothing else needs to change in an old one.
+
+| Old key | Read as |
+|---|---|
+| `risk`: a list of paths | one review: those `paths`, `proof` `null`, `judge` `"chef"` |
+| `release`: `"chef"` | one review: `paths` empty, `proof` `null`, `judge` `"chef"`, `epic` `true`. `"auto"` or missing: none |
+| `design`: `"chef"` | one review: the `paths` of `screens`, `proof` `"captures"` (the tool `capture`), `judge` `"chef"`. `"auto"` or missing: none. Any other value counts as `"chef"`, and the kitchen warns of it |
+| `screens`: a list of paths | the `paths` of the review that `design` gives; alone it does nothing. `design` with no `screens` covers every file |
+
+`risk` and `screens` must still be lists of strings, or the file is unreadable.
 
 ### `.claude/brigade/projet.json`
 

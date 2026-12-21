@@ -35,7 +35,7 @@ export const READ_OF = (/** @type {string} */ what) => `Reading ${what}…`;
 export const READING = "Reading…";
 
 /** Ouvrir la revue des écrans d'une livraison, sur sa carte (design-review/). */
-export const APPROVE_SCREENS = "Approve screens";
+export const APPROVE_SCREENS = "Review";
 /** Ouvrir les esquisses d'une demande, sur sa carte. */
 export const CHOOSE_A_DIRECTION = "Choose a direction";
 /** Le bouton de la carte d'une demande de design, selon ce qu'elle montre. */

@@ -27,8 +27,8 @@ const HOW_TO_CHOOSE = "Click a sketch to choose it.";
 const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
-const BADGES = { changed: "Changed", new: "New screen", removed: "Removed" };
-const ONLY = { new: "New screen: there is no earlier image.", removed: "Removed screen: there is no new image." };
+const BADGES = { changed: "Changed", new: "New screen", removed: "Removed", proof: "To check" };
+const ONLY = { new: "New screen: there is no earlier image.", removed: "Removed screen: there is no new image.", proof: "" };
 const ROLES = { before: "Before", after: "After" };
 const MODES = [["side", "Side by side"], ...Object.entries(ROLES)];
 const IMAGE_FAILED = "This image could not be read.";
@@ -41,7 +41,7 @@ const LINES = {
 const TYPING = ["INPUT", "TEXTAREA"];
 
 /** @param {Review["screens"][number]} screen */
-const kindOf = ({ before, after }) => (before === null ? "new" : after === null ? "removed" : "changed");
+const kindOf = ({ before, after }) => (before === null && after === null ? "proof" : before === null ? "new" : after === null ? "removed" : "changed");
 
 /** @param {number} n */
 const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
@@ -71,6 +71,8 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   let panes = [];
   /** @type {any[]} */
   let rows = [];
+  /** @type {any[]} */
+  let extras = [];
 
   /** @param {string} tag @param {string} [cls] @param {string} [text] */
   const el = (tag, cls, text) => {
@@ -142,7 +144,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const line = el("div", "revue-ligne");
   line.append(screenName, badge);
   line.hidden = note.hidden = tabs.hidden = sketch;
-  shell.append(line, note, why, tabs, stage, tools, pager);
+  // What a screen shows besides its images: an audio sample with its player, a build to try.
+  const proofs = el("div", "revue-preuves");
+  shell.append(line, note, why, tabs, stage, proofs, tools, pager);
   const body = el("div", "revue-corps");
   body.append(list, shell);
 
@@ -191,7 +195,8 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     pr.replaceChildren(prLink);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
-    consent.textContent = `${seen.screens.length === 1 ? "This approves the screen." : `This approves the ${seen.screens.length} screens.`} If one changes before the merge, you will see it again.`;
+    const n = seen.screens.length;
+    consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
 
   // One pane per image, all kept in the stage: the redraw only shows the ones of the screen and the view.
@@ -235,6 +240,30 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     return one;
   }
 
+  /** @param {Review["screens"][number]} screen */
+  function addExtras(screen) {
+    const box = el("div", "revue-preuve");
+    const { sample = null, build: address = null } = screen;
+    if (sample !== null) {
+      if ("error" in sample) box.append(lineError(doc, "This audio sample could not be read.", sample.error));
+      else {
+        const player = el("audio");
+        player.controls = true;
+        player.ariaLabel = `${screen.name}, audio sample`;
+        player.src = sample.data;
+        box.append(player);
+      }
+    }
+    if (address !== null) {
+      const link = el("a", undefined, address);
+      link.href = address;
+      link.target = "_blank";
+      link.rel = "noopener noreferrer";
+      box.append(link);
+    }
+    return box;
+  }
+
   function build() {
     panes = [];
     stage.replaceChildren();
@@ -246,7 +275,8 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
         caption.append(pick, el("p", undefined, reason), ...(recommended ? [el("span", "revue-badge", RECOMMENDED)] : []));
         addPane(index, "image", image, `${letter}, ${name}`, caption, letter).pick = pick;
       });
-    } else
+    } else {
+      extras = seen.screens.map(addExtras);
       rows = seen.screens.map((screen, index) => {
         const row = el("button", "revue-ecran");
         row.type = "button";
@@ -257,9 +287,12 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
           const picture = screen[role];
           if (picture !== null) addPane(index, role, picture, `${screen.name}, ${ROLES[role].toLowerCase()}`, el("figcaption", undefined, ROLES[role]));
         }
+        if (screen.reference != null) addPane(index, "reference", screen.reference, `${screen.name}, reference`, el("figcaption", undefined, "Reference"));
         return row;
       });
+    }
     list.replaceChildren(...rows);
+    proofs.replaceChildren(...extras);
   }
 
   const ready = () => panes.every(({ state }) => state === "ready");
@@ -267,7 +300,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   function draw() {
     const screen = seen.kind === "review" ? seen.screens[at] : undefined;
-    if (pages()[at] === undefined) return;
+    // A review whose proof is the change alone has no screen: only its text and its answer.
+    const bare = seen.kind === "review" && seen.screens.length === 0;
+    if (pages()[at] === undefined && !bare) return;
     const kind = screen === undefined ? "changed" : kindOf(screen);
     const pair = kind === "changed";
     screenName.textContent = screen?.name ?? "";
@@ -277,15 +312,17 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     why.hidden = pair;
     count.textContent = `${at + 1} of ${pages().length}`;
     tools.hidden = phone;
-    list.hidden = phone || sketch;
+    list.hidden = phone || sketch || bare;
     pager.hidden = !phone;
+    shell.hidden = bare;
+    extras.forEach((one, index) => (one.hidden = index !== at));
     rows.forEach((row, index) => (row.ariaCurrent = index === at ? "true" : "false"));
     for (const tab of tabKeys) {
       tab.hidden = !pair;
       tab.ariaPressed = String(tab.dataset.mode === mode);
     }
     for (const one of panes) {
-      one.pane.hidden = sketch ? phone && one.index !== at : one.index !== at || (pair && mode !== "side" && mode !== one.role);
+      one.pane.hidden = sketch ? phone && one.index !== at : one.index !== at || (pair && one.role !== "reference" && mode !== "side" && mode !== one.role);
       if (one.pick !== undefined) {
         one.pick.ariaPressed = String(one.letter === picked);
         one.pick.disabled = locked() || one.state === "failed";
@@ -368,7 +405,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       [resultTitle.textContent, resultText.textContent] =
         answer.decision === "choose" ? [`You chose ${answer.choice}`, "The kitchen builds it. You will see the finished screens before they are merged."]
         : answer.decision === "others" ? ["New sketches requested", "A cook gets your comment and draws new sketches. Nothing is coded."]
-        : answer.decision === "approve" ? [`${screens(pages().length)} approved`, `The kitchen merges ${seen.kind === "review" ? seen.title : ""} once its tests are green.`]
+        : answer.decision === "approve" ? [pages().length === 0 ? "Change approved" : `${screens(pages().length)} approved`, `The kitchen merges ${seen.kind === "review" ? seen.title : ""} once its tests are green.`]
         : ["Sent back to the kitchen", "A cook gets your comment. The new screens will come back to you."];
     } else if ("changed" in sent) {
       notice = { kind: "changed", reason: "" };
@@ -453,7 +490,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     seen = next;
     readError.replaceChildren();
     picked = null;
-    at = Math.min(at, pages().length - 1);
+    at = Math.max(0, Math.min(at, pages().length - 1));
     fill();
     build();
     draw();

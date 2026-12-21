@@ -109,10 +109,6 @@ export async function keepEpicLabels<State extends { issues: Issue[]; epicBranch
   return state;
 }
 
-// The ticket that takes an epic's captures when its final PR has none, or old ones (spec 8.3); the caller opens only one at a time.
-export const openCapturesChild = (act: Opener, epic: Issue, reason: string): Promise<number> =>
-  openEpicChild(act, epic, "take its captures", `Captures of epic #${epic.number}\n\nTake the captures of epic #${epic.number}: ${reason}.`, reason);
-
 // The epic's own "Done when" section, up to the next heading.
 export const doneWhen = (body: string): string => {
   const lines = body.split("\n");
