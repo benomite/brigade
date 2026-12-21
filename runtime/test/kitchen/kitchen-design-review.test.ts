@@ -545,6 +545,16 @@ test("`no-change`, accepted by the pass, with no other reason: it merges and the
   assert.equal(designRequests(k.ticket).length, 0);
 });
 
+test("a proof with no display to render is not a `no-change`: it parks for the chef's design review, with its reason, and is not merged", async () => {
+  const k = designKitchen({ design: "chef", noDisplay: true });
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(mergedAt(k), false, k.lines.join("\n"));
+  assert.equal(designRequests(k.ticket).length, 1);
+  assert.match(designRequests(k.ticket)[0] as string, /it changes screens/);
+  assert.match(k.inputs.filter((one) => one.kind === "pass")[0]?.input ?? "", /Aucun écran n.a pu être rendu.*no GPU here|no GPU here.*Aucun écran n.a pu être rendu/);
+});
+
 for (const [what, stopAt] of [
   ["the request", (args: string[]) => args[1] === "comment"],
   ["its labels", (args: string[]) => args[1] === "edit" && args.includes("parked:chef,approved")],

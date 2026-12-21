@@ -40,12 +40,11 @@ const scope = (k: ChefKitchen, issue: Issue, seen: { kind: string } | null) => (
 const bodies = (comments: readonly Said[]) => comments.map((one) => (typeof one === "string" ? one : one.body));
 // The captures of the exact head, read again from the commit (spec 8.3): `null` when the design review is off for this ticket. An epic's pull
 // request carries them when it has valid ones; with none, or bad ones, its proof is its change alone: nothing asks a cook for them.
-// `unseen`: such an epic changes screens it cannot show, and its judge is still asked.
-type Seen = Captures | { kind: "unseen" } | null;
-const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Seen> => {
+// `unseen`: such an epic, or a delivery no display could render (`no-display.txt`), changes screens it cannot show, and its judge is still asked.
+const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Captures | null> => {
   if (!k.design) return null;
   const seen = await checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings: k.design });
-  return seen.kind === "bad" && issue.labels.includes(LABELS.epic) ? { kind: "unseen" } : seen;
+  return seen.kind === "bad" && issue.labels.includes(LABELS.epic) ? { kind: "unseen", reason: seen.reason } : seen;
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
