@@ -19,6 +19,7 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; imp
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts"; import { mergedTicketSweep } from "../merged-ticket-sweep.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
+import { CI_CHECKS, deliveryCheck } from "../ci-checks.ts";
 import { closeDelivered } from "../delivery-closing.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
 import { GITHUB } from "../shared/providers.ts";
@@ -147,6 +148,9 @@ export function openKitchen(options: KitchenOptions) {
     }
     if (read.ahead > 0 && sketches !== null && decided(settings()).design) return sketching(issue, read.head, sketches);
     if (read.ahead === 0) return sendBack(issue, `the cook delivered nothing${run.end.erreur ? ` (${run.end.erreur})` : ""}: ${run.result.slice(-600) || "no last words"}`, true);
+    // A cook delivers only what the CI checks covering its files passed on its branch (#6137); what git cannot read there holds nothing back.
+    const red = await deliveryCheck(git, options.clone, wt, baseFor(issue), read.head, `node ${CI_CHECKS} ${baseFor(issue)}`).catch((error: Error) => (log(`#${issue.number} CI checks not read: ${error.message}`), null));
+    if (red !== null) return sendBack(issue, red, true);
     await kept.deliver(issue, read.head, baseFor(issue), mask(run.result).trim());
   }
   async function onPassEnd(run: Finished, issue: Issue | undefined, pr: PullRequest | undefined) {

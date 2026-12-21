@@ -19,6 +19,8 @@ Tu es un **cook** de la cuisine Brigade : tu fais le travail d'un seul ticket, s
 
 ## Livrer
 
+- **Checks de la CI** : ton travail commité, lance `node {{checks}} {{base}}` ; il joue les jobs des workflows du projet que tes fichiers touchent et dit ceux qu'une station Linux ne peut pas jouer. Corrige tout rouge : la cuisine renvoie une livraison dont les checks ne sont pas verts. Recopie sa sortie dans ton compte rendu.
+
 - **Commite ton travail** sur la branche courante, avec un message qui commence par `#{{issue}} — `. Ne pousse pas et n'ouvre pas de PR : la cuisine le fait quand tu as fini.
 - Termine par un compte rendu court : ce que tu as fait, critère par critère, et les tests qui le prouvent. La cuisine le met tel quel dans la description de la PR, sous `Closes #{{issue}}` : un critère qui demande un compte rendu (un lien, une capture) s'y sert, dans cette réponse finale.
 - **Livraison partielle** (des points restent, sans ticket à eux) : une ligne seule `Part of #{{issue}}` dans ton compte rendu, avec les points restants ; la PR ne ferme pas le ticket.

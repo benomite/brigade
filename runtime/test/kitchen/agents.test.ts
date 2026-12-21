@@ -9,6 +9,7 @@ import { closeFinishedEpics } from "../../src/epics.ts";
 import { dependenciesOf, dependsOn } from "../../src/shared/dependencies.ts";
 import { gestures, type Gestures } from "../../src/kitchen/github.ts";
 import { decide, free, type Issue } from "../../src/kitchen/decide.ts";
+import { CI_CHECKS } from "../../src/ci-checks.ts";
 
 test("the supervisor's open gesture carries its labels, minus the locked ones (#4600)", async () => {
   const opened: Array<{ title: string; labels: string[] }> = [];
@@ -356,7 +357,7 @@ test("each design prompt is added to its role's prompt in `chef` only; in `auto`
     assert.ok(chef[role].startsWith(auto[role].split("\n\n# ")[0] as string), `${role}: its own file comes first`);
   }
   assert.ok(!auto.pass.includes("# Les captures de cette livraison"), "auto: the captures result is not told");
-  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
+  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String(({ ...inputs.cook, checks: CI_CHECKS } as Record<string, unknown>)[key] ?? all)), read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
   assert.match(chef.pass, /# Les captures de cette livraison[^\n]*\n\nCette livraison n'a pas besoin de captures\./);
   assert.equal(prompts({ dir: PROMPTS, design: () => "chef" }).pass({ ...inputs.pass, captures: undefined }).includes("# Les captures de cette livraison"), false);
 });

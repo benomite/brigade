@@ -61,6 +61,7 @@ file of `runtime/src` is not reached from `kitchen/main.ts`, the providers' regi
 | `station/tenir-portes.ts` | `brigade-station-porte.service`: the station's network gates |
 | `mise-a-jour/main.ts` | `brigade-station-mise-a-jour.timer`: the station's update |
 | `connexion-max/connecter-cli.ts` | `installer-station.sh`, under Linux: the Max connection of the station's account |
+| `tools/ci-checks.ts` | the cook, before delivering (#6137): runs the CI checks of the project's workflows that cover its changed files; the kitchen refuses a delivery whose checks were not run green on its tree |
 | `bac-a-sable/crochet-bash.ts`, `bac-a-sable/crochet-brigade.ts` | the agent's hooks, through its settings |
 
 ## Declaring a project
