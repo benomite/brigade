@@ -102,7 +102,7 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const tmp = mac ? undefined : fs.mkdtempSync(join(env.TMPDIR ?? "/tmp", "brigade-proof-")), [enclosing = "", ...walls] = enclose(dir, false, tmp); // a private /tmp for Xvfb's lock and socket, removed after
-    return exec(enclosing, [...walls, ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+    const tmp = mac ? undefined : fs.mkdtempSync(join(env.TMPDIR ?? "/tmp", "brigade-proof-")); // a private /tmp for Xvfb's lock and socket, removed after
+    return exec(bin, [...enclose(dir, false, tmp).slice(1), ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
   };
 }
