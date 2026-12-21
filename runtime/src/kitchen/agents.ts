@@ -15,6 +15,8 @@ export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
 const fill = (template: string, values: Record<string, string | number>) => template.replace(/\{\{(\w+)\}\}/g, (all, key: string) => (key in values ? String(values[key]) : all));
+// Told to the pass of a delivery the kitchen made no proof for (a child of an epic, a change no review covers): it never refuses for the proof it does not find (#6154).
+const NO_PROOF = "La cuisine n'a fait aucune preuve pour cette livraison, et n'en fera pas : il n'y a pas de `docs/captures/<n>/review.json` à attendre. Juge le code et le diff ; ne refuse jamais, ni ne renvoie au cook, parce que cette preuve manque : aucun cook ne la produit.";
 export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   // Read at each launch: a prompt changed on the base branch acts at the next agent.
   const role = (name: string, values: Record<string, string | number> = {}) => fill(readFileSync(join(options.dir, `${name}.md`), "utf8"), values);
@@ -26,7 +28,7 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
     cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string; aside?: string; remote?: string; tools?: string }) => [role("cook", input), ...design("cook", input), role("proof-tool"), "# Ton ticket", input.ticket, ...(input.tools ? ["# Les outils de ton ticket", input.tools] : []), ...(input.remote ? ["# Les PR de ton ticket et de son epic sur GitHub (lues par la cuisine : tu n'as pas de remote, ne cherche pas à fetcher)", input.remote] : []), ...(input.aside ? [`Ton ancien dossier, illisible pour git, est gardé dans ${input.aside} : tu y retrouves ce qui n'a pas été livré ; ton dossier de travail est neuf.`] : []), ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
     // `captures`: what the kitchen found in the delivery's captures (design only), told to the pass.
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
-      [role("pass", input), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" && input.captures ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
+      [role("pass", input), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures || NO_PROOF] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     // A cook whose commands Claude Code refused, started again on its own conversation (lost-shell.ts).
     resumed: () => role("cook-resumed"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
