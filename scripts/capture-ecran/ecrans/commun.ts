@@ -4,7 +4,7 @@
 // qu'une box dit, mot pour mot ; ce que la vue en reçoit est calculé par le code de l'app.
 import { putAside } from "../../../app/src/awaiting.ts";
 import { forTheBar } from "../../../app/src/bar.ts";
-import type { Kitchen, Reading } from "../../../app/src/box.ts";
+import type { Reading } from "../../../app/src/box.ts";
 import { type Configuration, EXAMPLE, type Project } from "../../../app/src/config.ts";
 import { PALETTE } from "../../../app/src/colors.ts";
 import { type Card, type Facts, holdFacts } from "../../../app/src/facts.ts";
@@ -47,9 +47,6 @@ export type Ecran = {
   page?: string;
   donnees(): Donnees;
 };
-
-// La cuisine que lit l'app : la station de cet ordinateur.
-export const CUISINE: Kitchen = { locale: { node: "node", runtime: "/Users/chef/brigade/runtime", racine: "/Users/chef/.brigade/station", env: {} } };
 
 // L'heure de toutes les captures : la vue la lit pour l'âge d'une lecture, les heures affichées.
 export const MAINTENANT = "2026-10-13T10:04:12.000Z";
