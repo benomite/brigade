@@ -1,7 +1,7 @@
 // The settings the kitchen applies to a project, shown read-only in its Settings: `.brigade/kitchen.json` (read by the
 // kitchen's own `readSettings`) and the project's tools `.brigade/tools.json` (`readTools`), both read on GitHub
 // from the project's base branch — what the kitchen reads, not the working copy. A missing file is the defaults.
-import { readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
+import { proofTool, readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
@@ -69,6 +69,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
   if ("unreadable" in settings) return { header, errors: [`${settings.unreadable}: nothing merges until it is fixed`], rows: [toolsRow, ...shownCloser] };
   // Read-only: one row per review (files → proof → judge); a change from Settings would write `reviews`, which no screen does yet.
   const judges: Record<string, string> = { pass: "the pass", chef: "the chef" };
+  const lacking = settings.reviews.map((r) => (r.proof !== null && !tools.tools.some((t) => t.name === proofTool(r.proof as string)) ? [`The tool “${proofTool(r.proof as string)}” is not declared: add it to .brigade/tools.json, or a ticket that changes these files waits.`] : []));
   const lines = settings.reviews.map((r) => [r.paths.join(", ") || "every file", r.proof ?? "none", judges[r.judge] ?? r.judge].join(" → "));
   return {
     header: read.fromOldKeys ? `${header} ${read.fromOldKeys} of the reviews come from the old keys of .brigade/kitchen.json.` : header,
@@ -76,7 +77,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
     rows: [
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
-      ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined)),
+      ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined, lacking[i])),
       toolsRow,
       ...shownCloser,
     ],
