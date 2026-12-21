@@ -50,13 +50,13 @@ export function reviewWords(comments: readonly Said[], pr: number): string | und
 }
 
 // The text of the request, every reason that applies; its marker goes on its own line through the `marker` of the comment gesture.
-export function requestBody(request: ReviewRequest, reasons: { screens: number | "unseen"; risky: readonly string[]; release: boolean }): string {
+export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean }): string {
   const files = reasons.risky.map((file) => file.replace(/\s+/g, " ")).join(", ");
   const why = [
-    ...(reasons.screens === "unseen" ? ["it changes screens, and its captures are missing or out of date"] : reasons.screens > 0 ? [`it changes ${reasons.screens} screen${reasons.screens === 1 ? "" : "s"}`] : []),
-    ...(reasons.risky.length > 0 ? [`it touches a risk zone (${files})`] : []),
-    ...(reasons.release ? ["this project's release is the chef's"] : []),
-  ];
+    typeof reasons.screens === "string" ? `it changes screens${reasons.screens.startsWith("No display") ? ` no display here could render: ${reasons.screens}` : ", and its captures are missing or out of date"}` : reasons.screens > 0 ? `it changes ${reasons.screens} screen${reasons.screens === 1 ? "" : "s"}` : "",
+    reasons.risky.length > 0 ? `it touches a risk zone (${files})` : "",
+    reasons.release ? "this project's release is the chef's" : "",
+  ].filter(Boolean);
   return `${OPENING}${request.pr}, but ${why.join(", and ")}: it waits for ${request.judge === undefined || request.judge === "chef" ? "the chef" : request.judge}.`;
 }
 
