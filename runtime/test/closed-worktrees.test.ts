@@ -44,7 +44,7 @@ test("worktrees/ ne garde que les worktrees des tickets ouverts, ni les fichiers
 
 test("un dossier de worktrees absent n'est pas une erreur (#4658)", async (t) => {
   const { dits, git } = await balayer(join(repertoireTemporaire(t), "absent"), new Set([1]), new Set());
-  assert.deepEqual([dits, git], [[], [["worktree", "prune"]]]);
+  assert.deepEqual([dits, git], [[], []], "nothing removed, nothing pruned");
   assert.ok(!existsSync(join(repertoireTemporaire(t), "absent")));
 });
 
