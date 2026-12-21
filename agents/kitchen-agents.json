@@ -7,5 +7,5 @@
     { "name": "supervisor", "prompt": "agents/kitchen/supervisor.md" },
     { "name": "closer", "module": "runtime/src/closer.ts" }
   ],
-  "fragments": ["agents/kitchen/cook-again.md", "agents/kitchen/design-cook.md", "agents/kitchen/design-manager.md", "agents/kitchen/design-pass.md"]
+  "fragments": ["agents/kitchen/cook-again.md", "agents/kitchen/design-cook.md", "agents/kitchen/design-manager.md", "agents/kitchen/design-pass.md", "agents/kitchen/proof-tool.md"]
 }
