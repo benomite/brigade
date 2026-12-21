@@ -356,7 +356,7 @@ test("each design prompt is added to its role's prompt in `chef` only; in `auto`
     assert.ok(chef[role].startsWith(auto[role].split("\n\n# ")[0] as string), `${role}: its own file comes first`);
   }
   assert.ok(!auto.pass.includes("# Les captures de cette livraison"), "auto: the captures result is not told");
-  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), "# Le contrat d'un outil de preuve (comment la cuisine l'appelle, ce qu'il écrit)", read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
+  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
   assert.match(chef.pass, /# Les captures de cette livraison[^\n]*\n\nCette livraison n'a pas besoin de captures\./);
   assert.equal(prompts({ dir: PROMPTS, design: () => "chef" }).pass({ ...inputs.pass, captures: undefined }).includes("# Les captures de cette livraison"), false);
 });

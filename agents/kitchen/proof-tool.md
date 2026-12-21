@@ -1,3 +1,5 @@
+# Le contrat d'un outil de preuve (comment la cuisine l'appelle, ce qu'il écrit)
+
 This is the contract between the kitchen and a **proof tool** (the tool a review's `proof` names, `capture` for screens). It is the one text the cooks, the pass and `docs/tools.md` all use: if you write or change a proof tool, follow it to the letter, check nothing against a guess.
 
 **Declare it** in `.brigade/tools.json`, on the base branch: `{"tools": [{"name": "capture", "command": "tools/capture.sh", "hosts": [], "capability": "navigateur-headless"}]}`. `name` (lower case letters, digits, `.`, `_`, `-`; unique) and `command` (a file of the repository, relative, no `..`, fixed arguments after it, never run through a shell) are required; `hosts` (a list, may be empty), `secret` (the NAME of a secret, never its value) and `capability` (what a station must have) are optional. A review asks for it in `.brigade/kitchen.json`: `{"reviews": [{"paths": ["app/"], "proof": "capture", "judge": "chef"}]}`.
