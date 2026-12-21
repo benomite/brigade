@@ -94,8 +94,8 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
-    // A delivery that waits for an open ticket (the repair of its proof tool, #6127) is judged once that ticket closes.
-    else if (!unjudged(pr) && !held.has(issue.number) && issue.dependsOn.every((n) => !open.has(n)) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+    // Nothing in the pass waits for another ticket: a hold on one (the repair of its proof tool, #6127) deadlocked it with the repair of main (#6166).
+    else if (!unjudged(pr) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook.
