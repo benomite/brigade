@@ -321,3 +321,44 @@ for (const fresh of [false, true]) {
   });
 }
 
+
+test("a delivery whose CI is red is fixed in place: one comment says so, and the cook takes the same branch with its earlier commit and the failing check's output (#6138)", async () => {
+  const { root, clone, seed, agent } = origin();
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["in-pass", "fire"]);
+  sh(seed, "checkout", "-q", "-b", "work");
+  writeFileSync(join(seed, "feature.txt"), "earlier work");
+  sh(seed, "add", "feature.txt");
+  sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — earlier work");
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  fake.options.origin = join(root, "origin.git");
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: failLog("mine") });
+  fake.options.base = [{ name: "tests", conclusion: "success", status: "completed", log: "" }];
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const cooks: Array<{ files: boolean; input: string; branch: string }> = [];
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => {
+      if (kind === "cook") cooks.push({ files: readFileSync(join(cwd, "feature.txt"), "utf8") === "earlier work", input, branch: sh(cwd, "rev-parse", "--abbrev-ref", "HEAD").trim() });
+      return { command: agent, args: [], input, cwd, env, secrets: {} };
+    },
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+  });
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  await turnsUntil(() => cooks.length > 0, async () => { await kitchen.turn(); }, 20).catch((error) => { throw new Error(`${error.message}\n${lines.join("\n")}\n${ticket.labels}\n${ticket.comments.join("\n--\n")}`); });
+  assert.deepEqual([cooks[0]?.files, cooks[0]?.branch], [true, "cook/1-github"]);
+  assert.match(cooks[0]?.input ?? "", /mine/);
+  const said = ticket.comments.filter((comment) => /fixed in place/.test(comment));
+  assert.equal(said.length, 1, ticket.comments.join("\n---\n"));
+  assert.match(said[0] as string, /^Sent back to a cook \(try 1\/3\): the CI is red: mine\n\nThe CI was red and is being fixed in place/);
+  assert.ok(ticket.labels.includes("try:1"));
+});
+
+test("a red CI sent back for the third time is still parked for the supervisor, with its failing checks (#6138)", async () => {
+  const k = redKitchen(["mine"], ["other"], undefined, ["try:2"]);
+  await k.kitchen.turn();
+  assert.ok(k.ticket.labels.includes("parked"), k.ticket.labels.join());
+  assert.match(k.ticket.comments.join("\n"), /^Parked for the supervisor: refused 3 times\. Last reason: the CI is red: mine/);
+  assert.deepEqual(k.launched, []);
+});

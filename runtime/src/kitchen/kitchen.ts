@@ -70,7 +70,9 @@ export function openKitchen(options: KitchenOptions) {
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
-  const ciLogs = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
+  const failing = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
+  // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.
+  const ciLogs = async (pr: number) => `\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failing checks below, with the tail of their output.${await failing(pr)}`;
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
     // The reason first, then the labels and the try: a cook never starts on a refused ticket without it.
