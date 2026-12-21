@@ -33,6 +33,14 @@ function readReviews(value: unknown): ReviewRule[] | string {
 // The project tool a review's proof names (the old `design` key's "captures" is the tool `capture`).
 export const proofTool = (proof: string): string => (proof === "captures" ? "capture" : proof);
 
+// What a review asking for a proof tool the project does not declare says to the chef, with what to add (#6107); nothing if it is declared.
+export function proofMissing(rule: ReviewRule | undefined, declared: readonly { name: string }[]): string[] {
+  const tool = rule?.proof ? proofTool(rule.proof) : "";
+  const files = rule?.paths.join(", ") || "every file";
+  if (tool === "" || declared.some((one) => one.name === tool)) return [];
+  return [`The review of ${files} (.brigade/kitchen.json) asks for the tool “${tool}” to prove a change, but the project declares no such tool (.brigade/tools.json). Add “${tool}” there, in a pull request: until then, a ticket that changes ${files} waits.`];
+}
+
 // The first review asking for a proof that covers a file of the delivery (the proof's own folder is never a file it covers), or `undefined`:
 // its tool, its judge and its reference are the delivery's, not those of the first review that asks for a proof.
 export const coveringReview = <R extends ReviewRule>(reviews: readonly R[], files: readonly string[]): R | undefined =>
