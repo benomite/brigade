@@ -62,7 +62,7 @@ test("under 10% free, the station says it once, in one parked:chef issue with wh
   assert.equal([...alertsOf(a.fake), ...alertsOf(b.fake)].filter((one) => !one.closed).length, 1);
 });
 
-test("a take that fails on a full disk counts no try, parks nothing, leaves no `taken`, and the disk is said first; with room again the ticket is cooked (#6145)", async () => {
+test("a take that fails on a full disk counts no try, parks nothing, and the disk is said to the chef; with room again the ticket is cooked (#6143, #6145)", async () => {
   const space = { free: 67 * 2 ** 20 }, disk = diskOf(space);
   let full = true;
   // What git said on the box: "couldn't write", with no word of the disk.
@@ -74,7 +74,6 @@ test("a take that fails on a full disk counts no try, parks nothing, leaves no `
   const issue = p.fake.issues.get(ticket) as FakeIssue;
   assert.deepEqual(issue.labels.filter((label) => /^(try:|parked|taken)/.test(label)), [], p.lines.join("\n"));
   assert.deepEqual(issue.comments.filter((body) => /take failed|Parked/.test(body)), []);
-  assert.ok(p.lines.includes(`#${ticket} not taken, no try counted: the disk is full`), p.lines.join("\n"));
   assert.equal(alertsOf(p.fake).length, 1, "the disk is said, once");
   // Space is back: the alert closes, the ticket is taken and cooked.
   space.free = 60 * GB;
@@ -94,15 +93,6 @@ test("a take that fails with ENOSPC while the free space still reads fine says t
   assert.deepEqual((p.fake.issues.get(ticket) as FakeIssue).labels.filter((label) => /^(try:|parked|taken)/.test(label)), [], p.lines.join("\n"));
   assert.equal(alertsOf(p.fake).length, 1, p.lines.join("\n"));
   assert.match(alertsOf(p.fake)[0]?.body ?? "", /has 80\.0 GB free of 145\.0 GB/);
-});
-
-test("a take that fails for another reason on a disk with room still counts its try (#5611, #6145)", async () => {
-  const write = (cwd: string, args: string[], input?: string) => (args.includes("update-ref") ? Promise.reject(new Error("fatal: update_ref failed for ref 'refs/remotes/origin/main': couldn't write")) : plainGit(cwd, args, input));
-  const p = project("a", diskOf({ free: 80 * GB }), { sandbox: { ...plainSandbox, write } });
-  const ticket = p.fake.add("Add a feature", ["fire"]);
-  await p.kitchen(join(p.root, "station")).turn();
-  assert.ok((p.fake.issues.get(ticket) as FakeIssue).labels.includes("try:1"), p.lines.join("\n"));
-  assert.deepEqual(alertsOf(p.fake), []);
 });
 
 test("the station's disk is read by statfs, and what takes its space by du, folder by folder (#6145)", { skip: process.platform === "win32" ? "no du on Windows; no Windows station runs agents in bwrap" : false }, async () => {

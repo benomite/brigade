@@ -1,7 +1,7 @@
 // The station's disk never fills without a word (#6145). Below 10% free, the kitchen opens one `parked:chef` issue for the
 // whole station (the first project to see it; `disk-alert.json` beside the projects' states keeps the others from opening
 // theirs), with what takes the space in the station's folders; from 15% free on, it closes it. A take that fails on a
-// full disk counts no try and parks nothing: the alert is said, and the ticket waits for space (`taken` with no cook is requeued).
+// full disk (`station-disk.ts`) says it too, whatever the free space reads.
 import { existsSync, rmSync, statfsSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { promisify } from "node:util";
@@ -25,7 +25,7 @@ type Act = Pick<Gestures, "open" | "close">;
 type Log = (line: string) => void;
 export function diskWatch(file: string, probe: DiskProbe, act: Act, log: Log) {
   // `full`: a take has just failed on the disk, whatever the free space reads.
-  const watch = async (issues: Issue[], full = false) => {
+  return async (issues: Issue[], full = false) => {
     const { free, total } = probe.space(), alerts = issues.filter((one) => one.title === DISK_TITLE);
     if (!full && free >= total * 0.15) {
       rmSync(file, { force: true });
@@ -35,17 +35,5 @@ export function diskWatch(file: string, probe: DiskProbe, act: Act, log: Log) {
       log(`#${n} opened: the station's disk has ${gb(free)} free`);
       attempt(() => writeFileSync(file, String(n)), undefined); // a disk too full for it: the open alert, read next turn, keeps it said
     }
-  };
-  return {
-    watch,
-    // A take that threw: true when the disk is the cause (the error says so, or under 1% and 1 GB are left: git's "couldn't
-    // write" names no cause), once the alert is said.
-    async takeFailed(issue: Issue, issues: Issue[], error: Error) {
-      const { free, total } = probe.space(), says = /ENOSPC|no space left on device/i.test(error.message);
-      if (!says && free >= Math.min(GB, total / 100)) return false;
-      log(`#${issue.number} not taken, no try counted: the disk is full`);
-      await watch(issues, true);
-      return true;
-    },
   };
 }
