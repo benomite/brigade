@@ -112,6 +112,8 @@ if (import.meta.main) {
     void publish();
     footing.check();
     startTurn(claudeBin);
+    // Every project is served before any turn runs: one long turn (a proof waiting on its setup) never hides the others from the station's update, which rolls back a version whose projects are not all served (#6149). A refusal or a failure is said by its turn below; a project whose kitchen failed to build here is served from the next round.
+    for (const project of projects) try { const served = kitchens.get(project.name) ?? kitchenOf(project); if (!("refused" in served)) kitchens.set(project.name, served); } catch { /* said below */ }
     for (const project of projects) {
       try {
         const served = kitchens.get(project.name) ?? kitchenOf(project);
@@ -123,7 +125,6 @@ if (import.meta.main) {
           continue;
         }
         refusals.delete(project.name); causes.delete(project.name);
-        kitchens.set(project.name, served);
         await served.lock.check();
         await served.readBase();
         await served.kitchen.turn(); failures.delete(project.name);
