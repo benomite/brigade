@@ -18,7 +18,7 @@ export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigad
 // do not count), as `git patch-id --verbatim` computes it, over the files in risk zones, or the whole pull request when `zones` is null. Files
 // a tool generates (Godot's `.uid`, which the kitchen commits for a cook) are no part of it. A clean update from the base leaves it as it is;
 // any other change to those files, or a file added to them, changes it. `prior` (the head last shown and
-// its print) settles where a line sits, which the print ignores: the prior head merged with the base gives, file for file, the tree of this head
+// its print) settles where a line sits, which the print ignores, over the files of both heads (one put back to the base asks again): the prior head merged with the base gives, file for file, the tree of this head
 // (the print is then the prior's), or the change is another, even with the same print (a line moved, one of two identical lines removed).
 export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null, prior?: { head: string; change: string } | null): Promise<{ risky: string[]; change: string; files: string[] }> {
   const from = (await git(clone, ["merge-base", `origin/${base}`, head])).trim();
@@ -28,7 +28,9 @@ export async function changeOf(git: Git, clone: string, base: string, head: stri
   const diff = await git(clone, ["--literal-pathspecs", "diff", "-U0", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? files : risky)]);
   const change = (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty";
   if (!prior || prior.head === head) return { risky, change, files };
-  if (await sameTree(git, clone, base, prior.head, head, zones === null ? files : risky)) return { risky, change: prior.change, files };
+  const approved = (await Promise.resolve().then(async () => git(clone, ["diff", "--name-only", "-z", "--no-renames", (await git(clone, ["merge-base", `origin/${base}`, prior.head])).trim(), prior.head])).catch(() => "")).split("\0").filter((file) => file !== "" && !file.endsWith(".uid"));
+  const scoped = [...new Set([...(zones === null ? files : risky), ...approved.filter((file) => zones === null || zones.some((zone) => file.startsWith(zone)))])];
+  if (await sameTree(git, clone, base, prior.head, head, scoped)) return { risky, change: prior.change, files };
   return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files };
 }
 const sameTree = async (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> => {

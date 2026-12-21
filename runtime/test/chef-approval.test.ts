@@ -170,6 +170,18 @@ test("the same print is not the same change when a line moved or another identic
   assert.notEqual((await changeOf(git, clone, "main", higher, null, prior)).change, prior.change);
 });
 
+test("a file of the approved change put back to the base asks again, though the print of the rest is the same (#6120, 2)", async () => {
+  const { clone, sh, commit, git } = repository();
+  commit({ "risk/a.ts": "a0", "risk/b.ts": "b0" }, "base files");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "-b", "work");
+  const first = commit({ "risk/a.ts": "a1", "risk/b.ts": "b1" }, "work");
+  const prior = { head: first, change: (await changeOf(git, clone, "main", first, ["risk/"])).change };
+  const head = commit({ "risk/b.ts": "b0" }, "b put back to the base");
+  assert.notEqual((await changeOf(git, clone, "main", head, ["risk/"], prior)).change, prior.change);
+  assert.equal((await changeOf(git, clone, "main", first, ["risk/"], prior)).change, prior.change);
+});
+
 test("a refusal by the pass cancels earlier approvals, the last one before parking for the supervisor included; a red CI or a conflict does not (#4878, 6)", () => {
   for (const refusal of [
     "Sent back to a cook (try 1/3): refused by the pass: the export is missing",
