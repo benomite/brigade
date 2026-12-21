@@ -42,14 +42,14 @@ export function reviewRepos({ git, clone, worktrees, headOf }: { git: Git; clone
     async head(folder: string): Promise<string> {
       try { return readFileSync(commitFile(folder), "utf8").trim(); } catch { return (await (headOf ?? ((dir) => git(dir, ["rev-parse", "HEAD"])))(folder)).trim(); }
     },
-    // Removes a review folder when the run ended in one; any other folder (a cook's) is left alone.
+    // Removes a review folder when the run ended in one, and the base folder its proof was made in (#6145); any other folder (a cook's) is left alone.
     close(folder: string): void {
-      if (dirname(resolve(folder)) === resolve(worktrees) && /^review-\d+-github$/.test(relative(worktrees, resolve(folder)))) { remove(folder); remove(commitFile(folder)); }
+      const issue = /^review-(\d+)-github$/.exec(relative(worktrees, resolve(folder)))?.[1];
+      if (dirname(resolve(folder)) === resolve(worktrees) && issue !== undefined) for (const one of [folder, commitFile(folder), kitchenOf(Number(issue))]) remove(one);
     },
     // The kitchen's own folder on `origin/<branch>`, a detached worktree of the clone.
     async kitchenFolder(issue: number, branch: string): Promise<string> {
       const folder = kitchenOf(issue);
-      await git(clone, ["worktree", "remove", "--force", folder]).catch(() => "");
       remove(folder);
       await git(clone, ["worktree", "prune"]);
       await git(clone, ["worktree", "add", "--quiet", "--detach", folder, `refs/remotes/origin/${branch}`]);

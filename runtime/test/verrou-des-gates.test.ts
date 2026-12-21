@@ -51,6 +51,14 @@ function horlogeDuTour(t: TestContext, vu: string): Record<string, string> {
 const suiteRetenue = (signal: string, libere: string) => `touch ${signal}; while [ ! -e ${libere} ]; do sleep 0.1; done; touch ${libere}.vu`;
 
 describe("le tour des gates sur une box", () => {
+  test("deux cooks dont le TMPDIR est la racine privée (`<tmp>/brigade-cc/<racine>`, retirée à leur fin) prennent le même tour, dans le temporaire commun (#6145)", { skip: posixOnly("runs the lines of gates.sh that name the lock with bash") }, () => {
+    const lignes = readFileSync(GATES, "utf8").split("\n").filter((ligne) => /^(COMMUN|VERROU)=/.test(ligne)).join("\n");
+    const verrou = (tmp: string) => spawnSync("bash", ["-c", `${lignes}\nprintf %s "$VERROU"`], { env: { PATH: process.env.PATH, TMPDIR: tmp }, encoding: "utf8" }).stdout;
+    assert.match(verrou("/var/tmp/brigade-cc/c0123456abc.1"), /^\/var\/tmp\/brigade-gates-\d+\.verrou$/);
+    assert.equal(verrou("/var/tmp/brigade-cc/p89abcdeabc.2"), verrou("/var/tmp/brigade-cc/c0123456abc.1"));
+    assert.equal(verrou("/var/tmp"), verrou("/var/tmp/brigade-cc/c0123456abc.1"), "a TMPDIR that is no private root is the common one");
+  });
+
   test("le second passage n'exécute ses tests qu'une fois le premier fini, et dit combien il a attendu", { skip: posixOnly("plays the real gates.sh twice on projects sharing one turn lock and expects the second suite to wait for the first, then say how long it waited; on Windows npm runs each project's `test` script through cmd.exe, which cannot run the test's `touch`/`while` shell loop, so the first suite never signals its start") }, async (t) => {
     const verrou = join(repertoireTemporaire(t), "verrou");
     const libere = join(repertoireTemporaire(t), "libere");

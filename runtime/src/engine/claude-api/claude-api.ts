@@ -31,7 +31,7 @@ export const claudeApiKey: Engine = {
   safeguards: CLAUDE_SAFEGUARDS,
   start(binary: string, request: StartRequest) {
     // `cookEnvironment` drops every Anthropic credential, the subscription token included: only the key of the file comes back.
-    const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp }), ...request.relay };
+    const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp, TMPDIR: request.privateTemp }), ...request.relay };
     const key = readKey(request.environment[API_KEY_FILE]);
     if (key === null) throw new Error(`engine Claude (API key) has no key: ${API_KEY_FILE} must name a readable file that holds an Anthropic API key`);
     const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, request.denied ?? DENIED_COMMANDS), request.cwd, request.write);

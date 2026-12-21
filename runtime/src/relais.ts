@@ -8,8 +8,9 @@
 // Le relais ne juge rien et n'écrit aucun journal. Il sait trois choses :
 // écrire ce que le cook dit, masqué ligne à ligne ; arrêter le cook quand on le
 // lui demande (SIGTERM au relais : SIGTERM au groupe du cook, puis SIGKILL passé
-// la grâce) ; et, le cook mort, tuer ce qui reste de son groupe avant d'écrire
-// sa fin. Seul à signaler ce groupe : il sait quand il a cessé d'être le sien.
+// la grâce) ; et, le cook mort, tuer ce qui reste de son groupe et retirer sa
+// racine temporaire avant d'écrire sa fin. Seul à signaler ce groupe : il sait
+// quand il a cessé d'être le sien.
 //
 // Sous Windows, un SIGTERM tue sans gestionnaire : le relais ne l'entendrait
 // pas. Le runtime y tue lui-même l'arbre du cook, dont le relais a écrit le pid
@@ -20,7 +21,9 @@
 // qu'un runtime qui le retrouve sache que ce pid est bien ce relais-là.
 import { spawn, type ChildProcess } from "./shared/sans-invite.ts";
 import { signalerLArbre } from "./arbre.ts";
-import { createWriteStream, renameSync, writeFileSync, type WriteStream } from "node:fs";
+import { createWriteStream, realpathSync, renameSync, rmSync, writeFileSync, type WriteStream } from "node:fs";
+import { dirname } from "node:path";
+import { attempt } from "./read-json.ts";
 import type { Readable } from "node:stream";
 import { ENGINES } from "./engine/index.ts";
 import { masquerIdentifiants } from "./identifiants.ts";
@@ -45,6 +48,8 @@ export type ConsigneDuRelais = {
   secrets: Record<string, string>;
   graceMs: number;
   attenteMax?: number;
+  // La racine temporaire de l'agent (son TMPDIR, `agent-temp.ts`) : retirée à sa mort, jamais à travers un lien (#6145).
+  temporaire?: string;
 };
 
 // Ce que le relais écrit quand le cook est mort.
@@ -87,6 +92,8 @@ function relayer(consigne: ConsigneDuRelais): void {
   process.on("SIGHUP", () => {});
 
   const finir = (fin: Omit<FinDuRelais, "masques">) => {
+    const { temporaire } = consigne;
+    if (temporaire !== undefined && attempt(() => realpathSync(dirname(temporaire)), null) === dirname(temporaire)) attempt(() => rmSync(temporaire, { recursive: true, force: true }), undefined);
     try {
       ecrireAtomique(consigne.fin, JSON.stringify({ ...fin, masques }));
     } catch {} // Le répertoire d'état a disparu : personne ne lira plus cette fin.
