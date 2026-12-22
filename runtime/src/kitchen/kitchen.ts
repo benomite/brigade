@@ -236,15 +236,15 @@ export function openKitchen(options: KitchenOptions) {
       case "review": {
         const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const judged = await reviews.head(wt);
-        // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173). A proof whose tool still runs holds this review only (#6153).
-        const proof = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch((error: Error) => { if (isTemporary(error) && (proofTemporary.set(action.issue, (proofTemporary.get(action.issue) ?? 0) + 1).get(action.issue) as number) <= 2) throw error; log(`#${action.issue} its proof could not be made, the pass is launched with an unseen proof — ${error.message}`); return true; }));
-        if (proof !== true) return log(`#${action.issue} review held back (PR #${action.pr}): ${proof === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
-        const captures = (proofTemporary.delete(action.issue), await gate(issue as Issue, judged));
+        // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173). Only GitHub's passing error, twice, holds the pass; any other failure launches it with an unseen proof (#6179). A proof whose tool still runs holds this review only (#6153).
+        const unseen = <T>(what: string, fallback: T) => (error: Error): T => { if (isTemporary(error) && (proofTemporary.set(action.issue, (proofTemporary.get(action.issue) ?? 0) + 1).get(action.issue) as number) <= 2) throw error; log(`#${action.issue} its proof could not be ${what}, the pass is launched with an unseen proof — ${error.message}`); return fallback; };
+        const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch(unseen("made", true)));
+        if (made !== true) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
+        const captures = await gate(issue as Issue, judged).catch(unseen("read", "")); proofTemporary.delete(action.issue);
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
-        reviewFailures.delete(action.issue);
-        return log(`#${action.issue} in review (PR #${action.pr})`);
+        return reviewFailures.delete(action.issue), log(`#${action.issue} in review (PR #${action.pr})`);
       }
       case "manager": {
         const tickets = await Promise.all(action.issues.map((n) => act.text(n)));

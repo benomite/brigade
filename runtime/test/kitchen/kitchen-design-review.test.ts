@@ -339,6 +339,18 @@ test("a proof that fails on a passing GitHub error at every retry holds no pass 
   assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
 });
 
+test("a proof that cannot be read at every retry holds no pass for ever: the pass is launched at the first try, its proof unseen (#6179, regression of #6175)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", body: "Epic: #7", now: () => clock.t });
+  const gh = k.fake.gh;
+  let broken = false;
+  k.fake.gh = async (args, input) => { if (broken && args[0] === "api" && args.at(-1)?.includes("/comments") && (broken = false, true)) throw new Error("gh api: HTTP 422: Validation Failed"); const done = await gh(args, input); if (args[0] === "issue" && args[1] === "edit" && args.includes("in-pass")) broken = true; return done; };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 4; i++) { clock.t += 6 * 60_000; broken = true; await kitchen.turn(); }
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
+});
+
 test("a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)", async () => {
   const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
   const k = designKitchen({ design: "chef", now: () => clock.t });
