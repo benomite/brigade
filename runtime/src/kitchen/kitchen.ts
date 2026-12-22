@@ -366,8 +366,8 @@ export function openKitchen(options: KitchenOptions) {
       try {
         await execute(action, issues, prs);
       } catch (error) {
-        // A review that fails on anything but a passing error three turns in a row holds the pass for ever (nothing lifts the 5-minute retry): its ticket goes back to a cook, who counts a try (#6180).
-        if (action.kind === "review") { reviewFailedAt.set(action.issue, now()); const failures = (reviewFailures.get(action.issue) ?? 0) + 1; reviewFailures.set(action.issue, isTemporary(error) ? 0 : failures); if (failures >= 3 && !isTemporary(error) && issues.has(action.issue)) { reviewFailures.delete(action.issue); await sendBack(issues.get(action.issue) as Issue, `its pass could not be started three turns in a row: ${(error as Error).message}`, true).catch(() => ""); } }
+        // A review that fails three turns in a row holds the pass for ever (nothing lifts the 5-minute retry): its ticket goes back to a cook, who counts a try; a passing GitHub error gets six turns and counts no try (#6180, #6183).
+        if (action.kind === "review") { reviewFailedAt.set(action.issue, now()); const failures = (reviewFailures.get(action.issue) ?? 0) + 1; reviewFailures.set(action.issue, failures); const passing = isTemporary(error); if (failures >= (passing ? 6 : 3) && issues.has(action.issue)) { reviewFailures.delete(action.issue); await sendBack(issues.get(action.issue) as Issue, `its pass could not be started ${passing ? "six" : "three"} turns in a row: ${(error as Error).message}`, !passing).catch(() => ""); } }
         if (action.kind === "take") { takeFailed.add(action.issue); stuckTakes.failed(action.issue, error as Error); }
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);
       }
