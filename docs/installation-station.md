@@ -38,7 +38,7 @@ through `sudo`, which may ask your password; in a root session, it needs none. W
 same with `wget -qO-` in place of `curl -fsSL`. (`… | sudo sh` works too.)
 
 The command downloads the `brigade-station` package of the latest published version, hands it to
-`apt` — which installs what it depends on (`git`, `gh`, `bubblewrap`…) —, waits for the station
+`apt` — which installs what it depends on (`git`, `gh`, `bubblewrap`, and `xvfb` for the screens a proof tool draws…) —, waits for the station
 to start, then does the **GitHub connection** (step 2); the **Max connection** is done by hand (step 2). Allow one to two
 minutes, plus the time to log in. Nothing is left to edit by hand afterwards: no drop-in, no
 environment file.

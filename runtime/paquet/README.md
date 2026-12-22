@@ -42,7 +42,9 @@ Le paquet pèse une trentaine de mégaoctets : le binaire `node` en fait l'essen
 
 Rien sous `/etc` que l'installation ne pose : ni drop-in, ni règle sudoers, ni fichier de
 configuration — hormis, après la connexion Max, le jeton et ses deux fichiers (voir plus bas). Les dépendances
-(`git`, `gh`, `bubblewrap`, `libatomic1`, `adduser`, `systemd`…) viennent d'apt.
+(`git`, `gh`, `bubblewrap`, `libatomic1`, `adduser`, `systemd`…) viennent d'apt, et l'écran virtuel
+de l'outil de preuve aussi (`xvfb`, `xauth`, `libgl1-mesa-dri`) : sans lui, un projet qui dessine dans une
+fenêtre (Godot) n'a aucune image en revue.
 
 La commande du guide finit par la connexion Max du compte `brigade`, quand un terminal est là :
 `runtime/src/connexion-max/connecter-cli.ts`, que le paquet porte avec le reste du runtime, pose

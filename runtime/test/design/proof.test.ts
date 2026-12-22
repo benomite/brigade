@@ -1,7 +1,7 @@
 // The pass makes a review's proof itself (#5981): the review's tool, run on the base and on the head, on a station that has its capability.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
@@ -10,6 +10,9 @@ import { coveringReview, decided, parseReview, reviewsOfOldKeys, type KitchenSet
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { dependsOn } from "../../src/shared/dependencies.ts";
+import { requestBody } from "../../src/shared/design/decisions.ts";
+import { checkCaptures } from "../../src/design/captures.ts";
+import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
 
 const settings = { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) };
@@ -329,6 +332,46 @@ test("a tool that cannot render here says why in no-display.txt: the proof has n
   assert.match(review.reason, /^No display to render this delivery.*Godot has no display or GPU here$/);
   assert.ok(!("invalid" in (parseReview(JSON.stringify(review)) as object)), "the app reads it");
   assert.deepEqual([s.comments, s.sentBack], [[], []]);
+});
+
+test("a tool with no display gets its reason to the chef's card in one line, never a silent `images=none`; an empty no-display.txt is never read as «no change» (#6240)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const noDisplay = (text: string): ProofRun => async (folder) => { mkdirSync(join(folder, PROOF_DIR), { recursive: true }); writeFileSync(join(folder, PROOF_DIR, NO_DISPLAY), text); return null; };
+  const request = { kind: "review", pr: 75, head: s.head, images: "none", change: "c0ffee" } as const;
+  const asked = async () => {
+    const seen = await checkCaptures({ git, cwd: s.clone, head: s.head, base: "origin/main", folder: "docs/captures/7", proof: proofRef(7), settings });
+    assert.equal(seen.kind, "unseen", "the judge is asked, with no screen, and the delivery is not merged as a «no change»");
+    return requestBody(request, { screens: seen.kind === "unseen" ? seen.reason : 0, risky: [], release: false });
+  };
+  assert.equal(await s.maker({ run: noDisplay("Godot needs a window:\n  no DISPLAY, no GPU here\n") })(s.issue, s.head, s.folders.head), true);
+  const text = await asked();
+  assert.equal(text, "The pass approves PR #75, but it changes screens no display here could render: No display to render this delivery, so no screenshot was taken; the chef checks it on screen: Godot needs a window: no DISPLAY, no GPU here: it waits for the chef.");
+  rmSync(join(s.folders.head, PROOF_DIR), { recursive: true, force: true });
+  assert.equal(await s.maker({ run: noDisplay("") })(s.issue, s.head, s.folders.head), true);
+  assert.match(await asked(), /no display here could render: .*the tool wrote no-display\.txt with no reason: it waits for the chef\.$/);
+});
+
+test("a Godot project's tool, which needs a window, draws the before and after of a changed scene on a Linux station through its virtual display: the chef gets the screens, not «no display» (#6240)", { skip: process.platform === "win32" && "skipped on win32: the stand-in enclosure, xvfb-run and tool are #!/bin/sh scripts" }, async () => {
+  const s = scene({ "app/vue/main.tscn": "[node name=\"Title\" type=\"Label\"]\ntext = \"Lectore\"\n" }), bin = join(s.clone, "..", "bin");
+  const script = (path: string, body: string) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); };
+  // The enclosure runs what follows `--`; `xvfb-run` gives the display, as the station's package installs it.
+  script(join(bin, "bwrap"), `while [ "$1" != "--" ]; do shift; done; shift; exec "$@"`);
+  script(join(bin, "xvfb-run"), `while [ "$1" != "-s" ]; do shift; done; shift 2; DISPLAY=:99 exec "$@"`);
+  // The project's tool, as Godot's: no window, no image (it says so and exits 0); with one, the scene as it is in the folder.
+  for (const [folder, scene] of [[s.folders.base, "[node name=\"Title\" type=\"Label\"]\n"], [s.folders.head, "[node name=\"Title\" type=\"Label\"]\ntext = \"Lectore\"\n"]] as const) {
+    script(join(folder, TOOL.command), `cd "$BRIGADE_WORKTREE"; mkdir -p "$2"; [ -n "$DISPLAY" ] || { echo "Godot needs a window" > "$2/no-display.txt"; exit 0; }; cat scripts/header.png app/vue/main.tscn > "$2/main.png"`);
+    writeFileSync(join(folder, "scripts", "header.png"), PNG_HEADER);
+    mkdirSync(join(folder, "app", "vue"), { recursive: true });
+    writeFileSync(join(folder, "app", "vue", "main.tscn"), scene);
+  }
+  const make = s.maker({ run: proofRun(s.clone, { PATH: `${bin}:${process.env.PATH}`, BRIGADE_SANDBOX_BIN: join(bin, "bwrap") }, "linux") });
+  while ((await make(s.issue, s.head, s.folders.head)) === "making") while (make.making().length > 0) await new Promise((resolve) => setTimeout(resolve, 10)); // the tool runs in the background: until it ends
+  assert.ok(existsSync(join(s.folders.head, "docs/captures/7/review.json")), "the proof is made");
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.deepEqual([review.reason, review.screens.map((one: { name: string; before: string; after: string }) => [one.name, one.before, one.after])], [undefined, [["main", "main-before.png", "main-after.png"]]]);
+  assert.equal(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/main-after.png`).endsWith('text = "Lectore"'), true, "the after is the delivery's scene");
+  const seen = await checkCaptures({ git, cwd: s.clone, head: s.head, base: "origin/main", folder: "docs/captures/7", proof: proofRef(7), settings });
+  assert.equal(seen.kind, "review", "the request shows the images");
 });
 
 test("a proof tool written from the contract alone (agents/kitchen/proof-tool.md) passes the pass at once: called as `<command> --gallery .brigade-proof` in the folder, it writes one PNG per screen (#6110)", async () => {

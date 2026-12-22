@@ -123,8 +123,9 @@ export function proofMaker(deps: {
       shots[side] = (await (deps.run as ProofRun)(sides[side], tool, npm, { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
       if (typeof shots[side] === "string" && (side === "after" || !repairs)) break; // the delivery is not drawn when the base fails, but for the repair's own
     }
+    // An empty file still says the tool could not render: never read as a proof that shows no change (#6240).
     const file = join(sides.after, PROOF_DIR, NO_DISPLAY);
-    return { ...shots, said: fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "" };
+    return { ...shots, said: fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() || `the tool wrote ${NO_DISPLAY} with no reason` : "" };
   };
   // The open repair ticket of this reason, else a new one on the rail; the delivery is blocked by it, which its card shows (#6127).
   const repair = async (tickets: NonNullable<typeof deps.tickets>, issue: number, tool: string, reason: string): Promise<number> => {
@@ -220,7 +221,9 @@ export function proofMaker(deps: {
       fs.writeFileSync(join(shown, file), bytes);
       entries.push(`100644 blob ${(await git(clone, ["hash-object", "-w", "--", join(shown, file)])).trim()}\t${file}`);
     };
-    const reason = unmade !== "" ? `The proof was not made, so no screenshot was taken; the chef checks it on screen: ${visible(unmade.slice(0, 300))}` : said !== "" ? `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${visible(said.slice(0, 300))}` : `the tool “${name}” shows the same on the base and on this delivery`;
+    // One line, the chef's card shows it as it is (#6240).
+    const line = (text: string) => visible(text.replace(/\s+/g, " ").trim().slice(0, 300));
+    const reason = unmade !== "" ? `The proof was not made, so no screenshot was taken; the chef checks it on screen: ${line(unmade)}` : said !== "" ? `No display to render this delivery, so no screenshot was taken; the chef checks it on screen: ${line(said)}` : `the tool “${name}” shows the same on the base and on this delivery`;
     await put("review.json", JSON.stringify({ source: head, screens, ...(screens.length === 0 ? { reason } : {}) }));
     for (const screen of screens) {
       for (const side of ["before", "after"] as const) if (screen[side] !== null) await put(screen[side] as string, taken[side].get(screen.name)?.png as Buffer);

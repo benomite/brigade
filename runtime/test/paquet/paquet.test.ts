@@ -93,6 +93,10 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
     for (const dependance of ["git", "gh", "bubblewrap", "libatomic1", "adduser", "systemd"]) assert.ok(champ("Depends").split(/,\s*/).some((d) => d.split(" ")[0] === dependance), `Depends sans ${dependance} : ${champ("Depends")}`);
   });
 
+  test("le paquet apporte un écran virtuel : l'outil de preuve d'un projet qui dessine dans une fenêtre (Godot) rend ses écrans sur une station Linux (#6240)", () => {
+    for (const dependance of ["xvfb", "xauth", "libgl1-mesa-dri"]) assert.ok(champ("Depends").split(/,\s*/).some((d) => d.split(" ")[0] === dependance), `Depends sans ${dependance} : sans lui, la passe lance l'outil sans écran et la revue n'a aucune image (DEPENDANCES de runtime/paquet/construire.ts) — ${champ("Depends")}`);
+  });
+
   test("le dépôt et le mainteneur sont ceux qu'on a donnés, et la mise à jour lit les versions de ce dépôt", () => {
     assert.equal(champ("Maintainer"), "Test <test@example.org>");
     assert.equal(champ("Homepage"), "https://github.com/acme/brigade");

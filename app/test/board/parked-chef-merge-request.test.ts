@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parkedChefCard } from "../../src/board/parked-chef-github.ts";
 import { cardOfChefOfTodo } from "../../src/card-todo.ts";
+import { requestBody } from "../../../runtime/src/shared/design/decisions.ts";
 
 const said = (body: string, id = 1) => ({ id, body, author_association: "OWNER", created_at: "2026-11-29T10:00:00Z" });
 const WHY = "The pass approves PR #100, but it touches a risk zone (runtime/src/chef-approval.ts): it waits for the chef.";
@@ -32,4 +33,11 @@ test("a request to another human of the project names its judge: the card waits 
 
 test("a park by the kitchen's manager, prefixed with its role, is the card's question", () => {
   assert.deepEqual(parkedChefCard([said("The kitchen's manager: Parked for the chef: one list per project, or one for all?")]), { sorte: "parked-chef", texte: "The kitchen's manager: Parked for the chef: one list per project, or one for all?" });
+});
+
+test("a review whose proof tool had no display says so on the card, in one line under its title, with the tool's reason (#6240)", () => {
+  const reason = "No display to render this delivery, so no screenshot was taken; the chef checks it on screen: Godot needs a window:\nno DISPLAY here";
+  const asked = requestBody({ kind: "review", pr: 100, head: "a".repeat(40), images: "none", change: "c0ffee" }, { screens: reason, risky: [], release: false });
+  const lines = parkedChefCard([said(`${asked}\n\n${marker("chef", "none")}`)]).texte.split("\n");
+  assert.deepEqual(lines, ["Review PR #100", "The pass approves PR #100, but it changes screens no display here could render: No display to render this delivery, so no screenshot was taken; the chef checks it on screen: Godot needs a window: no DISPLAY here: it waits for the chef."]);
 });

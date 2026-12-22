@@ -36,10 +36,11 @@ before the cook reads them.
 | `secret` | no | The NAME of the secret the tool holds (like `ELEVENLABS_API_KEY`), never its value: a value is refused. |
 | `capability` | no | A capability a station must have to run the tool (`navigateur-headless`…). |
 
-**A screen for the tool.** When the pass runs a review's tool, it gives it a screen: on Linux a virtual display (`xvfb-run`, if the
-station has it) inside the same enclosure, with software GL; on a Mac the station's own session draws. Nothing names an engine: a
+**A screen for the tool.** When the pass runs a review's tool, it gives it a screen: on Linux a virtual display (`xvfb-run`, which the
+station's package installs with software GL) inside the same enclosure; on a Mac the station's own session draws. Nothing names an engine: a
 game (scenes, shaders), a native app, a canvas or a render all get it, the project only declares its tool. The display is no way
-out: no network, no more to read or write. A render that still cannot be made leaves the proof's fallback (the reason, no image).
+out: no network, no more to read or write. A render that still cannot be made leaves the proof's fallback (the reason, no image): the chef's
+review card says so in one line, with the tool's own reason.
 
 An entry that is refused is reported and opens nothing; the other tools still apply.
 

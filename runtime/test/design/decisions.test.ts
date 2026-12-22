@@ -30,6 +30,16 @@ test("reviewState: the request starts with the opening and lists every reason, i
   assert.equal(requestBody(one, { screens: 1, risky: [], release: false }), "The pass approves PR #7, but it changes 1 screen: it waits for the chef.");
 });
 
+test("a request with no screens says why in one line, with the proof's reason, whatever kept the screens away (#6240)", () => {
+  const one: ReviewRequest = { kind: "review", pr: 75, head: HEAD, images: "none", change: "none" };
+  const said = (screens: string) => requestBody(one, { screens, risky: [], release: false });
+  assert.equal(said("the proof was made for 1234567890, not for abcdef0123: the pass makes it again"), "The pass approves PR #75, but it changes screens, and its captures are missing or out of date: the proof was made for 1234567890, not for abcdef0123: the pass makes it again: it waits for the chef.");
+  for (const reason of ["No display to render this delivery, so no screenshot was taken; the chef checks it on screen: no\nwindow", "The proof was not made, so no screenshot was taken; the chef checks it on screen: it exited with 1:\nGodot not found", "the pass has not made the proof of this delivery"]) {
+    assert.doesNotMatch(said(reason), /\n/, reason);
+    assert.ok(said(reason).includes(reason.replace(/\s+/g, " ")), said(reason));
+  }
+});
+
 test("reviewState: an answer before the request, or about another PR, images or change, counts for nothing", () => {
   assert.deepEqual(reviewState([answer("approve"), request()], current), { kind: "wait" });
   for (const wrong of [{ pr: 101 }, { images: OTHER }, { change: "dead" }]) assert.deepEqual(reviewState([request(), answer("approve", wrong)], current), { kind: "wait" }, JSON.stringify(wrong));
