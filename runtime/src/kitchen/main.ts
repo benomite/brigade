@@ -71,7 +71,7 @@ function kitchenOf(project: KitchenProject) {
         declared: () => declaredTools(git, project.clone, project.base),
       },
       sandbox: ticketSandbox(project.clone, process.env),
-      proof: proofRun(project.clone, process.env),
+      proof: proofRun(project.clone, process.env, process.platform, portOf),
       places: () => project.places,
       settings: watched.settings,
       secrets: secretsOf(process.env),
