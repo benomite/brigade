@@ -279,8 +279,8 @@ export function openKitchen(options: KitchenOptions) {
   let waitedQuota = false; // the quota wait, said once
   // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
   const upkeep = (step: () => Promise<unknown>, what: string) => step().catch((error: Error) => log(`${what} — ${error.message}`)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
-  const epicDeps = { act, git, clone: options.clone, worktrees: options.worktrees, base, log };
-  async function turn() {
+  const epicDeps = { act, git, clone: options.clone, worktrees: options.worktrees, base, log }; let generation = 0;
+  async function turn() { const mine = ++generation, superseded = () => generation !== mine; // a turn left behind (#6213) still runs when its blocked call returns: it must apply no run and launch nothing beside the newer turn
     await upkeep(publishAllowlist, "the allowlist could not be published");
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
     const listed = listRuns(runs); await upkeep(() => publishPlans([...listed.running, ...listed.finished]), "the cooks' plans could not be published"); // a cook's plan, on its ticket (#4052)
@@ -290,7 +290,7 @@ export function openKitchen(options: KitchenOptions) {
       // The runs' verdict of a stuck suite is read before the passes that ended are applied: a pass's merge reads it.
       await upkeep(() => unstickCi(state), "a pending CI could not be started again");
       const issues = new Map(state.issues.map((issue) => [issue.number, issue])), prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
-      for (const run of listed.finished) {
+      for (const run of listed.finished) { if (superseded()) return;
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try { options.finished?.(run); } catch (error) { log(`${run.name} ended, its quota could not be read — ${(error as Error).message}`); }
         try {
@@ -328,7 +328,7 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => openFinishedEpics(state, epicDeps), "the finished epics could not be opened");
     await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass"); await upkeep(() => failedProofsAgain({ git, clone: options.clone, act, log }, state.issues), "the proofs failed on the base could not be made again");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
-    const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
+    if (superseded()) return; const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const context = {
       places: options.places(),
@@ -363,7 +363,7 @@ export function openKitchen(options: KitchenOptions) {
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
-    for (const action of actions) {
+    for (const action of actions) { if (superseded()) return;
       try {
         await execute(action, issues, prs);
       } catch (error) {
