@@ -33,12 +33,14 @@ export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest
   return reasons;
 }
 
+// Whether an agent runs, or this turn takes or reviews: the kitchen is not idle.
+const working = ({ running: { cooks, passes, manager, supervisor } }: { running: Running }, actions: readonly Action[]) => cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review");
+
 // A kitchen with no agent running that takes none of its ready tickets says why, once, and again only when the reason changes (#5911).
 export function idleLog(log: (line: string) => void) {
   let said = "";
   return (issues: readonly Issue[], prs: readonly PullRequest[], actions: readonly Action[], context: { places: number; running: Running }) => {
-    const { cooks, passes, manager, supervisor } = context.running;
-    if (cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review")) return void (said = "");
+    if (working(context, actions)) return void (said = "");
     const reasons = [...readyReasons(issues, prs, context)].map(([n, why]) => `#${n} (${why})`);
     const line = reasons.length === 0 ? "" : `idle, with ready tickets and no take: ${reasons.join("; ")}`;
     if (line !== said && line !== "") log(line);
@@ -46,12 +48,14 @@ export function idleLog(log: (line: string) => void) {
   };
 }
 
+// What a watch reads of a ticket's comments, and how it writes one.
+export type Notes = { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void };
+
 // A kitchen with no agent running that holds a ready ticket says so on the ticket, once per reason: the hold is never silent there either (#5927).
-export function heldNotice({ comments, comment, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void }) {
+export function heldNotice({ comments, comment, log }: Notes) {
   const said = new Map<number, string>();
   return async (reasons: ReadonlyMap<number, string>, context: { running: Running }, actions: readonly Action[]) => {
-    const { cooks, passes, manager, supervisor } = context.running;
-    if (cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review")) return said.clear();
+    if (working(context, actions)) return said.clear();
     for (const [n, why] of reasons) {
       if (said.get(n) === why) continue;
       const marker = `<!-- kitchen-held: ${why} -->`;

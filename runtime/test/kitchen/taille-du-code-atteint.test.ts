@@ -54,7 +54,7 @@ async function checkSize(entries: string[], src: string, limit: number): Promise
   assert.ok(total <= limit, `the reached code is ${total} code lines, above ${limit}; the biggest files:\n${biggest.join("\n")}`);
 }
 
-test("the code reached from the README's entry points stays under 16,400 lines of code (#4777, #5821, #6127, #6139, #6156, #6169)", async () => {
+test("the code reached from the README's entry points stays under 16,400 lines of code (#4777, #5821, #6127, #6139, #6156, #6169, #6175, #6180)", async () => {
   const entries = [join(SRC, "kitchen/main.ts"), ...entryPointsOf(readFileSync(README, "utf8"), SRC)];
   assert.ok(entries.length >= 6, "kitchen/main.ts and the table's entry points");
   assert.ok(entries.every((entry) => existsSync(entry)), "every entry point of the table is a file of runtime/src");
