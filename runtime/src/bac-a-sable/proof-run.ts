@@ -15,6 +15,9 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
+// Gives the tool a screen (#6100); its text runs as `sh -c`, so it needs no path inside the enclosure.
+const WITH = join(import.meta.dirname, "../../deploy/with-display.sh");
+const SHOW = () => ["sh", "-c", fs.readFileSync(WITH, "utf8"), "sh"];
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
@@ -93,12 +96,13 @@ export async function prepare(folder: string, tool: Tool, npm: Tool | undefined,
 
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
-  const enclose = (dir: string, net: boolean) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), !net, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net)]);
+  const enclose = (dir: string, net: boolean, tmp?: string) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), !net, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
   return async (folder, tool, npm, setup) => {
     const missing = await prepare(folder, tool, npm, setup, env, enclose);
     if (missing !== null) return missing;
-    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/), [enclosing = "", ...walls] = enclose(dir, false);
+    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    return exec(enclosing, [...walls, join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it");
+    const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-")); // a private /tmp for Xvfb's lock and socket, beside the folder (never under the /tmp it covers), removed after
+    return exec(bin, [...enclose(dir, false, tmp).slice(1), ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
   };
 }
