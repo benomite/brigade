@@ -300,6 +300,35 @@ test("while the design review is on, a lone ticket with no proof goes from the p
   assert.ok(labels.some(([add]) => add?.includes("parked:chef")), "it waits for the chef");
 });
 
+// A repair of main is never held for the chef because its proof could not be made (#6207).
+test("a repair-main approved with an unseen proof is merged with one line saying why; another delivery, or a repair touching a risk zone, still waits for the chef (#6207)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const head = commit({ "app/vue/card.txt": "screen" }, "work");
+  sh(clone, "push", "-q", "origin", "work");
+  sh(clone, "checkout", "-q", "-b", "risky", "main");
+  const risky = commit({ "risk/a.ts": "changed", "app/vue/card.txt": "screen" }, "risky");
+  sh(clone, "push", "-q", "origin", "risky");
+  const run = async (labels: string[], at: string, branch: string) => {
+    const merged: string[] = [], posted: string[] = [], moved: string[][] = [];
+    const kitchen: ChefKitchen = {
+      act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void moved.push([add.join(), remove.join()]), open: async () => 0 },
+      git, clone, base: "main", branch, zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
+      comments: async () => [], merge: async (_one, _pr, sha) => void merged.push(sha), log: () => {},
+    };
+    await mergeOrAsk(kitchen, { number: 1, title: "t", labels, trusted: true, dependsOn: [] }, 100, at);
+    return { merged, posted, moved };
+  };
+  const repair = await run(["in-pass", "approved", "repair-main"], head, "work");
+  assert.deepEqual(repair.merged, [head]);
+  assert.equal(repair.posted.length, 1);
+  assert.match(repair.posted[0] ?? "", /proof of this repair of main was not made/);
+  const other = await run(["in-pass", "approved"], head, "work");
+  assert.deepEqual(other.merged, []);
+  assert.ok(other.moved.some(([add]) => add?.includes("parked:chef")));
+  assert.deepEqual((await run(["in-pass", "approved", "repair-main"], risky, "risky")).merged, [], "a risk zone is still judged");
+});
+
 // A risk zone judged by a named human (#5982): the request names them, only their answer counts, and their words go to a cook.
 test("a request to a named judge: another person's `merge` merges nothing and the ticket waits again; the judge's `merge` merges that very head; the judge's words send it back to a cook", async () => {
   const { clone, sh, commit, git } = repository();

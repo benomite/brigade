@@ -80,6 +80,12 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   if (!shown && !unseen && risky.length === 0 && !released) return k.merge(issue, pr, head);
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
   const protectedFiles = zones === null ? (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky : risky;
+  // A repair of main never waits for the judge because its proof could not be made: its CI is the proof (#6207). A risk zone it touches is still judged.
+  if (unseen && !released && issue.labels.includes("repair-main") && protectedFiles.length === 0) {
+    const marker = `<!-- kitchen-repair-unseen: ${head} -->`;
+    if (!(await k.comments(n)).some((one) => one.body.includes(marker))) await k.act.comment(n, `The proof of this repair of main was not made, so it is merged on its green CI without the chef: ${inert(seen.reason).replace(/\s+/g, " ").slice(0, 300)}`, `\n\n${marker}`);
+    return k.merge(issue, pr, head);
+  }
   const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
   const asked = await k.comments(n), { change } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
