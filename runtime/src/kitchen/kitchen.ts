@@ -325,8 +325,7 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => keepEpicBranchesGreen(state, { ...epicDeps, mask }), "the epic branches could not be kept green");
     await upkeep(() => syncEpicBranches(state, { ...epicDeps, state: options.state, now }), "the epic branches could not be synced");
     await upkeep(() => openFinishedEpics(state, epicDeps), "the finished epics could not be opened");
-    await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass");
-    await upkeep(() => failedProofsAgain({ git, clone: options.clone, act, log }, state.issues), "the proofs failed on the base could not be made again");
+    await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass"); await upkeep(() => failedProofsAgain({ git, clone: options.clone, act, log }, state.issues), "the proofs failed on the base could not be made again");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
