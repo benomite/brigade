@@ -14,7 +14,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "two branches that each respect a limit and break it together turn the check red (app/src, 45,250 lines)" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "the check is green when the merge stays under the limit, and has nothing to play when no counted file changes" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit" },
-  { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "the code reached from the README's entry points stays under 16,830 lines of code (#4777, #5821, #6127, #6139, #6149, #6153, #6156, #6169, #6175, #6180, #6183, #6188, #6100, #6201, #6205, #6126, #6207)" },
+  { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "the code reached from the README's entry points stays under the ceiling" },
   { file: "test/kitchen/kitchen.test.ts", test: "a branch moved after the chef's approval with the same risk-zone change is judged again by the pass, then merged at the commit it judged with no new request (#5198, 2)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a send-back on an epic opens exactly one child with the chef's words, after two turns and a restart (#4907)" },
