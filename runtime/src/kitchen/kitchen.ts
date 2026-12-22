@@ -24,7 +24,7 @@ import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; im
 import { GITHUB } from "../shared/providers.ts";
 import { proofAgain as failedProofsAgain, proofMaker, type ProofRun } from "../design/proof.ts"; import { decided, type KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery, proofRefusals } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
+import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts";
@@ -35,7 +35,7 @@ import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"
 export { gitCli, type Git };
 export type KitchenOptions = {
   repo: string; ticketsRepo?: string; base: string; clone: string; worktrees: string; state: string;
-  gh: Gh; git: Git;
+  gh: Gh; git: Git; disk?: DiskProbe; // the station's disk (disk-watch.ts); a test's own
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; // Which tickets this station cannot take for want of a tool's secret or capability (ticket-tools.ts)
   gl?: Parameters<typeof gestures>[3]; // the GitLab transport (the kitchen's own token by default)
   sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
@@ -44,7 +44,6 @@ export type KitchenOptions = {
   finished?: (run: Finished) => void; // each run that ended, before its outcome is applied: the engine reads its stream for a used-up quota
   freeMb?: () => number; // free MB of the state volume (the disk's own by default): under 500 no agent starts, whatever it would write
   quotaWait?: () => number | null; // when the engine's quota ends while no engine can start an agent, else null: no agent is launched, no try is counted
-  ended?: (kind: "cook" | "pass", cwd: string) => void; // its Claude Code root goes only if no other agent of its kind runs on the worktree
   moveTickets?: boolean; // on the first turn, tickets in worktrees move, every git step of theirs in `sandbox`
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
@@ -71,7 +70,7 @@ export function openKitchen(options: KitchenOptions) {
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
-  const ciLogs = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log });
+  const ciLogs = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "") {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
     // The reason first, then the labels and the try: a cook never starts on a refused ticket without it.
@@ -230,7 +229,7 @@ export function openKitchen(options: KitchenOptions) {
           step = "start its cook";
           await act.labels(action.issue, [LABELS.taken]);
           startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input, authorizesBrigade(ticket)));
-        } catch (error) { if (timedOut(error) || isTemporary(error) || isDiskFull(error) || issue === undefined) throw error; return takeFailed(issue, step, error as Error); } // a temporary error or a full disk decides nothing (station-disk.ts)
+        } catch (error) { if (timedOut(error) || isTemporary(error) || issue === undefined) throw error; if (isDiskFull(error)) { await disk([...issues.values()], true); throw error; } return takeFailed(issue, step, error as Error); } // a temporary error or a full disk decides nothing (station-disk.ts, disk-watch.ts)
         return log(`#${action.issue} taken`);
       }
       case "review": {
@@ -302,7 +301,7 @@ export function openKitchen(options: KitchenOptions) {
         }
         // Clearing a finished run never throws out of the turn: a run that cannot be cleared would stop every decision, every turn (#5923).
         await upkeep(async () => {
-          if (run.worktree !== null) { if ((run.kind === "cook" || run.kind === "pass") && !listRuns(runs).running.some((o) => o.worktree === run.worktree && o.kind === run.kind)) options.ended?.(run.kind, run.worktree); reviews.close(run.worktree); }
+          if (run.worktree !== null) reviews.close(run.worktree);
           await recordCost(run, issue?.labels, act, log);
         }, `${run.name} ended, it could not be cleared up`);
         await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
@@ -317,7 +316,7 @@ export function openKitchen(options: KitchenOptions) {
     const publishing = kept.waiting(), issues = new Map(state.issues.map((issue) => [issue.number, issue]));
     await upkeep(() => kept.retry(issues), "the kept deliveries could not be retried");
     await upkeep(rerunMain, "a red main could not be run again");
-    await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
+    await upkeep(() => disk(state.issues), "the station's disk could not be watched"); await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
     await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
     await upkeep(() => closeOrphanPrs(new Set(issues.keys()), state.prs, new Set(busy)), "the pull requests of closed tickets could not be closed");
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");

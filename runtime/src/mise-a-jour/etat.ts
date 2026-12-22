@@ -20,8 +20,8 @@ export type Issue =
   | { quoi: "passee"; version: string; depuis: string | null; le: string }
   // `visee` n'a pas démarré (`motif`) : la station est revenue à `restauree`.
   // `retour` : nul si la version d'avant tourne de nouveau ; sinon, pourquoi
-  // le retour a échoué lui aussi.
-  | { quoi: "revenue"; visee: string; restauree: string; motif: string; le: string; retour: string | null };
+  // le retour a échoué lui aussi. `servis` : les projets que `restauree` servait.
+  | { quoi: "revenue"; visee: string; restauree: string; motif: string; le: string; retour: string | null; servis?: string[] };
 
 export type EtatMiseAJour = {
   installee: string | null;

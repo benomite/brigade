@@ -27,7 +27,7 @@ export type StartRequest = {
   relay: Record<string, string>;
   // Wraps the engine's command into the agent's enclosure.
   sandbox: (command: string, args: string[], cwd: string, write: boolean, brigade?: boolean) => { commande: string; args: string[] };
-  // The agent's own temporary root, where the engine keeps its working files.
+  // The agent's own temporary root, its TMPDIR, where the engine keeps its working files: its relay removes it when the agent is dead (#6145).
   privateTemp?: string;
   // An earlier conversation to continue, forked.
   resume?: string;
@@ -57,5 +57,5 @@ export interface Engine {
 export function startAgent(engine: Engine, binary: string, request: StartRequest): Launch {
   const missing = missingSafeguard(engine);
   if (missing !== null) throw new Error(missing);
-  return engine.start(binary, request);
+  return { ...engine.start(binary, request), ...(request.privateTemp === undefined ? {} : { temp: request.privateTemp }) };
 }

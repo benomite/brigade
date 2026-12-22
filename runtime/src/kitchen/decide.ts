@@ -130,4 +130,3 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
 export const epicBlock = (epic: Issue, pr: PullRequest | undefined, issues: readonly Issue[]): string =>
   issues.some((one) => one.epic === epic.number) ? "" : pr?.conflicting === true ? "its branch conflicts with main" : pr?.checks === "failure" ? redReason(pr) : "";
-
