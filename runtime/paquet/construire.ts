@@ -51,8 +51,10 @@ const RACINE = resolve(RUNTIME, "..");
 
 // Ce que la machine doit avoir pour la station : `node` (libatomic, glibc
 // 2.28), le compte (adduser), `git` et `gh` pour les projets, `bwrap` pour la
-// cloison des cooks, systemd pour le service.
-const DEPENDANCES = ["adduser", "ca-certificates", "git", "gh", "bubblewrap", "libatomic1", "libc6 (>= 2.28)", "libstdc++6", "systemd"];
+// cloison des cooks, systemd pour le service ; un écran virtuel (`xvfb-run`, qui
+// a besoin de `xauth`, et le GL logiciel de Mesa) pour l'outil de preuve d'un
+// projet qui dessine dans une fenêtre, Godot par exemple (#6240).
+const DEPENDANCES = ["adduser", "ca-certificates", "git", "gh", "bubblewrap", "libatomic1", "libc6 (>= 2.28)", "libstdc++6", "systemd", "xvfb", "xauth", "libgl1-mesa-dri"];
 
 // L'architecture Debian de chaque architecture de `node`.
 const ARCHITECTURES: Record<string, string> = { x64: "amd64", arm64: "arm64" };
