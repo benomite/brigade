@@ -144,6 +144,23 @@ test("the delivery's folder gets the base's node_modules when its package files 
   assert.equal(existsSync(join(other.folder, "scripts", "tool", "node_modules", "dep.js")), true);
 });
 
+test("a workspaces project's delivery gets every node_modules the base has under a dependency folder, before its setup skips `npm ci` and its tool runs (#6244)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, base = join(s.folder, "..", "base");
+  const nested = ["app/node_modules", "app/apps/back-office/node_modules", "app/packages/theme/node_modules", "scripts/tool/node_modules"];
+  for (const dir of ["scripts/tool", "app"]) for (const file of ["package.json", "package-lock.json"]) { mkdirSync(join(base, dir), { recursive: true }); writeFileSync(join(base, dir, file), readFileSync(join(s.folder, dir, file))); }
+  for (const dir of [...nested, "app/apps/gone/node_modules"]) { mkdirSync(join(base, dir), { recursive: true }); writeFileSync(join(base, dir, "dep.js"), dir); }
+  for (const dir of ["app/apps/back-office", "app/packages/theme"]) mkdirSync(join(s.folder, dir), { recursive: true });
+  // The project's setup installs nothing once app/node_modules is there; the tool dies on a workspace's missing module, as Node would.
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `[ -d "$2/app/node_modules" ] && exit 0; echo "setup npm ci" >> ${s.log}`);
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `cd "$BRIGADE_WORKTREE"; for f in ${nested.map((dir) => `${dir}/dep.js`).join(" ")}; do [ -f "$f" ] || { echo "ERR_MODULE_NOT_FOUND $f" >&2; exit 3; }; done; mkdir -p "$3"; echo png > "$3/a.png"`);
+  assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null, "the tool finds every workspace's modules and draws its screens");
+  assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
+  for (const dir of nested) assert.equal(readFileSync(join(s.folder, dir, "dep.js"), "utf8"), dir);
+  assert.equal(existsSync(join(s.folder, "app", "apps", "gone")), false, "a workspace the delivery does not have is not made for it");
+  assert.equal(existsSync(s.log) && readFileSync(s.log, "utf8").includes("npm"), false, "nothing installed: both sides run on the same modules");
+});
+
 test("a setup that took minutes runs once for a base: the next folder gets what it made, and a failed setup says how long it ran and which step was slow (#6216)", { skip: noSh }, async () => {
   const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
   const root = join(s.folder, "..", ".."), main = join(root, "main"), base = join(root, "wt", "base-2"), other = join(root, "wt", "review-2");

@@ -88,14 +88,22 @@ async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, en
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
 // the gate on `port` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
 // The delivery's folder gets the base's installed dependencies when its package.json and lockfile are the base's own bytes (#6238): both sides then run on the same
-// modules, whatever the setup managed to install in each. A folder that has its own node_modules, or a base that has none, is left as it is.
+// modules, whatever the setup managed to install in each. Every node_modules the base has under the folder is shared, a workspace's own too (#6244: a setup that
+// sees the root's installed skips `npm ci`). One the delivery already has, or whose folder it does not have, is left as it is.
 export function shareDeps(from: string, dir: string, tool: Tool): void {
   for (const one of depDirs(tool)) {
     try {
       const [mine, theirs] = [join(dir, one), join(from, one)];
-      if (!fs.existsSync(join(mine, "node_modules")) && FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) fs.cpSync(join(theirs, "node_modules"), join(mine, "node_modules"), { recursive: true, verbatimSymlinks: true });
+      if (!FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) continue;
+      for (const at of modulesUnder(theirs)) if (fs.existsSync(dirname(join(mine, at))) && !fs.existsSync(join(mine, at))) fs.cpSync(join(theirs, at), join(mine, at), { recursive: true, verbatimSymlinks: true });
     } catch { /* nothing to share: the install below does what it can */ }
   }
+}
+
+// The node_modules folders under `root`, relative to it: never one inside another, nor under `.git` or a link.
+function modulesUnder(root: string, at = ""): string[] {
+  return fs.readdirSync(join(root, at), { withFileTypes: true }).filter((entry) => entry.isDirectory() && entry.name !== ".git")
+    .flatMap((entry) => (entry.name === "node_modules" ? [join(at, entry.name)] : modulesUnder(root, join(at, entry.name))));
 }
 
 async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[], port: number): Promise<string | null> {
