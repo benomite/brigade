@@ -16,6 +16,7 @@ import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
+import type { ProofRun } from "../../src/design/proof.ts";
 
 // A PNG signature and IHDR header of a 1x1 image: what the limits read.
 export const PNG_HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
@@ -116,7 +117,7 @@ export function epicKitchen(release: "auto" | "chef", riskPaths: string[], answe
 export const SOUND = "All of Done when is there.\n## What changes for the user\nYou can now do the big thing.\nVERDICT: merge";
 
 // A `chef` (or `auto`) project whose screens are `feature.txt`. The cook commits that file; the pass makes the proof (`proofTools`: `noChange` draws the same screen on both sides, `capabilities` are the station's).
-export function designKitchen(options: { design: "auto" | "chef"; body?: string; capabilities?: string[]; pass?: string; risk?: string[]; release?: "auto" | "chef"; cook?: string; noChange?: boolean; noDisplay?: boolean; failing?: boolean; labels?: string[]; now?: () => number }) {
+export function designKitchen(options: { design: "auto" | "chef"; body?: string; capabilities?: string[]; pass?: string; risk?: string[]; release?: "auto" | "chef"; cook?: string; noChange?: boolean; noDisplay?: boolean; failing?: boolean; labels?: string[]; proof?: ProofRun; now?: () => number }) {
   const { root, clone, seed } = origin();
   const fake = fakeGh();
   fake.options.origin = join(root, "origin.git");
@@ -138,6 +139,6 @@ esac
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const inputs: Array<{ kind: Kind; input: string }> = [];
-  const restart = () => openKitchen({ ...proofTools({ ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }), same: options.noChange === true, noDisplay: options.noDisplay === true, failing: options.failing === true }), repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (inputs.push({ kind, input }), { command: script, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ risk: options.risk ?? [], release: options.release ?? "auto", design: options.design, screens: ["feature"] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, ...(options.now === undefined ? {} : { now: options.now }), log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ ...proofTools({ ...(options.capabilities === undefined ? {} : { capabilities: options.capabilities }), same: options.noChange === true, noDisplay: options.noDisplay === true, failing: options.failing === true }), ...(options.proof === undefined ? {} : { proof: options.proof }), repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (inputs.push({ kind, input }), { command: script, args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ risk: options.risk ?? [], release: options.release ?? "auto", design: options.design, screens: ["feature"] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, ...(options.now === undefined ? {} : { now: options.now }), log: (line) => lines.push(line) });
   return { fake, root, clone, seed, ticket: fake.issues.get(issue) as FakeIssue, kitchen: restart(), restart, lines, inputs, passes: () => inputs.filter((one) => one.kind === "pass").length };
 }
