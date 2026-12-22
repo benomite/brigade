@@ -105,7 +105,6 @@ if (import.meta.main) {
   // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
   let names: string[] = [];
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
-  // On a box, the station's update directory (`BRIGADE_MISE_A_JOUR_DIR`): a return that failed too is told to the chef.
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const file = projectsFile(root);
   for (;;) {
