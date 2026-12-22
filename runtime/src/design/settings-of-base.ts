@@ -29,3 +29,15 @@ export function watchSettings(git: Git, clone: string, base: string, say: (line:
     },
   };
 }
+
+// Whether `head` changes `.brigade/kitchen.json` against the base: the delivery that can repair a file the kitchen cannot read.
+export async function changesSettings(git: Git, clone: string, base: string, head: string): Promise<boolean> {
+  try { return (await git(clone, ["diff", "--name-only", "--no-renames", "-z", `origin/${base}...${head}`])).split("\0").includes(".brigade/kitchen.json"); } catch { return false; }
+}
+
+// Said once on a ticket whose pass waits for an unreadable kitchen.json, for the chef and the supervisor who read the ticket.
+export async function saySettingsHold(comments: (n: number) => Promise<string[]>, comment: (n: number, body: string, marker: string) => Promise<unknown>, n: number): Promise<void> {
+  const marker = "<!-- kitchen-settings-unreadable -->";
+  if ((await comments(n)).some((body) => body.includes(marker))) return;
+  await comment(n, "The pass waits: `.brigade/kitchen.json` cannot be read on the base branch, so nothing is judged or merged until it is fixed (a delivery that changes that file is judged anyway).", `\n\n${marker}`);
+}
