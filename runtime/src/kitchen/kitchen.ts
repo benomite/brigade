@@ -243,6 +243,7 @@ export function openKitchen(options: KitchenOptions) {
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) });
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
+        reviewFailures.delete(action.issue);
         return log(`#${action.issue} in review (PR #${action.pr})`);
       }
       case "manager": {
@@ -268,7 +269,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), mask, log });
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
-  const reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
+  const reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
@@ -366,7 +367,8 @@ export function openKitchen(options: KitchenOptions) {
       try {
         await execute(action, issues, prs);
       } catch (error) {
-        if (action.kind === "review") reviewFailedAt.set(action.issue, now());
+        // A review that fails on anything but a passing error three turns in a row holds the pass for ever (nothing lifts the 5-minute retry): its ticket goes back to a cook, who counts a try (#6180).
+        if (action.kind === "review") { reviewFailedAt.set(action.issue, now()); const failures = (reviewFailures.get(action.issue) ?? 0) + 1; reviewFailures.set(action.issue, isTemporary(error) ? 0 : failures); if (failures >= 3 && !isTemporary(error) && issues.has(action.issue)) { reviewFailures.delete(action.issue); await sendBack(issues.get(action.issue) as Issue, `its pass could not be started three turns in a row: ${(error as Error).message}`, true).catch(() => ""); } }
         if (action.kind === "take") { takeFailed.add(action.issue); stuckTakes.failed(action.issue, error as Error); }
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);
       }
