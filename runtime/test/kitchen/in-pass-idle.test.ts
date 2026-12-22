@@ -20,7 +20,9 @@ test("a fresh kitchen on the project's own kitchen.json launches a pass for each
   fake.prs.push({ number: 100, head: `cook/${repair}-github`, checks: "SUCCESS", merged: false }, { number: 101, head: `cook/${other}-github`, checks: "SUCCESS", merged: false });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const passes: string[] = [], lines: string[] = [];
-  const settings = readSettings(readFileSync(join(import.meta.dirname, "..", "..", "..", ".brigade", "kitchen.json"), "utf8"));
+  const read = readSettings(readFileSync(join(import.meta.dirname, "..", "..", "..", ".brigade", "kitchen.json"), "utf8"));
+  assert.ok(!("unreadable" in read), "the repository's kitchen.json is readable");
+  const settings = read;
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "pass") passes.push(input); return { command: agent, args: [], input, cwd, env, secrets: {} }; }, places: () => 2, settings: () => settings, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => Date.parse("2026-12-22T07:00:00Z"), log: (line) => lines.push(line) });
   await kitchen.turn();
   assert.equal(passes.length, 2, lines.join("\n"));
