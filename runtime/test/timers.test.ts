@@ -24,6 +24,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/tray-background/system.ts": [1, POLL],
   "app/src/update-background/survival.ts": [1, POLL],
   "runtime/src/kitchen/main.ts": [1, "the pace of the kitchen's turns"],
+  "runtime/src/design/proof.ts": [1, "the deadline that stops a proof tool that never ends (a child keeping its pipe open emits no event)"],
   "runtime/src/mise-a-jour/mettre-a-jour.ts": [1, POLL],
   "app/src/priority.ts": [1, GUARD],
   "app/src/prerequisites.ts": [1, GUARD],
