@@ -466,3 +466,26 @@ test("a proof whose tool never ends is stopped at its deadline: the review is no
   assert.equal(await make(s.issue, s.head, s.folders.head), true, "the pass goes on, with a proof that says it was not made");
   assert.match(JSON.parse(readFileSync(join(s.folders.head, "docs/captures/7/review.json"), "utf8")).reason, /was stopped after/);
 });
+
+test("eight deliveries sent to the pass together are proved one after another, each within its own limit, against one render of their base: all eight get their images (#6259)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const draw = s.run({ card: { base: "same", head: "other" } }), heads = Array.from({ length: 8 }, (_, i) => join(dirname(s.folders.head), `head-${i}`));
+  let running = 0, most = 0;
+  // Each render takes 40 ms; the eight together take 360 ms, past the 150 ms limit of one proof, a base and a head.
+  const make = s.maker({ deadlineMs: 150, run: async (folder, tool) => {
+    most = Math.max(most, ++running);
+    await new Promise((resolve) => setTimeout(resolve, 40));
+    running--;
+    return draw(folder, tool);
+  } });
+  const issues = heads.map((_, i) => ({ ...s.issue, number: 20 + i }));
+  for (const [i, issue] of issues.entries()) { mkdirSync(heads[i] as string); assert.equal(await make(issue, s.head, heads[i] as string), "making"); }
+  while (make.making().length > 0) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.equal(most, 1, "never two renders at once");
+  assert.deepEqual(s.runs, ["base", ...heads.map(() => "head")], "the base drawn once for the eight");
+  for (const [i, issue] of issues.entries()) {
+    assert.equal(await make(issue, s.head, heads[i] as string), true);
+    const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(issue.number)}:docs/captures/${issue.number}/review.json`));
+    assert.deepEqual([review.reason, review.screens.map((one: { name: string; before: string; after: string }) => [one.name, one.before, one.after])], [undefined, [["card", "card-before.png", "card-after.png"]]], `#${issue.number} reaches the chef with its images, none stopped at a limit its queue used up`);
+  }
+});
