@@ -34,6 +34,9 @@ ExecStart=/usr/lib/brigade-station/node/bin/node src/kitchen/main.ts
 StateDirectory=brigade
 StateDirectoryMode=0750
 Environment=BRIGADE_STATION_DIR=/var/lib/brigade
+# Le répertoire de sa mise à jour, lisible de tous : un retour à la version
+# d'avant qui a échoué lui aussi y est lu, et dit au chef sur GitHub (#6149).
+Environment=BRIGADE_MISE_A_JOUR_DIR=/var/lib/brigade-station
 
 # La cloison des cooks, pour tous les projets : chaque lancement part dans
 # `bwrap`, et n'y voit à la place de l'état, des clones, des secrets et des
