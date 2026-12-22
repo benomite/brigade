@@ -140,15 +140,24 @@ export function proofMaker(deps: {
   // The runs of a proof, by ticket and by base and head: a turn does not wait for them, and the next turns go on
   // without them, the ticket held, until they end (#6153); then the turn that reviews it again uses them.
   const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean }>();
-  const shoot = async (sides: { before: string; after: string }, tool: Tool, npm: Tool | undefined, n: number, repairs: boolean): Promise<Shots> => {
-    const shots: Shots = { said: "" };
-    for (const side of ["before", "after"] as const) {
-      fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      shots[side] = (await (deps.run as ProofRun)(sides[side], tool, npm, { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
-      if (typeof shots[side] === "string" && (side === "after" || !repairs)) break; // the delivery is not drawn when the base fails, but for the repair's own
+  // The proofs of a project run one at a time, in the order asked (#6259): eight deliveries sent to the pass together drew sixteen renders at once, each past
+  // its limit. The base is drawn once per base commit, in the one base folder, and every delivery on it is compared with that render; a run that is no longer
+  // wanted (its base or head moved) is skipped when its turn comes.
+  let queue: Promise<unknown> = Promise.resolve(), drawn: { at: string; folder: string; before: Map<string, Output> | string } | undefined;
+  const shoot = async (issue: Issue, base: string, commit: string, after: string, tool: Tool, npm: Tool | undefined, repairs: boolean): Promise<Shots> => {
+    const at = `${commit} ${tool.name}`;
+    const before = drawn?.at === at ? drawn : { at, folder: await deps.baseFolder(issue, base), before: "" as Map<string, Output> | string };
+    if (before !== drawn) {
+      fs.rmSync(join(before.folder, PROOF_DIR), { recursive: true, force: true });
+      before.before = (await (deps.run as ProofRun)(before.folder, tool, npm, { from: before.folder, issue: issue.number })) ?? outputsOf(before.folder);
+      if (commit !== "") drawn = before;
     }
+    const shots: Shots = { before: before.before, said: "" };
+    if (typeof shots.before === "string" && !repairs) return shots; // the delivery is not drawn when the base fails, but for the repair's own
+    fs.rmSync(join(after, PROOF_DIR), { recursive: true, force: true });
+    shots.after = (await (deps.run as ProofRun)(after, tool, npm, { from: before.folder, issue: issue.number })) ?? outputsOf(after);
     // An empty file still says the tool could not render: never read as a proof that shows no change (#6240).
-    const file = join(sides.after, PROOF_DIR, NO_DISPLAY);
+    const file = join(after, PROOF_DIR, NO_DISPLAY);
     return { ...shots, said: fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() || `the tool wrote ${NO_DISPLAY} with no reason` : "" };
   };
   // The open repair ticket of this reason, else a new one on the project's rail, or on Brigade's when the kitchen's folder failed: the delivery's card names it (#6127, #6247).
@@ -190,12 +199,18 @@ export function proofMaker(deps: {
       for (const [other, one] of making) if (one.issue === n && other !== at) making.delete(other); // made for a base or a head that moved
       if (!making.has(at)) {
         // A run that never ends (a child of the tool keeping its pipe open after the kill) held the review for ever: past the deadline the proof fails as a run stopped at its limit does.
+        // The deadline counts from the proof's own start, never from when it was queued behind the others (#6259).
         const deadline = deps.deadlineMs ?? 2 * (LIMITS.setupSeconds + LIMITS.proofSeconds) * 1000, stopped = `the proof was stopped after ${Math.round(deadline / 1000)} s`;
-        let timer: NodeJS.Timeout | undefined;
-        const late = new Promise<Shots>((next) => { timer = setTimeout(() => next({ before: stopped, after: stopped, said: "" }), deadline); timer.unref(); });
-        const runs = Promise.race([shoot({ before: await deps.baseFolder(issue, base), after: folder }, declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), n, issue.labels.includes(REPAIR_LABEL)), late]).finally(() => clearTimeout(timer));
-        const one = { issue: n, shots: runs, done: false };
-        making.set(at, one), runs.then(() => (one.done = true), () => (one.done = true));
+        const tool = declared.find((one) => one.name === name) as Tool, npm = declared.find((one) => one.name === "npm-install");
+        const one = { issue: n, shots: Promise.resolve<Shots>({ said: "" }), done: false };
+        one.shots = queue.then(() => {
+          if (making.get(at) !== one) return { before: "superseded", after: "superseded", said: "" };
+          let timer: NodeJS.Timeout | undefined;
+          const late = new Promise<Shots>((next) => { timer = setTimeout(() => next({ before: stopped, after: stopped, said: "" }), deadline); timer.unref(); });
+          return Promise.race([shoot(issue, base, broken.split(":")[0] as string, folder, tool, npm, issue.labels.includes(REPAIR_LABEL)), late]).finally(() => clearTimeout(timer));
+        });
+        queue = one.shots.catch(() => undefined);
+        making.set(at, one), one.shots.then(() => (one.done = true), () => (one.done = true));
         await new Promise((next) => setImmediate(next)); // a tool that ends at once (nothing to draw, a fake) is used in this very turn
       }
       const one = making.get(at) as { shots: Promise<Shots>; done: boolean };
