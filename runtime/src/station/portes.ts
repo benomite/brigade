@@ -16,10 +16,6 @@ import { InvalidConfig } from "../invalid-config.ts";
 import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";
 
 export const VARIABLE_PORTES = "BRIGADE_STATION_PORTES";
-// Où le paquet le pose, sous le répertoire de la station : c'est là que la bascule écrit les ports qu'elle reprend.
-export const FICHIER_PORTES = "portes.json";
-// L'unité qui tient les portes : c'est elle que la station nomme quand une porte manque.
-export const UNITE_DES_PORTES = "brigade-station-porte.service";
 
 // Le port de chaque porte ouverte. `station` : celle de la station elle-même.
 export type Portes = { station: number | null; projets: Record<string, number> };

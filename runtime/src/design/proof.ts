@@ -98,6 +98,7 @@ export function proofMaker(deps: {
   sendBack: (issue: Issue, reason: string) => Promise<unknown>;
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
   tickets?: Pick<TicketStore, "labelled" | "open" | "ensureLabels">; // where the repair of a tool failing on the base is put on the rail (#6127)
+  deadlineMs?: number; // how long a proof may run before it counts as failed (tests); the default holds both sides' setup and tool, each at its own limit
 }) {
   // A tool's failure, kept for the base commit and the head it failed on: the tool runs again when either moves (#6116). A failure on the base keeps its reason
   // until the delivery is told which ticket repairs it, so a GitHub error tells it again at the next turn, never by running the tool again.
@@ -156,7 +157,11 @@ export function proofMaker(deps: {
       const at = `${n} ${broken}`;
       for (const [other, one] of making) if (one.issue === n && other !== at) making.delete(other); // made for a base or a head that moved
       if (!making.has(at)) {
-        const runs = shoot({ before: await deps.baseFolder(issue, base), after: folder }, declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), n, issue.labels.includes(REPAIR_LABEL));
+        // A run that never ends (a child of the tool keeping its pipe open after the kill) held the review for ever: past the deadline the proof fails as a run stopped at its limit does.
+        const deadline = deps.deadlineMs ?? 4 * LIMITS.proofSeconds * 1000, stopped = `the proof was stopped after ${Math.round(deadline / 1000)} s`;
+        let timer: NodeJS.Timeout | undefined;
+        const late = new Promise<Shots>((next) => { timer = setTimeout(() => next({ before: stopped, after: stopped, said: "" }), deadline); timer.unref(); });
+        const runs = Promise.race([shoot({ before: await deps.baseFolder(issue, base), after: folder }, declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), n, issue.labels.includes(REPAIR_LABEL)), late]).finally(() => clearTimeout(timer));
         const one = { issue: n, shots: runs, done: false };
         making.set(at, one);
         runs.then(() => (one.done = true), () => (one.done = true));
