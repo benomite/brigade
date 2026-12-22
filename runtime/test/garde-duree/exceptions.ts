@@ -13,6 +13,8 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/bac-a-sable/configuration.test.ts", test: "une commande refusée porte la consigne : en raison du refus quand elle vise les tests ou les linters, en contexte sinon, sans rien autoriser ni refuser de plus" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "two branches that each respect a limit and break it together turn the check red (app/src, 45,250 lines)" },
   { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "the code reached from the README's entry points stays under 16,510 lines of code (#4777, #5821, #6127, #6139, #6153, #6156, #6169, #6175)" },
+  { file: "test/kitchen/kitchen.test.ts", test: "a branch that moved after the chef's approval is not merged: the pass judges the new version, then the chef is asked again (#4878, 5)" },
+  { file: "test/kitchen/kitchen.test.ts", test: "a branch moved after the chef's approval with the same risk-zone change is judged again by the pass, then merged at the commit it judged with no new request (#5198, 2)" },
   { file: "test/kitchen/kitchen.test.ts", test: "a chef's merge answer still holds after the branch is brought up to date and passes again: the ticket is not parked again" },
   { file: "test/depot.test.ts", test: "ce que le projet ignore ne fait pas bouger l'empreinte : ni dépendances, ni logs" },
   { file: "test/depot.test.ts", test: "ce qui est livré d'une branche est ce que l'origine en a reçu : une récolte posée après le push n'en fait pas partie" },
