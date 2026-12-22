@@ -41,6 +41,12 @@ test("a review that could not start leaves its place to the next ones, an epic's
   assert.deepEqual(reviewed([1, 2, 7]), [3]);
 });
 
+test("two in-pass tickets with green, conflict-free PRs and no pass running are both reviewed at once, the repair of main first, whatever else waits on it (#6183)", () => {
+  const issues = [issue(6100, ["fire", "prio:0", "in-pass"]), issue(6150, ["fire", "in-pass"]), issue(6101, ["fire"], { dependsOn: [6100] }), issue(6102, ["fire"], { dependsOn: [6100] })];
+  const actions = decide(issues, [pr(6100), pr(6150)], context({ now: 10 * 3_600_000, lastSupervisor: 10 * 3_600_000, running: { cooks: [], passes: [], manager: false, supervisor: false } }));
+  assert.deepEqual(actions.filter((a) => a.kind === "review").map((a) => (a as { issue: number }).issue), [6100, 6150]);
+});
+
 test("a red delivery goes back to a cook without a review, and counts a try", () => {
   const actions = decide([issue(1, ["fire", "in-pass"])], [pr(1, { checks: "failure", failing: ["runtime tests"] })], context());
   assert.deepEqual(actions, [{ kind: "send-back", issue: 1, reason: "the CI is red: runtime tests", counts: true }]);
