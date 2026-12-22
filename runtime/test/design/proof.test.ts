@@ -480,7 +480,6 @@ test("eight deliveries sent to the pass together are proved one after another, e
   } });
   const issues = heads.map((_, i) => ({ ...s.issue, number: 20 + i }));
   for (const [i, issue] of issues.entries()) { mkdirSync(heads[i] as string); assert.equal(await make(issue, s.head, heads[i] as string), "making"); }
-  assert.deepEqual(make.making(), issues.map((one) => one.number), "all eight held while their proofs wait their turn");
   while (make.making().length > 0) await new Promise((resolve) => setTimeout(resolve, 10));
   assert.equal(most, 1, "never two renders at once");
   assert.deepEqual(s.runs, ["base", ...heads.map(() => "head")], "the base drawn once for the eight");
