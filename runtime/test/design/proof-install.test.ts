@@ -134,8 +134,11 @@ test("the delivery's folder gets the base's node_modules when its package files 
     writeFileSync(join(base, dir, "node_modules", "dep.js"), "x");
     for (const file of ["package.json", "package-lock.json"]) writeFileSync(join(base, dir, file), readFileSync(join(s.folder, dir, file)));
   }
+  mkdirSync(join(base, "app", "apps", "web", "node_modules"), { recursive: true });
+  writeFileSync(join(base, "app", "apps", "web", "node_modules", "own.js"), "y");
   assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
   assert.equal(readFileSync(join(s.folder, "app", "node_modules", "dep.js"), "utf8"), "x");
+  assert.equal(readFileSync(join(s.folder, "app", "apps", "web", "node_modules", "own.js"), "utf8"), "y", "a workspace's own node_modules too (#6244)");
   assert.equal(readFileSync(s.log, "utf8").includes("npm "), false, "no install: both sides run on the same modules");
   const other = setup();
   writeFileSync(join(other.folder, "app", "package.json"), '{"dependencies":{"a":"1"}}');
