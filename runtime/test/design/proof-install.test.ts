@@ -102,7 +102,7 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   const base = join(s.folder, "..", "base");
   mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
   mkdirSync(join(s.folder, ".claude", "brigade"), { recursive: true });
-  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup $1 $2" >> ${s.log}; mkdir -p "$2/engine"; touch "$2/engine/godot"`);
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup $1 $2" >> ${s.log}; mkdir -p "$2/engine" "$2/scripts/tool/node_modules" "$2/app/node_modules"; touch "$2/engine/godot"`);
   script(join(s.folder, ".claude", "brigade", "worktree-setup.sh"), `echo "HOSTILE" >> ${s.log}`);
   script(join(s.folder, "scripts", "tool", "outil.sh"), `[ -f "$BRIGADE_WORKTREE/engine/godot" ] || { echo "Godot not found" >&2; exit 4; }; mkdir -p "$3"; echo png > "$3/a.png"`);
   assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
