@@ -47,15 +47,19 @@ const unseenProof = (git: Git, clone: string, n: number): Promise<string | undef
 // Such a card, still waiting for the chef, goes back to the pass with no gesture from the chef: its proof is made again, then the chef is asked again (#6126). So does
 // a card already waiting when the kitchen starts (the box may have gained a display, a fixed tool: its update restarts the kitchen), and a card whose request showed
 // no image when its branch took a new commit that changes `docs/captures/<n>/` (#6250).
-export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log" | "comments"> & { base?: (issue: Issue) => string; branch?: (issue: Issue) => string }, issues: readonly Issue[]) {
+export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log" | "comments"> & { base?: (issue: Issue) => string; branch?: (issue: Issue) => string; settings?: () => KitchenSettings | null }, issues: readonly Issue[]) {
   const known = seen.get(k.act) ?? new Set<string>(), started = !seen.has(k.act);
   seen.set(k.act, known);
   for (const issue of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved))) {
     const n = issue.number, key = `${k.clone}#${n}`;
     const why = await unseenProof(k.git, k.clone, n);
-    const request = standingReview(await k.comments(n))?.request, bare = request?.kind === "review" && request.images === NO_IMAGES; // a box that never drew left no proof ref at all (#6254)
-    if (why === undefined && !bare) continue;
+    const request = standingReview(await k.comments(n))?.request;
+    if (why === undefined && !(request?.kind === "review" && request.images === NO_IMAGES)) continue;
     if (k.branch !== undefined) await k.git(k.clone, ["fetch", "--quiet", "origin"]).catch(() => ""); // the branch may have moved since the clone was read
+    // A box that never drew left no proof ref at all (#6254): such a card is taken again only when a review with a proof tool covers the delivery, never a risk-zone or release card (`proof: null`).
+    const files = k.base === undefined || k.branch === undefined ? [] : (await k.git(k.clone, ["diff", "--name-only", "--no-renames", `origin/${k.base(issue)}...origin/${k.branch(issue)}`]).catch(() => "")).split("\n").filter(Boolean);
+    const bare = request?.kind === "review" && request.images === NO_IMAGES && coveredTool(k.settings?.() ?? null, files) !== null;
+    if (why === undefined && !bare) continue;
     const now = k.base === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.base(issue)}`]).catch(() => "")).trim(), tried = triedAt.get(key);
     const head = k.branch === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.branch(issue)}`]).catch(() => "")).trim();
     const captured = request?.kind === "review" && request.images === NO_IMAGES && request.head !== "" && head !== "" && head !== request.head && !triedAt.has(`${key}@${head}`)

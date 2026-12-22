@@ -788,6 +788,17 @@ test("a card that says images=none with no proof ref at all (the box never drew)
   assert.equal(k.lines.filter((line) => /^#1 goes back to the pass/.test(line)).length, 1, "once");
 });
 
+test("a risk-zone card that says images=none (proof: null) stays parked:chef when the kitchen restarts: only a review with a proof tool takes it back (#6254)", async () => {
+  const k = designKitchen({ design: "auto", risk: ["protected/"], cook: PROTECTED });
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  assert.equal(lastRequest(k.ticket).images, "none", k.ticket.comments.join("\n---\n"));
+  const again = k.restart();
+  for (let i = 0; i < 4; i++) await again.turn();
+  assert.equal(designRequests(k.ticket).length, 1);
+  assert.ok(waitsForChef(k.ticket) && !k.ticket.labels.includes("in-pass"), k.lines.join("\n"));
+  assert.equal(k.lines.filter((line) => /^#1 goes back to the pass/.test(line)).length, 0);
+});
+
 for (const [what, stopAt] of [
   ["the request", (args: string[]) => args[1] === "comment"],
   ["its labels", (args: string[]) => args[1] === "edit" && args.includes("parked:chef,approved")],
