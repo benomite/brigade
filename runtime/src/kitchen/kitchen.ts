@@ -239,6 +239,7 @@ export function openKitchen(options: KitchenOptions) {
         // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173).
         const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch((error: Error) => { const failed = proofTemporary.get(action.issue) ?? 0; proofTemporary.set(action.issue, failed + 1); if (isTemporary(error) && failed < 2) throw error; log(`#${action.issue} proof unseen, pass launched — ${error.message}`); return true; }));
         if (!made) return log(`#${action.issue} held back: proof not made`);
+        proofTemporary.delete(action.issue);
         const captures = await gate(issue as Issue, judged);
         if (captures === null) return log(`#${action.issue} held back: proof not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) });
