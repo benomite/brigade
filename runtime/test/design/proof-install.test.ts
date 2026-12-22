@@ -112,7 +112,34 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   assert.match(lines[1] as string, /^setup 7 \S+base-1$/);
   assert.equal(lines[2], "tool");
   script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "no network" >&2; exit 5`);
-  assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5: no network/);
+  assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5 \[it ran \d+ s; slowest step: “no network”, \d+ s\]: no network/);
+});
+
+test("a setup that took minutes runs once for a base: the next folder gets what it made, and a failed setup says how long it ran and which step was slow (#6216)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
+  const root = join(s.folder, "..", ".."), main = join(root, "main"), base = join(root, "wt", "base-2"), other = join(root, "wt", "review-2");
+  const git = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", ...args], { cwd, stdio: "pipe" });
+  mkdirSync(join(main, ".claude", "brigade"), { recursive: true });
+  mkdirSync(join(main, "scripts", "tool"), { recursive: true });
+  writeFileSync(join(main, "old.txt"), "source");
+  writeFileSync(join(main, ".claude", "brigade", "worktree-setup.sh"), "x");
+  writeFileSync(join(main, ".claude", "brigade", ".gitignore"), "");
+  writeFileSync(join(main, ".gitignore"), "ignored/\n");
+  writeFileSync(join(main, "scripts", "tool", "keep"), "");
+  git(main, "init", "-q"); git(main, "add", "-A"); git(main, "commit", "-qm", "base");
+  git(main, "worktree", "add", "-q", "--detach", base);
+  mkdirSync(join(other, "scripts", "tool"), { recursive: true });
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup" >> ${s.log}; mkdir -p "$2/engine" "$2/ignored"; touch "$2/engine/godot" "$2/ignored/cache"`);
+  for (const dir of [base, other]) script(join(dir, "scripts", "tool", "outil.sh"), `[ -f "$BRIGADE_WORKTREE/engine/godot" ] || { echo "Godot not found" >&2; exit 4; }; mkdir -p "$3"; echo png > "$3/a.png"`);
+  assert.equal(await s.run(base, s.tool, npm, { from: base, issue: 7 }), null);
+  assert.equal(await s.run(other, s.tool, npm, { from: base, issue: 8 }), null, "the delivery's folder gets the engine the base's setup made");
+  assert.equal(readFileSync(s.log, "utf8").split("\n").filter((line) => line === "setup").length, 2, "the delivery's setup runs again, from what the base's made");
+  assert.ok(existsSync(join(other, "ignored", "cache")), "an ignored file the setup made is kept");
+  assert.equal(existsSync(join(other, "old.txt")), false, "a source file the delivery deleted stays absent: only what the setup made is put back");
+  git(main, "commit", "-q", "--allow-empty", "-m", "next");
+  git(base, "checkout", "-q", "--detach", git(main, "rev-parse", "HEAD").toString().trim());
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "fetching engine"; sleep 1; echo "building" >&2; exit 2`);
+  assert.match(await s.run(other, s.tool, npm, { from: base, issue: 8 }) as string, /exited with 2 \[it ran \d+ s; slowest step: “fetching engine”, 1 s\]/, "a new base runs its own setup, and says which step was slow");
 });
 
 const noBwrap = (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return false; } catch { return "skipped: bubblewrap does not run here"; } })();

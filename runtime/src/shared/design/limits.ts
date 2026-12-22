@@ -6,6 +6,7 @@ export const LIMITS = {
   audioBytes: 2_097_152, // an audio sample of a review (no size is known: the simplest limit, a short clip)
   screens: 12,
   proofSeconds: 600, // the pass's run of a review's tool, each side of it (no size is known for a render or an audio proof: the simplest limit)
+  setupSeconds: 1_800, // the project's own setup of a folder (an engine, packages, a build), run once per base then reused: it may take longer than a tool
   text: 2_000, // each text of the files, and the part of a ticket's criteria the app shows
   side: 4_096, // a PNG's width or height, in pixels (read from its header)
 } as const;
