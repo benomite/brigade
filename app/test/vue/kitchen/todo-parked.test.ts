@@ -1,37 +1,11 @@
-// Le TODO du chef est exactement les tickets parked pour lui (#4261, règle 13 de la spec du 2026-11-24) : qui un ticket
-// attend décide, pas d'être nommé par la file, ni une date passée. Chaque entrée dit ce qui est demandé au chef et porte les
-// boutons de sa carte ; un clic y répond. D'abord ce que le process principal pose (facts.ts), puis l'entrée seule devant un
-// faux document (vue/kitchen/kitchen.js), puis la vue jouée.
+// Chaque entrée du TODO du chef (vue/kitchen/kitchen.js) dit ce qui est demandé au chef et porte les boutons de sa carte ;
+// un clic y répond. L'entrée est jouée seule, devant un faux document.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { forTheBar } from "../../../src/bar.ts";
 import type { CardOfTodo } from "../../../src/card-todo.ts";
-import { EXAMPLE } from "../../../src/config.ts";
-import { PALETTE } from "../../../src/colors.ts";
-import { holdFacts, type Card, type Facts } from "../../../src/facts.ts";
-import { HEADINGS } from "../../../src/tabs.ts";
-import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
+import type { Card } from "../../../src/facts.ts";
 import { actionsOfTodo, setTheTodo } from "../../../src/vue/kitchen/kitchen.js";
-import { Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
-
-const PARADE = "parade";
-const A = "2026-11-25T09:00:00.000Z";
-const url = (ticket: number) => `https://github.com/chef/parade/issues/${ticket}`;
-const entry = (ticket: number, state: string, more: object = {}) => ({ ticket, etat: state, titre: `Ticket ${ticket}`, url: url(ticket), activite: null, ...more });
-const third = (who: string, relaunch: string) => ({ quoi: "the signed quote", qui: who, depuis: "2026-11-20T10:00:00Z", relance: relaunch, aLArrivee: "goes back to the kitchen" });
-// La carte que le manager pose au chef, lue de GitHub : sa question, ses deux choix.
-const QUESTION = { sorte: "product-question", texte: "Ship the export as CSV?\n- [resume] Yes, ship it\n- [close] No, drop it" };
-
-function cardsOf(readOnes: Facts) {
-  const receivedOne = holdFacts().recevoir({ projet: PARADE, demande: 0, a: A, sorties: [{ commande: "facts", texte: JSON.stringify(readOnes) }] });
-  assert.ok("tableau" in receivedOne);
-  return receivedOne.tableau.rail.colonnes;
-}
-
-describe("le TODO est exactement les tickets parked pour le chef", () => {
-
-
-});
+import { Fake } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
 const PARKED = { qui: "the chef", jusqua: null, chef: true };
@@ -57,7 +31,6 @@ describe("chaque entrée du TODO dit ce qui est demandé, avec ses boutons", () 
     assert.deepEqual(played, [[50, "repondre", { question: "Ship it?", choix: 2 }]]);
   });
 
-
   test("sa réponse en route, ses choix attendent ; refusée, ils reviennent", () => {
     assert.deepEqual(actionsOfTodo(card(50, { todo: todo() }), actions("envoi").gestes as never), []);
     assert.equal(actionsOfTodo(card(50, { todo: todo() }), actions("refus").gestes as never).length, 2);
@@ -82,34 +55,4 @@ describe("chaque entrée du TODO dit ce qui est demandé, avec ses boutons", () 
     assert.deepEqual(numbers.map(({ textContent }) => textContent), ["#50 Ticket 50", "#53"]);
     assert.equal(numbers[1]?.title, "open #53's card — parked — waits for the chef, no date set");
   });
-});
-
-// La vue jouée : le TODO pose les boutons de chaque carte, et un clic part comme depuis la carte.
-const startup = () => ({
-  configuration: forTheBar({ chemin: "/tmp/app.json", projets: [{ nom: PARADE, dossier: "/tmp/parade" }] }, () => true),
-  palette: PALETTE, exemple: EXAMPLE, rubriques: HEADINGS,
-  calibrage: { modeles: MODELS, efforts: EFFORTS }, });
-async function show(readOnes: Facts): Promise<Played> {
-  const vue = await playTheVue({ demarrage: startup, espace: () => [], ouvrirIssue: () => true, repondreCarte: () => ({ repondue: true, dit: "posted", commentaire: 7 }) });
-  (vue.element("projets").children.at(1) ?? assert.fail("pas d'entrée")).click();
-  await repos();
-  const receivedOne = holdFacts().recevoir({ projet: PARADE, demande: 0, a: A, sorties: [{ commande: "facts", texte: JSON.stringify(readOnes) }] });
-  vue.dire("surFaits", { ...receivedOne, demande: vue.dernier("faits")[0] as number });
-  await repos();
-  return vue;
-}
-// Le TODO est une ligne au-dessus des colonnes (#4354) : un clic la déplie, s'il ne l'est pas déjà.
-const theTodo = (vue: Played): Fake => {
-  const opinion = vue.element("rail").children.find(({ className }) => className === "avis-du-todo") ?? assert.fail("pas de TODO");
-  const [line] = opinion.dessous("button");
-  if (line?.ariaExpanded !== "true") line?.click();
-  return opinion.children.find(({ className }) => className === "todo-du-rail") ?? assert.fail("TODO pas déplié");
-};
-const entryOf = (vue: Played, ticket: number): Fake => theTodo(vue).dessous("li").find(({ dataset }) => dataset.ticket === String(ticket)) ?? assert.fail(`pas d'entrée #${ticket}`);
-const callsOf = (vue: Played, action: string) => vue.appels.filter((call) => call.geste === action).map(({ args }) => args);
-const slip = (vue: Played, ticket: number): Fake => vue.element("rail").dessous("li").find(({ className, dataset }) => className.split(" ").includes("board-card") && dataset.ticket === String(ticket)) ?? assert.fail(`pas de carte #${ticket}`);
-
-describe("la vue : le TODO, ses questions et ses boutons", () => {
-
-
 });

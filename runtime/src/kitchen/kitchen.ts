@@ -30,7 +30,7 @@ import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts";
 import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
-import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts";
+import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts"; import { bounded } from "../bounded.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -50,7 +50,7 @@ export type KitchenOptions = {
   settings?: () => KitchenSettings | null;
   proof?: ProofRun; // runs a review's tool in a folder, in the agents' sandbox: how the pass makes the proof of a delivery (design/proof.ts)
   secrets?: Record<string, string>; // the kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's
-  prompts?: Prompts; supervisorEveryMs?: number; now?: () => number; log: (line: string) => void;
+  prompts?: Prompts; supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; log: (line: string) => void;
 };
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
   model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
@@ -235,7 +235,7 @@ export function openKitchen(options: KitchenOptions) {
         return log(`#${action.issue} taken`);
       }
       case "review": {
-        const wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
+        const turnOf = generation, wt = await reviews.open(action.issue, issue?.labels.includes(LABELS.epic) ? epicBranch(action.issue) : branchOf(action.issue));
         const judged = await reviews.head(wt);
         // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173). Only GitHub's passing error, twice, holds the pass; any other failure launches it with an unseen proof (#6179). A proof whose tool still runs holds this review only (#6153).
         const unseen = <T>(what: string, fallback: T) => (error: Error): T => { if (isTemporary(error) && (proofTemporary.set(action.issue, (proofTemporary.get(action.issue) ?? 0) + 1).get(action.issue) as number) <= 2) throw error; log(`#${action.issue} its proof could not be ${what}, the pass is launched with an unseen proof — ${error.message}`); return fallback; };
@@ -243,7 +243,7 @@ export function openKitchen(options: KitchenOptions) {
         if (made !== true) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
         const captures = await gate(issue as Issue, judged).catch(unseen("read", "")); proofTemporary.delete(action.issue);
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
-        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) });
+        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return; // a review left behind at its limit (#6231) launches nothing once a newer turn runs
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return reviewFailures.delete(action.issue), log(`#${action.issue} in review (PR #${action.pr})`);
       }
@@ -278,7 +278,7 @@ export function openKitchen(options: KitchenOptions) {
   let diskFull = false; // the full disk, said once
   let waitedQuota = false; // the quota wait, said once
   // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
-  const upkeep = (step: () => Promise<unknown>, what: string) => step().catch((error: Error) => log(`${what} — ${error.message}`)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
+  const stepLimit = options.stepLimitMs ?? 5 * 60_000, upkeep = (step: () => Promise<unknown>, what: string) => bounded(step, what, stepLimit).catch((error: Error) => log(`${what} — ${error.message}`)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
   const epicDeps = { act, git, clone: options.clone, worktrees: options.worktrees, base, log }; let generation = 0;
   async function turn() { const mine = ++generation, superseded = () => generation !== mine; // a turn left behind (#6213) still runs when its blocked call returns: it must apply no run and launch nothing beside the newer turn
     await upkeep(publishAllowlist, "the allowlist could not be published");
@@ -365,7 +365,7 @@ export function openKitchen(options: KitchenOptions) {
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
     for (const action of actions) { if (superseded()) return;
       try {
-        await execute(action, issues, prs);
+        await (action.kind === "review" ? bounded(() => execute(action, issues, prs), `the pass of #${action.issue}`, stepLimit) : execute(action, issues, prs));
       } catch (error) {
         // A review that fails three turns in a row holds the pass for ever (nothing lifts the 5-minute retry): its ticket goes back to a cook, who counts a try; a passing GitHub error gets six turns and counts no try (#6180, #6183).
         if (action.kind === "review") { reviewFailedAt.set(action.issue, now()); const failures = (reviewFailures.get(action.issue) ?? 0) + 1; reviewFailures.set(action.issue, failures); const passing = isTemporary(error); if (failures >= (passing ? 6 : 3) && issues.has(action.issue)) { reviewFailures.delete(action.issue); await sendBack(issues.get(action.issue) as Issue, `its pass could not be started ${passing ? "six" : "three"} turns in a row: ${(error as Error).message}`, !passing).catch(() => ""); } }

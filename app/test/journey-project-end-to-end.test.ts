@@ -20,7 +20,6 @@ import { type Fake, type Played, playTheVue, type Answers, repos } from "./helpe
 
 const PATH = "/home/chef/.config/brigade/app.json";
 const COPIES = "/home/chef/Brigade";
-const NOT_ONE = { state: "listed" as const, stations: [], unreadable: [], reason: "No station is paired with this GitHub account yet." };
 // Les dépôts du compte, tels que GitHub les rend : les derniers poussés d'abord — le sien, puis celui d'une organisation.
 const REPOSITORIES = [
   { depot: "chef/parade", base: "main" },

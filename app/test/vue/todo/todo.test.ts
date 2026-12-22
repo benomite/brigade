@@ -11,13 +11,11 @@ import { rail, holdFacts, type Card, type Column, type Facts } from "../../../sr
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import { columnOf, isRed, LIST_OF_CHEF, tidyTheRail } from "../../../src/vue/todo/todo.js";
-import { red } from "../../helpers/red.ts";
 import { Fake, FakeScreen, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const A = "2026-11-13T10:04:12.000Z";
 const PARADE = "parade";
 const issue = (ticket: number) => `https://github.com/chef/parade/issues/${ticket}`;
-const THIRD = { quoi: "the signed quote", qui: "the client", depuis: "2026-11-01T10:00:00.000Z", aLArrivee: "it goes back to the kitchen" };
 
 // Un ticket qui attend le chef à chaque étape : #20 sur le rail, #14 pris, #30 en pass, #40 mis de côté là où le runtime dit
 // qu'il attend (Pass), #60 pas encore sur le rail ; #8 en WAITING, sa relance passée ; #9 en WAITING, sa relance à venir.
@@ -33,14 +31,11 @@ const FACTS: Facts = {
 const cards = (columns: readonly Column[]) => columns.map(({ nom: name, compte: account, cartes: itsOwn }) => [name, account, itsOwn.map(({ ticket: number }) => number)]);
 
 describe("le rangement : chaque carte qui attend le chef dans la colonne de son étape, en tête", () => {
-
-
   test("rien n'attend le chef : N vaut 0, et rien n'est rouge", () => {
     const range = tidyTheRail(rail({ ...FACTS, attend: [] }).colonnes);
     assert.equal(range.compte, "0");
     assert.ok(range.colonnes.every(({ cartes: itsOwn }) => !itsOwn.some(isRed)));
   });
-
 
   test("une carte du chef n'est jamais perdue faute de colonne : une étape inconnue, ou un rail sans On the rail, la pose sur le rail", () => {
     const card = (number: number, step?: string): Card => ({ ticket: number, ouvrable: false, attendu: true, attend: [], dit: [], fiche: {}, ...(step === undefined ? {} : { etape: step }) }) as unknown as Card;
@@ -74,13 +69,8 @@ function receive(vue: Played, facts: Facts) {
 }
 // Plus d'entrée « TODO (N) » ni de filtre sur le rail (#3523) : le compte est celui des cartes rouges, que l'accueil dit aussi.
 const entry = (vue: Played): Fake | undefined => vue.element("rail").dessous("button").find(({ className }) => className === "entree-todo");
-const theColumns = (vue: Played) => vue.element("rail").dessous("section").filter(({ className }) => className === "colonne");
 
 describe("la vue du projet, sur un écran large et sur un téléphone", () => {
-  for (const narrow of [false, true]) {
-  }
-
-
   test("rien n'attend le chef : aucune carte rouge nulle part", async () => {
     const vue = await open(false, { ...FACTS, attend: [] });
     assert.equal(vue.element("rail").dessous("li").filter(({ dataset }) => dataset.size === "large").length, 0);
