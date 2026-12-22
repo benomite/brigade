@@ -56,7 +56,7 @@ export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | 
     const why = await unseenProof(k.git, k.clone, n);
     const request = standingReview(await k.comments(n))?.request, none = request?.kind === "review" && request.images === NO_IMAGES;
     // A box that never drew left no proof ref at all (#6254): that card is taken again only if a review with a proof tool covers its files, never a risk-zone or release card (`proof: null`).
-    const covered = none && coveredTool(k.settings(), (await git("diff", "--name-only", `origin/${k.base(issue)}...origin/${k.branch(issue)}`)).split("\n")) !== null;
+    const covered = none && coveredTool(k.settings(), (await git("diff", "--name-only", "--no-renames", `origin/${k.base(issue)}...origin/${k.branch(issue)}`)).split("\n")) !== null;
     if (why === undefined && !covered) continue;
     await git("fetch", "--quiet", "origin"); // the branch may have moved since the clone was read
     const now = (await git("rev-parse", `origin/${k.base(issue)}`)).trim(), tried = triedAt.get(key);
