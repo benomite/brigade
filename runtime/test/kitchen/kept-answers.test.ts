@@ -2,7 +2,7 @@
 // an answer (onCookEnd, onPassEnd, sendBack) is stopped in turn, then let through, with and without a restart between the two.
 // The end is the one of a kitchen GitHub never stopped: no comment, try, pull request or merge twice, no reason missing.
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
@@ -64,7 +64,7 @@ function answer(setup: Setup) {
   // retry in place; `landed`: GitHub does it before answering so. `refuse`: the calls it refuses every time. `calls`: the
   // application's calls in the first turn, between its two readings of the state.
   const calls: string[] = [], lines: string[] = [];
-  const control = { stop: 0, landed: false, places: 0, launches: 0, merges: 0, refuse: (_args: string[], _input?: string) => false };
+  const control = { stop: 0, landed: false, places: 0, passPlaces: 0, launches: 0, merges: 0, refuse: (_args: string[], _input?: string) => false };
   let reads = 0, refused = "";
   const answered = async (args: string[], input?: string) => {
     const out = await fake.gh(args, input);
@@ -87,7 +87,7 @@ function answer(setup: Setup) {
   const open = () => openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(process.env, clone),
     launch: (_kind: Kind, cwd, _write, _calibration, input) => (control.launches += 1, { command: agent, args: [], input, cwd, env: process.env, secrets: {} }),
-    places: () => control.places, passPlaces: 0, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
+    places: () => control.places, passPlaces: control.passPlaces, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   const runs = () => readdirSync(join(root, "state", "runs")).filter((name) => name === `${setup.kind}-1`);
   const kept = () => (existsSync(join(root, "state", "kept")) ? readdirSync(join(root, "state", "kept")) : []);
@@ -167,6 +167,43 @@ test("an error that lasts parks the ticket for the supervisor with no try, keeps
   await turnsUntil(() => a.runs().length === 0, kitchen.turn, 10);
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:") || label === "taken"), ["try:1"], a.lines.join("\n"));
   assert.equal(ticket.comments.filter((body) => body.startsWith("Sent back to a cook (try 1/3): the cook delivered nothing")).length, 1, ticket.comments.join("\n---\n"));
+});
+
+test("a pass's kept answer parked for the supervisor never holds a green, conflict-free in-pass ticket without a pass: a parked label on the ticket, parked:chef included, is not a reason to wait (#6185, regression of #6183)", async () => {
+  const a = answer(ANSWERS[8]?.[1] as Setup);
+  a.control.refuse = (args, input) => args[0] === "pr" && args[1] === "merge";
+  a.control.passPlaces = 1;
+  const kitchen = a.open();
+  for (let i = 0; i < TEMPORARY_LIMIT; i++) await kitchen.turn();
+  const ticket = a.ticket();
+  assert.ok(ticket.labels.includes("parked") && ticket.labels.includes("in-pass"), a.lines.join("\n"));
+  // Parked by the kitchen alone, GitHub still failing: no new pass, no new parking comment.
+  const parked = a.control.launches, comments = ticket.comments.length;
+  for (let i = 0; i < 4; i++) await kitchen.turn();
+  assert.equal(a.control.launches, parked, a.lines.join("\n"));
+  assert.equal(ticket.comments.length, comments, ticket.comments.join("\n---\n"));
+  // The supervisor answers with its blocked gesture instead of unparking.
+  ticket.labels.push("parked:chef");
+  a.control.refuse = () => false;
+  const before = a.control.launches;
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.ok(a.control.launches > before, `no pass was launched for the green, conflict-free in-pass ticket\n${a.lines.join("\n")}`);
+});
+
+test("a pass's answer kept for over 2 hours no longer holds its green, conflict-free in-pass ticket out of the pass: it is dropped and a pass is launched (#6183, regression of #6185)", async () => {
+  const a = answer(ANSWERS[8]?.[1] as Setup);
+  a.control.refuse = (args) => args[0] === "pr" && args[1] === "merge";
+  a.control.passPlaces = 1;
+  const kitchen = a.open();
+  await kitchen.turn();
+  assert.deepEqual([a.runs(), a.control.launches], [["pass-1"], 0], a.lines.join("\n"));
+  // Kept for under 2 hours: it holds its ticket, no pass is launched over it.
+  // Kept for over 2 hours, GitHub still failing, the ticket not parked: no answer is replayed any more, the pass judges again.
+  const old = new Date(Date.now() - 121 * 60_000);
+  utimesSync(join(a.clone, "..", "state", "runs", "pass-1", "end.json"), old, old);
+  await kitchen.turn();
+  assert.ok(a.control.launches > 0, `no pass was launched for the green, conflict-free in-pass ticket\n${a.lines.join("\n")}`);
+  assert.ok(a.lines.some((line) => /ended over 2 hours ago/.test(line)), a.lines.join("\n"));
 });
 
 // #5300 replayed: a cook's technical question never reaches the chef's TODO; its product or design question still does.
