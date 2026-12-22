@@ -47,19 +47,22 @@ const unseenProof = (git: Git, clone: string, n: number): Promise<string | undef
 // Such a card, still waiting for the chef, goes back to the pass with no gesture from the chef: its proof is made again, then the chef is asked again (#6126). So does
 // a card already waiting when the kitchen starts (the box may have gained a display, a fixed tool: its update restarts the kitchen), and a card whose request showed
 // no image when its branch took a new commit that changes `docs/captures/<n>/` (#6250).
-export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log" | "comments"> & { base?: (issue: Issue) => string; branch?: (issue: Issue) => string }, issues: readonly Issue[]) {
+export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log" | "comments"> & { base: (issue: Issue) => string; branch: (issue: Issue) => string; settings: () => KitchenSettings | null }, issues: readonly Issue[]) {
   const known = seen.get(k.act) ?? new Set<string>(), started = !seen.has(k.act);
   seen.set(k.act, known);
+  const git = (...args: string[]) => k.git(k.clone, args).catch(() => "");
   for (const issue of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved))) {
     const n = issue.number, key = `${k.clone}#${n}`;
     const why = await unseenProof(k.git, k.clone, n);
-    if (why === undefined) continue;
-    if (k.branch !== undefined) await k.git(k.clone, ["fetch", "--quiet", "origin"]).catch(() => ""); // the branch may have moved since the clone was read
-    const now = k.base === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.base(issue)}`]).catch(() => "")).trim(), tried = triedAt.get(key);
-    const request = standingReview(await k.comments(n))?.request, head = k.branch === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.branch(issue)}`]).catch(() => "")).trim();
-    const captured = request?.kind === "review" && request.images === NO_IMAGES && request.head !== "" && head !== "" && head !== request.head && !triedAt.has(`${key}@${head}`)
-      && (await k.git(k.clone, ["diff", "--name-only", "--no-renames", request.head, head, "--", `docs/captures/${n}/`]).catch(() => "")).trim() !== "";
-    const old = started && !known.has(key), failed = FAILED_ON_BASE.test(why) && (now === "" || tried !== now);
+    const request = standingReview(await k.comments(n))?.request, none = request?.kind === "review" && request.images === NO_IMAGES;
+    // A box that never drew left no proof ref at all (#6254): that card is taken again only if a review with a proof tool covers its files, never a risk-zone or release card (`proof: null`).
+    const covered = none && coveredTool(k.settings(), (await git("diff", "--name-only", `origin/${k.base(issue)}...origin/${k.branch(issue)}`)).split("\n")) !== null;
+    if (why === undefined && !covered) continue;
+    await git("fetch", "--quiet", "origin"); // the branch may have moved since the clone was read
+    const now = (await git("rev-parse", `origin/${k.base(issue)}`)).trim(), tried = triedAt.get(key);
+    const head = (await git("rev-parse", `origin/${k.branch(issue)}`)).trim();
+    const captured = none && request.head !== "" && head !== "" && head !== request.head && !triedAt.has(`${key}@${head}`) && (await git("diff", "--name-only", "--no-renames", request.head, head, "--", `docs/captures/${n}/`)).trim() !== "";
+    const old = started && !known.has(key), failed = FAILED_ON_BASE.test(why ?? "") && (now === "" || tried !== now);
     known.add(key);
     if (!old && !failed && !captured) continue;
     triedAt.set(key, now), triedAt.set(`${key}@${head}`, now);
