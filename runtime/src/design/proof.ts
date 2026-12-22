@@ -158,7 +158,7 @@ export function proofMaker(deps: {
       for (const [other, one] of making) if (one.issue === n && other !== at) making.delete(other); // made for a base or a head that moved
       if (!making.has(at)) {
         // A run that never ends (a child of the tool keeping its pipe open after the kill) held the review for ever: past the deadline the proof fails as a run stopped at its limit does.
-        const deadline = deps.deadlineMs ?? 4 * LIMITS.proofSeconds * 1000, stopped = `the proof was stopped after ${Math.round(deadline / 1000)} s`;
+        const deadline = deps.deadlineMs ?? 2 * (LIMITS.setupSeconds + LIMITS.proofSeconds) * 1000, stopped = `the proof was stopped after ${Math.round(deadline / 1000)} s`;
         let timer: NodeJS.Timeout | undefined;
         const late = new Promise<Shots>((next) => { timer = setTimeout(() => next({ before: stopped, after: stopped, said: "" }), deadline); timer.unref(); });
         const runs = Promise.race([shoot({ before: await deps.baseFolder(issue, base), after: folder }, declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), n, issue.labels.includes(REPAIR_LABEL)), late]).finally(() => clearTimeout(timer));

@@ -23,13 +23,21 @@ const FILES = ["package.json", "package-lock.json"];
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
 
 // Runs one program, its last 500 characters of stderr kept: `null` when it exits 0, else why not (it failed to start, was stopped at the limit, or exited with a code).
-function exec(bin: string, args: string[], o: SpawnOptions, what: string) {
+// With `steps`, each line it prints is timed, and a failure says how long it ran and which step was the slowest (the line after which it was silent the longest).
+function exec(bin: string, args: string[], o: SpawnOptions, what: string, limit: number = LIMITS.proofSeconds, steps = false) {
   return new Promise<string | null>((done) => {
     let said = "";
-    const child = spawn(bin, args, { stdio: ["ignore", "ignore", "pipe"], timeout: LIMITS.proofSeconds * 1000, killSignal: "SIGKILL", ...o });
-    child.stderr?.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-500); });
+    const start = Date.now(), lines: { at: number; text: string }[] = [];
+    const child = spawn(bin, args, { stdio: ["ignore", steps ? "pipe" : "ignore", "pipe"], timeout: limit * 1000, killSignal: "SIGKILL", ...o });
+    const note = (chunk: Buffer) => { for (const text of chunk.toString().split("\n")) if (text.trim() !== "") lines.push({ at: Date.now(), text: text.trim().slice(0, 80) }); };
+    child.stdout?.on("data", note);
+    child.stderr?.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-500); if (steps) note(chunk); });
     child.on("error", (error) => done(error.message));
-    child.on("close", (code) => done(code === 0 ? null : `${what} ${code === null ? `was stopped after ${LIMITS.proofSeconds} s` : `exited with ${code}`}: ${said.trim()}`));
+    child.on("close", (code) => {
+      const end = Date.now(), slow = steps ? lines.map((line, i) => ({ text: line.text, ms: (lines[i + 1]?.at ?? end) - line.at })).sort((a, b) => b.ms - a.ms)[0] : undefined;
+      const took = steps ? ` [it ran ${Math.round((end - start) / 1000)} s${slow === undefined ? "" : `; slowest step: “${slow.text}”, ${Math.round(slow.ms / 1000)} s`}]` : "";
+      done(code === 0 ? null : `${what} ${code === null ? `was stopped after ${limit} s` : `exited with ${code}`}${took}: ${said.trim()}`);
+    });
   });
 }
 
@@ -86,12 +94,36 @@ export async function prepare(folder: string, tool: Tool, npm: Tool | undefined,
   const from = fs.realpathSync.native(setup.from), gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
   try {
     if (from !== dir) { fs.rmSync(join(dir, kit), { recursive: true, force: true }); fs.cpSync(join(from, kit), join(dir, kit), { recursive: true }); }
+    // A setup that took minutes is not run twice for one base (#6216): what it made is kept for the base's commit, and put in the next folder, whatever the delivery.
+    const cached = cacheOf(from), skip = (src: string) => src !== join(dir, ".git") && src !== join(dir, PROOF_DIR) && src !== join(from, ".git") && src !== join(from, PROOF_DIR);
+    if (cached !== undefined && fs.existsSync(cached)) {
+      fs.cpSync(cached, dir, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true });
+      return null;
+    }
     const [bin = "", ...fixed] = enclose(dir, true);
-    const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "the project's worktree setup");
-    return failed === null ? null : `preparing the folder failed: ${failed}`;
+    const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
+    if (failed !== null) return `preparing the folder failed: ${failed}`;
+    if (cached !== undefined && from === dir) {
+      const temp = `${cached}.${process.pid}`;
+      try {
+        fs.rmSync(dirname(cached), { recursive: true, force: true }); // one base at a time: the older ones are never asked for again
+        fs.mkdirSync(dirname(cached), { recursive: true });
+        fs.cpSync(dir, temp, { recursive: true, verbatimSymlinks: true, filter: skip });
+        fs.renameSync(temp, cached);
+      } catch { fs.rmSync(temp, { recursive: true, force: true }); } // a cache that cannot be kept only costs the next setup
+    }
+    return null;
   } finally {
     await gate.fermer();
   }
+}
+
+// Where what the setup of a base's folder made is kept: beside the folder, by the commit the folder is at (read from its worktree's HEAD), or `undefined` when it is not known.
+function cacheOf(from: string): string | undefined {
+  try {
+    const link = fs.readFileSync(join(from, ".git"), "utf8").match(/^gitdir: (.+)$/m)?.[1], commit = link === undefined ? "" : fs.readFileSync(join(link.trim(), "HEAD"), "utf8").trim();
+    return /^[0-9a-f]{40,64}$/.test(commit) ? join(dirname(from), ".proof-setup", commit) : undefined;
+  } catch { return undefined; }
 }
 
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ProofRun {

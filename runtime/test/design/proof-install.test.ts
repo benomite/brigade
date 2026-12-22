@@ -112,7 +112,25 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   assert.match(lines[1] as string, /^setup 7 \S+base-1$/);
   assert.equal(lines[2], "tool");
   script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "no network" >&2; exit 5`);
-  assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5: no network/);
+  assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5 \[it ran \d+ s; slowest step: “no network”, \d+ s\]: no network/);
+});
+
+test("a setup that took minutes runs once for a base: the next folder gets what it made, and a failed setup says how long it ran and which step was slow (#6216)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
+  const root = join(s.folder, "..", ".."), base = join(root, "wt", "base-2"), gitdir = join(root, "gitdir"), other = join(root, "wt", "review-2");
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  for (const dir of [base, other]) mkdirSync(join(dir, "scripts", "tool"), { recursive: true });
+  mkdirSync(gitdir, { recursive: true });
+  writeFileSync(join(gitdir, "HEAD"), `${"a".repeat(40)}\n`);
+  writeFileSync(join(base, ".git"), `gitdir: ${gitdir}\n`);
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup" >> ${s.log}; mkdir -p "$2/engine"; touch "$2/engine/godot"`);
+  for (const dir of [base, other]) script(join(dir, "scripts", "tool", "outil.sh"), `[ -f "$BRIGADE_WORKTREE/engine/godot" ] || { echo "Godot not found" >&2; exit 4; }; mkdir -p "$3"; echo png > "$3/a.png"`);
+  assert.equal(await s.run(base, s.tool, npm, { from: base, issue: 7 }), null);
+  assert.equal(await s.run(other, s.tool, npm, { from: base, issue: 8 }), null, "the delivery's folder gets the engine the base's setup made");
+  assert.equal(readFileSync(s.log, "utf8").split("\n").filter((line) => line === "setup").length, 1, "one setup for two folders");
+  writeFileSync(join(gitdir, "HEAD"), `${"b".repeat(40)}\n`);
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "fetching engine"; sleep 1; echo "building" >&2; exit 2`);
+  assert.match(await s.run(other, s.tool, npm, { from: base, issue: 8 }) as string, /exited with 2 \[it ran \d+ s; slowest step: “fetching engine”, 1 s\]/, "a new base runs its own setup, and says which step was slow");
 });
 
 const noBwrap = (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return false; } catch { return "skipped: bubblewrap does not run here"; } })();
