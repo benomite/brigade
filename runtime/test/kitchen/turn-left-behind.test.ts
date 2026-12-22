@@ -18,13 +18,14 @@ test("in-pass tickets with green PRs idle for hours get their passes while an ea
   fake.prs.push(...numbers.map((n, i) => ({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS" as const, merged: false, base: "main" })));
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   // The first read of the queue blocks until `wake`; every later call goes through.
-  let wake = () => {}, blocked = false;
+  let wake = () => {}, entered = () => {}, blocked = false;
+  const reached = new Promise<void>((resolve) => (entered = resolve));
   const gate = new Promise<void>((resolve) => (wake = resolve));
-  const gh: Gh = async (args, input) => { if (!blocked && args[0] === "api" && args[1] === "graphql") { blocked = true; const answer = await fake.gh(args, input); await gate; return answer; } return fake.gh(args, input); };
+  const gh: Gh = async (args, input) => { if (!blocked && args[0] === "api" && args[1] === "graphql") { blocked = true; entered(); const answer = await fake.gh(args, input); await gate; return answer; } return fake.gh(args, input); };
   const passes: string[] = [], lines: string[] = [];
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "pass") passes.push(input); return { command: agent, args: [], input, cwd, env, secrets: {} }; }, places: () => 3, passPlaces: 3, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => Date.parse("2026-12-22T07:00:00Z"), log: (line) => lines.push(line) });
   const stuck = kitchen.turn();
-  await new Promise((resolve) => setTimeout(resolve, 200));
+  await reached; // the turn is at its first call, however slow the machine
   assert.ok(blocked, "the first turn is blocked on its call (its answer is read, the turn waits)");
   await kitchen.turn();
   const launched = passes.length;
