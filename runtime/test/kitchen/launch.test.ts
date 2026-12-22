@@ -14,7 +14,8 @@ import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
 import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
-import { agentTemp, endAgentTemp } from "../../src/bac-a-sable/agent-temp.ts";
+import { agentTemp } from "../../src/bac-a-sable/agent-temp.ts";
+import { startRun, type Launch } from "../../src/kitchen/runs.ts";
 import { readProjects, worktreesOf, type KitchenProject } from "../../src/shared/projects.ts";
 
 // The simulated Mac's places are a Mac's: on Windows, the host's temporary
@@ -117,7 +118,7 @@ test("on darwin, no gates file is needed: nothing changes", () => {
   assert.ok("launch" in launcherOf({ ...place(mac()), portsFile: undefined }));
 });
 
-test("in bwrap, each agent gets a Claude Code root of its own, made empty, short enough, and gone with its worktree's agents (#5156)", () => {
+test("in bwrap, each agent gets a Claude Code root of its own, made empty, short enough, that is also its TMPDIR and is named to its relay (#5156, #6145)", () => {
   const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp")];
@@ -140,12 +141,10 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   assert.ok(!existsSync(cook), "the previous launch's root goes at the next launch");
   assert.deepEqual(readdirSync(again), []);
   assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(again), `claude-${process.getuid?.() ?? 1001}`)) <= 44);
-  roots[0] = again;
-  // The cook ended: only its own root goes. The pass started on its worktree keeps its root, still in use (#5408).
-  launcher.ended("cook", seven);
-  assert.deepEqual([existsSync(roots[0] as string), existsSync(roots[1] as string), existsSync(roots[2] as string)], [false, true, true]);
-  launcher.ended("pass", seven);
-  assert.equal(existsSync(roots[1] as string), false);
+  // The root is the agent's TMPDIR too: what its commands and tests leave there goes with it, by its relay (#6145).
+  const launch = launcher.launch("cook", eight, true, CALIBRATION, "input");
+  assert.equal(launch.env.TMPDIR, launch.env.CLAUDE_CODE_TMPDIR);
+  assert.equal(launch.temp, launch.env.TMPDIR);
 });
 
 // A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
@@ -168,8 +167,7 @@ function swapped() {
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary, elsewhere] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp"), join(disk, "elsewhere")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
-  const lines: string[] = [];
-  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees"), log: (line) => lines.push(line) });
+  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
   const seven = join(state, "worktrees", "7-github");
   const rootOf = (kind: "cook" | "supervisor" | "manager" = "cook", cwd: string = seven) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
@@ -179,16 +177,36 @@ function swapped() {
   writeFileSync(join(elsewhere, basename(own), "kept"), "");
   rmSync(dirname(own), { recursive: true });
   symlinkSync(elsewhere, dirname(own));
-  return { launcher, lines, seven, clone, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
+  return { seven, clone, own, rootOf, kept: join(elsewhere, basename(own), "kept") };
 }
 
-test("at the end of a run, nothing is removed through a link in place of the common folder, and the log says why (#5156)", { skip: process.platform === "win32" }, () => {
-  const { launcher, lines, seven, own, kept } = swapped();
-  launcher.ended("cook", seven);
+// An agent run through its real relay, with `temp` as its root; resolves once the relay has written its end.
+async function relayed(temp: string, script = ""): Promise<void> {
+  const runs = mkdtempSync(join(tmpdir(), "runs-"));
+  const launch: Launch = { command: process.execPath, args: ["-e", script], input: "", cwd: runs, env: { PATH: process.env.PATH, TMPDIR: temp }, secrets: {}, temp };
+  const run = startRun(runs, { kind: "cook", issue: 7, pr: null, worktree: null }, launch);
+  for (let i = 0; i < 150 && !existsSync(join(run.dir, "end.json")); i++) await new Promise((resolve) => setTimeout(resolve, 10));
+  assert.ok(existsSync(join(run.dir, "end.json")), "the relay wrote its end");
+}
+
+// Only bwrap gives an agent a private root (Linux); off it, nothing is given to remove.
+test("an agent's root, its TMPDIR, goes with it: its relay removes it with what the agent left there, so the station's temporary folder does not grow with the runs (#6145)", { skip: process.platform === "win32" }, async () => {
+  const temporary = realpathSync(mkdtempSync(join(tmpdir(), "kitchen-tmp-")));
+  const leave = 'const fs = require("node:fs"), path = require("node:path"); fs.writeFileSync(path.join(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "kitchen-")), "left"), "x".repeat(1e6));';
+  for (const n of [1, 2, 3]) await relayed(agentTemp(temporary, n === 3 ? "pass" : "cook", `/work/${n}-github`), leave);
+  assert.deepEqual(readdirSync(join(temporary, "brigade-cc")), []);
+  assert.deepEqual(readdirSync(temporary), ["brigade-cc"], "nothing was left beside the roots");
+  // A root that is not one of `brigade-cc` (a shared temporary folder given by mistake) is never emptied.
+  writeFileSync(join(temporary, "shared"), "");
+  await relayed(temporary);
+  assert.ok(existsSync(join(temporary, "shared")));
+});
+
+test("at the end of a run, its relay removes nothing through a link in place of the common folder (#5156, #6145)", { skip: process.platform === "win32" }, async () => {
+  const { own, kept } = swapped();
+  await relayed(own);
   assert.ok(existsSync(kept), "the folder of the same name elsewhere is kept");
   assert.ok(lstatSync(dirname(own)).isSymbolicLink());
-  assert.equal(lines.length, 1, lines.join("\n"));
-  assert.match(lines[0] as string, /^the Claude Code roots of .*7-github are kept: .*brigade-cc is a link$/);
 });
 
 test("a launch replaces a link or a file in place of the common folder, and keeps the folder of the same name it led to (#5156)", { skip: process.platform === "win32" }, () => {
@@ -203,7 +221,7 @@ test("a launch replaces a link or a file in place of the common folder, and keep
 });
 
 test("a launch on a worktree whose root holds a stale or linked tasks folder hands Claude Code a real, empty root (#5408)", { skip: process.platform === "win32" }, () => {
-  const { own, rootOf, lines } = swapped();
+  const { own, rootOf } = swapped();
   const uid = process.getuid?.() ?? 1001;
   // The common folder is sound again, but this worktree's root is a link to a folder holding a stale tasks tree.
   const stale = join(dirname(own), "..", "stale-tasks");
@@ -221,11 +239,10 @@ test("a launch on a worktree whose root holds a stale or linked tasks folder han
   root = rootOf();
   assert.deepEqual(readdirSync(root), []);
   assert.ok(existsSync(join(stale, `claude-${uid}`)), "what the link led to is kept");
-  assert.deepEqual(lines.filter((line) => !line.includes("Claude Code root")), []);
 });
 
 test("the supervisor and the manager, launched from the clone, each get a real, empty root of their own, even over a stale or linked one (#5425)", { skip: process.platform === "win32" }, () => {
-  const { clone, rootOf, lines } = swapped();
+  const { clone, rootOf } = swapped();
   const uid = process.getuid?.() ?? 1001;
   const supervisor = (kind: "supervisor" | "manager") => rootOf(kind, clone);
   const first = supervisor("supervisor");
@@ -244,7 +261,6 @@ test("the supervisor and the manager, launched from the clone, each get a real, 
   assert.ok(existsSync(join(stale, `claude-${uid}`, "slug", "session", "tasks")), "what the links led to is kept");
   // Claude Code wants its root under 44 bytes.
   assert.ok(Buffer.byteLength(join("/tmp", "brigade-cc", basename(current), `claude-${uid}`)) <= 44);
-  assert.deepEqual(lines.filter((line) => !line.includes("Claude Code root")), []);
 });
 
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
@@ -328,8 +344,6 @@ test("an agent's Claude Code root is a real path even when the temporary folder 
   const place = agentTemp(join(disk, "link"), "cook", "/work/7-github");
   assert.equal(realpathSync(place), place, `${place} runs through a link`);
   assert.ok(place.startsWith(join(disk, "real")));
-  assert.equal(endAgentTemp(join(disk, "link"), "cook", "/work/7-github"), null);
-  assert.equal(existsSync(place), false, "the root of the ended agent goes, through the same real path");
 });
 
 test("GITLAB_TOKEN in the station's environment is one of the kitchen's secrets and never reaches an agent", async () => {

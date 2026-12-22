@@ -49,15 +49,22 @@ test("the review repository is exactly the pushed commit, though the cook's fold
   assert.equal(sh(folder, "rev-parse", "HEAD").trim(), sh(t.seed, "rev-parse", "HEAD").trim());
 });
 
-test("the review folder is removed once the review ends; a cook's folder and any other path are left alone", async () => {
+test("the review folder is removed once the review ends, with the base folder its proof was made in (#6145); a cook's folder and any other path are left alone", async () => {
   const t = setup();
   const folder = await t.repos.open(1, "cook/1-github"), cook = join(t.worktrees, "1-github");
+  await t.git(t.clone, ["fetch", "-q", "origin"]);
+  const base = await t.repos.kitchenFolder(1, "main"), other = await t.repos.kitchenFolder(2, "main");
   t.repos.close(cook); t.repos.close(t.clone); t.repos.close(join(t.worktrees, "review-1-github", ".."));
   assert.equal(existsSync(folder), true);
   assert.equal(existsSync(t.clone), true);
+  assert.equal(existsSync(base), true);
   t.repos.close(folder);
   assert.equal(existsSync(folder), false);
   assert.equal(existsSync(`${folder}.commit`), false);
+  assert.equal(existsSync(base), false, "the proof's base folder of the ticket goes with its review");
+  assert.equal(existsSync(other), true, "another ticket's is kept");
+  // A base folder gone from under git is a stale worktree entry: the next one is made all the same.
+  assert.equal(await t.repos.kitchenFolder(1, "main"), base);
 });
 
 test("a branch that is not pushed makes no folder", async () => {

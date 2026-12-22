@@ -1,9 +1,9 @@
 // Un worktree ne survit pas à la fermeture de son ticket, par quelque voie qu'elle soit (#4658).
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { removeWorktreesOfClosedTickets, ticketOfWorktree } from "../src/station/closed-worktrees.ts";
+import { ticketOfWorktree, worktreeSweeper } from "../src/worktree-sweep.ts";
 import { repertoireTemporaire } from "./outils.ts";
 
 test("le ticket d'un worktree se lit de son nom, une PR externe n'en a pas (#4658)", () => {
@@ -13,33 +13,38 @@ test("le ticket d'un worktree se lit de son nom, une PR externe n'en a pas (#465
   assert.equal(ticketOfWorktree("review-pr-9-github"), null);
   assert.equal(ticketOfWorktree("gates-pr-9-github"), null);
   assert.equal(ticketOfWorktree("essais"), null);
+  // Les fichiers posés à côté d'un dossier de ticket sont à lui (#6145).
+  assert.equal(ticketOfWorktree("12-github.tools.json"), 12);
+  assert.equal(ticketOfWorktree("review-12-github.commit"), 12);
+  assert.equal(ticketOfWorktree("review-pr-9-github.commit"), null);
+  assert.equal(ticketOfWorktree("12-github.broken"), null);
 });
 
-test("worktrees/ ne garde que les worktrees des tickets ouverts (#4658)", async (t) => {
+// Le balayage d'un tour : `fermes` sont lus fermés, 4 est illisible, `ouverts` est la liste ouverte du tour.
+async function balayer(dossier: string, fermes: Set<number>, ouverts: Set<number>) {
+  const dits: string[] = [], git: string[][] = [];
+  const act = { state: async (ticket: number) => { if (ticket === 4) throw new Error("GitHub illisible"); return fermes.has(ticket) ? ("closed" as const) : ("open" as const); } };
+  await worktreeSweeper({ act, git: async (_cwd, args) => (git.push(args), ""), clone: "/clone", worktrees: dossier, runs: join(dossier, "..", "runs"), now: () => 0, log: (m) => dits.push(m) })(ouverts);
+  return { dits, git };
+}
+
+test("worktrees/ ne garde que les worktrees des tickets ouverts, ni les fichiers posés à côté de ceux des fermés (#4658, #6145)", async (t) => {
   const dossier = join(repertoireTemporaire(t), "worktrees");
-  const noms = ["1-github", "2-github", "3-github", "4-github", "gates-2-github", "review-pr-2-github", "essais"];
+  const noms = ["1-github", "2-github", "3-github", "4-github", "gates-2-github", "base-2-github", "review-pr-2-github", "essais"];
   for (const nom of noms) mkdirSync(join(dossier, nom, "node_modules"), { recursive: true });
-  const fermes = new Set([2, 3, 4]);
-  const dits: string[] = [];
-  const faits = await removeWorktreesOfClosedTickets({
-    dossier,
-    ferme: async (ticket) => {
-      if (ticket === 4) throw new Error("GitHub illisible");
-      return fermes.has(ticket);
-    },
-    enCuisine: (ticket) => ticket === 3,
-    avertir: (m) => dits.push(m),
-  });
-  // 1 ouvert, 3 en cuisine, 4 illisible, une PR externe et `essais` ne sont pas à lui.
+  writeFileSync(join(dossier, "2-github.tools.json"), "{}");
+  // 1 ouvert, 3 dans la liste ouverte du tour, 4 illisible, une PR externe et `essais` ne sont pas à lui.
+  const { dits, git } = await balayer(dossier, new Set([2, 3]), new Set([3]));
   assert.deepEqual(readdirSync(dossier).sort(), ["1-github", "3-github", "4-github", "essais", "review-pr-2-github"]);
-  assert.deepEqual(faits.map((c) => c.slice(dossier.length + 1)).sort(), ["2-github", "gates-2-github"]);
-  assert.equal(dits.length, 1);
-  assert.match(dits[0] ?? "", /4-github/);
+  const retires = dits.filter((m) => m.endsWith(" removed: its ticket is closed")).map((m) => m.slice("worktree ".length, -" removed: its ticket is closed".length));
+  assert.deepEqual(retires.sort(), ["2-github", "2-github.tools.json", "base-2-github", "gates-2-github"].map((nom) => join(dossier, nom)));
+  assert.deepEqual(dits.filter((m) => m.includes("could not be removed")), ["worktree 4-github could not be removed — Error: GitHub illisible"]);
+  assert.deepEqual(git, [["worktree", "prune"]], "the clone forgets the worktrees removed");
 });
 
 test("un dossier de worktrees absent n'est pas une erreur (#4658)", async (t) => {
-  const faits = await removeWorktreesOfClosedTickets({ dossier: join(repertoireTemporaire(t), "absent"), ferme: async () => true, enCuisine: () => false });
-  assert.deepEqual(faits, []);
+  const { dits, git } = await balayer(join(repertoireTemporaire(t), "absent"), new Set([1]), new Set());
+  assert.deepEqual([dits, git], [[], []], "nothing removed, nothing pruned");
   assert.ok(!existsSync(join(repertoireTemporaire(t), "absent")));
 });
 
@@ -56,6 +61,8 @@ test("l'unité de la station a son /tmp, qui survit à chaque mise à jour qui l
   // Plus vidé à chaque relance, il l'est par âge, comme le /tmp d'une machine.
   const menage = readFileSync(new URL("../paquet/tmpfiles/brigade-station.conf", import.meta.url), "utf8");
   assert.match(menage, /^e \/var\/cache\/brigade-tmp - - - \d+d$/m);
+  // Le /tmp privé que chaque instance d'avant a laissé, un par relance, s'en va au démarrage de la machine (#6145).
+  assert.match(menage, /^R! \/tmp\/systemd-private-\*-brigade-station\.service-\*$/m);
   const postinst = readFileSync(new URL("../paquet/debian/postinst", import.meta.url), "utf8");
   assert.match(postinst, /systemctl restart "\$unite"/);
 });
