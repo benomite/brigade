@@ -4,7 +4,7 @@
 // The proof is a commit of its own holding only `docs/captures/<n>/` (`review.json` and the images), kept at `refs/brigade/proof/<n>` in the
 // clone and on the remote, so the app reads it there; its `source` is the head it was made at, and it is valid for that head only.
 import * as fs from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import type { Git } from "../kitchen/kitchen.ts";
 import type { Issue } from "../kitchen/decide.ts";
 import type { ChefKitchen } from "../chef-approval.ts";
@@ -101,6 +101,15 @@ export const repairTitle = (tool: string, reason: string) => `Repair the proof t
 const repairBody = (tool: string, reason: string, first: number) =>
   `The proof tool “${tool}” fails on the base branch, so the pass cannot make the proof of any delivery its review covers: each one is judged without screens until this is merged. It was first met on #${first}. What the tool said:\n\n\`\`\`\n${visible(reason.slice(0, 1500)).replaceAll("`", "'")}\n\`\`\`\n\nRepair the tool, or the project's setup that prepares the folders it runs in (\`.claude/brigade/worktree-setup.sh\`), so that it runs on the base as the contract of a proof tool says. Once this is merged, the pass makes the proofs again, with no other gesture.`;
 
+// A failure of the pass's own environment, not of the delivery (#6238): the folder was not prepared, or a module is missing while the delivery changes no package.json nor lockfile
+// of the tool's folder or of `app/` (the base has the same, so the modules are what the folder lacks).
+const ENVIRONMENT = /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)|^(?:preparing the folder failed|installing the dependencies|the project has a worktree setup)|need their dependencies/;
+function environmentFailure(reason: string, sides: { before: string; after: string }, tool: Tool): boolean {
+  if (!ENVIRONMENT.test(reason)) return false;
+  const read = (folder: string, dir: string, file: string) => { try { return fs.readFileSync(join(folder, dir, file)).toString("base64"); } catch { return ""; } };
+  return [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])].every((dir) => ["package.json", "package-lock.json"].every((file) => read(sides.before, dir, file) === read(sides.after, dir, file)));
+}
+
 export function proofMaker(deps: {
   git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; run?: ProofRun; baseFolder: (issue: Issue, branch: string) => Promise<string>;
@@ -184,6 +193,13 @@ export function proofMaker(deps: {
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       const pictures = shots[side] as Map<string, Output> | string;
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
+      // ...unless the pass's own folder is what failed (a module or a setup the base's folder had): that is said, nothing is sent back, and the pass judges it without screens (#6238).
+      if (typeof pictures === "string" && side === "after" && environmentFailure(pictures, { before: await deps.baseFolder(issue, base), after: folder }, declared.find((one) => one.name === name) as Tool)) {
+        failed.set(broken, pictures); told.add(broken);
+        await say(`environment ${broken}`, `The pass could not prepare its folder to make the proof of this delivery, though the tool “${name}” works on the base: ${visible(pictures.slice(0, 500))} This is a failure of the pass's environment, not of the delivery (it changes no dependency): nothing is sent back for it, and the pass judges it without screens, for the chef to check on screen.`);
+        unmade = `the proof tool “${name}” could not run in the pass's folder: ${visible(pictures.slice(0, 300))}`;
+        break;
+      }
       if (typeof pictures === "string" && side === "after") { failed.set(broken, pictures); told.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // The repair itself is proved by its head alone: the failure on its base is the one it repairs, so every screen it draws is new.
       if (typeof pictures === "string" && issue.labels.includes(REPAIR_LABEL)) continue;

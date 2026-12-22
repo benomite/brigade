@@ -88,8 +88,22 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
 // The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
 // the hosts of `npm-install` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
+// The delivery's folder gets the base's installed dependencies when its package.json and lockfile are the base's own bytes (#6238): both sides then run on the same
+// modules, whatever the setup managed to install in each. A folder that has its own node_modules, or a base that has none, is left as it is.
+export function shareDeps(from: string, dir: string, tool: Tool): void {
+  if (from === dir) return;
+  for (const one of new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])) {
+    try {
+      const [mine, theirs] = [join(dir, one), join(from, one)];
+      if (fs.existsSync(join(mine, "node_modules")) || !fs.lstatSync(join(theirs, "node_modules")).isDirectory()) continue;
+      if (FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) fs.cpSync(join(theirs, "node_modules"), join(mine, "node_modules"), { recursive: true, verbatimSymlinks: true });
+    } catch { /* nothing to share: the install below does what it can */ }
+  }
+}
+
 export async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[]): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
+  if (setup !== undefined) shareDeps(fs.realpathSync.native(setup.from), dir, tool);
   if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env);
   if (npm === undefined) return "the project has a worktree setup and declares no `npm-install` tool whose hosts it may reach";
   const from = fs.realpathSync.native(setup.from), gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
@@ -106,6 +120,7 @@ export async function prepare(folder: string, tool: Tool, npm: Tool | undefined,
   } finally {
     await gate.fermer();
   }
+  shareDeps(from, dir, tool);
   return installDeps(folder, tool, npm, env); // what the setup did not install (a setup skips `npm ci` in a folder with no network); a folder it did install is left alone (#6221)
 }
 
