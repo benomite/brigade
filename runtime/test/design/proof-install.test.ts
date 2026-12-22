@@ -127,6 +127,23 @@ test("a setup that skips npm ci leaves the tool's dependencies to the pass; one 
   assert.equal(readFileSync(twice.log, "utf8").includes("npm "), false);
 });
 
+test("the delivery's folder gets the base's node_modules when its package files are the base's own bytes, and installs its own when they differ (#6238)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, base = join(s.folder, "..", "base");
+  for (const dir of ["scripts/tool", "app"]) {
+    mkdirSync(join(base, dir, "node_modules"), { recursive: true });
+    writeFileSync(join(base, dir, "node_modules", "dep.js"), "x");
+    for (const file of ["package.json", "package-lock.json"]) writeFileSync(join(base, dir, file), readFileSync(join(s.folder, dir, file)));
+  }
+  assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
+  assert.equal(readFileSync(join(s.folder, "app", "node_modules", "dep.js"), "utf8"), "x");
+  assert.equal(readFileSync(s.log, "utf8").includes("npm "), false, "no install: both sides run on the same modules");
+  const other = setup();
+  writeFileSync(join(other.folder, "app", "package.json"), '{"dependencies":{"a":"1"}}');
+  assert.equal(await other.run(other.folder, other.tool, npm, { from: base, issue: 7 }), null);
+  assert.equal(existsSync(join(other.folder, "app", "node_modules", "dep.js")), false, "a changed package.json is installed on its own");
+  assert.equal(existsSync(join(other.folder, "scripts", "tool", "node_modules", "dep.js")), true);
+});
+
 test("a setup that took minutes runs once for a base: the next folder gets what it made, and a failed setup says how long it ran and which step was slow (#6216)", { skip: noSh }, async () => {
   const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
   const root = join(s.folder, "..", ".."), main = join(root, "main"), base = join(root, "wt", "base-2"), other = join(root, "wt", "review-2");

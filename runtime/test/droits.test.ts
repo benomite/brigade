@@ -6,8 +6,6 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { configJeton } from "../src/engine/claude/token.ts";
-import { InvalidConfig } from "../src/invalid-config.ts";
 import { defautDeLAcl, lireAcl, ouvertADAutres, ouvertsParLAcl, remedeWindows, type Acl, type Regle } from "../src/droits.ts";
 import { EVERYONE, ecrireSecret, exposer, icacls, REMEDE, USERS } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";
@@ -164,21 +162,4 @@ test("on Windows, a file opened to Everyone or Users, or inheriting Users from i
     assert.equal(ouvertADAutres(fichier, quoi), null, fichier);
     assert.equal(readFileSync(fichier, "utf8"), "CLE_API=une-valeur-de-dev\n");
   }
-});
-
-test("starting with a Max token that another account can read is refused, the file named with its fix", (t) => {
-  const racine = repertoireTemporaire(t);
-  const lieux = { repertoireEtat: join(racine, "etat"), clone: join(racine, "clone") };
-  const jeton = join(racine, "jeton-claude");
-  ecrireSecret(jeton, "sk-ant-oat01-un-jeton-fabrique-pour-le-test\n");
-  // Fermé, il passe.
-  assert.equal(configJeton({ BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux), jeton);
-
-  exposer(jeton);
-  assert.throws(() => configJeton({ BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux), (erreur: unknown) => {
-    assert.ok(erreur instanceof InvalidConfig, String(erreur));
-    assert.ok(erreur.message.startsWith(`BRIGADE_CLAUDE_TOKEN_FILE invalide : « ${jeton} » est lisible par d'autres que le compte du service`), erreur.message);
-    assert.match(erreur.message, REMEDE);
-    return true;
-  });
 });

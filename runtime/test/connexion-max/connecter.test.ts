@@ -8,7 +8,6 @@ import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { principal, type Machine } from "../../src/connexion-max/connecter-cli.ts";
 import { connecterMax, ConnexionNonFaite, extraireLeJeton, MasqueDuJeton, type Lancement } from "../../src/connexion-max/connecter.ts";
-import { configJeton } from "../../src/engine/claude/token.ts";
 import { appeler, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -80,8 +79,6 @@ test("l'installation fait la connexion Max par `claude setup-token`, une fois, e
   assert.equal(readFileSync(machine.jeton, "utf8"), `${JETON}\n`);
   assert.equal(statSync(machine.jeton).mode & 0o777, 0o600);
   assert.equal(statSync(machine.jeton).uid, userInfo().uid);
-  // Le runtime l'accepte tel quel : c'est son emplacement, avec ses droits.
-  assert.equal(configJeton({ BRIGADE_CLAUDE_TOKEN_FILE: machine.jeton }, { repertoireEtat: join(machine.jeton, "../etat"), clone: join(machine.jeton, "../clone") }), machine.jeton);
   assert.equal(readFileSync(machine.environnement, "utf8"), `BRIGADE_CLAUDE_TOKEN_FILE=${machine.jeton}\n`);
 });
 

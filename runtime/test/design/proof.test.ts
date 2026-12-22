@@ -288,6 +288,19 @@ test("a tool that works on the base and fails on the delivery sends the ticket b
   assert.deepEqual(s.comments, []);
 });
 
+test("a module missing only in the delivery's folder is the pass's environment failing: said once, nothing sent back, no refusal (#6238)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const missing = "it exited with 1: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright'";
+  const run: ProofRun = async (folder) => (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), folder === s.folders.base ? null : missing);
+  assert.equal(await s.maker({ run })(s.issue, s.head, s.folders.head), true, "the pass is launched, with an unseen proof");
+  assert.deepEqual(s.sentBack, []);
+  assert.equal(s.comments.length, 1);
+  assert.match(s.comments[0] as string, /failure of the pass's environment, not of the delivery/);
+  const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
+  assert.deepEqual(review.screens, []);
+  assert.match(review.reason, /could not run in the pass's folder/);
+});
+
 test("a sample review judged by alice: its proof is the audio the tool wrote, and its judge is alice, never the chef nor a no-change proof (#6074)", async () => {
   const voice: KitchenSettings = { reviews: [{ paths: ["app/vue/"], proof: "capture", judge: "alice" }] };
   const s = scene({ "app/vue/card.txt": "two\n" });

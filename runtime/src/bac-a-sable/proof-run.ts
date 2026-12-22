@@ -51,13 +51,14 @@ function outsideHosts(texts: string[], hosts: string[]): string | undefined {
   return asked.map(String).find((one) => !hosts.some((host) => one.startsWith(`https://${host}/`)) && /[:/]/.test(one.replace(/^npm:(@[\w.-]+\/)?/, "")));
 }
 
+const depDirs = (tool: Tool) => [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])];
 // The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have. The delivery's folder is never where npm runs (it would read
 // the delivery's `.npmrc`): only its `package.json` and lockfile are copied to a fresh folder beside it, `npm ci` runs there without install scripts, with no config file
 // and no `npm_config_*`, through the gate on `port` (`proofRun`), and a lockfile that resolves outside the hosts of the project's `npm-install` tool is refused. `null`
 // when the dependencies are there, else why not.
 async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: Env, port: number): Promise<string | null> {
   const dir = fs.realpathSync.native(folder);
-  const todo = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])].filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink() && !fs.existsSync(join(dir, one, "node_modules")));
+  const todo = depDirs(tool).filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink() && !fs.existsSync(join(dir, one, "node_modules")));
   if (todo.length === 0) return null;
   if (npm === undefined) return `${todo.join(" and ")} need their dependencies and the project declares no \`npm-install\` tool whose hosts the pass may reach`;
   const work = fs.mkdtempSync(join(dirname(dir), ".npm-"));
@@ -86,8 +87,20 @@ async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, en
 // The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
 // the gate on `port` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
+// The delivery's folder gets the base's installed dependencies when its package.json and lockfile are the base's own bytes (#6238): both sides then run on the same
+// modules, whatever the setup managed to install in each. A folder that has its own node_modules, or a base that has none, is left as it is.
+export function shareDeps(from: string, dir: string, tool: Tool): void {
+  for (const one of depDirs(tool)) {
+    try {
+      const [mine, theirs] = [join(dir, one), join(from, one)];
+      if (!fs.existsSync(join(mine, "node_modules")) && FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) fs.cpSync(join(theirs, "node_modules"), join(mine, "node_modules"), { recursive: true, verbatimSymlinks: true });
+    } catch { /* nothing to share: the install below does what it can */ }
+  }
+}
+
 async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[], port: number): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
+  if (setup !== undefined) shareDeps(fs.realpathSync.native(setup.from), dir, tool);
   if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env, port);
   if (npm === undefined) return "the project has a worktree setup and declares no `npm-install` tool whose hosts it may reach";
   const from = fs.realpathSync.native(setup.from);

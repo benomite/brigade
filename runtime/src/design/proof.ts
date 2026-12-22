@@ -101,6 +101,9 @@ export const repairTitle = (tool: string, reason: string) => `Repair the proof t
 const repairBody = (tool: string, reason: string, first: number) =>
   `The proof tool “${tool}” fails on the base branch, so the pass cannot make the proof of any delivery its review covers: each one is judged without screens until this is merged. It was first met on #${first}. What the tool said:\n\n\`\`\`\n${visible(reason.slice(0, 1500)).replaceAll("`", "'")}\n\`\`\`\n\nRepair the tool, or the project's setup that prepares the folders it runs in (\`.claude/brigade/worktree-setup.sh\`), so that it runs on the base as the contract of a proof tool says. Once this is merged, the pass makes the proofs again, with no other gesture.`;
 
+// A failure of the pass's own environment, not of the delivery (#6238): a module the base's folder had, or a folder that was not prepared.
+const ENVIRONMENT = /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)|^(?:preparing the folder failed|installing the dependencies|the project has a worktree setup)|need their dependencies/;
+
 export function proofMaker(deps: {
   git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> }; run?: ProofRun; baseFolder: (issue: Issue, branch: string) => Promise<string>;
@@ -184,7 +187,14 @@ export function proofMaker(deps: {
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       const pictures = shots[side] as Map<string, Output> | string;
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
-      if (typeof pictures === "string" && side === "after") { failed.set(broken, pictures); told.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
+      // ...unless the pass's own folder is what failed (a module or a setup the base's folder had): that is said, nothing is sent back, and the pass judges it without screens (#6238).
+      if (typeof pictures === "string" && side === "after") {
+        failed.set(broken, pictures); told.add(broken);
+        if (!ENVIRONMENT.test(pictures)) { await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
+        await say(`environment ${broken}`, `The pass could not prepare its folder to make the proof of this delivery, though the tool “${name}” works on the base: ${visible(pictures.slice(0, 500))} This is a failure of the pass's environment, not of the delivery: nothing is sent back for it, and the pass judges it without screens, for the chef to check on screen.`);
+        unmade = `the proof tool “${name}” could not run in the pass's folder: ${visible(pictures.slice(0, 300))}`;
+        break;
+      }
       // The repair itself is proved by its head alone: the failure on its base is the one it repairs, so every screen it draws is new.
       if (typeof pictures === "string" && issue.labels.includes(REPAIR_LABEL)) continue;
       if (typeof pictures === "string" && deps.tickets !== undefined) { await tell(pictures); unmade = `the proof tool “${name}” fails on the base: ${visible(pictures.slice(0, 300))}`; break; }
