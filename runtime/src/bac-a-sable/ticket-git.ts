@@ -30,7 +30,7 @@ export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
 }
 
 // `net`: the enclosure keeps the network (the project's setup reaches the pass's gate of hosts); the tool's has none.
-export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: string[], net = false): string[] {
+export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: string[], net = false, tmp?: string): string[] {
   const folder = realpathSync.native(dir), home = realpathSync.native(clone), parent = dirname(folder);
   const objects = objectsOf(home);
   return [
@@ -40,6 +40,8 @@ export function bwrapArgs(clone: string, dir: string, write: boolean, hidden: st
     // What the agents' sandbox hides: a file is an empty one, a folder an empty place (the mounts below bring back what a step needs).
     ...hidden.flatMap((path) => (statSync(path).isDirectory() ? [] : ["--ro-bind", "/dev/null", path])),
     ...hidden.flatMap((path) => (statSync(path).isDirectory() ? ["--tmpfs", path] : [])),
+    // A private /tmp that the user owns (a tmpfs may be root's under a setuid bwrap): a folder of the caller's, bound over it.
+    ...(tmp === undefined ? [] : ["--bind", tmp, "/tmp"]),
     // The other tickets' folders are an empty place; so is the clone, but for the objects the repository borrows.
     ...(parent === "/" ? [] : ["--tmpfs", parent]),
     "--tmpfs", home, "--ro-bind", objects, objects, "--remount-ro", home,
