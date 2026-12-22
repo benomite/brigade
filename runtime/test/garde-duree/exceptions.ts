@@ -7,6 +7,8 @@
 import type { Exception } from "./regle.ts";
 
 export const EXCEPTIONS: Exception[] = [
+  { file: "test/kitchen/step-left-behind.test.ts", test: "an upkeep step hung on a call is left behind at its limit: the turn still launches a pass for each green in-pass ticket and the epic's merge PR" },
+  { file: "test/kitchen/step-left-behind.test.ts", test: "a review hung on a call is left behind at its limit: the other in-pass tickets get their passes in the same turn" },
   { file: "test/tools-call.test.ts", test: "a cook that changes app/ in its worktree and calls `capture` gets a capture of that change, not of the base" },
   { file: "test-hang-guard/garde.test.ts", test: "a hanging test fails at the limit, naming file, title and what it still held; an opted-in test and a quick one pass" },
   { file: "test/bac-a-sable/configuration.test.ts", test: "sous l'environnement du bac à sable, pnpm 10 démarre, installe et lance un script sans chercher sa version ; sans les réglages, il meurt de ENGINE_IDENTITY_UNVERIFIABLE" },
