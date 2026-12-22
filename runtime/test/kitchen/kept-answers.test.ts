@@ -177,6 +177,11 @@ test("a pass's kept answer parked for the supervisor never holds a green, confli
   for (let i = 0; i < TEMPORARY_LIMIT; i++) await kitchen.turn();
   const ticket = a.ticket();
   assert.ok(ticket.labels.includes("parked") && ticket.labels.includes("in-pass"), a.lines.join("\n"));
+  // Parked by the kitchen alone, GitHub still failing: no new pass, no new parking comment.
+  const parked = a.control.launches, comments = ticket.comments.length;
+  for (let i = 0; i < 4; i++) await kitchen.turn();
+  assert.equal(a.control.launches, parked, a.lines.join("\n"));
+  assert.equal(ticket.comments.length, comments, ticket.comments.join("\n---\n"));
   // The supervisor answers with its blocked gesture instead of unparking.
   ticket.labels.push("parked:chef");
   a.control.refuse = () => false;

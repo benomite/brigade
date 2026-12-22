@@ -55,8 +55,8 @@ export function keptAnswers(context: { act: Gestures; log: (line: string) => voi
   // Applies a finished cook's or pass's answer: true once it is applied (the run is forgotten), false while it is kept.
   async function apply(run: Run, issue: Issue | undefined, answer: () => Promise<void>): Promise<boolean> {
     const journal: Journal = read(run) ?? { done: [], tried: [], errors: 0, parked: false };
-    // The supervisor looks at it, but a pass's answer holds no ticket still in the pass for ever: it is dropped, the pass judges the delivery again, whatever label the ticket got meanwhile (#6185).
-    if (journal.parked && issue !== undefined && isParked(issue)) return run.kind === "pass" && issue.labels.includes(LABELS.inPass);
+    // Parked by the kitchen's own `parked`: kept. A pass's answer is dropped, the pass judging the delivery again, only once the supervisor acted with another parked label (#6185).
+    if (journal.parked && issue !== undefined && isParked(issue)) return run.kind === "pass" && issue.labels.includes(LABELS.inPass) && issue.labels.some((label) => label !== LABELS.parked && isParked({ ...issue, labels: [label] }));
     if (journal.parked) Object.assign(journal, { parked: false, said: false, errors: 0 });
     now = { run, journal, used: new Map() };
     try {
