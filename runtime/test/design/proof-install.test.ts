@@ -221,3 +221,15 @@ test("on Linux the tool's TMPDIR is the private /tmp, where a bundled browser fi
   assert.equal(await proofRun(s.clone, s.env, "linux")(s.folder, s.tool, npm), null);
   assert.equal(readFileSync(join(s.folder, "tmpdir"), "utf8").trim(), "/tmp");
 });
+
+test("on a station with gates, the setup and npm go through the project's gate, never one opened in the station that reaches nothing (#6229)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, base = join(s.folder, "..", "base");
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup proxy=$HTTPS_PROXY" >> ${s.log}`);
+  assert.equal(await proofRun(s.clone, s.env, "linux", () => 4242)(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
+  const proxies = readFileSync(s.log, "utf8").match(/proxy=\S*/g);
+  assert.deepEqual(proxies, ["proxy=http://127.0.0.1:4242", "proxy=http://127.0.0.1:4242", "proxy=http://127.0.0.1:4242"], "the setup and both npm ci use the gate of portes.json");
+  const alone = setup();
+  assert.equal(await proofRun(alone.clone, alone.env, "linux", () => null)(alone.folder, alone.tool, npm), null);
+  assert.doesNotMatch(readFileSync(alone.log, "utf8"), /proxy=http:\/\/127\.0\.0\.1:4242/, "a station with no gate for the project opens one for the npm-install hosts");
+});
