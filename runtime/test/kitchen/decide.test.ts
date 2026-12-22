@@ -71,6 +71,12 @@ test("a PR with no check is neither reviewed nor sent back, whatever the pass pl
   assert.deepEqual(decide(issues, [pr(1, { checks: "success" })], context()), [{ kind: "review", issue: 1, pr: 1001 }]);
 });
 
+test("an in-pass ticket with a green, conflict-free PR is reviewed whatever parked label it carries, with no agent running (#6185)", () => {
+  for (const label of ["parked:chef", "parked", "parked:supervisor", "waiting", "blocked-on-human"]) {
+    assert.deepEqual(decide([issue(1, ["fire", "in-pass", label])], [pr(1)], context({ running: { cooks: [], passes: [], manager: false, supervisor: false } })).filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }], label);
+  }
+});
+
 test("a green delivery is reviewed within the pass places; a pending one waits", () => {
   const issues = [issue(1, ["fire", "in-pass"]), issue(2, ["fire", "in-pass"]), issue(3, ["fire", "in-pass"])];
   const actions = decide(issues, [pr(1), pr(2, { checks: "none" }), pr(3, { checks: "pending" })], context({ passPlaces: 1 }));

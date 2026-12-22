@@ -373,6 +373,18 @@ test("a review that fails on a passing GitHub error at every retry holds no pass
   assert.deepEqual(k.ticket.labels.filter((label) => /^try:/.test(label)), []);
 });
 
+test("an in-pass ticket that also carries parked:chef (the supervisor's blocked gesture) still gets its pass once its PR is green and conflict-free (#6185, regression of #6183)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", now: () => clock.t });
+  const gh = k.fake.gh;
+  k.fake.gh = async (args, input) => { const done = await gh(args, input); if (args[0] === "issue" && args[1] === "edit" && args.includes("in-pass") && !k.ticket.labels.includes("parked:chef")) k.ticket.labels.push("parked:chef"); return done; };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 4; i++) { clock.t += 6 * MINUTE; await kitchen.turn(); }
+  assert.ok(k.ticket.labels.includes("parked:chef"));
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
+});
+
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
