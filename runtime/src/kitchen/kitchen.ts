@@ -269,7 +269,7 @@ export function openKitchen(options: KitchenOptions) {
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), mask, log });
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
-  const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
+  const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : bounded(() => toolsHeld.hold(actions, issues), "the tickets lacking a tool", stepLimit).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
   const reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
@@ -312,7 +312,7 @@ export function openKitchen(options: KitchenOptions) {
       state = await keepEpicLabels(await act.queue(), act, log);
     }
     const busy = listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue]));
-    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy }, state.issues, act, mask);
+    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await bounded(() => moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy }, state.issues, act, mask), "the tickets in worktrees could not be moved", stepLimit).catch((error: Error) => (log(error.message), false)); // a move hung on a folder never keeps the turn from its decision (#6257)
     // A run still on disk (running, or ended with its answer kept for GitHub) holds its ticket from the merged-ticket sweep.
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting(), issues = new Map(state.issues.map((issue) => [issue.number, issue]));
