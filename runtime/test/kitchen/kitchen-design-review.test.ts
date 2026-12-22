@@ -338,6 +338,18 @@ test("a proof that fails on a passing GitHub error at every retry holds no pass 
   assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
 });
 
+test("a proof that cannot be read at every retry holds no pass for ever: the pass is launched at the first try, its proof unseen (#6179, regression of #6175)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", body: "Epic: #7", now: () => clock.t });
+  const gh = k.fake.gh;
+  let broken = false;
+  k.fake.gh = async (args, input) => { if (broken && args[0] === "api" && args.at(-1)?.includes("/comments") && (broken = false, true)) throw new Error("gh api: HTTP 422: Validation Failed"); const done = await gh(args, input); if (args[0] === "issue" && args[1] === "edit" && args.includes("in-pass")) broken = true; return done; };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 4; i++) { clock.t += 6 * 60_000; broken = true; await kitchen.turn(); }
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
+});
+
 test("a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)", async () => {
   const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
   const k = designKitchen({ design: "chef", now: () => clock.t });
@@ -347,6 +359,30 @@ test("a review that fails on an ordinary error at every retry holds no pass for 
   await turnsUntil(() => k.fake.prs.length > 0, kitchen.turn);
   for (let i = 0; i < 6; i++) { clock.t += 6 * MINUTE; await kitchen.turn(); }
   assert.ok(k.passes() >= 1 || k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)) || !k.ticket.labels.includes("in-pass"), `the green delivery stayed in-pass with no pass after 24 minutes\n${k.lines.join("\n")}`);
+});
+
+test("a review that fails on a passing GitHub error at every retry holds no pass for ever: after six turns its green, conflict-free ticket goes back to a cook, with no try (#6183, regression of #6180)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", now: () => clock.t });
+  const gh = k.fake.gh;
+  k.fake.gh = async (args, input) => { if (k.fake.prs.length > 0 && args[0] === "pr" && args[1] === "view") throw new Error("gh pr view: HTTP 502: Bad Gateway"); return gh(args, input); };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.fake.prs.length > 0, kitchen.turn);
+  for (let i = 0; i < 10; i++) { clock.t += 6 * MINUTE; await kitchen.turn(); }
+  assert.ok(k.passes() >= 1 || k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)) || !k.ticket.labels.includes("in-pass"), `the green delivery stayed in-pass with no pass after an hour\n${k.lines.join("\n")}`);
+  assert.deepEqual(k.ticket.labels.filter((label) => /^try:/.test(label)), []);
+});
+
+test("an in-pass ticket that also carries parked:chef (the supervisor's blocked gesture) still gets its pass once its PR is green and conflict-free (#6185, regression of #6183)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", now: () => clock.t });
+  const gh = k.fake.gh;
+  k.fake.gh = async (args, input) => { const done = await gh(args, input); if (args[0] === "issue" && args[1] === "edit" && args.includes("in-pass") && !k.ticket.labels.includes("parked:chef")) k.ticket.labels.push("parked:chef"); return done; };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 4; i++) { clock.t += 6 * MINUTE; await kitchen.turn(); }
+  assert.ok(k.ticket.labels.includes("parked:chef"));
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
 });
 
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
