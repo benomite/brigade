@@ -7,6 +7,7 @@ import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { readSettings } from "../../src/shared/design/review-file.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
+import { designKitchen } from "../support/kitchen-scenes.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 test("a fresh kitchen on the project's own kitchen.json launches a pass for each of two idle in-pass tickets with green PRs, the prio:0 repair first (#6194, regression of #6190)", async () => {
@@ -29,4 +30,16 @@ test("a fresh kitchen on the project's own kitchen.json launches a pass for each
   assert.match(passes[0] ?? "", /Repair main/, "the repair of main goes first");
   await turnsUntil(() => fake.prs.every((pr) => pr.merged), kitchen.turn); // both PRs get their verdict
   assert.equal(passes.length, 2, "one pass each, none judged twice");
+});
+
+test("a green, conflict-free in-pass ticket whose proof is still drawn after 30 minutes gets its pass, its proof unseen, whatever holds it (#6269, regression of #6264)", async () => {
+  const clock = { t: Date.parse("2026-12-22T12:00:00Z") };
+  const k = designKitchen({ design: "chef", now: () => clock.t, proof: () => new Promise<string | null>(() => {}) }); // a tool that never ends: the ticket is held "making"
+  const kitchen = k.restart();
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.equal(k.passes(), 0, "the proof is drawn: the pass waits at first");
+  clock.t += 31 * 60_000;
+  await kitchen.turn();
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 31 minutes with no pass\n${k.lines.join("\n")}`);
 });

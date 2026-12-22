@@ -57,7 +57,7 @@ const calibrationOf = (labels: readonly string[], fallback: { model: string; eff
   effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
 });
 const COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const REVIEW_RETRY_MS = 5 * 60_000;
+const REVIEW_RETRY_MS = 5 * 60_000, STRANDED_MS = 30 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -239,7 +239,7 @@ export function openKitchen(options: KitchenOptions) {
         const judged = await reviews.head(wt);
         // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173). Only GitHub's passing error, twice, holds the pass; any other failure launches it with an unseen proof (#6179). A proof whose tool still runs holds this review only (#6153).
         const unseen = <T>(what: string, fallback: T) => (error: Error): T => { if (isTemporary(error) && (proofTemporary.set(action.issue, (proofTemporary.get(action.issue) ?? 0) + 1).get(action.issue) as number) <= 2) throw error; log(`#${action.issue} its proof could not be ${what}, the pass is launched with an unseen proof — ${error.message}`); return fallback; };
-        const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch(unseen("made", true)));
+        const made = unseenFor.has(action.issue) || baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch(unseen("made", true)));
         if (made !== true) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
         const captures = await gate(issue as Issue, judged).catch(unseen("read", "")); proofTemporary.delete(action.issue);
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
@@ -271,6 +271,8 @@ export function openKitchen(options: KitchenOptions) {
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
   const reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
+  // A green, conflict-free in-pass ticket that has had no pass for 30 minutes, whatever holds it (a proof still drawn, a place, a step left behind), gets its pass first, its proof unseen (#6269).
+  const stranded = new Map<number, { head: string | undefined; at: number }>(), unseenFor = new Set<number>();
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
@@ -345,7 +347,16 @@ export function openKitchen(options: KitchenOptions) {
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     };
-    const decided = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
+    const prOf = new Map(state.prs.map((pr) => [pr.issue, pr])), busyNow = new Set([...context.running.cooks, ...context.running.passes, ...context.running.publishing]);
+    for (const issue of state.issues) {
+      const pr = prOf.get(issue.number);
+      if (!issue.labels.includes(LABELS.inPass) || issue.labels.includes(LABELS.epic) || pr?.checks !== "success" || pr.conflicting || busyNow.has(issue.number)) stranded.delete(issue.number);
+      else if (stranded.get(issue.number)?.head !== pr.head || !stranded.has(issue.number)) stranded.set(issue.number, { head: pr.head, at: now() });
+    }
+    unseenFor.clear();
+    for (const [n, one] of [...stranded].sort((a, b) => a[1].at - b[1].at)) if (unseenFor.size < context.passPlaces - context.running.passes.length && now() - one.at >= STRANDED_MS && now() - (reviewFailedAt.get(n) ?? -Infinity) >= REVIEW_RETRY_MS) unseenFor.add(n);
+    const decideds = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
+    const decided: Action[] = [...[...unseenFor].map((n) => ({ kind: "review" as const, issue: n, pr: (prOf.get(n) as PullRequest).number })), ...decideds.filter((action) => !(action.kind === "review" && unseenFor.has(action.issue)))];
     const takeFailed = new Set<number>(); // the takes that threw this turn: named after a few turns in a row, a take that fails is not a silent wait (#5961)
     await upkeep(async () => { notTaken = new Map([...readyReasons(state.issues, state.prs, context, decided.filter((action) => action.kind === "take").length)].filter(([n]) => !decided.some((action) => action.kind === "take" && action.issue === n)).concat([...stuckReasons].filter(([n]) => decided.some((action) => action.kind === "take" && action.issue === n)))); logIdle(state.issues, state.prs, decided, context); await noteHeld(notTaken, context, decided); }, "the idle kitchen could not be explained");
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
@@ -362,7 +373,7 @@ export function openKitchen(options: KitchenOptions) {
       return !skipped;
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
-    const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
+    const prs = prOf;
     for (const action of actions) { if (superseded()) return;
       try {
         await (action.kind === "review" ? bounded(() => execute(action, issues, prs), `the pass of #${action.issue}`, stepLimit) : execute(action, issues, prs));
