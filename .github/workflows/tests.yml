@@ -217,6 +217,13 @@ jobs:
         run: |
           npm ci --ignore-scripts --prefix scripts/capture-ecran
           npm ci --ignore-scripts --prefix app
+      # La chaîne de preuve de la pass se joue en vrai (#6248, test/design/proof-chain.test.ts) : la cloison de la box (bubblewrap, dont
+      # l'AppArmor d'Ubuntu bride les espaces de noms) et son écran virtuel (xvfb). Sans eux, ce test échoue ici au lieu de sauter.
+      - name: Cloison et écran de la pass
+        if: ${{ matrix.zone == 'runtime' }}
+        run: |
+          command -v bwrap >/dev/null && command -v xvfb-run >/dev/null || { sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends bubblewrap xvfb xauth; }
+          sudo sysctl -q -w kernel.apparmor_restrict_unprivileged_userns=0 || true
       # Les fichiers de la part : ceux que la PR touche (`tests-touches.mjs`, comme les gates), ou tous
       # sur `main`, où le diff est vide. Le script `test` de la zone y remplace son motif par la part.
       - name: Tests
