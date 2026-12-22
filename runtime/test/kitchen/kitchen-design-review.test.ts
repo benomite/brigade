@@ -338,6 +338,17 @@ test("a proof that fails on a passing GitHub error at every retry holds no pass 
   assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
 });
 
+test("a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)", async () => {
+  const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
+  const k = designKitchen({ design: "chef", now: () => clock.t });
+  const gh = k.fake.gh;
+  k.fake.gh = async (args, input) => { if (k.fake.prs.length > 0 && args[0] === "pr" && args[1] === "view") throw new Error("gh pr view: boom"); return gh(args, input); };
+  const kitchen = k.restart();
+  await turnsUntil(() => k.fake.prs.length > 0, kitchen.turn);
+  for (let i = 0; i < 6; i++) { clock.t += 6 * MINUTE; await kitchen.turn(); }
+  assert.ok(k.passes() >= 1 || !k.ticket.labels.includes("in-pass"), `the green delivery stayed in-pass with no pass after 24 minutes\n${k.lines.join("\n")}`);
+});
+
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
