@@ -24,6 +24,7 @@ import { projectLock } from "../lock/project-lock.ts";
 import { serveTools } from "../tools/serve.ts";
 import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
 import { proofRun } from "../bac-a-sable/proof-run.ts";
+import { projectTurns } from "../project-turns.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
 
 maskConsole();
@@ -33,7 +34,6 @@ const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
 // One switch for the station: every project's agents start on the engine it names (settings: `BRIGADE_STATION_SETTINGS`, the app's station-reglages.json).
 const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
-
 // Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen.
 const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
@@ -106,6 +106,17 @@ if (import.meta.main) {
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const file = projectsFile(root);
+  const serve = projectTurns(log); // each project's turns (turnOf, which never throws) run on their own: a slow one never delays another's (#6153)
+  async function turnOf(name: string, served: Served): Promise<void> {
+    try {
+      await served.lock.check(); await served.readBase();
+      await served.kitchen.turn(); failures.delete(name);
+    } catch (error) {
+      const message = (error as Error).message, turns = (failures.get(name)?.message === message ? failures.get(name)!.turns : 0) + 1;
+      log(name)(`turn failed — ${message}`); failures.set(name, { message, turns });
+      if (turns >= 2) refusals.set(name, `turn failed ${turns} times in a row — ${message}`);
+    }
+  }
   for (;;) {
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
@@ -121,18 +132,7 @@ if (import.meta.main) {
         const cause = (served as { cause?: RefusalCode }).cause; if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
       } else { refusals.delete(project.name); causes.delete(project.name); kitchens.set(project.name, served); }
     }
-    for (const project of projects) {
-      const served = kitchens.get(project.name); if (served === undefined) continue;
-      try {
-        await served.lock.check();
-        await served.readBase();
-        await served.kitchen.turn(); failures.delete(project.name);
-      } catch (error) {
-        const message = (error as Error).message, turns = (failures.get(project.name)?.message === message ? failures.get(project.name)!.turns : 0) + 1;
-        log(project.name)(`turn failed — ${message}`); failures.set(project.name, { message, turns });
-        if (turns >= 2) refusals.set(project.name, `turn failed ${turns} times in a row — ${message}`);
-      }
-    }
+    serve(projects.flatMap((project) => { const served = kitchens.get(project.name); return served === undefined ? [] : [{ name: project.name, turn: () => turnOf(project.name, served) }]; }));
     await sleep(TURN_MS);
   }
 }
