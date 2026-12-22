@@ -141,7 +141,8 @@ export function proofMaker(deps: {
   // without them, the ticket held, until they end (#6153); then the turn that reviews it again uses them.
   const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean }>();
   // The proofs of a project run one at a time, in the order asked (#6259): eight deliveries sent to the pass together drew sixteen renders at once, each past
-  // its limit. The base is drawn once per base commit and tool, in the one base folder, and every delivery on it is compared with that render.
+  // its limit. The base is drawn once per base commit and tool, in the one base folder, and every delivery on it is compared with that render; a render that
+  // drew no screen (the tool failed, or had no display) is drawn again, the box or the tool may have changed since (`proofAgain`).
   let queue: Promise<unknown> = Promise.resolve(), drawn = { at: "", folder: "", before: undefined as Shots["before"] };
   // The open repair ticket of this reason, else a new one on the project's rail, or on Brigade's when the kitchen's folder failed: the delivery's card names it (#6127, #6247).
   const repair = async (issue: number, tool: string, reason: string): Promise<string> => {
@@ -187,7 +188,7 @@ export function proofMaker(deps: {
         const [tool, npm] = [name, "npm-install"].map((one) => declared.find((it) => it.name === one)), onBase = broken.replace(/:.*/, ` ${name}`);
         const draw = async (dir: string) => (fs.rmSync(join(dir, PROOF_DIR), { recursive: true, force: true }), (await (deps.run as ProofRun)(dir, tool as Tool, npm, { from: drawn.folder, issue: n })) ?? outputsOf(dir));
         const shoot = async (): Promise<Shots> => {
-          if (drawn.at !== onBase || drawn.before === undefined) drawn = { at: onBase, folder: await deps.baseFolder(issue, base), before: undefined };
+          if (drawn.at !== onBase || !(drawn.before instanceof Map && drawn.before.size > 0)) drawn = { at: onBase, folder: await deps.baseFolder(issue, base), before: undefined };
           const shots: Shots = { before: (drawn.before ??= await draw(drawn.folder)), said: "" }, file = join(folder, PROOF_DIR, NO_DISPLAY);
           if (typeof shots.before === "string" && !issue.labels.includes(REPAIR_LABEL)) return shots; // the delivery is not drawn when the base fails, but for the repair's own
           // An empty file still says the tool could not render: never read as a proof that shows no change (#6240).

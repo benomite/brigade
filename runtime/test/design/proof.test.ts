@@ -267,7 +267,7 @@ test("a proof that failed is not made again on the same head: two rounds launch 
   assert.equal(launched, 2);
   assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*no browser/s);
   assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
-  assert.equal(launched, 3, "a new head is drawn again, the base it is compared with is not (#6259)");
+  assert.equal(launched, 4);
 });
 
 test("a delivery whose repair ticket no longer blocks it is not held for the tool's failure on the base: the pass is launched with an unseen proof (#6156)", async () => {

@@ -18,7 +18,7 @@ const fresh: Git = async (cwd, args) => (await promisify(execFile)("git", ["-C",
 export function reviewRepos({ git, clone, worktrees, headOf }: { git: Git; clone: string; worktrees: string; headOf?: (folder: string) => Promise<string> }) {
   const folderOf = (issue: number) => join(worktrees, `review-${issue}-github`);
   // The base folder the proofs of the project are drawn in, one for all its tickets (#6259): made again when the base moves, never removed with a review.
-  const kitchen = join(worktrees, "proof-base-github");
+  const kitchen = join(worktrees, "base-github");
   const remove = (folder: string) => rmSync(folder, { recursive: true, force: true });
   // The commit a review folder was made at, kept beside it (the kitchen's git never runs in it).
   const commitFile = (folder: string) => `${folder}.commit`;
