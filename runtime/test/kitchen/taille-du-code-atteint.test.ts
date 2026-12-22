@@ -1,5 +1,5 @@
 // gates: compte runtime/src/ docs/runtime/README.md
-// The core the kitchen reaches stays under 16,820 lines of code (#4777): from each entry point of the table of docs/runtime/README.md,
+// The core the kitchen reaches stays under LIMIT lines of code (#4777): from each entry point of the table of docs/runtime/README.md,
 // the relative imports are followed with the rules of fermeture-des-imports.test.ts, and the code lines of the reached files are summed.
 // A code line is counted after automatic formatting, without comments or blank lines (code-lines.ts, #5821): packing lines or
 // shortening comments changes nothing, so the ceiling is met by deleting code.
@@ -13,7 +13,9 @@ import { codeLines, codeLinesOf } from "./code-lines.ts";
 
 const SRC = resolve(import.meta.dirname, "../../src");
 const README = resolve(import.meta.dirname, "../../../docs/runtime/README.md");
-const LIMIT = 16_820;
+// A round number with room above the core: a delivery under it never edits this line, so two deliveries never conflict on it (#6210).
+// Only a closing pass that deleted code lowers it; a delivery over it is red and deletes code, it does not raise it.
+const LIMIT = 17_000;
 const ADAPTER_LIMIT = 2_400;
 const SERVICES = ["ticket-store", "code-host", "engine", "account"];
 
@@ -51,10 +53,10 @@ async function checkSize(entries: string[], src: string, limit: number): Promise
   const reached = await codeLinesOf(reachedFrom(entries).filter((file) => adapterOf(file, src) === null));
   const total = [...reached.values()].reduce((a, b) => a + b, 0);
   const biggest = [...reached].sort((a, b) => b[1] - a[1]).slice(0, 10).map(([file, lines]) => `${lines} ${file.slice(src.length + 1).replaceAll("\\", "/")}`);
-  assert.ok(total <= limit, `the reached code is ${total} code lines, above ${limit}; the biggest files:\n${biggest.join("\n")}`);
+  assert.ok(total <= limit, `the reached code is ${total} code lines, ${total - limit} over the ceiling of ${limit}: delete code, never raise the ceiling; the biggest files:\n${biggest.join("\n")}`);
 }
 
-test("the code reached from the README's entry points stays under 16,820 lines of code (#4777, #5821, #6127, #6139, #6149, #6153, #6156, #6169, #6175, #6180, #6183, #6188, #6100, #6201, #6205, #6126)", async () => {
+test("the code reached from the README's entry points stays under the ceiling", async () => {
   const entries = [join(SRC, "kitchen/main.ts"), ...entryPointsOf(readFileSync(README, "utf8"), SRC)];
   assert.ok(entries.length >= 6, "kitchen/main.ts and the table's entry points");
   assert.ok(entries.every((entry) => existsSync(entry)), "every entry point of the table is a file of runtime/src");
@@ -95,7 +97,7 @@ test("an adapter is outside the core's count, has a ceiling of its own that name
   await assert.rejects(checkAdapters(src, 50), /the adapter code-host\/gitlab is 60 code lines, above 50[\s\S]*60 code-host\/gitlab\/a\.ts/);
   writeFileSync(join(src, "code-host/ci.ts"), lines("c", 60));
   writeFileSync(join(src, "main.ts"), 'import "./code-host/ci.ts";\n');
-  await assert.rejects(checkSize([join(src, "main.ts")], src, 5), /is 61 code lines, above 5/);
+  await assert.rejects(checkSize([join(src, "main.ts")], src, 5), /is 61 code lines, 56 over the ceiling of 5/);
 });
 
 test("the check fails, with the total and the biggest files, when a file over the margin joins the reached set", async () => {
@@ -107,7 +109,7 @@ test("the check fails, with the total and the biggest files, when a file over th
   await checkSize([join(src, "main.ts")], src, 100);
   writeFileSync(join(src, "small.ts"), 'import "./big.ts";\nexport const a = 1;\n');
   writeFileSync(join(src, "big.ts"), lines("b", 101));
-  await assert.rejects(checkSize([join(src, "main.ts")], src, 100), /is 104 code lines, above 100[\s\S]*101 big\.ts/);
+  await assert.rejects(checkSize([join(src, "main.ts")], src, 100), /is 104 code lines, 4 over the ceiling of 100[\s\S]*101 big\.ts/);
 });
 
 test("packing lines or removing comments changes the count by nothing; only deleting code lowers it (#5821)", async () => {
