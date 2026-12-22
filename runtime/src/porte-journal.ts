@@ -7,13 +7,13 @@ import { REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork } from "./shared/legacy-network-file.ts";
 import { TOOLS_DECLARATION } from "./shared/tools-declaration.ts";
 import { GITHUB, type Providers } from "./shared/providers.ts";
+import { message as dire } from "./read-json.ts";
 
 // Ce que la liste se garde entre deux lectures du fichier : un hôte fraîchement publié n'attend pas ce délai, la porte relit avant de refuser.
 const RELECTURE_MS = 5000;
 // Une relecture avant refus par seconde au plus : une rafale de refus ne relit pas à chaque connexion.
 const RELECTURE_AVANT_REFUS_MS = 1000;
 
-const dire = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
 
 // The allowlist the new kitchen publishes for its project, in its state
 // directory (`kitchen/kitchen.ts`): `{ base, hosts, problems, services }`, like `network.declared`.

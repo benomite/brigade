@@ -29,8 +29,7 @@ import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "..
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
-const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
-const claudeBin = engineBinary(process.env);
+const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000, claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
 // One switch for the station: every project's agents start on the engine it names (settings: `BRIGADE_STATION_SETTINGS`, the app's station-reglages.json).
 const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
@@ -93,20 +92,17 @@ if (import.meta.main) {
   type Served = Exclude<ReturnType<typeof kitchenOf>, { refused: string }>;
   const kitchens = new Map<string, Served>();
   // A refused project is tried again each turn; its reason is logged when it changes.
-  const refusals = new Map<string, string>();
-  const causes = new Map<string, RefusalCode>();
+  const refusals = new Map<string, string>(), causes = new Map<string, RefusalCode>();
   const failures = new Map<string, { message: string; turns: number }>(); // a turn failing the same way twice in a row shows with the refusals
   // What the station's update and the app wait for: this kitchen started, and the projects it serves (and, for the app, why a closer opens no closing issue, closer.ts).
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
-  const locks = () => sorted((served) => served.lock.last()?.state ?? null);
-  const closers = () => sorted((served) => served.kitchen.closer());
+  const locks = () => sorted((served) => served.lock.last()?.state ?? null), closers = () => sorted((served) => served.kitchen.closer());
   annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers(), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
   let names: string[] = [];
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
-  const file = projectsFile(root);
-  const serve = projectTurns(log); // each project's turns (turnOf, which never throws) run on their own: a slow one never delays another's (#6153)
+  const file = projectsFile(root), serve = projectTurns(log); // each project's turns (turnOf, which never throws) run on their own: a slow one never delays another's (#6153)
   async function turnOf(name: string, served: Served): Promise<void> {
     try {
       await served.lock.check(); await served.readBase();

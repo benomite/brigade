@@ -1,18 +1,16 @@
 // Codex's credential: an OpenAI key, or the `auth.json` of a ChatGPT login, kept alone in the file that `BRIGADE_CODEX_CREDENTIAL_FILE`
 // names (readable by the service account only). It is read again at each launch and handed to that agent only: a key as `CODEX_API_KEY`,
 // a login as the `auth.json` of a private `CODEX_HOME` under the agent's own temporary root.
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { readText } from "../../read-json.ts";
 import { retenirJeton } from "../../identifiants.ts";
 import { KEY_VARIABLES, rulesFile } from "./launch.ts";
 
 export const CREDENTIAL_FILE = "BRIGADE_CODEX_CREDENTIAL_FILE";
 export const KEY_VARIABLE = "CODEX_API_KEY";
 
-const read = (file: string | undefined): string | null => {
-  if (!file) return null;
-  try { return readFileSync(file, "utf8").trim() || null; } catch { return null; }
-};
+const read = (file: string | undefined): string | null => (file ? readText(file).trim() || null : null);
 
 // What the file holds is retained (masked everywhere), and for a login each secret field of the JSON too.
 export function retain(env: Record<string, string | undefined>): void {

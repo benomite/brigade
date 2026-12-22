@@ -50,8 +50,7 @@ export const ticketsAtOf = (declared: Declared, repo: string, ticketsRepo: strin
   declared.ticketStore === declared.codeHost && ticketsRepo === repo ? undefined : declared.ticketStore === "gitlab" ? `https://gitlab.com/${ticketsRepo}/-/issues/` : `https://github.com/${ticketsRepo}/issues/`;
 const SERVICE = { ticketStore: "the ticket store (tickets)", codeHost: "the code host (code, deliveries and CI)" };
 function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, adapters: Adapters): NonNullable<Adapters[K][Provider]> {
-  const adapter = adapters[service][provider];
-  if (adapter === undefined) throw new Error(`${SERVICE[service]} is declared on ${provider === "gitlab" ? "GitLab" : provider}, which Brigade does not serve yet for it (.brigade/kitchen.json "${service}")`);
+  const adapter = adapters[service][provider]; if (adapter === undefined) throw new Error(`${SERVICE[service]} is declared on ${provider === "gitlab" ? "GitLab" : provider}, which Brigade does not serve yet for it (.brigade/kitchen.json "${service}")`);
   return adapter as NonNullable<Adapters[K][Provider]>;
 }
 // `ticketsRepo`: the project of the tickets when they are not in `repo` (a mixed project).
@@ -61,6 +60,5 @@ export const gestures = (gh: Gh, repo: string, providers: () => Declared = () =>
     const declared = providers();
     return { ...adapterOf("ticketStore", declared.ticketStore, adapters)({ gh, gl }, ticketsRepo, declared, repo), ...adapterOf("codeHost", declared.codeHost, adapters)({ gh, gl }, repo, ticketsAtOf(declared, repo, ticketsRepo)) };
   };
-  type Gesture = (...args: unknown[]) => unknown;
-  return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;
+  type Gesture = (...args: unknown[]) => unknown; return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;
 };

@@ -73,9 +73,7 @@ export const free = (issue: Issue, open: ReadonlySet<number>) =>
 
 export function decide(issues: readonly Issue[], prs: readonly PullRequest[], context: Context): Action[] {
   const actions: Action[] = [];
-  const open = new Set(issues.map((issue) => issue.number));
-  const cooking = new Set(context.running.cooks);
-  const publishing = new Set(context.running.publishing ?? []);
+  const open = new Set(issues.map((issue) => issue.number)), cooking = new Set(context.running.cooks), publishing = new Set(context.running.publishing ?? []);
   const reviewing = new Set(context.running.passes), held = new Set(context.running.heldReviews ?? []);
   const prOf = new Map(prs.map((pr) => [pr.issue, pr]));
 
@@ -100,9 +98,10 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook.
   for (const issue of issues.filter((one) => has(one, LABELS.parkedChef) && has(one, LABELS.approved)).sort(byPriorityThenAge)) {
+    const block = epicBlock(issue, prOf.get(issue.number), issues);
     if (prOf.get(issue.number)?.conflicting !== true) continue;
     if (!has(issue, LABELS.epic)) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
-    else if (epicBlock(issue, prOf.get(issue.number), issues) !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: epicBlock(issue, prOf.get(issue.number), issues) });
+    else if (block !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: block });
   }
 
   // An approved epic the chef answered (no longer parked) is merged by a take, or judged again.

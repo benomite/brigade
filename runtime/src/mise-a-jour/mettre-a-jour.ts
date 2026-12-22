@@ -22,6 +22,7 @@ import type { Publication, Publications } from "./publications.ts";
 import { lireReglages } from "./reglages.ts";
 import { PAQUET, type Systeme } from "./systeme.ts";
 import { comparerVersions } from "./versions.ts";
+import { message } from "../read-json.ts";
 
 export type OptionsMiseAJour = {
   racine: string; // Le répertoire de la station (`BRIGADE_STATION_DIR`) : réglages, configuration, démarrage.
@@ -39,7 +40,6 @@ export const GARDE_MS = 120_000;
 const OUVERTURE = 5;
 const PAS_MS = 250;
 
-const message = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
 
 // Ce qu'un passage a laissé : l'état exposé, et l'issue de la mise à jour faite (nulle sinon).
 export type Passage = { etat: EtatMiseAJour; issue: Issue | null };

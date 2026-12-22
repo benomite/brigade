@@ -3,16 +3,13 @@ import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { CLAUDE_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
 import { CLAUDE_SHOWN } from "../../shared/engines-shown.ts";
 import { argumentsClaude, cookEnvironment } from "./launch.ts";
+import { jsonLines } from "../../read-json.ts";
 import { retenirJeton } from "../../identifiants.ts";
 import { environnementClaude, FICHIER_DU_JETON, VARIABLE_DU_JETON } from "./token.ts";
 
 type Usage = { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number };
 type Event = { type?: string; result?: string; usage?: Usage; rate_limit_info?: { status?: string; resetsAt?: number } };
-// A line that is no JSON (the agent was cut while writing it) is skipped.
-const events = (stream: string): Event[] =>
-  stream.split("\n").flatMap((line) => {
-    try { return [JSON.parse(line) as Event]; } catch { return []; }
-  });
+const events = (stream: string) => jsonLines<Event>(stream);
 
 export const claude: Engine = {
   ...CLAUDE_SHOWN,

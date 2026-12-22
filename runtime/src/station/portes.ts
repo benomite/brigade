@@ -14,6 +14,7 @@ import { projectsOfTheKitchen } from "../shared/projects.ts";
 import { STATION_RULES } from "../reseau.ts";
 import { InvalidConfig } from "../invalid-config.ts";
 import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";
+import { message } from "../read-json.ts";
 
 export const VARIABLE_PORTES = "BRIGADE_STATION_PORTES";
 
@@ -69,7 +70,6 @@ export type PortesTenues = {
 };
 
 const RELECTURE_MS = 2000;
-const message = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
 const auNomDe = (projet: string, ligne: string) => `brigade [${projet}] : ${ligne.replace(/^brigade : /, "")}`;
 
 // Ouvre les portes de la station et les tient : la sienne, puis celle de chaque projet. Rend quand la première relecture

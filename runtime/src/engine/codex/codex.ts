@@ -5,14 +5,11 @@ import { CODEX_SHOWN } from "../../shared/engines-shown.ts";
 import { CODEX_SAFEGUARDS, codexSafeguards, MINIMUM_VERSION, type CodexStation } from "../../shared/engine-safeguards.ts";
 export { MINIMUM_VERSION, type CodexStation };
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
+import { attempt, jsonLines } from "../../read-json.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
 
 type Event = { type?: string; message?: string; error?: { message?: string }; item?: { type?: string; text?: string }; usage?: { input_tokens?: number; output_tokens?: number } };
-// A line that is no JSON (the agent was cut while writing it) is skipped.
-const events = (stream: string): Event[] =>
-  stream.split("\n").flatMap((line) => {
-    try { return [JSON.parse(line) as Event]; } catch { return []; }
-  });
+const events = (stream: string) => jsonLines<Event>(stream);
 
 const UNITS: Record<string, number> = { second: 1e3, minute: 6e4, hour: 36e5, day: 864e5 };
 // The end of the quota, as the message says it: "try again at Dec 16th, 2026 3:04 AM", or "try again in 3 hours 20 minutes".
@@ -26,9 +23,7 @@ export function endOfQuota(message: string, now: number): number | null {
 }
 
 // The output of `<binary> --version`, or null when the binary does not answer.
-export const versionOf = (binary: string): string | null => {
-  try { return execFileSync(binary, ["--version"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
-};
+export const versionOf = (binary: string): string | null => attempt(() => execFileSync(binary, ["--version"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim(), null);
 
 // Codex as this station can run it: a safeguard its setup cannot supply is absent, and `missingSafeguard` then names it.
 export const codexFor = (station: CodexStation): Engine => ({ ...codex, safeguards: codexSafeguards(station) });

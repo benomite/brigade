@@ -3,6 +3,7 @@
 // only the `objects` the ticket repository borrows, read-only. Nothing the folder holds can start a program outside it.
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
+import { attempt } from "../read-json.ts";
 import { claudeDir, hiddenDirs, privateEntries } from "../cloison.ts";
 import { ENGINES } from "../engine/index.ts";
 import { LECTURES_INTERDITES } from "./configuration.ts";
@@ -22,9 +23,7 @@ const objectsOf = (home: string): string => (existsSync(join(home, ".git", "obje
 // and nothing under another entry.
 export function hiddenOf(env: NodeJS.ProcessEnv): string[] {
   const home = env.HOME, tokens = ENGINES.flatMap((one) => one.credentialFile(env) ?? []);
-  const found = [...hiddenDirs(env), ...tokens, ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => {
-    try { return [realpathSync.native(path)]; } catch { return []; }
-  });
+  const found = [...hiddenDirs(env), ...tokens, ...(home ? [...LECTURES_INTERDITES, ...privateEntries(env)].map((path) => join(home, path)) : []), ...(home ? [claudeDir(env, home)] : [])].flatMap((path) => attempt(() => [realpathSync.native(path)], []));
   const unique = [...new Set(found)].sort();
   return unique.filter((path, i) => !unique.slice(0, i).some((up) => path.startsWith(up === "/" ? "/" : `${up}/`)));
 }
@@ -92,9 +91,7 @@ export function seatbeltRefusal(bin: string): string | null {
   }
 }
 
-const isOwnFolder = (folder: string): boolean => {
-  try { return join(realpathSync.native(dirname(folder)), basename(folder)) === realpathSync.native(folder); } catch { return true; }
-};
+const isOwnFolder = (folder: string): boolean => attempt(() => join(realpathSync.native(dirname(folder)), basename(folder)) === realpathSync.native(folder), true);
 
 export function ticketGit(clone: string, write: boolean, options: { bin?: string; env?: NodeJS.ProcessEnv; limits?: GitLimits; platform?: NodeJS.Platform } = {}): TicketGit {
   const given = options.env ?? process.env, limits = options.limits ?? gitLimits(given), mac = (options.platform ?? process.platform) === "darwin";

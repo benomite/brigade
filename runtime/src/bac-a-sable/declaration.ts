@@ -1,3 +1,4 @@
+import { message } from "../read-json.ts";
 // La déclaration du bac à sable d'un projet : ce que son dépôt demande en plus
 // pour ses cooks, dans `.claude/brigade/bac-a-sable.json` —
 //
@@ -57,7 +58,7 @@ export function lireDeclarationBacASable(texte: string | null | undefined): Decl
   try {
     brut = JSON.parse(texte);
   } catch (erreur) {
-    throw refus("le fichier", `du JSON est attendu (${erreur instanceof Error ? erreur.message : String(erreur)})`);
+    throw refus("le fichier", `du JSON est attendu (${message(erreur)})`);
   }
   if (typeof brut !== "object" || brut === null || Array.isArray(brut)) throw refus("le fichier", "un objet est attendu, avec `ports` et `ecriture`");
   const champs = brut as Record<string, unknown>;

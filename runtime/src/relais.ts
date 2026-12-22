@@ -29,6 +29,7 @@ import { ENGINES } from "./engine/index.ts";
 import { masquerIdentifiants } from "./identifiants.ts";
 import { lignesMasquees } from "./lignes-masquees.ts";
 import { masqueDesSecrets } from "./masque.ts";
+import { message } from "./read-json.ts";
 
 // Ce que le runtime remet au relais, sur son entrée, en une ligne JSON. Les
 // secrets n'y passent que par là : ni sur la ligne de commande, ni sur disque.
@@ -112,7 +113,7 @@ function relayer(consigne: ConsigneDuRelais): void {
     enfant.stdin?.on("error", () => {});
     enfant.stdin?.end(consigne.entree);
   } catch (erreur) {
-    finir({ code: null, signal: null, erreur: erreur instanceof Error ? erreur.message : String(erreur) });
+    finir({ code: null, signal: null, erreur: message(erreur) });
     return;
   }
   const lance = enfant;

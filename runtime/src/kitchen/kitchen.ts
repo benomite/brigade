@@ -199,15 +199,15 @@ export function openKitchen(options: KitchenOptions) {
   async function execute(action: Action, issues: Map<number, Issue>, prs: Map<number, PullRequest>) {
     const issue = "issue" in action ? issues.get(action.issue) : undefined;
     const red = action.kind === "send-back" || action.kind === "epic-child" ? prs.get("issue" in action ? action.issue : action.epic) : undefined;
-    if (red?.checks === "failure" && !red.conflicting && !silent(issues.get(red.issue) as Issue, red, now())) {
+    const isRed = red?.checks === "failure" && !red.conflicting;
+    if (isRed && !silent(issues.get(red.issue) as Issue, red, now())) {
       const only = await againstBase(issues.get(red.issue) as Issue, red); if (only === null) return;
       if (only.length > 0 && (action.kind === "send-back" || action.kind === "epic-child")) action = { ...action, reason: redReason({ failing: only }) };
       if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => failing(red.number), (details) => sendBack(issue as Issue, reason, true, details, true)); }
     }
     switch (action.kind) {
-      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await failing(red.number) : "", red?.checks === "failure" && !red.conflicting);
+      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, isRed ? await failing(red.number) : "", isRed);
       case "epic-child": {
-        const isRed = red?.checks === "failure" && !red.conflicting;
         return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, isRed ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await failing(red.number)}` : "");
       }
       case "requeue":
@@ -347,16 +347,16 @@ export function openKitchen(options: KitchenOptions) {
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     };
-    const prOf = new Map(state.prs.map((pr) => [pr.issue, pr])), busyNow = new Set([...context.running.cooks, ...context.running.passes, ...context.running.publishing]);
-    for (const issue of state.issues) {
-      const pr = prOf.get(issue.number);
-      if (!issue.labels.includes(LABELS.inPass) || issue.labels.includes(LABELS.epic) || pr?.checks !== "success" || pr.conflicting || busyNow.has(issue.number)) stranded.delete(issue.number);
-      else if (stranded.get(issue.number)?.head !== pr.head || !stranded.has(issue.number)) stranded.set(issue.number, { head: pr.head, at: now() });
-    }
+    const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
+    let room = context.passPlaces - context.running.passes.length;
     unseenFor.clear();
-    for (const [n, one] of [...stranded].sort((a, b) => a[1].at - b[1].at)) if (unseenFor.size < context.passPlaces - context.running.passes.length && now() - one.at >= STRANDED_MS && now() - (reviewFailedAt.get(n) ?? -Infinity) >= REVIEW_RETRY_MS) unseenFor.add(n);
-    const decideds = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
-    const decided: Action[] = [...[...unseenFor].map((n) => ({ kind: "review" as const, issue: n, pr: (prOf.get(n) as PullRequest).number })), ...decideds.filter((action) => !(action.kind === "review" && unseenFor.has(action.issue)))];
+    for (const issue of state.issues) {
+      const pr = prs.get(issue.number), seen = stranded.get(issue.number);
+      if (pr?.checks !== "success" || pr.conflicting || !issue.labels.includes(LABELS.inPass) || issue.labels.includes(LABELS.epic) || busy.includes(issue.number)) stranded.delete(issue.number);
+      else if (seen?.head !== pr.head) stranded.set(issue.number, { head: pr.head, at: now() });
+      else if (now() - seen.at >= STRANDED_MS && room-- > 0) { unseenFor.add(issue.number); seen.at = now(); }
+    }
+    const decided: Action[] = [...[...unseenFor].map((n) => ({ kind: "review" as const, issue: n, pr: (prs.get(n) as PullRequest).number })), ...(await upkeepHeld(decide(state.issues, state.prs, context), state.issues)).filter((action) => !(action.kind === "review" && unseenFor.has(action.issue)))];
     const takeFailed = new Set<number>(); // the takes that threw this turn: named after a few turns in a row, a take that fails is not a silent wait (#5961)
     await upkeep(async () => { notTaken = new Map([...readyReasons(state.issues, state.prs, context, decided.filter((action) => action.kind === "take").length)].filter(([n]) => !decided.some((action) => action.kind === "take" && action.issue === n)).concat([...stuckReasons].filter(([n]) => decided.some((action) => action.kind === "take" && action.issue === n)))); logIdle(state.issues, state.prs, decided, context); await noteHeld(notTaken, context, decided); }, "the idle kitchen could not be explained");
     // With kitchen.json unreadable no pass starts and no approved ticket is taken (its answer would merge); a cook still starts.
@@ -373,7 +373,6 @@ export function openKitchen(options: KitchenOptions) {
       return !skipped;
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
-    const prs = prOf;
     for (const action of actions) { if (superseded()) return;
       try {
         await (action.kind === "review" ? bounded(() => execute(action, issues, prs), `the pass of #${action.issue}`, stepLimit) : execute(action, issues, prs));

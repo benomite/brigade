@@ -47,27 +47,21 @@ export function listRuns(root: string): { running: Run[]; finished: Finished[] }
 // Done with a finished run: its directory moves to `done/`, so the next turn
 // does not see it again and its stream can still be read. The last 100 stay.
 export function forget(run: Run) {
-  const done = join(run.dir, "..", "..", "done");
+  const done = join(run.dir, "..", "..", "done"), target = join(done, `${run.started}-${run.name}`);
   mkdirSync(done, { recursive: true });
-  const target = join(done, `${run.started}-${run.name}`);
   rmSync(target, { recursive: true, force: true }); // an older copy under the same name would refuse the move, and the run would end again every turn (#5923)
   renameSync(run.dir, target);
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
 export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string; temp?: string };
 export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: Launch): Run {
-  const name = runName(meta.kind, meta.issue);
-  const dir = join(root, name);
-  rmSync(dir, { recursive: true, force: true });
-  mkdirSync(dir, { recursive: true });
+  const name = runName(meta.kind, meta.issue), dir = join(root, name);
+  rmSync(dir, { recursive: true, force: true }); mkdirSync(dir, { recursive: true });
   const full: RunMeta = { ...meta, started: Date.now(), ...(launch.engine === undefined ? {} : { engine: launch.engine }) };
   writeFileSync(files(dir).meta, JSON.stringify(full));
-  const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
-  relay.stdin?.on("error", () => {});
+  const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env }); relay.stdin?.on("error", () => {});
   const { stream: flux, pid, end: fin, relay: relayFile } = files(dir);
   const order: ConsigneDuRelais = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
-  relay.stdin?.end(`${JSON.stringify(order)}\n`);
-  ecrireAtomique(relayFile, JSON.stringify({ pid: relay.pid, run: name }));
-  relay.unref();
+  relay.stdin?.end(`${JSON.stringify(order)}\n`); ecrireAtomique(relayFile, JSON.stringify({ pid: relay.pid, run: name })); relay.unref();
   return { ...full, name, dir };
 }
