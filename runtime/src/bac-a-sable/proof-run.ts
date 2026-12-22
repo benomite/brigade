@@ -51,16 +51,23 @@ function outsideHosts(texts: string[], hosts: string[]): string | undefined {
   return asked.map(String).find((one) => !hosts.some((host) => one.startsWith(`https://${host}/`)) && /[:/]/.test(one.replace(/^npm:(@[\w.-]+\/)?/, "")));
 }
 
+// The gate npm and the setup go through: the project's own (`portOf`, the station's gates) on a station whose service reaches nothing but localhost, where a gate
+// opened here could reach nothing (#6229); else one opened here for the hosts of the `npm-install` tool only.
+const gateOf = async (npm: Tool, portOf?: () => number | null): Promise<{ port: number; fermer: () => Promise<void> }> => {
+  const port = portOf?.() ?? null;
+  return port !== null ? { port, fermer: async () => {} } : ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
+};
+
 // The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have. The delivery's folder is never where npm runs (it would read
 // the delivery's `.npmrc`): only its `package.json` and lockfile are copied to a fresh folder beside it, `npm ci` runs there without install scripts, with no config file
 // and no `npm_config_*`, through a gate of the hosts of the project's `npm-install` tool only, and a lockfile that resolves elsewhere is refused. `null` when the
 // dependencies are there, else why not.
-export async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: Env = process.env): Promise<string | null> {
+export async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: Env = process.env, portOf?: () => number | null): Promise<string | null> {
   const dir = fs.realpathSync.native(folder);
   const todo = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])].filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink() && !fs.existsSync(join(dir, one, "node_modules")));
   if (todo.length === 0) return null;
   if (npm === undefined) return `${todo.join(" and ")} need their dependencies and the project declares no \`npm-install\` tool whose hosts the pass may reach`;
-  const gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
+  const gate = await gateOf(npm, portOf);
   const work = fs.mkdtempSync(join(dirname(dir), ".npm-"));
   try {
     // npm 11 refuses one file loaded as both configs: the user's is an empty file, the global one a path with none.
@@ -88,11 +95,11 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
 // The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
 // the hosts of `npm-install` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
-export async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[]): Promise<string | null> {
+export async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[], portOf?: () => number | null): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
-  if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env);
+  if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env, portOf);
   if (npm === undefined) return "the project has a worktree setup and declares no `npm-install` tool whose hosts it may reach";
-  const from = fs.realpathSync.native(setup.from), gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
+  const from = fs.realpathSync.native(setup.from), gate = await gateOf(npm, portOf);
   try {
     if (from !== dir) { fs.rmSync(join(dir, kit), { recursive: true, force: true }); fs.cpSync(join(from, kit), join(dir, kit), { recursive: true }); }
     // A setup that took minutes does not start from nothing twice for one base (#6216): only what it produced (untracked or ignored files, never the sources) is kept
@@ -106,7 +113,7 @@ export async function prepare(folder: string, tool: Tool, npm: Tool | undefined,
   } finally {
     await gate.fermer();
   }
-  return installDeps(folder, tool, npm, env); // what the setup did not install (a setup skips `npm ci` in a folder with no network); a folder it did install is left alone (#6221)
+  return installDeps(folder, tool, npm, env, portOf); // what the setup did not install (a setup skips `npm ci` in a folder with no network); a folder it did install is left alone (#6221)
 }
 
 // Keeps what the setup made in `dir`: its untracked and ignored files, copied beside the folder then put in place at once. A cache that cannot be kept only costs the next setup.
@@ -130,11 +137,11 @@ function cacheOf(from: string): string | undefined {
   } catch { return undefined; }
 }
 
-export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ProofRun {
+export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
   const enclose = (dir: string, net: boolean, tmp?: string) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), !net, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
   return async (folder, tool, npm, setup) => {
-    const missing = await prepare(folder, tool, npm, setup, env, enclose);
+    const missing = await prepare(folder, tool, npm, setup, env, enclose, portOf);
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
