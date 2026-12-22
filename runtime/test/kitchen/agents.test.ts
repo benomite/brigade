@@ -421,9 +421,14 @@ test("the supervisor reads which `in-pass` tickets no pass runs for, with their 
   const text = prompts().supervisor({ issues, running, now: 0, main: "", parked: [], prs: [{ number: 5394, issue: 5361, checks: "success", failing: [], conflicting: false }] });
   assert.match(text, /#5361 \[epic, in-pass\] Epic — aucune passe ne tourne pour lui ; sa PR #5394 : CI success, sans conflit/);
   assert.match(text, /#7 \[in-pass\] Judged\n/);
+  // A ticket whose proof is made or waits its turn is said so, and is neither parked for the chef nor filed as a kitchen defect (#6267).
+  const proving = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], proofs: [5361, 7], prs: [{ number: 5394, issue: 5361, checks: "success", failing: [], conflicting: false }] });
+  assert.match(proving, /#5361 \[epic, in-pass\] Epic — sa preuve se fait ou attend son tour\n#7 \[in-pass\] Judged — sa preuve se fait ou attend son tour\n/);
+  assert.doesNotMatch(proving, /Epic — aucune passe|Judged — aucune passe/);
   const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
   assert.match(prompt, /N'écris jamais que sa revue est en cours/);
   assert.match(prompt, /plus de trente minutes \(« updated at »/);
+  assert.match(prompt, /« sa preuve se fait ou attend son tour » : [^\n]*tu ne le mets jamais sur la carte du chef \(ni `chef` ni `blocked`\) et tu ne le déposes jamais comme défaut de la cuisine \(`kitchen`\)/);
 });
 
 test("a supervisor split of a parked epic child opens its tickets on the epic and comments their numbers; any other supervisor split is refused, said", async () => {
