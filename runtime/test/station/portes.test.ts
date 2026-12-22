@@ -9,7 +9,7 @@ import { describe, test, type TestContext } from "node:test";
 import { sleep } from "../../src/sleep.ts";
 import { KITCHEN_ALLOWLIST } from "../../src/porte-journal.ts";
 import { ouvrirPorte } from "../../src/porte.ts";
-import { ecrirePortes, lirePortes, tenirPortes, UNITE_DES_PORTES } from "../../src/station/portes.ts";
+import { ecrirePortes, lirePortes, tenirPortes } from "../../src/station/portes.ts";
 import { jusqua, lancer, repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -22,7 +22,7 @@ async function attendrePorteDeLaStation(fichier: string, options: { dire: (ligne
     const { station } = lirePortes(fichier);
     if (station !== null) return station;
     if (!dit && Date.now() - debut >= (options.patienceMs ?? 3000)) {
-      options.dire(`brigade : la station attend sa porte — ${UNITE_DES_PORTES} n'a pas encore écrit son port dans ${fichier} (journalctl -u ${UNITE_DES_PORTES})`);
+      options.dire(`brigade : la station attend sa porte — brigade-station-porte.service n'a pas encore écrit son port dans ${fichier} (journalctl -u brigade-station-porte.service)`);
       dit = true;
     }
     await sleep(pas);
