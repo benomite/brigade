@@ -31,8 +31,9 @@ export function watchSettings(git: Git, clone: string, base: string, say: (line:
 }
 
 // Whether `head` changes `.brigade/kitchen.json` against the base: the delivery that can repair a file the kitchen cannot read.
+// The clone fetches first: a head pushed since its last fetch is unknown to it, and the diff would fail, holding the pass for ever (#6190).
 export async function changesSettings(git: Git, clone: string, base: string, head: string): Promise<boolean> {
-  try { return (await git(clone, ["diff", "--name-only", "--no-renames", "-z", `origin/${base}...${head}`])).split("\0").includes(".brigade/kitchen.json"); } catch { return false; }
+  try { await git(clone, ["fetch", "--quiet", "origin"]); return (await git(clone, ["diff", "--name-only", "--no-renames", "-z", `origin/${base}...${head}`])).split("\0").includes(".brigade/kitchen.json"); } catch { return false; }
 }
 
 // Said once on a ticket whose pass waits for an unreadable kitchen.json, for the chef and the supervisor who read the ticket.

@@ -333,7 +333,11 @@ fi
 # survit à son passage tué ne tient pas le tour.
 # L'attente n'est PAS de la durée d'exécution : la garde d'horloge ne court
 # qu'une fois le tour obtenu (elle est armée dans `suite`).
-VERROU="${BRIGADE_GATES_VERROU:-${TMPDIR:-/tmp}/brigade-gates-$(id -u).verrou}"
+# Le TMPDIR d'un cook en cloison est sa racine privée, `<tmp>/brigade-cc/<racine>`,
+# retirée à sa fin (#6145) : le tour se prend dans le temporaire commun.
+COMMUN="${TMPDIR:-/tmp}"
+COMMUN="${COMMUN%%/brigade-cc/*}"
+VERROU="${BRIGADE_GATES_VERROU:-$COMMUN/brigade-gates-$(id -u).verrou}"
 VERROU="${VERROU%/}"
 TOUR=0
 FLOCK=0

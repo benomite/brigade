@@ -476,3 +476,13 @@ test("an in-pass delivery is judged whatever open ticket its body or blockers na
   assert.deepEqual(decide([held, repairMain, repair], [pr(1), pr(2)], idle).filter((a) => a.kind === "review"), [{ kind: "review", issue: 2, pr: 1002 }, { kind: "review", issue: 1, pr: 1001 }], "repair-main first");
   assert.deepEqual(decide([held, repair], [pr(1)], idle).filter((a) => a.kind === "take"), [{ kind: "take", issue: 9 }], "the repair is taken by a cook, never parked for the chef");
 });
+
+test("every in-pass ticket with a green PR and no conflict is judged, whatever its other labels, number or the ten PRs around it, once no pass runs for it (#6190)", () => {
+  const others = ["", "prio:0", "repair-main", "proof-repair", "try:2", "fire", "ready", "approved", "human", "idea", "taken"];
+  const crowd = Array.from({ length: 10 }, (_, i) => pr(2000 + i, { checks: i % 2 === 0 ? "pending" : "success", conflicting: i === 3 }));
+  for (const label of others) for (const first of [1404, 1412]) {
+    const issues = [issue(first, ["in-pass", ...(label === "" ? [] : [label])]), ...crowd.map((one) => issue(one.issue, ["in-pass"]))];
+    const actions = decide(issues, [pr(first), ...crowd], context({ passPlaces: 2 }));
+    assert.ok(actions.some((a) => a.kind === "review" && a.issue === first), `#${first} with "${label}" is judged: ${JSON.stringify(actions)}`);
+  }
+});
