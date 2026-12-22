@@ -721,7 +721,7 @@ test("a card whose proof still cannot be made is asked again of the chef, saying
   assert.doesNotMatch(why[0] as string, /no display/i);
   assert.equal(designRequests(k.ticket).length, 2, k.ticket.comments.join("\n---\n"));
   const again = designRequests(k.ticket)[1] as string;
-  assert.match(again, /The proof was not made, so no screenshot was taken; the chef checks it on screen: the proof tool “capture” fails on the base: it exited with 1: Godot not found/);
+  assert.match(again, /The proof was not made, so no screenshot was taken; the chef checks it on screen: the proof tool “capture” fails on the base: its screens wait for #\d+: it exited with 1: Godot not found/);
   assert.doesNotMatch(again, /no display/i);
   assert.ok(waitsForChef(k.ticket), "the chef judges it, the proof being unseen");
   // The repair (#2) has a pass of its own, which runs the same tool: only the card's own going back is counted.

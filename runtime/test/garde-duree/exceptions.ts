@@ -19,6 +19,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "the code reached from the README's entry points stays under the ceiling" },
   { file: "test/kitchen/kitchen.test.ts", test: "a branch moved after the chef's approval with the same risk-zone change is judged again by the pass, then merged at the commit it judged with no new request (#5198, 2)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)" },
+  { file: "test/kitchen/kitchen-design-review.test.ts", test: "a card the chef got without screens in today's words (the proof was not made, the tool fails on the base) goes back to the pass once the tool works again, and comes back with its screens (#6227)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a send-back on an epic opens exactly one child with the chef's words, after two turns and a restart (#4907)" },
   { file: "test/kitchen/kitchen.test.ts", test: "a chef's merge answer still holds after the branch is brought up to date and passes again: the ticket is not parked again" },
   { file: "test/kitchen/kitchen.test.ts", test: "a branch that moved after the chef's approval is not merged: the pass judges the new version, then the chef is asked again (#4878, 5)" },

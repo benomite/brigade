@@ -7,7 +7,7 @@ import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type A
 import { answeredBlock } from "../ask-chef.ts";
 import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
-import { kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
+import { brigadeRail, kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { stalePass } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
@@ -98,7 +98,7 @@ export function openKitchen(options: KitchenOptions) {
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, head, target, sketches) => kept.deliver(issue, head, target, "", sketches) });
   const reviews = reviewRepos({ git, clone: options.clone, worktrees: options.worktrees, headOf: tickets.headOf }); const repairsSettings = (pr: { head?: string } | undefined) => pr?.head === undefined ? Promise.resolve(false) : changesSettings(git, options.clone, base, pr.head); // the delivery that can repair an unreadable kitchen.json is judged and merged anyway (#6188)
-  const proving = proofMaker({ git, clone: options.clone, base: baseFor, settings, ...(options.tools === undefined ? {} : { tools: options.tools }), ...(options.proof === undefined ? {} : { run: options.proof }), baseFolder: (issue, branch) => reviews.kitchenFolder(issue.number, branch), sendBack: (issue, reason) => sendBack(issue, reason, true), comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker), tickets: act });
+  const proving = proofMaker({ git, clone: options.clone, base: baseFor, settings, ...(options.tools === undefined ? {} : { tools: options.tools }), ...(options.proof === undefined ? {} : { run: options.proof }), baseFolder: (issue, branch) => reviews.kitchenFolder(issue.number, branch), sendBack: (issue, reason) => sendBack(issue, reason, true), comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker), tickets: act, brigade: brigadeRail(gh, repo) });
   const againstBase = redAgainstBase({ act, state: options.state, base, now, baseFor, mergeIn: tickets.mergeIn });
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
