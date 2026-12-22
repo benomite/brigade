@@ -16,6 +16,7 @@ import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/kitchen/github.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
+import type { ProofRun } from "../../src/design/proof.ts";
 
 // A PNG signature and IHDR header of a 1x1 image: what the limits read.
 export const PNG_HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
@@ -116,7 +117,7 @@ export function epicKitchen(release: "auto" | "chef", riskPaths: string[], answe
 export const SOUND = "All of Done when is there.\n## What changes for the user\nYou can now do the big thing.\nVERDICT: merge";
 
 // A `chef` (or `auto`) project whose screens are `feature.txt`. The cook commits that file; the pass makes the proof (`proofTools`: `noChange` draws the same screen on both sides, `capabilities` are the station's).
-export function designKitchen(options: { design: "auto" | "chef"; body?: string; capabilities?: string[]; pass?: string; risk?: string[]; release?: "auto" | "chef"; cook?: string; noChange?: boolean; noDisplay?: boolean; failing?: boolean; labels?: string[]; now?: () => number; proof?: KitchenOptions["proof"] }) {
+export function designKitchen(options: { design: "auto" | "chef"; body?: string; capabilities?: string[]; pass?: string; risk?: string[]; release?: "auto" | "chef"; cook?: string; noChange?: boolean; noDisplay?: boolean; failing?: boolean; labels?: string[]; proof?: ProofRun; now?: () => number }) {
   const { root, clone, seed } = origin();
   const fake = fakeGh();
   fake.options.origin = join(root, "origin.git");
