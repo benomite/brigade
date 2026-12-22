@@ -1,5 +1,6 @@
 // How the pass runs a review's tool (design/proof.ts): in the agents' enclosure, as a cook's own tool runs: no network, a write only in the
 // folder, nothing of the clone or of what the sandbox hides. The folder holds the delivery's code, which is never run outside it.
+import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 import { ouvrirPorte } from "../porte.ts";
@@ -94,28 +95,31 @@ export async function prepare(folder: string, tool: Tool, npm: Tool | undefined,
   const from = fs.realpathSync.native(setup.from), gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
   try {
     if (from !== dir) { fs.rmSync(join(dir, kit), { recursive: true, force: true }); fs.cpSync(join(from, kit), join(dir, kit), { recursive: true }); }
-    // A setup that took minutes is not run twice for one base (#6216): what it made is kept for the base's commit, and put in the next folder, whatever the delivery.
-    const cached = cacheOf(from), skip = (src: string) => src !== join(dir, ".git") && src !== join(dir, PROOF_DIR) && src !== join(from, ".git") && src !== join(from, PROOF_DIR);
-    if (cached !== undefined && fs.existsSync(cached)) {
-      fs.cpSync(cached, dir, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true });
-      return null;
-    }
+    // A setup that took minutes does not start from nothing twice for one base (#6216): only what it produced (untracked or ignored files, never the sources) is kept
+    // for the base's commit and put in the next folder before its own setup runs again, so a file the delivery deletes stays deleted.
+    const cached = cacheOf(from), restored = cached !== undefined && fs.existsSync(cached);
+    if (restored) fs.cpSync(cached, dir, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true });
     const [bin = "", ...fixed] = enclose(dir, true);
     const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
     if (failed !== null) return `preparing the folder failed: ${failed}`;
-    if (cached !== undefined && from === dir) {
-      const temp = `${cached}.${process.pid}`;
-      try {
-        fs.rmSync(dirname(cached), { recursive: true, force: true }); // one base at a time: the older ones are never asked for again
-        fs.mkdirSync(dirname(cached), { recursive: true });
-        fs.cpSync(dir, temp, { recursive: true, verbatimSymlinks: true, filter: skip });
-        fs.renameSync(temp, cached);
-      } catch { fs.rmSync(temp, { recursive: true, force: true }); } // a cache that cannot be kept only costs the next setup
-    }
+    if (cached !== undefined && !restored && from === dir) keep(dir, cached);
     return null;
   } finally {
     await gate.fermer();
   }
+}
+
+// Keeps what the setup made in `dir`: its untracked and ignored files, copied beside the folder then put in place at once. A cache that cannot be kept only costs the next setup.
+function keep(dir: string, cached: string): void {
+  const temp = `${cached}.${process.pid}`;
+  try {
+    const list = (...flags: string[]) => execFileSync("git", ["-C", dir, "ls-files", "-z", "--others", "--exclude-standard", ...flags], { maxBuffer: 1 << 28 }).toString().split("\0").filter((file) => file !== "");
+    const files = [...list(), ...list("--ignored")].filter((file) => file !== ".git" && file !== PROOF_DIR && !file.startsWith(`${PROOF_DIR}/`));
+    fs.rmSync(dirname(cached), { recursive: true, force: true }); // one base at a time: the older ones are never asked for again
+    fs.mkdirSync(temp, { recursive: true });
+    for (const file of files) { fs.mkdirSync(dirname(join(temp, file)), { recursive: true }); fs.cpSync(join(dir, file), join(temp, file), { verbatimSymlinks: true }); }
+    fs.renameSync(temp, cached);
+  } catch { fs.rmSync(temp, { recursive: true, force: true }); }
 }
 
 // Where what the setup of a base's folder made is kept: beside the folder, by the commit the folder is at (read from its worktree's HEAD), or `undefined` when it is not known.
