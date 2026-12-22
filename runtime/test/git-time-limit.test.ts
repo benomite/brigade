@@ -146,9 +146,9 @@ test("a project whose git never ends fails its turn at the limit, naming the com
   let said = "";
   kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
   kitchen.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
-  // The other project, served after the stuck one in each turn, reaches GitHub (whose fake answers nothing).
-  const after = /stuck: turn failed — git [^\n]* \(in [^\n]*stuck.depot\): stopped after 61 s, its time limit\n(?:[^\n]*other: [^\n]*\n)*[^\n]*other: turn failed — gh /;
-  await jusqua(() => after.test(said));
+  // The other project, whose turns run beside the stuck one's (#6153), reaches GitHub (whose fake answers nothing): their lines interleave.
+  const stopped = /stuck: turn failed — git [^\n]* \(in [^\n]*stuck.depot\): stopped after 61 s, its time limit\n/;
+  await jusqua(() => stopped.test(said) && /other: turn failed — gh /.test(said));
   assert.ok(projetAppels(gh).length > 0, said);
 });
 

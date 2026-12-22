@@ -70,6 +70,8 @@ function outputsOf(folder: string): Map<string, Output> | string {
   }
   return outputs;
 }
+// What the tool's runs left, read from their folders as soon as they end: the review's folder may be made again before they are used.
+type Shots = { before?: Map<string, Output> | string; after?: Map<string, Output> | string; said: string };
 const key = (one: Output | undefined) => JSON.stringify([one?.png?.toString("base64"), one?.audio?.ext, one?.audio?.bytes.toString("base64"), one?.build]);
 
 // A tool that fails on the base is repaired by a ticket the kitchen puts on the rail, one per reason, never by the chef (#6127).
@@ -91,6 +93,19 @@ export function proofMaker(deps: {
   // until the delivery is told which ticket repairs it, so a GitHub error tells it again at the next turn, never by running the tool again.
   // A hold nothing lifts is never kept (#6156): once the ticket is told, a delivery that still comes back (no repair blocks it) is launched with an unseen proof that says why.
   const { git, clone } = deps, failed = new Map<string, string>(), told = new Set<string>();
+  // The runs of a proof, by ticket and by base and head: a turn does not wait for them, and the next turns go on
+  // without them, the ticket held, until they end (#6153); then the turn that reviews it again uses them.
+  const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean }>();
+  const shoot = async (sides: { before: string; after: string }, tool: Tool, npm: Tool | undefined, n: number, repairs: boolean): Promise<Shots> => {
+    const shots: Shots = { said: "" };
+    for (const side of ["before", "after"] as const) {
+      fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
+      shots[side] = (await (deps.run as ProofRun)(sides[side], tool, npm, { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
+      if (typeof shots[side] === "string" && (side === "after" || !repairs)) break; // the delivery is not drawn when the base fails, but for the repair's own
+    }
+    const file = join(sides.after, PROOF_DIR, NO_DISPLAY);
+    return { ...shots, said: fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "" };
+  };
   // The open repair ticket of this reason, else a new one on the rail; the delivery is blocked by it, which its card shows (#6127).
   const repair = async (tickets: NonNullable<typeof deps.tickets>, issue: number, tool: string, reason: string): Promise<number> => {
     const title = repairTitle(tool, reason);
@@ -98,8 +113,9 @@ export function proofMaker(deps: {
     const n = open ? open.number : await tickets.ensureLabels(REPAIR_LABELS).then(() => tickets.open(title, repairBody(tool, reason, issue), REPAIR_LABELS));
     return n;
   };
-  // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges.
-  return async (issue: Issue, head: string, folder: string): Promise<boolean> => {
+  // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges;
+  // `"making"` while its tool still runs: the ticket waits, and its project's other tickets do not (`making()` names those tickets).
+  const prove = async (issue: Issue, head: string, folder: string): Promise<boolean | "making"> => {
     const base = deps.base(issue), n = issue.number;
     const name = coveredTool(deps.settings(), (await git(clone, [..."diff --name-only --no-renames -z".split(" "), `origin/${base}...${head}`])).split("\0").filter(Boolean));
     if (name === null) return true;
@@ -122,12 +138,27 @@ export function proofMaker(deps: {
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
     else if (failed.has(broken) && !told.has(broken)) await tell(failed.get(broken) as string); // told again: a GitHub error did not let it be told
-    const sides = { before: await deps.baseFolder(issue, base), after: folder }, taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
+    const taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
     let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     if (!cannot && failed.has(broken)) unmade = `the proof tool “${name}” failed here: ${visible((failed.get(broken) as string).slice(0, 300))}`;
+    let shots: Shots = { said: "" };
+    if (unmade === "") {
+      const at = `${n} ${broken}`;
+      for (const [other, one] of making) if (one.issue === n && other !== at) making.delete(other); // made for a base or a head that moved
+      if (!making.has(at)) {
+        const runs = shoot({ before: await deps.baseFolder(issue, base), after: folder }, declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), n, issue.labels.includes(REPAIR_LABEL));
+        const one = { issue: n, shots: runs, done: false };
+        making.set(at, one);
+        runs.then(() => (one.done = true), () => (one.done = true));
+        await new Promise((next) => setImmediate(next)); // a tool that ends at once (nothing to draw, a fake) is used in this very turn
+      }
+      const one = making.get(at) as { shots: Promise<Shots>; done: boolean };
+      if (!one.done) return "making";
+      making.delete(at);
+      shots = await one.shots;
+    }
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
-      fs.rmSync(join(sides[side], PROOF_DIR), { recursive: true, force: true });
-      const pictures = (await (run as ProofRun)(sides[side], declared.find((one) => one.name === name) as Tool, declared.find((one) => one.name === "npm-install"), { from: sides.before, issue: n })) ?? outputsOf(sides[side]);
+      const pictures = shots[side] as Map<string, Output> | string;
       // A tool that works on the base and fails on the delivery is the delivery's fault: its cook gets the ticket back with the reason.
       if (typeof pictures === "string" && side === "after") { failed.set(broken, pictures); told.add(broken); await deps.sendBack(issue, `the proof tool “${name}” works on the base and fails on this delivery: ${pictures}`); return false; }
       // The repair itself is proved by its head alone: the failure on its base is the one it repairs, so every screen it draws is new.
@@ -142,7 +173,7 @@ export function proofMaker(deps: {
       taken[side] = pictures;
     }
     // What differs, byte for byte (the tool draws the same screen as the same bytes): a screen that is new, gone or changed, its sample and its build too.
-    const file = join(folder, PROOF_DIR, NO_DISPLAY), said = unmade || (fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() : "");
+    const said = unmade || shots.said;
     const differing: ReviewScreen[] = [], lost: string[] = [];
     for (const stem of [...new Set([...taken.before.keys(), ...taken.after.keys()])].sort()) {
       const [before, after] = [taken.before.get(stem), taken.after.get(stem)];
@@ -178,4 +209,5 @@ export function proofMaker(deps: {
     await git(clone, ["push", "--quiet", "--force", "origin", `${commit}:${proofRef(n)}`]);
     return true;
   };
+  return Object.assign(prove, { making: () => [...making.values()].flatMap((one) => (one.done ? [] : [one.issue])) });
 }
