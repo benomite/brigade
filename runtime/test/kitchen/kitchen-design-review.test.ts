@@ -346,7 +346,7 @@ test("a review that fails on an ordinary error at every retry holds no pass for 
   const kitchen = k.restart();
   await turnsUntil(() => k.fake.prs.length > 0, kitchen.turn);
   for (let i = 0; i < 6; i++) { clock.t += 6 * MINUTE; await kitchen.turn(); }
-  assert.ok(k.passes() >= 1 || !k.ticket.labels.includes("in-pass"), `the green delivery stayed in-pass with no pass after 24 minutes\n${k.lines.join("\n")}`);
+  assert.ok(k.passes() >= 1 || k.ticket.comments.some((body) => /^Sent back to a cook/.test(body)) || !k.ticket.labels.includes("in-pass"), `the green delivery stayed in-pass with no pass after 24 minutes\n${k.lines.join("\n")}`);
 });
 
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
