@@ -11,7 +11,6 @@ import { PALETTE } from "../../../src/colors.ts";
 import { holdFacts, type Facts } from "../../../src/facts.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
-import { red } from "../../helpers/red.ts";
 import { FakeScreen, type Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const A = "2026-11-09T10:04:12.000Z";
@@ -57,7 +56,6 @@ function receive(vue: Played, facts: Facts) {
 // « Awaiting others » n'attend pas le chef : il est à côté de son TODO, sous les colonnes, pas dedans (#4238).
 const todo = (vue: Played) => vue.element("rail").dessous("div").find(({ className }) => className === "a-cote-du-todo") ?? assert.fail("pas de bloc à côté du TODO");
 const withoutTodo = (vue: Played) => vue.element("rail").dessous("div").find(({ className }) => className === "a-cote-du-todo");
-const account = (vue: Played) => red(vue.element("rail")).length;
 const foldOf = (column: Fake) => column.children.find((child) => child.balise === "details");
 const opened = (fold: Fake) => (fold as unknown as { open?: boolean }).open === true;
 function unfold(fold: Fake) {
@@ -66,10 +64,6 @@ function unfold(fold: Fake) {
 }
 
 describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)", () => {
-  for (const narrow of [false, true]) {
-  }
-
-
   for (const narrow of [false, true]) {
     test(`${narrow ? "écran étroit" : "écran large"} : une carte d'autrui porte sa question, ses choix et le champ de réponse de TODO, et s'ouvre d'un clic (#3071)`, async () => {
       const vue = await open({ etroit: narrow });

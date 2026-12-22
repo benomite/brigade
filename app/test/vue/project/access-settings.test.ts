@@ -13,7 +13,6 @@ import { HEADINGS } from "../../../src/tabs.ts";
 import { calibrationRecommended, EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import type { StationVue } from "../../../src/stations/stations.ts";
 import type { Terminal } from "../../../src/terminals.ts";
-import { LEVELS } from "../../../src/vue/levels.js";
 import { Fake, type Played, playTheVue, openTab, repos } from "../../helpers/false-vue.ts";
 
 const PARADE = "parade";
@@ -32,7 +31,6 @@ const startup = () => ({
   gestes: {},
   calibrage: { modeles: MODELS, efforts: EFFORTS },
   });
-
 
 async function open(): Promise<Played> {
   const vue = await playTheVue({ demarrage: startup, espace: () => [SECOND], machines: () => [{ id: "poste", titre: "this computer" }] });
@@ -93,12 +91,6 @@ const isThe = (pose: Fake, { bloc: block, cle: key }: Setting) => (block !== und
 
 // Les niveaux dits sur ce qui se montre dans un onglet : les étiquettes des lignes (`.niveau`) et celles des groupes.
 const levelsSaid = (inside: Fake): string[] => shown(inside).flatMap((pose) => (pose.dataset.niveau !== undefined ? [pose.dataset.niveau] : []));
-// Les réglages (lignes à clé) montrés dans un onglet, avec le niveau que la table donne à leur clé.
-const levelsOfKeys = (inside: Fake): string[] => shown(inside).flatMap((pose) => (pose.dataset.cle !== undefined && LEVELS[pose.dataset.cle] !== undefined ? [LEVELS[pose.dataset.cle] as string] : []));
-// Ce qui n'est pas du projet dans ce que montre une page : le niveau de son groupe, ou celui que disent ses étiquettes et ses clés.
-const outsideOfProject = (poses: { niveau: string; pose: Fake }[]): string[] => [
-  ...new Set(poses.flatMap(({ niveau: level, pose }) => [level === "you" || level === "machine" ? level : "project", ...levelsSaid(pose), ...levelsOfKeys(pose)])),
-].filter((level) => level !== "project");
 
 describe("l'épreuve de l'épique 2484 (#2495)", () => {
   test("chaque réglage de l'épique s'atteint en deux clics au plus depuis la page du projet", async () => {
@@ -115,7 +107,6 @@ describe("l'épreuve de l'épique 2484 (#2495)", () => {
       assert.ok(finds.clics <= 2, `« ${name} » demande ${finds.clics} clics (${finds.onglet})`);
     }
   });
-
 
   test("Stations montre ses réglages avec leur niveau", async () => {
     const vue = await open();

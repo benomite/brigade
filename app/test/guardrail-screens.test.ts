@@ -1,21 +1,19 @@
-// Garde-fou (#835) : « l'app parle moins » doit tenir dans le temps. Chaque écran — l'accueil, la fiche d'une carte, la page des coûts de l'app, Settings, le bandeau du second — est joué tel que la vue
-// le pose, dans deux états : une lecture en échec, et une décision qui attend le chef. Le texte *visible
-// par défaut* (celui des éléments, sans le survol, sans un `details` replié) ne porte jamais une commande à
-// recopier, un mode d'emploi, un code de sortie, ni une phrase de prix sous un bouton ; une lecture qui
-// manque tient en une ligne, son détail au survol ; chaque geste attendu est un bouton.
+// Garde-fou (#835) : « l'app parle moins » doit tenir dans le temps. L'accueil est joué tel que la vue le pose, dans deux
+// états : une lecture en échec, et une décision qui attend le chef. Le texte *visible par défaut* (celui des éléments, sans
+// le survol, sans un `details` replié) ne porte jamais une commande à recopier, un mode d'emploi ni un code de sortie ; une
+// lecture qui manque tient en une ligne, son détail au survol ; chaque geste attendu est un bouton.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
 import { EXAMPLE, type Project } from "../src/config.ts";
 import { PALETTE } from "../src/colors.ts";
-import { header } from "../src/card.ts";
-import { type Drawable, type Facts } from "../src/facts.ts";
+import { type Facts } from "../src/facts.ts";
 import { actionsOfCard } from "../src/card-actions.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import { lineOfProject, holdHome, type Home, type ProjectOfTheHome } from "../src/home.ts";
 import type { Terminal } from "../src/terminals.ts";
-import { Fake, type Played, playTheVue, type Answers, openRead, repos } from "./helpers/false-vue.ts";
+import { Fake, type Played, playTheVue, type Answers, repos } from "./helpers/false-vue.ts";
 
 const PARADE: Project = { nom: "parade", dossier: "/tmp/parade" };
 const A = "2026-10-16T10:00:00.000Z";
@@ -29,8 +27,6 @@ const NOT_JOINED = { projet: "parade", demande: 1, a: A, erreur: `$ brigade para
 
 // Les travers : une commande qui se recopie, un mode d'emploi, un code de sortie.
 const THROUGH = /brigade\s*<|brigade\s+[a-z0-9-]+\s+(?:station|manager|status|facts|pass|rail|log|installation)\b|usage\s*:|exit code|code de sortie/i;
-// Une phrase de prix écrite à plat. Les éléments se concatènent sans blanc : aucune de ces deux règles n'ancre son début sur une limite de mot.
-const PRICE = /costs?\s*:|prix\s*:|price\s*:/i;
 
 const startup = () => ({
   configuration: forTheBar({ chemin: "/tmp/app.json", projets: [PARADE] }, () => true),
@@ -69,26 +65,11 @@ function visible(root: Fake): string {
   }
   return text.replace(/\s+/g, " ").trim();
 }
-// La fausse page ne rejoue pas la place des éléments : l'écran est ce que la vue pose dans ces éléments-là, ceux qui ne sont pas cachés.
-function screen(vue: Played, ...ids: string[]): Fake {
-  const root = new Fake("div");
-  root.append(...ids.map((id) => vue.element(id)).filter(({ hidden }) => !hidden));
-  return root;
-}
-const hovers = (or: Fake) => or.dessous("button").filter(({ className }) => className === "aide").map(({ ariaLabel }) => ariaLabel);
-const linesInFailure = (or: Fake) => [or, ...or.descendants()].filter(({ className, balise }) => balise === "p" && className === "indisponible");
 const buttons = (or: Fake) => or.dessous("button").filter(({ className }) => className !== "aide");
 
 // ─── Les écrans ──────────────────────────────────────────────────────────────
 
 type Plays = { vue: Played; racine: Fake };
-type Screen = {
-  nom: string;
-  // L'écran, une lecture en échec.
-  echec: () => Promise<Plays>;
-  // Combien de lectures en échec il dit, chacune en une ligne.
-  lectures: number;
-};
 
 // L'accueil : « Tous les projets », devant une box qui ne répond pas. Depuis #870, il ne pose plus de
 // lecture en échec à part : la box injoignable se dit sur la ligne du projet, que le process principal
@@ -102,74 +83,7 @@ async function home(): Promise<Plays> {
   return { vue, racine: vue.element("tous") };
 }
 
-// Une carte qui t'attend, sur le rail.
-const card = { ticket: 12, etat: "servi", ton: "vert", titre: "Validation SIRET", fiche: header({ titre: "Validation SIRET" }), ouvrable: true, attendu: true, pr: true, attend: ["livraison verte, non mergée"], dit: [] };
-const factsWithTile = (request: number): Drawable =>
-  ({
-    projet: "parade",
-    demande: request,
-    a: A,
-    tableau: {
-      etat: "ouverte",
-      ton: "vert",
-      arretee: false,
-      tick: "dernier tick il y a 12 s",
-      compteurs: [{ libelle: "rail", nombre: 1 }],
-      cooks: { enCours: [], vide: "aucun cook en cours" },
-      evenement: "rien",
-      rail: { colonnes: [{ nom: "T'attend", ton: "rouge", compte: "1", cartes: [card], vide: "aucun ticket" }], hors: [], attendLu: A },
-    },
-  }) as unknown as Drawable;
-
-async function openCard(answers: Answers): Promise<Plays> {
-  const vue = await open(answers);
-  vue.dire("surFaits", factsWithTile(vue.dernier("faits")[0] as number));
-  const slip = vue.element("rail").dessous("li").find(({ className }) => className === "board-card") ?? assert.fail("pas de carte sur le rail");
-  slip.click();
-  await repos();
-  return { vue, racine: vue.element("feuille") };
-}
-const failedCard = () =>
-  openCard({
-    
-  });
-
-// Settings (#1700) : une seule page, qui ne lit rien : sa lecture ratée n'a rien à dire.
-async function settings(): Promise<Plays> {
-  const vue = await open();
-  await openRead(vue, "Settings");
-  await repos();
-  return { vue, racine: screen(vue, ...READING) };
-}
-
-// Ce que pose une page ouverte par-dessus le rail : la lecture relayée, et Settings.
-const READING = ["lu-onglet", "lecture-onglet", "etat"];
-
-// Le bandeau du second : le shell dit où il est, son bandeau ne porte ni commande ni code.
-async function second(): Promise<Plays> {
-  const vue = await open();
-  (vue.element("terminaux").children.find(({ textContent }) => textContent === "shell 1") ?? assert.fail("pas d'onglet de shell")).click();
-  await repos();
-  return { vue, racine: vue.element("second") };
-}
-
-const SCREENS: Screen[] = [
-  // L'accueil n'a plus de ligne de lecture en échec à part : celle du projet le dit (plus bas).
-  { nom: "accueil", echec: home, lectures: 0 },
-  { nom: "fiche d'une carte", echec: failedCard, lectures: 1 },
-  { nom: "Settings", echec: settings, lectures: 0 },
-  { nom: "bandeau du second", echec: second, lectures: 0 },
-];
-
-describe("aucun écran n'écrit à plat une commande, un mode d'emploi, un code de sortie ou un prix", () => {
-  for (const { nom: name, echec: failure } of SCREENS) {
-  }
-});
-
 describe("une lecture en échec tient en une ligne, son détail n'est qu'au survol", () => {
-  for (const { nom: name, echec: failure, lectures: readings } of SCREENS) {
-  }
-
   // L'accueil (#870) n'écrit aucun texte brut d'erreur, même au survol : la box qui ne répond pas est la
   // ligne du projet, courte, rouge, et son survol le redit dans les mots de l'app.
   test("accueil : la box qui ne répond pas tient sur la ligne du projet, son survol dans les mots de l'app", async () => {
@@ -200,12 +114,6 @@ async function homeQueued(): Promise<Plays> {
   await repos();
   return { vue, racine: vue.element("tous") };
 }
-const queuedCard = () => openCard({  });
-
-describe("en attente de décision, aucun écran n'écrit à plat une commande ni un prix", () => {
-  for (const [name, play] of [["accueil", homeQueued], ["fiche d'une carte", queuedCard]] as const) {
-  }
-});
 
 describe("en attente de décision, chaque geste attendu est un bouton, pas du texte", () => {
   // L'accueil (#870) : on n'y agit pas. Ce qu'on peut faire en premier, c'est ouvrir le projet qui
@@ -221,6 +129,4 @@ describe("en attente de décision, chaque geste attendu est un bouton, pas du te
     await repos();
     assert.equal(vue.element("espace").textContent, "parade", "le clic n'ouvre pas le projet");
   });
-
-
 });
