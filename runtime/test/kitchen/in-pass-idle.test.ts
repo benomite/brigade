@@ -17,7 +17,7 @@ test("a fresh kitchen on the project's own kitchen.json launches a pass for each
   const other = fake.add("Another delivery", ["fire", "in-pass"]);
   sh(seed, "checkout", "-q", "-b", "work");
   for (const n of [repair, other]) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`); }
-  fake.prs.push({ number: 100, head: `cook/${repair}-github`, checks: "SUCCESS", merged: false }, { number: 101, head: `cook/${other}-github`, checks: "SUCCESS", merged: false });
+  fake.prs.push({ number: 100, head: `cook/${repair}-github`, checks: "SUCCESS", merged: false, base: "main" }, { number: 101, head: `cook/${other}-github`, checks: "SUCCESS", merged: false, base: "main" });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const passes: string[] = [], lines: string[] = [];
   const read = readSettings(readFileSync(join(import.meta.dirname, "..", "..", "..", ".brigade", "kitchen.json"), "utf8"));
