@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { projectTurns } from "../src/project-turns.ts";
+import { projectTurns, TURN_LIMIT_MS } from "../src/project-turns.ts";
 import { depotGit, ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, jusqua, repertoireTemporaire } from "./outils.ts";
 import { posixOnly } from "./support/plateforme.ts";
 
@@ -44,6 +44,25 @@ test("a lone project's long turn is skipped and nothing is said: no other turn g
   const round = () => serve([{ name: "alone", turn: () => (turns++, new Promise<void>(() => {})) }]);
   for (let i = 0; i < 3; i++) { round(); await new Promise((resolve) => setImmediate(resolve)); }
   assert.deepEqual([turns, lines], [1, []]);
+});
+
+test("a turn that never ends is left behind after its limit: the project takes a new turn, and the old one ending late frees nothing of the new one (#6213)", async () => {
+  const lines: string[] = [], ends: (() => void)[] = [];
+  let clock = Date.parse("2026-12-22T08:00:00Z"), turns = 0;
+  const serve = projectTurns((project) => (line) => void lines.push(`${project}: ${line}`), () => clock);
+  const round = () => serve([{ name: "one", turn: () => (turns++, new Promise<void>((resolve) => ends.push(resolve))) }]);
+  round();
+  clock += TURN_LIMIT_MS - 1;
+  round();
+  assert.equal(turns, 1, "still within its limit");
+  clock += 1;
+  round();
+  assert.equal(turns, 2, "past its limit a new turn starts");
+  assert.deepEqual(lines, ["one: turn running since 2026-12-22T08:00:00.000Z never ended: left behind, the project takes a new turn"]);
+  ends[0]?.(); // the stuck turn ends at last: the new one still runs
+  await new Promise((resolve) => setImmediate(resolve));
+  round();
+  assert.equal(turns, 2, "the new turn is not run over");
 });
 
 test("a turn that throws is logged, and its project takes its next turn", async () => {
