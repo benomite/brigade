@@ -105,7 +105,9 @@ test("the station's disk is read by statfs, and what takes its space by du, fold
   const { free, total } = disk.space();
   assert.ok(total > 0 && free > 0 && free <= total, `${free} of ${total}`);
   const listed = (await disk.biggest()).split("\n").map((line) => line.split("\t"));
-  assert.deepEqual(listed.filter(([, path]) => path?.startsWith(station)).map(([, path]) => path).sort(), [station, join(station, "kitchen"), join(station, "small")], listed.join("\n"));
+  // only the 40 biggest folders are listed, and the shared temporary folder may hold many bigger ones: the small folder can be cut
+  const mine = listed.filter(([, path]) => path?.startsWith(station)).map(([, path]) => path);
+  assert.ok(mine.includes(station) && mine.includes(join(station, "kitchen")), listed.join("\n"));
   assert.match(listed.find(([, path]) => path === join(station, "kitchen"))?.[0] ?? "", /^3\.\dM$/, "its size, read by a human");
 });
 
