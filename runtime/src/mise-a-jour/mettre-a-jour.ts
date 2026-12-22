@@ -7,13 +7,15 @@
 // Une version est gardée quand la station relancée sur elle s'est dite en service — sa version, sous le
 // pid de systemd — et sert au moins les projets que la version d'avant servait. Sinon le paquet d'avant
 // est réinstallé, et l'issue le dit en une ligne. Une version ratée n'est pas réessayée ; la suivante l'est.
+// Un projet que la station n'a encore ni ouvert ni refusé a cinq gardes ; un retour qui échoue lui aussi
+// retient toute nouvelle version tant que la station ne sert pas de nouveau ce qu'elle servait (#6149).
 //
 // Ce que la mise à jour a donné est noté dans son répertoire (`etat.ts`) : la station le relaie au
 // journal de chaque projet, et la file le dit.
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { sleep } from "../sleep.ts";
 import { join } from "node:path";
-import { CONFIGURATION, lireFichierDeConfiguration } from "../station/configuration.ts";
+import { projectsOfTheKitchen } from "../shared/projects.ts";
 import { lireEnService } from "./en-service.ts";
 import { ecrireEtatMiseAJour, lireEtatMiseAJour, noterIssue, PAQUETS, type EtatMiseAJour, type Issue } from "./etat.ts";
 import type { Publication, Publications } from "./publications.ts";
@@ -33,6 +35,8 @@ export type OptionsMiseAJour = {
 };
 
 export const GARDE_MS = 120_000;
+// A kitchen opens its projects one after another: one it has not opened yet, nor refused, gets five guards (#6149).
+const OUVERTURE = 5;
 const PAS_MS = 250;
 
 const message = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
@@ -71,25 +75,30 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
     return { etat, issue };
   };
 
-  // Attend que la station se dise en service en `version`, sous le pid de systemd, démarrée après
-  // `debut`, en servant encore les projets `servis` toujours configurés. Rend l'instant où elle a
-  // démarré, ou pourquoi elle ne l'a pas fait.
+  // Un regard sur la station : en service en `version`, sous le pid `pid`, démarrée après `debut`, en servant encore les
+  // projets `servis` que la cuisine sert toujours (`kitchen/projects`). Rend l'instant où elle a démarré, ou ce qui manque :
+  // `ouverture` quand un projet n'est encore ni servi ni refusé.
+  const regarder = (version: string, debut: number, servis: string[], pid: number): { le: string } | { manque: string; ouverture: boolean } => {
+    const dite = lireEnService(racine);
+    if (dite === null || comparerVersions(dite.version, version) !== 0 || dite.pid !== pid || Date.parse(dite.depuis) < debut - 1000) return { manque: `la station ne s'est pas dite en service en ${version}`, ouverture: false };
+    const configures = new Set(projectsOfTheKitchen(racine).map((projet) => projet.name));
+    const perdus = servis.filter((projet) => configures.has(projet) && !dite.servis.includes(projet));
+    if (perdus.length === 0) return { le: dite.depuis };
+    return { manque: perdus.map((projet) => `le projet ${projet} n'est plus servi en ${version} : ${dite.refuses[projet] ?? "la station ne l'a encore ni ouvert ni refusé"}`).join(" ; "), ouverture: perdus.some((projet) => dite.refuses[projet] === undefined) };
+  };
+
+  // Attend que la station s'y dise en service, dans la garde ; un projet qu'elle ouvre encore a cinq gardes.
   const attendreEnService = async (version: string, debut: number, servis: string[]): Promise<{ le: string } | { motif: string }> => {
-    const fin = Date.now() + gardeMs;
+    const depart = Date.now();
     const relances = systeme.service().redemarrages;
-    let attente = `la station ne s'est pas dite en service en ${version}`;
     for (;;) {
       const service = systeme.service();
       if (service.actif === "failed") return { motif: `la station s'est arrêtée en échec en ${version} (systemd : failed)` };
       if (service.redemarrages > relances) return { motif: `la station est tombée en ${version} : systemd l'a relancée ${service.redemarrages - relances} fois` };
-      const dite = lireEnService(racine);
-      if (dite !== null && comparerVersions(dite.version, version) === 0 && dite.pid === service.pid && Date.parse(dite.depuis) >= debut - 1000) {
-        const configures = new Set(lireFichierDeConfiguration(join(racine, CONFIGURATION)).projets.map((projet) => projet.nom));
-        const perdus = servis.filter((projet) => configures.has(projet) && !dite.servis.includes(projet));
-        if (perdus.length === 0) return { le: dite.depuis };
-        attente = perdus.map((projet) => `le projet ${projet} n'est plus servi en ${version}${dite.refuses[projet] ? ` : ${dite.refuses[projet]}` : ""}`).join(" ; ");
-      }
-      if (Date.now() >= fin) return { motif: `${attente} en ${Math.round(gardeMs / 1000)} s (systemd : ${service.actif})` };
+      const vu = regarder(version, debut, servis, service.pid);
+      if ("le" in vu) return vu;
+      const garde = vu.ouverture ? gardeMs * OUVERTURE : gardeMs;
+      if (Date.now() >= depart + garde) return { motif: `${vu.manque} en ${Math.round(garde / 1000)} s (systemd : ${service.actif})` };
       await sleep(pasMs);
     }
   };
@@ -114,7 +123,7 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
       ratees.add(visee);
       dire(`brigade : mise à jour — ${visee} n'a pas démarré (${essai.motif}) : retour à ${depuis}`);
       const revenue = await installer(paquetDe(depuis), depuis, servis);
-      issue = { quoi: "revenue", visee, restauree: depuis, motif: essai.motif, le: maintenant().toISOString(), retour: "le" in revenue ? null : revenue.motif };
+      issue = { quoi: "revenue", visee, restauree: depuis, motif: essai.motif, le: maintenant().toISOString(), retour: "le" in revenue ? null : revenue.motif, servis };
       dire(`brigade : mise à jour — ${"le" in revenue ? `revenue en version ${depuis}` : `le retour à ${depuis} a échoué aussi : ${revenue.motif}`}`);
     }
     noterIssue(dossier, issue);
@@ -169,6 +178,16 @@ export async function passer(options: OptionsMiseAJour): Promise<Passage> {
   if (ratees.has(visee)) {
     etat.retenue = `${visee} n'a pas démarré à son essai : elle n'est pas réessayée, la version publiée après elle le sera — ${installee} reste en service`;
     return conclure();
+  }
+
+  // Un retour qui a échoué lui aussi : aucune version ne relance la station tant qu'elle ne sert pas de nouveau ce qu'elle servait (#6149).
+  const derniere = etat.derniere;
+  if (derniere?.quoi === "revenue" && derniere.retour !== null) {
+    const vu = regarder(installee, 0, derniere.servis ?? [], systeme.service().pid);
+    if ("manque" in vu) {
+      etat.retenue = `le retour à ${derniere.restauree} a échoué aussi : ${visee} n'est pas essayée tant que ${vu.manque} — ${installee} reste en service`;
+      return conclure();
+    }
   }
 
   // Un paquet vérifié, posé dans le répertoire de la mise à jour : celui qui y est, ou celui de la publication.

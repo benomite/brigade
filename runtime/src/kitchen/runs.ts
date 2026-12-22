@@ -54,7 +54,7 @@ export function forget(run: Run) {
   renameSync(run.dir, target);
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
-export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string };
+export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string; temp?: string };
 export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: Launch): Run {
   const name = runName(meta.kind, meta.issue);
   const dir = join(root, name);
@@ -65,7 +65,7 @@ export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: L
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
   const { stream: flux, pid, end: fin, relay: relayFile } = files(dir);
-  const order: ConsigneDuRelais = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000 };
+  const order: ConsigneDuRelais = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
   relay.stdin?.end(`${JSON.stringify(order)}\n`);
   ecrireAtomique(relayFile, JSON.stringify({ pid: relay.pid, run: name }));
   relay.unref();
