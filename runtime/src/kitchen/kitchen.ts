@@ -255,7 +255,7 @@ export function openKitchen(options: KitchenOptions) {
       case "supervisor": {
         writeFileSync(lastSupervisorFile, String(now()));
         const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, proofs: proving.making(), ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null) })));
         return log("supervisor called");
       }
     }
@@ -358,7 +358,8 @@ export function openKitchen(options: KitchenOptions) {
       const quota = options.quotaWait?.();
       if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
       const skipped = waiting && !(action.kind === "review" && repairing.has(action.issue)) && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved)));
-      if (skipped && !waited.has(`${action.kind} ${(action as { issue: number }).issue}`)) { waited.add(`${action.kind} ${(action as { issue: number }).issue}`); log(`#${(action as { issue: number }).issue} ${action.kind} skipped: kitchen.json cannot be read`); if (action.kind === "review") void saySettingsHold(commentsOf, (n, body, marker) => act.comment(n, body, marker), (action as { issue: number }).issue).catch(() => undefined); }
+      const n = (action as { issue: number }).issue, id = `${action.kind} ${n}`;
+      if (skipped && !waited.has(id)) { waited.add(id); log(`#${n} ${action.kind} skipped: kitchen.json cannot be read`); if (action.kind === "review") void saySettingsHold(commentsOf, (k, body, marker) => act.comment(k, body, marker), n).catch(() => undefined); }
       return !skipped;
     });
     if (options.quotaWait?.() == null) waitedQuota = false;

@@ -421,6 +421,9 @@ test("the supervisor reads which `in-pass` tickets no pass runs for, with their 
   const text = prompts().supervisor({ issues, running, now: 0, main: "", parked: [], prs: [{ number: 5394, issue: 5361, checks: "success", failing: [], conflicting: false }] });
   assert.match(text, /#5361 \[epic, in-pass\] Epic — aucune passe ne tourne pour lui ; sa PR #5394 : CI success, sans conflit/);
   assert.match(text, /#7 \[in-pass\] Judged\n/);
+  // A ticket whose proof is made or waits its turn is not stalled: nothing tells the supervisor so (#6267).
+  const proving = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], proofs: [5361, 7] });
+  assert.match(proving, /#5361 \[epic, in-pass\] Epic\n#7 \[in-pass\] Judged\n/);
   const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
   assert.match(prompt, /N'écris jamais que sa revue est en cours/);
   assert.match(prompt, /plus de trente minutes \(« updated at »/);
