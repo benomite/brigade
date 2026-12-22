@@ -34,14 +34,23 @@ function overflowNote(total: number, unshown: string[]): string {
 }
 
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
-// The reason of a proof whose tool failed on the base, as the chef got it before #6116: "No display", the words of no `no-display.txt` (#6126).
-const FAILED_ON_BASE = /^No display to render this delivery, so no screenshot was taken; the chef checks it on screen: the proof tool failed on the base: /;
+// The reason of a proof whose tool failed on the base, in the words of before #6116 ("No display to render this delivery…: the proof tool failed on the base: ")
+// and of since ("The proof was not made…: the proof tool “capture” fails on the base: ") (#6126, #6227).
+const FAILED_ON_BASE = /^(?:No display to render this delivery|The proof was not made), so no screenshot was taken; the chef checks it on screen: the proof tool(?: “[^”]*”)? (?:failed|fails) on the base: /;
+// The base each such card was last sent back at: a tool still failing on the same base is not tried again every turn, only once it moved (a repair merged).
+const triedAt = new Map<string, string>();
 const failedOnBase = (git: Git, clone: string, n: number): Promise<string | undefined> =>
   git(clone, ["show", `${proofRef(n)}:docs/captures/${n}/review.json`]).then((text) => JSON.parse(text)).catch(() => ({})).then((one: { source?: string; reason?: string }) => (FAILED_ON_BASE.test(one.reason ?? "") ? one.source : undefined));
 // Such a card, still waiting for the chef, goes back to the pass with no gesture from the chef: its proof is made again, then the chef is asked again (#6126).
-export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log">, issues: readonly Issue[]) {
-  for (const { number: n } of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved)))
-    if ((await failedOnBase(k.git, k.clone, n)) !== undefined) await k.act.labels(n, [LABELS.inPass], [LABELS.parkedChef, LABELS.approved]).then(() => k.log(`#${n} goes back to the pass: its tool failed on the base, its proof is made again`));
+export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log"> & { base?: (issue: Issue) => string }, issues: readonly Issue[]) {
+  for (const issue of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved))) {
+    const n = issue.number, key = `${k.clone}#${n}`;
+    if ((await failedOnBase(k.git, k.clone, n)) === undefined) continue;
+    const now = k.base === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.base(issue)}`]).catch(() => "")).trim();
+    if (now !== "" && triedAt.get(key) === now) continue;
+    triedAt.set(key, now);
+    await k.act.labels(n, [LABELS.inPass], [LABELS.parkedChef, LABELS.approved]).then(() => k.log(`#${n} goes back to the pass: its tool failed on the base, its proof is made again`));
+  }
 }
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
 // `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.

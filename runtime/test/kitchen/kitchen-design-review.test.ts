@@ -687,6 +687,25 @@ test("a card the chef got without screens because the proof tool failed on the b
   assert.equal(mergedAt(k), true, k.lines.join("\n"));
 });
 
+test("a card the chef got without screens in today's words (the proof was not made, the tool fails on the base) goes back to the pass once the tool works again, and comes back with its screens (#6227)", async () => {
+  const mode = { now: "old" as "old" | "base-fails" | "draws" }, tool = switchedTool(mode);
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  await turnsUntil(() => k.passes() === 1, k.kitchen.turn);
+  mode.now = "base-fails";
+  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(designRequests(k.ticket).length, 2, "a tool still failing on the same base is not tried every turn");
+  assert.equal(reviewOf(k).screens.length, 0);
+  assert.match(reviewOf(k).reason, /^The proof was not made, .*the proof tool “capture” fails on the base: /);
+  // The repair is merged: the base moves, and the tool works.
+  const origin = join(k.root, "origin.git"), tip = sh(origin, "rev-parse", "refs/heads/main").trim();
+  sh(origin, "update-ref", "refs/heads/main", sh(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", `${tip}^{tree}`, "-p", tip, "-m", "repair").trim());
+  mode.now = "draws";
+  await turnsUntil(() => designRequests(k.ticket).length === 3, k.kitchen.turn);
+  assert.deepEqual(reviewOf(k).screens.map((one: { before: string; after: string }) => [one.before, one.after]), [["feature-before.png", "feature-after.png"]]);
+  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+});
+
 test("a card whose proof still cannot be made is asked again of the chef, saying the proof was not made and why, never «no display»; its tool is repaired on the rail and it is tried once (#6126, #6127, #6166)", async () => {
   const mode = { now: "old" as "old" | "base-fails" }, tool = switchedTool(mode);
   const k = designKitchen({ design: "chef", proof: tool.proof });
