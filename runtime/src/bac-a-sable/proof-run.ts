@@ -88,12 +88,14 @@ async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, en
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
 // the gate on `port` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
 // The delivery's folder gets the base's installed dependencies when its package.json and lockfile are the base's own bytes (#6238): both sides then run on the same
-// modules, whatever the setup managed to install in each. A folder that has its own node_modules, or a base that has none, is left as it is.
+// modules, whatever the setup managed to install in each, a workspace's nested ones included (#6244). A folder that has its own node_modules, or a base that has none, is left as it is.
+// Every node_modules under `root` (a workspace's own ones too, #6244), never one inside another nor under .git.
+const modules = (root: string, at = ""): string[] => fs.readdirSync(join(root, at), { withFileTypes: true }).flatMap((one) => (!one.isDirectory() || one.name === ".git" ? [] : one.name === "node_modules" ? [join(at, one.name)] : modules(root, join(at, one.name))));
 export function shareDeps(from: string, dir: string, tool: Tool): void {
   for (const one of depDirs(tool)) {
     try {
       const [mine, theirs] = [join(dir, one), join(from, one)];
-      if (!fs.existsSync(join(mine, "node_modules")) && FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) fs.cpSync(join(theirs, "node_modules"), join(mine, "node_modules"), { recursive: true, verbatimSymlinks: true });
+      if (!fs.existsSync(join(mine, "node_modules")) && FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) for (const sub of modules(theirs)) fs.cpSync(join(theirs, sub), join(mine, sub), { recursive: true, verbatimSymlinks: true });
     } catch { /* nothing to share: the install below does what it can */ }
   }
 }
