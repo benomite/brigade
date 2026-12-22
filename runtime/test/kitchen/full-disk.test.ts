@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { DISK_TITLE, stationDisk, type DiskProbe } from "../../src/disk-watch.ts";
+import { DISK_TITLE, biggestOf, stationDisk, type DiskProbe } from "../../src/disk-watch.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
@@ -107,4 +107,26 @@ test("the station's disk is read by statfs, and what takes its space by du, fold
   const listed = (await disk.biggest()).split("\n").map((line) => line.split("\t"));
   assert.deepEqual(listed.filter(([, path]) => path?.startsWith(station)).map(([, path]) => path).sort(), [station, join(station, "kitchen"), join(station, "small")], listed.join("\n"));
   assert.match(listed.find(([, path]) => path === join(station, "kitchen"))?.[0] ?? "", /^3\.\dM$/, "its size, read by a human");
+});
+
+test("a station's temporary folder with thousands of folders: the alert fits an issue body and names the biggest, largest first (#6205)", () => {
+  const listing = Array.from({ length: 5000 }, (_, i) => `${i % 900 + 1}${["K", "M", "G"][i % 3]}\t/tmp/${"x".repeat(60)}-${i}`).join("\n");
+  const kept = biggestOf(listing), lines = kept.trim().split("\n");
+  assert.ok(kept.length < 65_536 / 4 && lines.length <= 40, `${kept.length} characters`);
+  assert.match(lines[0] ?? "", /^900G\t/, "largest first");
+  const sizes = lines.map((line) => Number.parseFloat(line) * 1024 ** ("KMG".indexOf(line.match(/^[\d.]+(\w)/)?.[1] ?? "") + 1));
+  assert.deepEqual(sizes, [...sizes].sort((a, b) => b - a));
+});
+
+test("an alert GitHub refuses is not tried again every minute (#6205)", async () => {
+  const space = { free: 5 * GB }, p = project("a", diskOf(space));
+  let opens = 0;
+  const refuse = (args: string[], input?: string) => { if (args[0] === "issue" && args[1] === "create") { opens++; return Promise.reject(new Error("GraphQL: Body is too long")); } return p.fake.gh(args, input); };
+  const station = join(p.root, "station");
+  const kitchen = openKitchen({
+    repo: "o/a", base: "main", clone: p.root, worktrees: join(p.root, "wt"), state: join(station, "kitchen", "a"), gh: refuse, git: gitCli({ ...ENV_GIT }, p.root), disk: diskOf(space),
+    launch: () => { throw new Error("no launch"); }, places: () => 1, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  for (let i = 0; i < 4; i++) await kitchen.turn();
+  assert.equal(opens, 1, "one try, then none");
 });

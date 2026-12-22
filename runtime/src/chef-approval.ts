@@ -89,12 +89,13 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
   const asked = await k.comments(n), { change } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
-  const state = reviewState(asked, request);
+  const state = reviewState(asked, request), standing = standingReview(asked);
   if (state.kind === "approved") return k.merge(issue, pr, head);
-  // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one.
-  if (state.kind === "ask" || state.kind === "send-back") {
+  // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one. So is a request
+  // whose reason for showing no screens changed (a proof made again, #6126).
+  if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
     // What the delivery's own change touched since the version the judge was last asked about (the base's own files are not its change).
-    const last = standingReview(asked)?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
+    const last = standing?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
     const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "--no-renames", "-z", last.head, head])).split("\0") : [];
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since: files.filter((file) => moved.includes(file)) }), `\n\n${requestMarker(request)}`);
   }
