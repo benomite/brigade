@@ -1,0 +1,7 @@
+{
+  "name": "sample-capture",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "dependencies": { "@sparticuz/chromium": "153.0.0" }
+}
