@@ -115,6 +115,18 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5 \[it ran \d+ s; slowest step: “no network”, \d+ s\]: no network/);
 });
 
+test("a setup that skips npm ci leaves the tool's dependencies to the pass; one that installed them is not installed twice (#6221)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, base = join(s.folder, "..", "base");
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup" >> ${s.log}`);
+  assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
+  assert.deepEqual(readFileSync(s.log, "utf8").trim().split("\n").map((l) => l.split(" ")[0]), ["tool", "setup", "npm", "npm", "tool"]);
+  const twice = setup();
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup" >> ${twice.log}; mkdir -p "$2/scripts/tool/node_modules" "$2/app/node_modules"`);
+  assert.equal(await twice.run(twice.folder, twice.tool, npm, { from: base, issue: 7 }), null);
+  assert.equal(readFileSync(twice.log, "utf8").includes("npm "), false);
+});
+
 test("a setup that took minutes runs once for a base: the next folder gets what it made, and a failed setup says how long it ran and which step was slow (#6216)", { skip: noSh }, async () => {
   const s = setup(), npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
   const root = join(s.folder, "..", ".."), main = join(root, "main"), base = join(root, "wt", "base-2"), other = join(root, "wt", "review-2");
