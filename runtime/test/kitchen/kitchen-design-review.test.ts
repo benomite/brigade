@@ -338,23 +338,16 @@ test("a proof that fails on a passing GitHub error at every retry holds no pass 
   assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
 });
 
-test("a proof made resets the count of its passing errors: two passing errors, a proof made, then one more is retried, not given up on (#6176, regression of #6175)", async () => {
+test("a proof that cannot be read at every retry holds no pass for ever: the pass is launched at the first try, its proof unseen (#6179, regression of #6175)", async () => {
   const clock = { t: Date.parse("2026-12-21T20:00:00Z") };
-  const k = designKitchen({ design: "chef", failing: true, pass: `printf '%s\\n' '{"type":"result","result":"VERDICT: refuse — redo"}'; exit 0;`, now: () => clock.t });
+  const k = designKitchen({ design: "chef", body: "Epic: #7", now: () => clock.t });
   const gh = k.fake.gh;
-  let creates = 0, armed = false;
-  k.fake.gh = async (args, input) => { if (args[0] === "issue" && args[1] === "create" && ++creates <= 2) throw new Error("gh issue create: HTTP 502: Bad Gateway"); return gh(args, input); };
-  // Once the pass has sent the ticket back, the remote refuses, once, the push of its proof ref: a passing error.
-  const flag = join(k.root, "refuse-proof-ref"), hook = join(k.root, "origin.git", "hooks", "pre-receive");
-  writeFileSync(hook, `#!/bin/sh\nwhile read old new ref; do case "$ref" in refs/brigade/proof/1) if [ -e "${flag}" ]; then rm "${flag}"; echo "HTTP 502: Bad Gateway" >&2; exit 1; fi;; esac; done\n`, { mode: 0o755 });
+  let broken = false;
+  k.fake.gh = async (args, input) => { if (broken && args[0] === "api" && args.at(-1)?.includes("/comments") && (broken = false, true)) throw new Error("gh api: HTTP 422: Validation Failed"); const done = await gh(args, input); if (args[0] === "issue" && args[1] === "edit" && args.includes("in-pass")) broken = true; return done; };
   const kitchen = k.restart();
-  for (let i = 0; i < 12; i++) {
-    clock.t += 6 * 60_000; await kitchen.turn(); await new Promise((r) => setTimeout(r, 300));
-    if (!armed && k.lines.some((line) => /^#1 sent back/.test(line))) { armed = true; writeFileSync(flag, ""); }
-  }
-  assert.equal(existsSync(flag), false, `the push was never refused\n${k.lines.join("\n")}`);
-  assert.equal(k.lines.filter((line) => /^review #1 failed — .*HTTP 502/.test(line)).length, 3, k.lines.join("\n"));
-  assert.equal(k.lines.some((line) => /^#1 proof unseen, pass launched/.test(line)), false, k.lines.join("\n"));
+  await turnsUntil(() => k.ticket.labels.includes("in-pass"), kitchen.turn);
+  for (let i = 0; i < 4; i++) { clock.t += 6 * 60_000; broken = true; await kitchen.turn(); }
+  assert.ok(k.passes() >= 1, `the green, conflict-free delivery waited 24 minutes with no pass\n${k.lines.join("\n")}`);
 });
 
 test("a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)", async () => {

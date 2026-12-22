@@ -34,7 +34,7 @@ export function shellLost(stream: string): boolean {
 // The conversation of the run, to resume (Claude Code writes its id on each event), or undefined.
 export const sessionOf = (stream: string): string | undefined => /"session_id":"([\w-]+)"/.exec(readText(stream))?.[1];
 
-export type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
+type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
 
 export function lostShells({ file, act, log }: Deps) {
   const read = (): Record<string, number> => readJson(file, {});

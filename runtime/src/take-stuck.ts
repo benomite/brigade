@@ -2,11 +2,10 @@
 // no held comment and no supervisor fact names it: the kitchen waited silently on it. After this many turns in a row it says why (#5961).
 import type { Action } from "./kitchen/decide.ts";
 import { plainError } from "./take-failure.ts";
-import type { Notes } from "./waiting-log.ts";
 
 export const TAKE_STUCK_TURNS = 3;
 
-export function takeStuck({ comments, comment, mask, log }: Notes & { mask: (raw: string) => string }) {
+export function takeStuck({ comments, comment, mask, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; mask: (raw: string) => string; log: (line: string) => void }) {
   const failing = new Map<number, { turns: number; reason: string }>();
   return {
     // The take of `n` threw this turn.

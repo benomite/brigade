@@ -4,7 +4,9 @@
 import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
 import { LABELS } from "./kitchen/decide.ts";
-import type { Deps } from "./lost-shell.ts";
+import type { Gestures } from "./kitchen/github.ts";
+
+type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
 
 // `given`: the tickets the manager was called on; `unusable`: those its answer gave no usable gesture for.
 export function managerRetries({ file, act, log }: Deps) {
