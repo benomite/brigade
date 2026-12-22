@@ -17,7 +17,7 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
 // Gives the tool a screen (#6100); its text runs as `sh -c`, so it needs no path inside the enclosure.
-const WITH = join(import.meta.dirname, "../../deploy/with-display.sh");
+const WITH = join(import.meta.dirname, "with-display.sh");
 const SHOW = () => ["sh", "-c", fs.readFileSync(WITH, "utf8"), "sh"];
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
