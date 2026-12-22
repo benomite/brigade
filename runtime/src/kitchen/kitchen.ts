@@ -72,7 +72,6 @@ export function openKitchen(options: KitchenOptions) {
   const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
   const failing = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
   // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.
-  const ciLogs = (pr: number) => failing(pr);
   const IN_PLACE = "\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failing checks below, with the tail of their output.";
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "", inPlace = false) {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
@@ -203,13 +202,13 @@ export function openKitchen(options: KitchenOptions) {
     if (red?.checks === "failure" && !red.conflicting && !silent(issues.get(red.issue) as Issue, red, now())) {
       const only = await againstBase(issues.get(red.issue) as Issue, red); if (only === null) return;
       if (only.length > 0 && (action.kind === "send-back" || action.kind === "epic-child")) action = { ...action, reason: redReason({ failing: only }) };
-      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => ciLogs(red.number), (details) => sendBack(issue as Issue, reason, true, details, true)); }
+      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => failing(red.number), (details) => sendBack(issue as Issue, reason, true, details, true)); }
     }
     switch (action.kind) {
-      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await ciLogs(red.number) : "", red?.checks === "failure" && !red.conflicting);
+      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await failing(red.number) : "", red?.checks === "failure" && !red.conflicting);
       case "epic-child": {
         const isRed = red?.checks === "failure" && !red.conflicting;
-        return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, isRed ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await ciLogs(red.number)}` : "");
+        return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, isRed ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await failing(red.number)}` : "");
       }
       case "requeue":
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
