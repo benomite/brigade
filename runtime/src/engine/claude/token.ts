@@ -22,12 +22,9 @@
 // comptes-rendus, sortie des gates, GitHub, sa propre sortie). Le fichier, la
 // cloison le cache aux lancements (`cloison.ts`). L'étape de connexion Max range
 // la date de création du jeton à côté de lui (`<fichier>.cree`, sans le jeton).
-import { existsSync, readFileSync, realpathSync } from "node:fs";
-import { isAbsolute, relative, resolve } from "node:path";
+import { readFileSync } from "node:fs";
 import { format } from "node:util";
-import { ouvertADAutres } from "../../droits.ts";
 import { masquerIdentifiants, retenirJeton } from "../../identifiants.ts";
-import { InvalidConfig } from "../../invalid-config.ts";
 
 // La variable du service qui nomme le fichier.
 export const FICHIER_DU_JETON = "BRIGADE_CLAUDE_TOKEN_FILE";
@@ -36,12 +33,6 @@ export const VARIABLE_DU_JETON = "CLAUDE_CODE_OAUTH_TOKEN";
 // Le fichier de la date de création, à côté du jeton : une date ISO 8601, sur
 // une ligne, et rien d'autre.
 export const fichierDeCreation = (jeton: string) => `${jeton}.cree`;
-
-const reel = (chemin: string) => (existsSync(chemin) ? realpathSync(chemin) : resolve(chemin));
-const dans = (repertoire: string, fichier: string) => {
-  const chemin = relative(reel(repertoire), fichier);
-  return chemin === "" || (!chemin.startsWith("..") && !isAbsolute(chemin));
-};
 
 // Le jeton du fichier, ou null s'il n'y en a pas de lisible.
 function lire(fichier: string): string | null {
@@ -54,27 +45,6 @@ function lire(fichier: string): string | null {
   }
 }
 
-// Lit `BRIGADE_CLAUDE_TOKEN_FILE` au démarrage. Sans la variable, null : les
-// `claude` lancés portent la connexion du compte. Un fichier qu'on ne pourrait
-// pas lire, ou que d'autres que le compte du service liraient, est un refus de
-// démarrer. Seul le chemin est retenu.
-export function configJeton(env: Record<string, string | undefined>, lieux: { repertoireEtat: string; clone: string }): string | null {
-  // Transmis à personne, mais masqué partout.
-  retenirJeton(env[VARIABLE_DU_JETON]);
-  const fichier = env[FICHIER_DU_JETON];
-  if (!fichier) return null;
-  const refuser = (pourquoi: string): never => { throw new InvalidConfig(`${FICHIER_DU_JETON} invalide : « ${fichier} » ${pourquoi}`); };
-  if (!isAbsolute(fichier)) refuser("n'est pas un chemin absolu");
-  if (!existsSync(fichier)) return refuser("est illisible ou absent");
-  const ouvert = ouvertADAutres(fichier, "c'est le jeton de la connexion Max");
-  if (ouvert !== null) refuser(ouvert);
-  // Ni dans ce que `sauvegarder` emporte, ni dans un worktree, ni dans ce qui
-  // se commite.
-  if (dans(lieux.repertoireEtat, reel(fichier)) || dans(lieux.clone, reel(fichier))) refuser("doit être hors de BRIGADE_STATE_DIR et de BRIGADE_REPO_DIR — ni sauvegardé avec l'état, ni à portée d'un commit");
-  if (lire(fichier) === null) refuser("ne porte aucun jeton — y écrire celui que `claude setup-token` a donné");
-  return fichier;
-}
-
 // L'environnement d'un `claude` que le runtime lance : `base`, avec le jeton
 // lu à cet instant dans le fichier que nomme `env`. Sans jeton, `base` sans
 // `CLAUDE_CODE_OAUTH_TOKEN` : rien d'autre que l'emplacement ne le fournit.
@@ -85,14 +55,6 @@ export function environnementClaude(base: NodeJS.ProcessEnv, env: Record<string,
   const fichier = env[FICHIER_DU_JETON];
   const jeton = fichier ? lire(fichier) : null;
   return jeton === null ? sans : { ...sans, [VARIABLE_DU_JETON]: jeton };
-}
-
-// Ce que le démarrage dit de la connexion des `claude` lancés.
-export function direJeton(fichier: string | null, env: Record<string, string | undefined>): string {
-  const ignore = env[VARIABLE_DU_JETON] ? `; ${VARIABLE_DU_JETON} is in the runtime's environment: it is passed to no \`claude\`` : "";
-  return fichier
-    ? `connection of \`claude\` — long-lived token read from ${fichier}, read again at each launch; reaches only the \`claude\` launched, neither the setup nor the gates${ignore}`
-    : `connection of \`claude\` — the account's own (${FICHIER_DU_JETON} is not set)${ignore}`;
 }
 
 // La sortie du runtime — ce que journald garde — passe par le même masque : une

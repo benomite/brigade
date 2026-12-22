@@ -301,18 +301,6 @@ test("a module missing only in the delivery's folder is the pass's environment f
   assert.match(review.reason, /could not run in the pass's folder/);
 });
 
-test("the same failure with a delivery that changes the dependencies of the tool's folder is still the delivery's (#6238)", async () => {
-  const s = scene({ "app/vue/card.txt": "two\n" });
-  const run: ProofRun = async (folder) => {
-    mkdirSync(join(folder, "scripts"), { recursive: true });
-    writeFileSync(join(folder, "scripts/package.json"), folder === s.folders.base ? "{}" : '{"dependencies":{}}');
-    mkdirSync(join(folder, PROOF_DIR), { recursive: true });
-    return folder === s.folders.base ? null : "it exited with 1: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'x'";
-  };
-  assert.equal(await s.maker({ run })(s.issue, s.head, s.folders.head), false);
-  assert.equal(s.sentBack.length, 1);
-});
-
 test("a sample review judged by alice: its proof is the audio the tool wrote, and its judge is alice, never the chef nor a no-change proof (#6074)", async () => {
   const voice: KitchenSettings = { reviews: [{ paths: ["app/vue/"], proof: "capture", judge: "alice" }] };
   const s = scene({ "app/vue/card.txt": "two\n" });

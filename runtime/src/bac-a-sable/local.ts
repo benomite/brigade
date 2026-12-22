@@ -15,12 +15,11 @@
 // Ce que le bac à sable ne garde pas : les commandes que le runtime lance
 // lui-même pour le projet, hors de `claude` — setup du worktree, gates. Elles
 // sont celles du dépôt, pas du modèle.
-import { isAbsolute } from "node:path";
+import { isAbsolute, posix } from "node:path";
 import { REGLES_DE_BASE, type Regle } from "../reseau.ts";
-import { argumentsDuBacASable, configurer, type ConfigDeBacASable, type Cook } from "./configuration.ts";
+import { argumentsDuBacASable, BacASableInvalide, configurer, type ConfigDeBacASable, type Cook } from "./configuration.ts";
 import { lireDeclarationBacASable } from "./declaration.ts";
 import { detecter, type Sondes } from "./detection.ts";
-import { constater, pourLaBox } from "./ordinaires.ts";
 import type { ServiceLocal } from "../sandbox/services-locaux.ts";
 
 // Les caches du projet où un cook de la cuisine locale écrit aussi : des
@@ -64,9 +63,15 @@ export function verifier(sondes: Sondes, lieux: Lieux, hotes: Regle[] = REGLES_D
   const relatif = caches.find((cache) => !isAbsolute(cache));
   if (relatif !== undefined) return { ok: false, raison: `${VARIABLE_DES_CACHES} nomme « ${relatif} » : un cache du projet se donne en chemin absolu` };
   // Un cook d'essai sous `worktrees`, comme pour un poste qui tire : celui de
-  // chaque cook tiendra, son nom n'étant qu'un nom sous ce répertoire.
-  const constat = constater(pourLaBox(detection, { home, worktrees, caches }), hotes);
-  if (!constat.disponible) return { ok: false, raison: constat.raison.replace(/^the sandbox configuration does not hold on this workstation — /, "la configuration du bac à sable ne tient pas sur ce Mac — ") };
+  // chaque cook tiendra, son nom n'étant qu'un nom sous ce répertoire. Il y lit
+  // le ticket que la station lui remet, et rien d'autre hors de son worktree.
+  const essai = posix.join(worktrees, "essai");
+  try {
+    configurer({ worktree: essai, caches, hotes, home, lit: [`${essai}.ticket.md`] });
+  } catch (erreur) {
+    if (!(erreur instanceof BacASableInvalide)) throw erreur;
+    return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac — ${erreur.message}` };
+  }
   try {
     configurer({ worktree: sondes.temporaire(), caches, hotes, home });
   } catch (erreur) {

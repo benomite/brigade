@@ -9,7 +9,7 @@ export { engineSwitch, engineSettings, type EngineSwitch, type EngineState } fro
 export const ENGINES: readonly Engine[] = [claude, claudeApiKey, codex];
 export const engine: Engine = claude;
 export const engineBinary = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
-export { configJeton as configCredential, direJeton as sayCredential, masquerLaConsole as maskConsole } from "./claude/token.ts";
+export { masquerLaConsole as maskConsole } from "./claude/token.ts";
 
 // The engine as this station can run it: Codex is what its setup supplies (its CLI's `--version`, its platform, a sandbox to enter);
 // Claude is the same everywhere.

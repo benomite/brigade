@@ -6,9 +6,8 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { format } from "node:util";
 import { JETON_MASQUE, masquerIdentifiants } from "../src/identifiants.ts";
-import { configJeton, direJeton, environnementClaude, FICHIER_DU_JETON, masquerLaConsole, VARIABLE_DU_JETON } from "../src/engine/claude/token.ts";
-import { InvalidConfig } from "../src/invalid-config.ts";
-import { ecrireSecret, exposer, REMEDE } from "./aides/droits.ts";
+import { environnementClaude, FICHIER_DU_JETON, masquerLaConsole, VARIABLE_DU_JETON } from "../src/engine/claude/token.ts";
+import { ecrireSecret } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";
 
 const JETON = "sk-ant-oat01-un-jeton-fabrique-pour-le-test";
@@ -23,50 +22,6 @@ function machine(t: TestContext, contenu: string | null = `${JETON}\n`) {
   if (contenu !== null) ecrireSecret(fichier, contenu);
   return { racine, lieux, fichier };
 }
-
-test("sans BRIGADE_CLAUDE_TOKEN_FILE, il n'y a pas de jeton : rien n'est refusé", () => {
-  const lieux = { repertoireEtat: "/etat", clone: "/clone" };
-  assert.equal(configJeton({}, lieux), null);
-  assert.equal(configJeton({ [FICHIER_DU_JETON]: "" }, lieux), null);
-  // Le jeton posé dans l'environnement n'est pas l'emplacement, et ne fait rien refuser.
-  assert.equal(configJeton({ [VARIABLE_DU_JETON]: JETON }, lieux), null);
-});
-
-test("le fichier du jeton, lisible du seul compte et hors de l'état et du clone, est retenu par son chemin", (t) => {
-  const { lieux, fichier } = machine(t);
-  assert.equal(configJeton({ [FICHIER_DU_JETON]: fichier }, lieux), fichier);
-});
-
-test("un fichier de jeton qu'on ne pourrait pas lire, ou que d'autres liraient, fait refuser de démarrer", (t) => {
-  const { lieux, fichier, racine } = machine(t);
-  const dansLEtat = join(lieux.repertoireEtat, "jeton");
-  ecrireSecret(dansLEtat, JETON);
-  const dansLeClone = join(lieux.clone, "jeton");
-  ecrireSecret(dansLeClone, JETON);
-  const ouvert = join(racine, "ouvert");
-  ecrireSecret(ouvert, JETON);
-  exposer(ouvert);
-  const vide = join(racine, "vide");
-  ecrireSecret(vide, "\n");
-
-  for (const [valeur, motif] of [
-    ["jeton-claude", /n'est pas un chemin absolu/],
-    [join(racine, "absent"), /est illisible ou absent/],
-    [ouvert, new RegExp(`lisible par d'autres que le compte du service.*${REMEDE.source}`)],
-    [dansLEtat, /hors de BRIGADE_STATE_DIR et de BRIGADE_REPO_DIR/],
-    [dansLeClone, /hors de BRIGADE_STATE_DIR et de BRIGADE_REPO_DIR/],
-    [vide, /ne porte aucun jeton.*claude setup-token/],
-  ] as const) {
-    assert.throws(
-      () => configJeton({ [FICHIER_DU_JETON]: valeur }, lieux),
-      (erreur: unknown) => erreur instanceof InvalidConfig && /^BRIGADE_CLAUDE_TOKEN_FILE invalide/.test(erreur.message) && motif.test(erreur.message),
-      valeur,
-    );
-  }
-  // Le refus nomme le fichier, jamais son contenu.
-  assert.throws(() => configJeton({ [FICHIER_DU_JETON]: ouvert }, lieux), (erreur: Error) => !erreur.message.includes(JETON));
-  assert.equal(configJeton({ [FICHIER_DU_JETON]: fichier }, lieux), fichier);
-});
 
 test("un `claude` lancé reçoit le jeton du fichier dans CLAUDE_CODE_OAUTH_TOKEN, relu à chaque lancement", (t) => {
   const { fichier } = machine(t);
@@ -99,24 +54,15 @@ test("sans jeton lisible au moment du lancement, `claude` part sur la connexion 
   assert.deepEqual(environnementClaude(base, { [FICHIER_DU_JETON]: fichier }), base);
 });
 
-test("le démarrage dit d'où vient la connexion de `claude`, sans jamais citer le jeton", (t) => {
-  const { fichier } = machine(t);
-  assert.match(direJeton(null, {}), /the account's own \(BRIGADE_CLAUDE_TOKEN_FILE is not set\)$/);
-  assert.ok(direJeton(fichier, {}).includes(`long-lived token read from ${fichier}, read again at each launch`));
-  const ignore = direJeton(null, { CLAUDE_CODE_OAUTH_TOKEN: JETON });
-  assert.match(ignore, /CLAUDE_CODE_OAUTH_TOKEN is in the runtime's environment: it is passed to no `claude`/);
-  assert.equal(ignore.includes(JETON), false);
-});
-
 // Une valeur que rien ne reconnaît à sa forme : seul ce que le runtime a lu la masque.
 const SANS_FORME = "jeton-de-la-machine-sans-la-forme-connue";
 
 test("le jeton lu dans le fichier est masqué par sa valeur, même sans la forme `sk-ant-…` — et celui qui le remplace aussi", (t) => {
-  const { lieux, fichier } = machine(t, `${SANS_FORME}-1\n`);
+  const { fichier } = machine(t, `${SANS_FORME}-1\n`);
   const dit = (n: number) => `le cook a lu ${SANS_FORME}-${n} dans son environnement`;
   assert.equal(masquerIdentifiants(dit(1)).masques, 0);
 
-  configJeton({ [FICHIER_DU_JETON]: fichier }, lieux);
+  environnementClaude({}, { [FICHIER_DU_JETON]: fichier });
   assert.deepEqual(masquerIdentifiants(dit(1)), { texte: `le cook a lu ${JETON_MASQUE} dans son environnement`, masques: 1 });
 
   writeFileSync(fichier, `${SANS_FORME}-2\n`, { mode: 0o600 });
@@ -129,14 +75,14 @@ test("le jeton lu dans le fichier est masqué par sa valeur, même sans la forme
 test("un CLAUDE_CODE_OAUTH_TOKEN transmis à personne est masqué quand même : celui du runtime, celui qu'un setup exporte", () => {
   const duRuntime = `${SANS_FORME}-du-runtime`;
   const duSetup = `${SANS_FORME}-d-un-setup`;
-  configJeton({ [VARIABLE_DU_JETON]: duRuntime }, { repertoireEtat: "/etat", clone: "/clone" });
+  environnementClaude({}, { [VARIABLE_DU_JETON]: duRuntime });
   environnementClaude({ [VARIABLE_DU_JETON]: duSetup }, {});
   assert.deepEqual(masquerIdentifiants(`${duRuntime} / ${duSetup}`), { texte: `${JETON_MASQUE} / ${JETON_MASQUE}`, masques: 2 });
 });
 
 test("ce que le runtime écrit sur sa sortie — journald — passe par le masque, erreurs comprises", (t) => {
-  const { lieux, fichier } = machine(t, `${SANS_FORME}-console\n`);
-  configJeton({ [FICHIER_DU_JETON]: fichier }, lieux);
+  const { fichier } = machine(t, `${SANS_FORME}-console\n`);
+  environnementClaude({}, { [FICHIER_DU_JETON]: fichier });
   const ecrit: string[] = [];
   // Une console qui met en forme comme la vraie.
   const brut = (...valeurs: unknown[]) => void ecrit.push(format(...valeurs));
