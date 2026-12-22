@@ -41,6 +41,12 @@ test("a review that could not start leaves its place to the next ones, an epic's
   assert.deepEqual(reviewed([1, 2, 7]), [3]);
 });
 
+test("two in-pass tickets with green, conflict-free PRs and no pass running are both reviewed at once, the repair of main first, whatever else waits on it (#6183)", () => {
+  const issues = [issue(6100, ["fire", "prio:0", "in-pass"]), issue(6150, ["fire", "in-pass"]), issue(6101, ["fire"], { dependsOn: [6100] }), issue(6102, ["fire"], { dependsOn: [6100] })];
+  const actions = decide(issues, [pr(6100), pr(6150)], context({ now: 10 * 3_600_000, lastSupervisor: 10 * 3_600_000, running: { cooks: [], passes: [], manager: false, supervisor: false } }));
+  assert.deepEqual(actions.filter((a) => a.kind === "review").map((a) => (a as { issue: number }).issue), [6100, 6150]);
+});
+
 test("a red delivery goes back to a cook without a review, and counts a try", () => {
   const actions = decide([issue(1, ["fire", "in-pass"])], [pr(1, { checks: "failure", failing: ["runtime tests"] })], context());
   assert.deepEqual(actions, [{ kind: "send-back", issue: 1, reason: "the CI is red: runtime tests", counts: true }]);
@@ -69,6 +75,12 @@ test("a PR with no check is neither reviewed nor sent back, whatever the pass pl
   const issues = [issue(1, ["fire", "in-pass"])];
   assert.deepEqual(decide(issues, [pr(1, { checks: "none" })], context({ passPlaces: 5 })), []);
   assert.deepEqual(decide(issues, [pr(1, { checks: "success" })], context()), [{ kind: "review", issue: 1, pr: 1001 }]);
+});
+
+test("an in-pass ticket with a green, conflict-free PR is reviewed whatever parked label it carries, with no agent running (#6185)", () => {
+  for (const label of ["parked:chef", "parked", "parked:supervisor", "waiting", "blocked-on-human"]) {
+    assert.deepEqual(decide([issue(1, ["fire", "in-pass", label])], [pr(1)], context({ running: { cooks: [], passes: [], manager: false, supervisor: false } })).filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }], label);
+  }
 });
 
 test("a green delivery is reviewed within the pass places; a pending one waits", () => {
@@ -458,10 +470,19 @@ test("an in-pass ticket with a green, conflict-free pull request and no running 
   assert.deepEqual(actions.filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }, { kind: "review", issue: 2, pr: 1002 }]);
 });
 
-test("a delivery blocked by the open repair of its proof tool is not judged; once the repair is merged and closed, it gets its pass with no gesture (#6127)", () => {
+test("an in-pass delivery is judged whatever open ticket its body or blockers name, the repair of main or of its proof tool included: nothing in the pass waits (#6166)", () => {
   const idle = context({ running: { cooks: [], passes: [], manager: false, supervisor: false } });
-  const held = issue(1, ["in-pass"], { dependsOn: [9] }), repair = issue(9, ["fire", "prio:0", "proof-repair"]);
-  assert.deepEqual(decide([held, repair], [pr(1)], idle).filter((a) => a.kind === "review"), []);
+  const held = issue(1, ["in-pass"], { dependsOn: [9] }), repairMain = issue(2, ["in-pass", "prio:0"], { dependsOn: [9] }), repair = issue(9, ["fire", "prio:0", "proof-repair"]);
+  assert.deepEqual(decide([held, repairMain, repair], [pr(1), pr(2)], idle).filter((a) => a.kind === "review"), [{ kind: "review", issue: 2, pr: 1002 }, { kind: "review", issue: 1, pr: 1001 }], "repair-main first");
   assert.deepEqual(decide([held, repair], [pr(1)], idle).filter((a) => a.kind === "take"), [{ kind: "take", issue: 9 }], "the repair is taken by a cook, never parked for the chef");
-  assert.deepEqual(decide([held], [pr(1)], idle).filter((a) => a.kind === "review"), [{ kind: "review", issue: 1, pr: 1001 }]);
+});
+
+test("every in-pass ticket with a green PR and no conflict is judged, whatever its other labels, number or the ten PRs around it, once no pass runs for it (#6190)", () => {
+  const others = ["", "prio:0", "repair-main", "proof-repair", "try:2", "fire", "ready", "approved", "human", "idea", "taken"];
+  const crowd = Array.from({ length: 10 }, (_, i) => pr(2000 + i, { checks: i % 2 === 0 ? "pending" : "success", conflicting: i === 3 }));
+  for (const label of others) for (const first of [1404, 1412]) {
+    const issues = [issue(first, ["in-pass", ...(label === "" ? [] : [label])]), ...crowd.map((one) => issue(one.issue, ["in-pass"]))];
+    const actions = decide(issues, [pr(first), ...crowd], context({ passPlaces: 2 }));
+    assert.ok(actions.some((a) => a.kind === "review" && a.issue === first), `#${first} with "${label}" is judged: ${JSON.stringify(actions)}`);
+  }
 });

@@ -20,22 +20,16 @@ type Kind = keyof typeof LETTER;
 const prefixOf = (kind: Kind, cwd: string) => `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;
 // Each launch has a root of its own, even on the same worktree: a `claude` of the previous launch still winding down can
 // never write into, or have removed under it, the root of the next (#5545). The last character counts the launches (36
-// then wrap, the name stays under 44 bytes with `claude-<uid>`); the place of each (kind, worktree) is kept for its end.
-const launched = new Map<string, string>();
+// then wrap, the name stays under 44 bytes with `claude-<uid>`). It is the agent's TMPDIR too: its relay removes it, and all
+// the agent left there, once the agent is dead (`relais.ts`, #6145).
 let launches = 0;
-const keyOf = (temporary: string, kind: Kind, cwd: string) => `${temporary}\0${prefixOf(kind, cwd)}`;
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 
-// Why the common folder is not the kitchen's to work in, or null: it must be a real folder, the runtime's own, that
-// resolves to its place. Anything else may lead elsewhere, and nothing is made or removed through it.
+// Why the common folder, just made, is not the kitchen's to work in, or null: it must be the runtime's own, and resolve to
+// its place (a link put there since leads elsewhere). Nothing is made or removed through it otherwise.
 function unsound(temporary: string): string | null {
-  const root = join(temporary, ROOT);
-  const found = lstatSync(root, { throwIfNoEntry: false });
-  if (found === undefined) return `${root} is missing`;
-  if (!found.isDirectory()) return `${root} is ${found.isSymbolicLink() ? "a link" : "not a folder"}`;
-  const uid = process.getuid?.();
-  if (uid !== undefined && found.uid !== uid) return `${root} belongs to uid ${found.uid}`;
-  const real = realpathSync(root);
+  const root = join(temporary, ROOT), { uid } = lstatSync(root), real = realpathSync(root);
+  if (process.getuid !== undefined && uid !== process.getuid()) return `${root} belongs to uid ${uid}`;
   return real === join(realpathSync(temporary), ROOT) ? null : `${root} resolves to ${real}`;
 }
 
@@ -56,30 +50,15 @@ export function agentTemp(given: string, kind: Kind, cwd: string): string {
   const reason = unsound(temporary);
   if (reason !== null) throw new Error(`no agent launched: its Claude Code root would be made through ${reason}`);
   const prefix = prefixOf(kind, cwd);
-  const key = keyOf(temporary, kind, cwd);
-  // What a kitchen that is gone left for this place goes; a living kitchen's root is never touched. This kitchen's own
-  // previous root of the place (its agent is over, or never to run again) goes too.
+  // What a kitchen that is gone left for this place goes (a relay killed before its agent's end removes nothing); a living
+  // kitchen's root is never touched. This kitchen's own previous roots of the place (their agent is over) go too.
   for (const name of readdirSync(root)) {
     const pid = name.startsWith(prefix) ? parseInt(name.slice(prefix.length), 36) : NaN;
-    if (Number.isInteger(pid) && (pid === process.pid ? join(root, name) === launched.get(key) : !alive(pid))) rmSync(join(root, name), { recursive: true, force: true });
+    if (Number.isInteger(pid) && (pid === process.pid || !alive(pid))) rmSync(join(root, name), { recursive: true, force: true });
   }
   launches = (launches + 1) % 36;
   const place = join(root, `${prefix}${process.pid.toString(36)}.${launches.toString(36)}`);
   rmSync(place, { recursive: true, force: true });
   mkdirSync(place, { mode: 0o700 });
-  launched.set(key, place);
   return place;
-}
-
-// An agent of a worktree ended: its root goes with it, and only its own (the pass that began on the worktree as its cook
-// ended keeps its root), only through the kitchen's own folder. Otherwise nothing is removed, and the reason is returned.
-export function endAgentTemp(given: string, kind: Kind, cwd: string): string | null {
-  const temporary = canonical(given);
-  const reason = lstatSync(join(temporary, ROOT), { throwIfNoEntry: false }) === undefined ? null : unsound(temporary);
-  if (reason !== null) return `the Claude Code roots of ${cwd} are kept: ${reason}`;
-  const key = keyOf(temporary, kind, cwd);
-  const place = launched.get(key);
-  if (place !== undefined) rmSync(place, { recursive: true, force: true });
-  launched.delete(key);
-  return null;
 }

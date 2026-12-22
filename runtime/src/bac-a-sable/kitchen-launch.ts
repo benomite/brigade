@@ -7,13 +7,13 @@ import { ENGINES, binaryOfEngine, engineOf, missingSafeguard, startAgent, type E
 import { kitchenEnclosure, type EnclosurePlace } from "./kitchen-sandbox.ts";
 import { variablesDeRelais } from "../reseau.ts";
 import type { KitchenOptions } from "../kitchen/kitchen.ts";
-import { agentTemp, endAgentTemp } from "./agent-temp.ts";
+import { agentTemp } from "./agent-temp.ts";
 import { PLATEFORME_LOCALE } from "./local.ts";
 
 // The station's gates file, and the project's port in it, read at each launch.
-export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engines?: readonly Engine[]; switch?: EngineSwitch; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null; log?: (line: string) => void };
+export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engines?: readonly Engine[]; switch?: EngineSwitch; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null };
 
-export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; ended: (kind: "cook" | "pass", cwd: string) => void; finished: KitchenOptions["finished"] } | { refused: string } {
+export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; finished: KitchenOptions["finished"] } | { refused: string } {
   let made: ReturnType<typeof kitchenEnclosure> | undefined;
   const enclosureOf = () => (made ??= kitchenEnclosure(place));
   // Codex is what this station's setup can supply: its CLI's version, its platform, the sandbox it can enter.
@@ -30,16 +30,11 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   if ("refused" in enclosure) return enclosure;
   // Off macOS, a station that sets no gates file launches nothing: a missing setting never lets an agent run without its gate.
   if (place.probes.plateforme !== PLATEFORME_LOCALE && !place.portsFile) return { refused: `no agent launched: on ${place.probes.plateforme} no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)` };
-  // In bwrap, every agent's /tmp is the station's: each gets its own Claude Code root there.
+  // In bwrap, every agent's /tmp is the station's: each gets its own root there, its TMPDIR, that its relay removes at its end.
   const temporary = place.probes.plateforme === PLATEFORME_LOCALE ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
     // A run ended: its stream may say its engine ran out of quota.
     finished: (run) => place.switch?.observe(run.engine, readText(join(run.dir, "stream.jsonl"))),
-    // The agent is over: its Claude Code root goes.
-    ended: (kind, cwd) => {
-      const kept = temporary === null ? null : endAgentTemp(temporary, kind, cwd);
-      if (kept !== null) place.log?.(kept);
-    },
     launch: (kind, cwd, write, calibration, input, brigade, resume) => {
       // The station's engine, or its fallback while the quota is used up; with none to run on, nothing starts.
       const chosen = place.switch?.choose() ?? { engine: (place.engines ?? ENGINES)[0] as Engine, fallback: false, until: null };

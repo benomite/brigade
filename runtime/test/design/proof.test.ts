@@ -144,23 +144,23 @@ test("a tool that fails on the base is never shown as «no display»: with no ra
   assert.match(text.comments[0] as string, /card\.png is not a PNG image/);
 });
 
-test("a tool that fails on the base puts one repair ticket on the rail per reason, with the reason, never for the chef: each held delivery is blocked by it and says so, by its number (#6127)", async () => {
+test("a tool that fails on the base puts one repair ticket on the rail per reason, with the reason, never for the chef: each delivery says which ticket repairs it and is held for none (#6127, #6166)", async () => {
   const fix = repairs(), one = scene({ "app/vue/card.txt": "two\n" }), two = scene({ "app/vue/card.txt": "three\n" }), other = scene({ "app/vue/card.txt": "four\n" });
   const stopped = (tail: string) => async () => `preparing the folder failed: the project's worktree setup was stopped after 600 s: npm warn ${tail}`;
-  assert.equal(await one.maker({ run: stopped("41% fetched"), tickets: fix.tickets })(one.issue, one.head, one.folders.head), false);
-  assert.equal(await two.maker({ run: stopped("97% fetched"), tickets: fix.tickets })({ ...two.issue, number: 8 }, two.head, two.folders.head), false);
+  assert.equal(await one.maker({ run: stopped("41% fetched"), tickets: fix.tickets })(one.issue, one.head, one.folders.head), true);
+  assert.equal(await two.maker({ run: stopped("97% fetched"), tickets: fix.tickets })({ ...two.issue, number: 8 }, two.head, two.folders.head), true);
   assert.deepEqual(fix.opened.map((ticket) => [ticket.number, ticket.title, ticket.labels]), [[100, "Repair the proof tool “capture”: on the base, preparing the folder failed: the project's worktree setup was stopped after 600 s", ["fire", "prio:0", "proof-repair"]]], "one ticket for one reason, whatever the tail of what the tool said; on the rail, never parked for the chef");
   assert.match(fix.opened[0]?.body as string, /worktree setup was stopped after 600 s: npm warn 41% fetched/, "with the reason it got");
   assert.deepEqual(dependsOn(fix.opened[0]?.body as string), [], "the repair waits for no delivery");
-  assert.deepEqual(fix.blocks, [[7, 100], [8, 100]], "each held delivery is blocked by it: its card says «waits for #100»");
+  assert.deepEqual(fix.blocks, [], "no delivery is blocked by it: a hold on a repair deadlocked the repair of main (#6166)");
   for (const comments of [one.comments, two.comments]) {
     assert.equal(comments.length, 1);
-    assert.match(comments[0] as string, /^The proof tool “capture” fails on the base.*#100 repairs it, on the rail, and this delivery waits for it/s);
-    assert.doesNotMatch(comments[0] as string, /chef/, "nothing asks the chef to repair the tool");
+    assert.match(comments[0] as string, /^The proof tool “capture” fails on the base.*#100 repairs it, on the rail, and this delivery is not held for it/s);
+    assert.doesNotMatch(comments[0] as string, /chef (to|must) repair/, "nothing asks the chef to repair the tool");
   }
-  assert.equal(await other.maker({ run: async () => "it exited with 1: Godot not found", tickets: fix.tickets })({ ...other.issue, number: 9 }, other.head, other.folders.head), false);
+  assert.equal(await other.maker({ run: async () => "it exited with 1: Godot not found", tickets: fix.tickets })({ ...other.issue, number: 9 }, other.head, other.folders.head), true);
   assert.deepEqual(fix.opened.map((ticket) => ticket.title), ["Repair the proof tool “capture”: on the base, preparing the folder failed: the project's worktree setup was stopped after 600 s", "Repair the proof tool “capture”: on the base, it exited with 1"], "another reason, another ticket");
-  assert.deepEqual(fix.blocks.at(-1), [9, 101]);
+  assert.deepEqual(fix.blocks, []);
 });
 
 test("a repair ticket GitHub refuses to open is opened at the next turn, without running the tool again; then the delivery is told once (#6127)", async () => {
@@ -170,10 +170,10 @@ test("a repair ticket GitHub refuses to open is opened at the next turn, without
   fix.refuse();
   await assert.rejects(make(s.issue, s.head, s.folders.head), /HTTP 502/);
   assert.deepEqual([fix.opened.length, s.comments.length], [0, 0]);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "told once, judged both times (#6156)");
   assert.equal(calls, 1, "the tool ran once");
-  assert.deepEqual([fix.opened.length, fix.blocks.length, s.comments.length], [1, 1, 1]);
+  assert.deepEqual([fix.opened.length, fix.blocks.length, s.comments.length], [1, 0, 1]);
 });
 
 test("once the repair is merged, the held delivery gets its proof with its screens, with no gesture from the chef (#6127)", async () => {
@@ -181,7 +181,7 @@ test("once the repair is merged, the held delivery gets its proof with its scree
   let repaired = false;
   const draw = s.run({ card: { base: "same", head: "other" } });
   const make = s.maker({ run: async (folder, tool, npm, setup) => (folder === s.folders.base && !repaired ? "it exited with 1: Godot not found" : draw(folder, tool, npm, setup)), tickets: fix.tickets });
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
   // The repair is merged: the base moves, and the delivery is asked again by the next pass the kitchen launches.
   repaired = true;
   s.sh(s.clone, "checkout", "-q", "main");
@@ -232,10 +232,22 @@ test("a proof that failed is not made again on the same head: two rounds launch 
   let launched = 0;
   const make = s.maker({ run: async (folder) => (launched += 1, folder === s.folders.head ? "it exited with 1: no browser" : (mkdirSync(join(folder, PROOF_DIR), { recursive: true }), null)) });
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  // Back in the pass on the same head, nothing is held for it (#6156): the pass is launched with an unseen proof that says why, the tool is not run again.
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
   assert.equal(launched, 2);
+  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*no browser/s);
   assert.equal(await make(s.issue, `${s.head}^{commit}`, s.folders.head), false);
   assert.equal(launched, 4);
+});
+
+test("a delivery whose repair ticket no longer blocks it is not held for the tool's failure on the base: the pass is launched with an unseen proof (#6156)", async () => {
+  const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
+  let calls = 0;
+  const make = s.maker({ run: async () => (calls++, "it exited with 1: Godot not found"), tickets: fix.tickets });
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "judged each time it comes back");
+  assert.equal(calls, 1);
+  assert.match(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).reason, /^The proof was not made.*Godot not found/s);
 });
 
 test("more screens than a review holds still go to the judge: the first 12, each saying how many differ", async () => {
@@ -268,7 +280,7 @@ test("a tool that works on the base and fails on the delivery sends the ticket b
   let launched = 0;
   const make = s.maker({ run: async (folder) => (launched += 1, mkdirSync(join(folder, PROOF_DIR), { recursive: true }), folder === s.folders.base ? null : "it exited with 1: syntax error") });
   assert.equal(await make(s.issue, s.head, s.folders.head), false);
-  assert.equal(await make(s.issue, s.head, s.folders.head), false);
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "sent back once; back in the pass on the same head, it is judged with an unseen proof (#6156)");
   assert.equal(s.sentBack.length, 1);
   assert.match(s.sentBack[0] as string, /works on the base and fails on this delivery: it exited with 1: syntax error/);
   assert.equal(launched, 2, "launched on the base and the head, not again on the same head");
