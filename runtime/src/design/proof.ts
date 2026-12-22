@@ -53,13 +53,14 @@ export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | 
   for (const issue of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved))) {
     const n = issue.number, key = `${k.clone}#${n}`;
     const why = await unseenProof(k.git, k.clone, n);
-    if (why === undefined) continue;
+    const request = standingReview(await k.comments(n))?.request, bare = request?.kind === "review" && request.images === NO_IMAGES; // a box that never drew left no proof ref at all (#6254)
+    if (why === undefined && !bare) continue;
     if (k.branch !== undefined) await k.git(k.clone, ["fetch", "--quiet", "origin"]).catch(() => ""); // the branch may have moved since the clone was read
     const now = k.base === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.base(issue)}`]).catch(() => "")).trim(), tried = triedAt.get(key);
-    const request = standingReview(await k.comments(n))?.request, head = k.branch === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.branch(issue)}`]).catch(() => "")).trim();
+    const head = k.branch === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.branch(issue)}`]).catch(() => "")).trim();
     const captured = request?.kind === "review" && request.images === NO_IMAGES && request.head !== "" && head !== "" && head !== request.head && !triedAt.has(`${key}@${head}`)
       && (await k.git(k.clone, ["diff", "--name-only", "--no-renames", request.head, head, "--", `docs/captures/${n}/`]).catch(() => "")).trim() !== "";
-    const old = started && !known.has(key), failed = FAILED_ON_BASE.test(why) && (now === "" || tried !== now);
+    const old = started && !known.has(key), failed = FAILED_ON_BASE.test(why ?? "") && (now === "" || tried !== now);
     known.add(key);
     if (!old && !failed && !captured) continue;
     triedAt.set(key, now), triedAt.set(`${key}@${head}`, now);

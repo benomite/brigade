@@ -773,6 +773,21 @@ test("a card without screens whose branch takes a commit that changes docs/captu
   assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
 });
 
+test("a card that says images=none with no proof ref at all (the box never drew) goes back to the pass once when the kitchen restarts on a box that draws, with no gesture (#6254)", async () => {
+  const mode = { now: "no-display" as "no-display" | "draws" }, tool = switchedTool(mode);
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  assert.match(designRequests(k.ticket)[0] as string, /no display here could render/, "the card says why it has no image");
+  for (const repo of [join(k.root, "origin.git"), k.clone]) sh(repo, "update-ref", "-d", "refs/brigade/proof/1");
+  mode.now = "draws";
+  const again = k.restart();
+  await turnsUntil(() => designRequests(k.ticket).length === 2, again.turn);
+  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  for (let i = 0; i < 3; i++) await again.turn();
+  assert.equal(designRequests(k.ticket).length, 2);
+  assert.equal(k.lines.filter((line) => /^#1 goes back to the pass/.test(line)).length, 1, "once");
+});
+
 for (const [what, stopAt] of [
   ["the request", (args: string[]) => args[1] === "comment"],
   ["its labels", (args: string[]) => args[1] === "edit" && args.includes("parked:chef,approved")],
