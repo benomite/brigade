@@ -226,8 +226,10 @@ jobs:
   mac:
     needs: [decider, detecter-secrets, verifier-secrets]
     if: needs.decider.outputs.changed == 'true'
-    # macos-14 est retiré le 2 novembre 2026 (#2013) ; macos-15 est arm64, comme le .dmg publié.
-    runs-on: macos-15
+    # macos-14 est retiré le 2 novembre 2026 (#2013). Le 22 décembre, aucun runner macos-15 (arm64) n'a été donné
+    # au job en cinq heures, quand macos-15-intel l'était en secondes (#6243) : construire.ts télécharge Electron,
+    # node et les binaires de node-pty pour darwin-arm64 quelle que soit la machine, le .dmg publié reste arm64.
+    runs-on: macos-15-intel
     timeout-minutes: 90
     env:
       TAG: ${{ needs.decider.outputs.tag }}

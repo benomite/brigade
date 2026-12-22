@@ -59,7 +59,7 @@ sur `main` qui change l'app**, une release `app-v<version>`. Personne ne pose de
    n'est posé : chemin **non signé**. Sinon : chemin **signé**, et `verifier-secrets` refuse qu'il en
    manque un (rien n'est construit, la PR mergée reçoit un commentaire qui le nomme, le run finit
    rouge).
-3. Les jobs `mac` (runner `macos-15`, arm64 ; `macos-14` est retiré depuis le 2 novembre 2026, #2013), `windows` (runner Windows) et, sur le chemin non signé seulement,
+3. Les jobs `mac` (runner `macos-15-intel`, qui construit le .dmg arm64 : les runners `macos-15` arm64 ne venaient plus, #6243 ; `macos-14` est retiré depuis le 2 novembre 2026, #2013), `windows` (runner Windows) et, sur le chemin non signé seulement,
    `android` (runner Linux) construisent, chacun avec la commande de son poste et cette version :
    `npm --prefix app run dist -- --version <v>`, `node app/packaging/windows.ts --version <v>` et
    `node app/packaging/android.ts --version <v>`. Ce sont les mêmes jobs des deux chemins : seules
