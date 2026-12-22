@@ -102,7 +102,7 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   const base = join(s.folder, "..", "base");
   mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
   mkdirSync(join(s.folder, ".claude", "brigade"), { recursive: true });
-  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup $1 $2" >> ${s.log}; mkdir -p "$2/engine"; touch "$2/engine/godot"`);
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup $1 $2" >> ${s.log}; mkdir -p "$2/engine" "$2/scripts/tool/node_modules" "$2/app/node_modules"; touch "$2/engine/godot"`);
   script(join(s.folder, ".claude", "brigade", "worktree-setup.sh"), `echo "HOSTILE" >> ${s.log}`);
   script(join(s.folder, "scripts", "tool", "outil.sh"), `[ -f "$BRIGADE_WORKTREE/engine/godot" ] || { echo "Godot not found" >&2; exit 4; }; mkdir -p "$3"; echo png > "$3/a.png"`);
   assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
@@ -113,6 +113,18 @@ test("a project with a worktree setup: the base's script prepares the folder as 
   assert.equal(lines[2], "tool");
   script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "no network" >&2; exit 5`);
   assert.match(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }) as string, /preparing the folder failed: the project's worktree setup exited with 5 \[it ran \d+ s; slowest step: “no network”, \d+ s\]: no network/);
+});
+
+test("a setup that skips npm ci leaves the tool's dependencies to the pass; one that installed them is not installed twice (#6221)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] }, base = join(s.folder, "..", "base");
+  mkdirSync(join(base, ".claude", "brigade"), { recursive: true });
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup" >> ${s.log}`);
+  assert.equal(await s.run(s.folder, s.tool, npm, { from: base, issue: 7 }), null);
+  assert.deepEqual(readFileSync(s.log, "utf8").trim().split("\n").map((l) => l.split(" ")[0]), ["tool", "setup", "npm", "npm", "tool"]);
+  const twice = setup();
+  script(join(base, ".claude", "brigade", "worktree-setup.sh"), `echo "setup" >> ${twice.log}; mkdir -p "$2/scripts/tool/node_modules" "$2/app/node_modules"`);
+  assert.equal(await twice.run(twice.folder, twice.tool, npm, { from: base, issue: 7 }), null);
+  assert.equal(readFileSync(twice.log, "utf8").includes("npm "), false);
 });
 
 test("a setup that took minutes runs once for a base: the next folder gets what it made, and a failed setup says how long it ran and which step was slow (#6216)", { skip: noSh }, async () => {

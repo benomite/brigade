@@ -57,7 +57,7 @@ function outsideHosts(texts: string[], hosts: string[]): string | undefined {
 // dependencies are there, else why not.
 export async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: Env = process.env): Promise<string | null> {
   const dir = fs.realpathSync.native(folder);
-  const todo = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])].filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink());
+  const todo = [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])].filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink() && !fs.existsSync(join(dir, one, "node_modules")));
   if (todo.length === 0) return null;
   if (npm === undefined) return `${todo.join(" and ")} need their dependencies and the project declares no \`npm-install\` tool whose hosts the pass may reach`;
   const gate = await ouvrirPorte({ port: 0, projet: npm.name, regles: () => npm.hosts.map(ruleOf).filter((rule) => typeof rule !== "string") });
@@ -87,7 +87,7 @@ export async function installDeps(folder: string, tool: Tool, npm: Tool | undefi
 
 // The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
-// the hosts of `npm-install` only (#6116). A project with no setup script gets the tool's npm dependencies (`installDeps`). `null` when prepared, else why not.
+// the hosts of `npm-install` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
 export async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[]): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
   if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env);
@@ -103,10 +103,10 @@ export async function prepare(folder: string, tool: Tool, npm: Tool | undefined,
     const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(gate.port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
     if (failed !== null) return `preparing the folder failed: ${failed}`;
     if (cached !== undefined && !restored && from === dir) keep(dir, cached);
-    return null;
   } finally {
     await gate.fermer();
   }
+  return installDeps(folder, tool, npm, env); // what the setup did not install (a setup skips `npm ci` in a folder with no network); a folder it did install is left alone (#6221)
 }
 
 // Keeps what the setup made in `dir`: its untracked and ignored files, copied beside the folder then put in place at once. A cache that cannot be kept only costs the next setup.
