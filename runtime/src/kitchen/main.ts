@@ -116,10 +116,8 @@ if (import.meta.main) {
         if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
         return;
       }
-      refusals.delete(project.name); causes.delete(project.name);
-      kitchens.set(project.name, served);
-      await served.lock.check();
-      await served.readBase();
+      refusals.delete(project.name); causes.delete(project.name); kitchens.set(project.name, served);
+      await served.lock.check(); await served.readBase();
       await served.kitchen.turn(); failures.delete(project.name);
     } catch (error) {
       const message = (error as Error).message, turns = (failures.get(project.name)?.message === message ? failures.get(project.name)!.turns : 0) + 1;
