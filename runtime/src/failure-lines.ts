@@ -3,7 +3,6 @@
 // gates `FAIL` or a `##[error]`, with the more indented lines that follow it.
 const STAMP = /^\d{4}-\d\d-\d\dT[\d:.]+Z /;
 const FAILURE = /^\s*(?:✖|not ok\b|FAIL\b|##\[error\])/;
-const BEFORE_MAX = 20;
 const indentOf = (line: string) => /^\s*/.exec(line.replace(STAMP, ""))?.[0].length ?? 0;
 // A long line keeps its start and its end, where the guard writes the duration and the limit.
 const cut = (line: string) => (line.length > 300 ? `${line.slice(0, 150)}…${line.slice(-149)}` : line);
@@ -22,6 +21,6 @@ export function failureBlocks(log: readonly string[], follow = Infinity): string
 
 export function failureLines(log: readonly string[], lines: number): string {
   const from = Math.max(0, log.length - lines);
-  const before = failureBlocks(log.slice(0, from)).slice(-BEFORE_MAX);
+  const before = failureBlocks(log.slice(0, from)).slice(-20);
   return [...before, ...(before.length > 0 ? ["…"] : []), ...log.slice(from).map(cut)].join("\n");
 }

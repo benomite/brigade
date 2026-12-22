@@ -19,6 +19,8 @@ Tu es un **cook** de la cuisine Brigade : tu fais le travail d'un seul ticket, s
 
 ## Livrer
 
+- **Checks de la CI** : ton travail commité, lis les workflows de CI du projet (`.github/workflows/*.yml` ou l'équivalent), garde les jobs dont les filtres de chemins couvrent tes fichiers changés, et lance leurs commandes de check sur ta branche, dans le `working-directory` du job. Corrige tout rouge avant de livrer ; si aucun job ne couvre tes fichiers, ne lance rien de plus. Les jobs qu'une station Linux ne peut pas jouer (autre OS, `services:`/`container:`, étape qui lit le contexte GitHub) ne bloquent pas : nomme-les « non joués ». Ton compte rendu liste les checks joués et les non joués.
+
 - **Commite ton travail** sur la branche courante, avec un message qui commence par `#{{issue}} — `. Ne pousse pas et n'ouvre pas de PR : la cuisine le fait quand tu as fini.
 - Termine par un compte rendu court : ce que tu as fait, critère par critère, et les tests qui le prouvent. La cuisine le met tel quel dans la description de la PR, sous `Closes #{{issue}}` : un critère qui demande un compte rendu (un lien, une capture) s'y sert, dans cette réponse finale.
 - **Livraison partielle** (des points restent, sans ticket à eux) : une ligne seule `Part of #{{issue}}` dans ton compte rendu, avec les points restants ; la PR ne ferme pas le ticket.

@@ -67,7 +67,8 @@ function scene(changed: Record<string, string>) {
     return null;
   };
   const station = (capabilities: string[]) => ({ station: () => ({ name: "station-1", capabilities: new Set(capabilities), secrets: new Set<string>() }), declared: async () => [TOOL] });
-  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings; tickets?: Repairs["tickets"] }) => proofMaker({
+  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings; tickets?: Repairs["tickets"]; deadlineMs?: number }) => proofMaker({
+    ...(options.deadlineMs === undefined ? {} : { deadlineMs: options.deadlineMs }),
     git, clone, base: () => "main", settings: () => options.settings ?? settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }), ...(options.tickets === undefined ? {} : { tickets: options.tickets }),
     baseFolder: async () => folders.base, sendBack: async (_issue, reason) => { sentBack.push(reason); }, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
   });
@@ -371,4 +372,15 @@ test("a tool still running gives `making` at once, without running it again; onc
   assert.deepEqual(s.runs, ["base", "head"], "not run again");
   assert.deepEqual(JSON.parse(readFileSync(join(s.folders.head, "docs/captures/7/review.json"), "utf8")).screens.map((one: { name: string }) => one.name), ["card"]);
   assert.equal(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).source, s.head);
+});
+
+test("a proof whose tool never ends is stopped at its deadline: the review is no longer held, and the pass is launched with an unseen proof that says why (#6201)", async () => {
+  const s = scene({ "app/vue/card.txt": "two\n" });
+  const make = s.maker({ run: () => new Promise<string | null>(() => {}), deadlineMs: 30 });
+  assert.equal(await make(s.issue, s.head, s.folders.head), "making");
+  assert.deepEqual(make.making(), [7], "held while it runs");
+  await new Promise((resolve) => setTimeout(resolve, 80));
+  assert.deepEqual(make.making(), [], "no longer held once the deadline has passed");
+  assert.equal(await make(s.issue, s.head, s.folders.head), true, "the pass goes on, with a proof that says it was not made");
+  assert.match(JSON.parse(readFileSync(join(s.folders.head, "docs/captures/7/review.json"), "utf8")).reason, /was stopped after/);
 });
