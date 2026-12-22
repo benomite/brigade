@@ -742,6 +742,37 @@ test("a card whose tool really wrote no-display.txt is left as it is: its proof 
   assert.match(designRequests(k.ticket)[0] as string, /no display here could render: .*no GPU here/);
 });
 
+test("a card the chef got without screens because the box had no display is made again, with its screens, once the kitchen restarts on a box that draws, with no gesture (#6250)", async () => {
+  const mode = { now: "no-display" as "no-display" | "draws" }, tool = switchedTool(mode);
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(designRequests(k.ticket).length, 1);
+  mode.now = "draws";
+  const again = k.restart();
+  await turnsUntil(() => designRequests(k.ticket).length === 2, again.turn);
+  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  assert.equal(reviewOf(k).screens.length, 1);
+  for (let i = 0; i < 3; i++) await again.turn();
+  assert.equal(designRequests(k.ticket).length, 2);
+  assert.ok(waitsForChef(k.ticket) && !mergedAt(k));
+});
+
+test("a card without screens whose branch takes a commit that changes docs/captures/<n>/ is made again once, with no gesture; a box that still cannot draw does not loop (#6250)", async () => {
+  const mode = { now: "no-display" as "no-display" | "draws" }, tool = switchedTool(mode);
+  const k = designKitchen({ design: "chef", proof: tool.proof });
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  const runs = tool.runs.length;
+  moveBranch(k, { "docs/captures/1/review.json": "{}" });
+  for (let i = 0; i < 4; i++) await k.kitchen.turn();
+  assert.ok(tool.runs.length > runs, k.lines.join("\n"));
+  assert.equal(k.lines.filter((line) => /^#1 goes back to the pass/.test(line)).length, 1, "tried once for that head");
+  mode.now = "draws";
+  moveBranch(k, { "docs/captures/1/other.txt": "x" });
+  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
+  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+});
+
 for (const [what, stopAt] of [
   ["the request", (args: string[]) => args[1] === "comment"],
   ["its labels", (args: string[]) => args[1] === "edit" && args.includes("parked:chef,approved")],

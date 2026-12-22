@@ -12,8 +12,9 @@ import { checkTool, type StationTools } from "../ticket-tools.ts";
 import type { Tool } from "../shared/tools-declaration.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import { LABELS } from "../shared/labels.ts";
+import { standingReview } from "../shared/design/decisions.ts";
 import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts";
-import { coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
+import { NO_IMAGES, coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
 
 export const PROOF_DIR = ".brigade-proof";
 // A tool that cannot render here (no display, no GPU) writes why in this file of the proof folder and exits 0: the proof has no screens and says so, for the chef to check on screen.
@@ -34,22 +35,35 @@ function overflowNote(total: number, unshown: string[]): string {
 }
 
 export const proofRef = (issue: number) => `refs/brigade/proof/${issue}`;
-// The reason of a proof whose tool failed on the base, in the words of before #6116 ("No display to render this delivery…: the proof tool failed on the base: ")
-// and of since ("The proof was not made…: the proof tool “capture” fails on the base: ") (#6126, #6227).
+// The reason of a proof that shows no screens because it could not draw: "No display to render this delivery…" (a tool with no display, or its failure on
+// the base before #6116) or "The proof was not made…" (#6126, #6227, #6250).
+const UNSEEN = /^(?:No display to render this delivery|The proof was not made), so no screenshot was taken; the chef checks it on screen: /;
+// ...and when its tool failed on the base (#6126, #6227): that card is tried at once, and again when the base moves.
 const FAILED_ON_BASE = /^(?:No display to render this delivery|The proof was not made), so no screenshot was taken; the chef checks it on screen: the proof tool(?: “[^”]*”)? (?:failed|fails) on the base: /;
-// The base each such card was last sent back at: a tool still failing on the same base is not tried again every turn, only once it moved (a repair merged).
-const triedAt = new Map<string, string>();
-const failedOnBase = (git: Git, clone: string, n: number): Promise<string | undefined> =>
-  git(clone, ["show", `${proofRef(n)}:docs/captures/${n}/review.json`]).then((text) => JSON.parse(text)).catch(() => ({})).then((one: { source?: string; reason?: string }) => (FAILED_ON_BASE.test(one.reason ?? "") ? one.source : undefined));
-// Such a card, still waiting for the chef, goes back to the pass with no gesture from the chef: its proof is made again, then the chef is asked again (#6126).
-export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log"> & { base?: (issue: Issue) => string }, issues: readonly Issue[]) {
+// The base each such card was last sent back at, and the head each was last sent back for: a card is not tried again every turn, only once the base moved (a repair merged) or its branch took captures.
+const triedAt = new Map<string, string>(), seen = new WeakMap<object, Set<string>>();
+const unseenProof = (git: Git, clone: string, n: number): Promise<string | undefined> =>
+  git(clone, ["show", `${proofRef(n)}:docs/captures/${n}/review.json`]).then((text) => JSON.parse(text)).catch(() => ({})).then((one: { reason?: string }) => (UNSEEN.test(one.reason ?? "") ? one.reason : undefined));
+// Such a card, still waiting for the chef, goes back to the pass with no gesture from the chef: its proof is made again, then the chef is asked again (#6126). So does
+// a card already waiting when the kitchen starts (the box may have gained a display, a fixed tool: its update restarts the kitchen), and a card whose request showed
+// no image when its branch took a new commit that changes `docs/captures/<n>/` (#6250).
+export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | "log" | "comments"> & { base?: (issue: Issue) => string; branch?: (issue: Issue) => string }, issues: readonly Issue[]) {
+  const known = seen.get(k.act) ?? new Set<string>(), started = !seen.has(k.act);
+  seen.set(k.act, known);
   for (const issue of issues.filter((one) => one.labels.includes(LABELS.parkedChef) && one.labels.includes(LABELS.approved))) {
     const n = issue.number, key = `${k.clone}#${n}`;
-    if ((await failedOnBase(k.git, k.clone, n)) === undefined) continue;
-    const now = k.base === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.base(issue)}`]).catch(() => "")).trim();
-    if (now !== "" && triedAt.get(key) === now) continue;
-    triedAt.set(key, now);
-    await k.act.labels(n, [LABELS.inPass], [LABELS.parkedChef, LABELS.approved]).then(() => k.log(`#${n} goes back to the pass: its tool failed on the base, its proof is made again`));
+    const why = await unseenProof(k.git, k.clone, n);
+    if (why === undefined) continue;
+    if (k.branch !== undefined) await k.git(k.clone, ["fetch", "--quiet", "origin"]).catch(() => ""); // the branch may have moved since the clone was read
+    const now = k.base === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.base(issue)}`]).catch(() => "")).trim(), tried = triedAt.get(key);
+    const request = standingReview(await k.comments(n))?.request, head = k.branch === undefined ? "" : (await k.git(k.clone, ["rev-parse", `origin/${k.branch(issue)}`]).catch(() => "")).trim();
+    const captured = request?.kind === "review" && request.images === NO_IMAGES && request.head !== "" && head !== "" && head !== request.head && !triedAt.has(`${key}@${head}`)
+      && (await k.git(k.clone, ["diff", "--name-only", "--no-renames", request.head, head, "--", `docs/captures/${n}/`]).catch(() => "")).trim() !== "";
+    const old = started && !known.has(key), failed = FAILED_ON_BASE.test(why) && (now === "" || tried !== now);
+    known.add(key);
+    if (!old && !failed && !captured) continue;
+    triedAt.set(key, now), triedAt.set(`${key}@${head}`, now);
+    await k.act.labels(n, [LABELS.inPass], [LABELS.parkedChef, LABELS.approved]).then(() => k.log(`#${n} goes back to the pass: its proof showed no screens, it is made again`));
   }
 }
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
