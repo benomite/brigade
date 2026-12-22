@@ -1,6 +1,5 @@
 // How the pass runs a review's tool (design/proof.ts): in the agents' enclosure, as a cook's own tool runs: no network, a write only in the
 // folder, nothing of the clone or of what the sandbox hides. The folder holds the delivery's code, which is never run outside it.
-import { execFileSync } from "node:child_process";
 import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 import { ouvrirPorte } from "../porte.ts";
@@ -9,16 +8,17 @@ import { ruleOf } from "../shared/host-rules.ts";
 import type { Tool } from "../shared/tools-declaration.ts";
 import { PROOF_DIR, type ProofRun } from "../design/proof.ts";
 import { LIMITS } from "../shared/design/limits.ts";
-import { spawn } from "../shared/sans-invite.ts";
+import { execFileSync, spawn } from "../shared/sans-invite.ts";
 import { strict } from "../worktree-git.ts";
 import { SEATBELT } from "./detection.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
-// Gives the tool a screen (#6100); its text runs as `sh -c`, so it needs no path inside the enclosure.
-const WITH = join(import.meta.dirname, "with-display.sh");
-const SHOW = () => ["sh", "-c", fs.readFileSync(WITH, "utf8"), "sh"];
+// Gives the tool a screen (#6100): a virtual display (`xvfb-run`, when the station has it) and software GL on Linux; as it is on a Mac, whose session draws. It runs inside
+// the proof's enclosure as `sh -c`, so it needs no file on the station (#6219: a script beside the runtime was not in the station package).
+const DISPLAY = 'if [ "$(uname)" != Darwin ] && command -v xvfb-run >/dev/null 2>&1; then export LIBGL_ALWAYS_SOFTWARE=1; exec xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp" "$@"; fi; exec "$@"';
+const SHOW = () => ["sh", "-c", DISPLAY, "sh"];
 const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });

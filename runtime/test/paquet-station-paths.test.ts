@@ -51,10 +51,3 @@ test("every folder of the repository the station package carries starts its publ
   assert.ok(portes.includes("agents/kitchen"));
   for (const dossier of portes) assert.ok(couvert(dossier), `${dossier} is in the package but not in the paths of publier-station.yml`);
 });
-
-test("the display script the proof reads at run time is inside runtime/src, which the package carries", () => {
-  const lu = /join\(import\.meta\.dirname, "([^"]*with-display\.sh)"\)/.exec(readFileSync(join(RUNTIME, "src/bac-a-sable/proof-run.ts"), "utf8"))?.[1] ?? "";
-  const chemin = resolve(RUNTIME, "src/bac-a-sable", lu);
-  assert.ok(chemin.startsWith(join(RUNTIME, "src") + sep), `${chemin} is outside runtime/src: the station package would not carry it`);
-  assert.ok(readFileSync(chemin, "utf8").length > 0);
-});
