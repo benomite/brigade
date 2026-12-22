@@ -197,3 +197,10 @@ test("a real Xvfb starts in the real enclosure", { skip: noSh || (realBwrap ?? f
   assert.equal(await proofRun(s.clone, env, "linux")(s.folder, s.tool, npm), null);
   assert.ok(existsSync(join(s.folder, PROOF_DIR, "a.png")));
 });
+
+test("on Linux the tool's TMPDIR is the private /tmp, where a bundled browser finds its fonts (#6225)", { skip: noSh }, async () => {
+  const s = setup(), npm = { name: "npm-install", command: "x", hosts: ["registry.npmjs.org"] };
+  script(join(s.folder, "scripts", "tool", "outil.sh"), `echo "$TMPDIR" > "$BRIGADE_WORKTREE/tmpdir"; mkdir -p "$3"; echo png > "$3/a.png"`);
+  assert.equal(await proofRun(s.clone, s.env, "linux")(s.folder, s.tool, npm), null);
+  assert.equal(readFileSync(join(s.folder, "tmpdir"), "utf8").trim(), "/tmp");
+});

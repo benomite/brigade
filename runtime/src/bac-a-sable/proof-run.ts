@@ -138,7 +138,9 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-")); // a private /tmp for Xvfb's lock and socket, beside the folder (never under the /tmp it covers), removed after
-    return exec(bin, [...enclose(dir, false, tmp).slice(1), ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+    // A private /tmp for Xvfb's lock and socket, beside the folder (never under the /tmp it covers), removed after. It is the tool's TMPDIR too: a bundled browser
+    // that unpacks there finds its fonts where its own config names them, `/tmp/fonts` (#6225).
+    const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
+    return exec(bin, [...enclose(dir, false, tmp).slice(1), ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
   };
 }
