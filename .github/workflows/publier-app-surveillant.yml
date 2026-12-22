@@ -6,6 +6,8 @@
 #   le run est vu comme annulé. L'alerte du chef se pose donc ici, dans un run à part.
 # Un run en attente que le groupe `concurrency` de publier-app annule, parce qu'un run plus récent
 # arrive, n'a aucun job : il n'alerte pas, le run suivant publie son changement (#6043).
+# De même, un run qu'un run plus récent de sa branche a dépassé ne se relance ni n'alerte : le plus
+# récent publie son changement (le `decider` lit depuis le dernier tag) et alerte lui-même s'il échoue (#6202).
 name: publier-app-surveillant
 
 on:
@@ -44,9 +46,13 @@ jobs:
           sans_runner=$(jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))] | length' <<< "$jobs")
           alerte_posee=$(jq '[.jobs[] | select(.name == "alerter" and .conclusion == "success")] | length' <<< "$jobs")
           # Ne jamais relancer un run plus vieux que le dernier de la branche : sa publication écraserait
-          # la release d'un commit plus récent. Dans ce cas on alerte au lieu de relancer.
+          # la release d'un commit plus récent. Ni alerter : le dernier publie ce changement, ou alerte.
           dernier_sha=$(gh run list --workflow publier-app.yml --branch "$RUN_BRANCH" --limit 1 --json headSha --jq '.[0].headSha // empty')
-          if [ "$sans_runner" -gt 0 ] && [ "$ATTEMPT" -eq 1 ] && [ "$dernier_sha" = "$RUN_SHA" ]; then
+          if [ -n "$dernier_sha" ] && [ "$dernier_sha" != "$RUN_SHA" ]; then
+            echo "Run $RUN_ID was overtaken by a newer run of $RUN_BRANCH ($dernier_sha), which publishes its change: no rerun, no alert." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          if [ "$sans_runner" -gt 0 ] && [ "$ATTEMPT" -eq 1 ]; then
             gh run rerun "$RUN_ID" --failed
             echo "No runner was assigned to a job: rerun of run $RUN_ID requested." >> "$GITHUB_STEP_SUMMARY"
             exit 0

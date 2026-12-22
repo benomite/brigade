@@ -23,7 +23,16 @@ test("publier-app-surveillant reruns a run whose job got no runner, once, and ot
 test("publier-app-surveillant never reruns a run older than the latest publier-app run of the branch", () => {
   const w = lire("publier-app-surveillant.yml");
   assert.match(w, /gh run list --workflow publier-app\.yml --branch "\$RUN_BRANCH" --limit 1 --json headSha/);
-  assert.match(w, /\[ "\$dernier_sha" = "\$RUN_SHA" \]; then\n\s*gh run rerun/);
+  const depasse = w.search(/if \[ -n "\$dernier_sha" \] && \[ "\$dernier_sha" != "\$RUN_SHA" \]; then\n\s*echo .*\n\s*exit 0/);
+  assert.ok(depasse > 0, "a run overtaken by a newer one of its branch exits 0");
+  assert.ok(depasse < w.search(/\n\s*gh run rerun/));
+});
+
+test("publier-app-surveillant does not alert for a run overtaken by a newer run of its branch, which publishes its change (#6202)", () => {
+  const w = lire("publier-app-surveillant.yml");
+  const depasse = w.search(/\[ "\$dernier_sha" != "\$RUN_SHA" \]; then\n\s*echo .*no alert.*\n\s*exit 0/);
+  assert.ok(depasse > 0, "an overtaken run exits 0 without alerting");
+  assert.ok(depasse < w.search(/\n\s*gh issue create/) && depasse < w.search(/\n\s*gh issue comment/));
 });
 
 test("publier-app-surveillant does not alert for a run the concurrency group cancelled before any job (#6043)", () => {
