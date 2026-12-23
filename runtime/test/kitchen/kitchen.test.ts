@@ -649,6 +649,22 @@ test("a child is cooked from its epic's branch, its PR goes into it, and once me
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
+test("an epic's PR into main whose CI is red and that conflicts gives its child the failing check's steps and log tail (#6323)", async () => {
+  const { root, clone, agent } = origin();
+  const fake = fakeGh();
+  const epic = fake.add("Big thing", ["epic", "in-pass", "prio:1"]);
+  fake.options.epicBranches.push(epic);
+  fake.prs.push({ number: 50, head: `epic/${epic}`, checks: "FAILURE", merged: false, base: "main", conflicting: true, log: "gates\tRun gates\tnot ok 7 - test_pass_bounces\n" });
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { places: () => 0 });
+  await kitchen.turn();
+  const children = [...fake.issues.values()].filter((one) => one.number !== epic);
+  assert.equal(children.length, 1, lines.join("\n"));
+  assert.match(children[0]?.body ?? "", /failing checks on the head[^]*#### /);
+  assert.match(children[0]?.body ?? "", /not ok 7 - test_pass_bounces/);
+});
+
 test("a child PR touching a risk path is merged without the chef: its risk zones are judged at the epic's PR (#4699)", async () => {
   const { fake, ticket, kitchen, lines } = await riskKitchen("Epic: #7");
   await turnsUntil(() => ticket.closed, kitchen.turn);
