@@ -85,6 +85,13 @@ sur `main` qui change l'app**, une release `app-v<version>`. Personne ne pose de
    release, lue dans son titre, est maintenant publiée — par ce run ou par un run rejoué —, avec un
    commentaire d'une ligne qui nomme le run qui l'a publiée. Une alerte dont la release ne l'est pas,
    ou qui en signale une autre encore non publiée, reste ouverte.
+6. Le workflow `publier-app-retard` (#6279) joue toutes les heures : quand aucune app n'est publiée depuis
+   trois heures alors que main a bougé (des runs de `publier-app` ont voulu publier depuis la dernière
+   release `app-v*`), il ouvre un ticket `publier-app: main was not published for <n> hours, <job> got no
+   runner` (ou `failed to build`), que la cuisine prend : le job en cause et pourquoi (aucun runner, ou
+   l'étape en erreur), les runs déjà tentés avec leurs relances, et le correctif à faire dans le dépôt,
+   sans geste humain (`scripts/app-release/diagnosis.ts`). Un seul ticket ouvert, récrit quand le
+   diagnostic change, fermé quand une release plus récente que lui est publiée.
 
 | | Chemin signé | Chemin non signé |
 | --- | --- | --- |
