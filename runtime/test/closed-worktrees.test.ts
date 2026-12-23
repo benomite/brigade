@@ -65,7 +65,10 @@ test("l'unité de la station a son /tmp, qui survit à chaque mise à jour qui l
   assert.match(menage, /^R! \/tmp\/systemd-private-\*-brigade-station\.service-\*$/m);
   // Les journaux de Claude CLI et les dossiers de preuve sont bornés sans réglage fait à la main (#6280).
   assert.match(menage, /^e \/home\/brigade\/\.cache\/claude-cli-nodejs - - - [12]d$/m);
-  assert.match(menage, /^e \/var\/cache\/brigade-tmp\/brigade-proof-\* - - - 1d$/m);
+  // La règle vise le chemin où proof-run.ts crée ces dossiers (à côté du dossier dessiné), pas le /tmp de la station.
+  const regle = /^e (\S*brigade-proof-\*) - - - 1d$/m.exec(menage)?.[1] ?? "";
+  const motif = new RegExp(`^${regle.replace(/[.]/g, "\\.").replace(/\*/g, "[^/]*")}$`);
+  assert.match("/var/lib/brigade/brigade/.brigade-worktrees/brigade/brigade-proof-Ab12Cd", motif);
   const postinst = readFileSync(new URL("../paquet/debian/postinst", import.meta.url), "utf8");
   assert.match(postinst, /systemctl restart "\$unite"/);
 });

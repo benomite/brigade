@@ -220,7 +220,7 @@ what takes it in the station's folders (`du -xhd 1` of `<BRIGADE_STATION_DIR>` a
 what is not listed lies outside them. From 15% free on, the kitchen closes it (`Closed by the kitchen: the station's
 disk has <n> GB free again, of <m> GB.`) and forgets the file: the next shortage is said again. A take that fails on a
 full disk says it too, if it was not said yet, even while the free space still reads above 10%.
-The issue also lists what the package bounds by age with `systemd-tmpfiles` (`paquet/tmpfiles/brigade-station.conf`: Claude CLI logs 2 days, `brigade-proof-*` folders 1 day, the station's `/tmp` 10 days) and so what still grows (#6280).
+The issue also lists what the package bounds by age with `systemd-tmpfiles` (`paquet/tmpfiles/brigade-station.conf`: Claude CLI logs 2 days, `brigade-proof-*` folders 1 day, where `proof-run.ts` creates them under `.brigade-worktrees/<project>/`, the station's `/tmp` 10 days) and so what still grows (#6280).
 The kitchen also reads each `epic`'s split state (a `The kitchen's manager: split into` comment, `Split by the manager into` before #4878) and the `epic/<n>` branches of
 the repository; a pull request headed `epic/<n>` belongs to epic `<n>` (#4697). The query reads only an issue's last five comments, so an
 open issue whose `epic/<n>` branch exists is split, whatever its comments, and an epic whatever its labels: a lost `epic` label is put back
