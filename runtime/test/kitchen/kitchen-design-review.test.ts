@@ -845,3 +845,25 @@ test("a proof whose tool waits on its setup holds only reviews: the turn ends, a
   assert.match(k.inputs.filter((one) => one.kind === "pass")[0]?.input ?? "", /La cuisine a fait elle-même la preuve de docs\/captures\/1\/ avec l'outil de la review, sur la base et sur cette livraison \(1 écran/);
   assert.deepEqual(ran, [1, 1, n], "#1's base, then its head; the other's head alone, against that base");
 });
+
+test("every green in-pass ticket gets a pass or a place in the proof queue within a few turns, however many proofs are already queued ahead of it (#6273)", async () => {
+  let release = () => {};
+  const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun;
+  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], proof: async (folder, tool, npm, setup) => { if ((setup?.issue ?? 0) <= 2) await released; return draw(folder, tool, npm, setup); } });
+  const numbers = [1, ...[2, 3, 4, 5].map((i) => k.fake.add(`Draw thing ${i}`, ["fire", "in-pass"]))];
+  for (const [i, n] of numbers.entries()) {
+    writeFileSync(join(k.seed, "feature.txt"), `work ${n}`);
+    sh(k.seed, "add", "feature.txt");
+    sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", `#${n} — work`);
+    sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+    sh(k.seed, "reset", "-q", "--hard", "HEAD~1");
+    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS", merged: false, base: "main" });
+  }
+  if (k.fake.prs.length < numbers.length) k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  for (let i = 0; i < 6; i++) await k.kitchen.turn();
+  const waiting = (n: number) => k.lines.some((line) => line.startsWith(`#${n} review held back`) || line.startsWith(`#${n} in review`));
+  assert.deepEqual(numbers.filter((n) => !waiting(n)), [], `every ticket's proof is made or waits its turn: ${k.lines.join("\n")}`);
+  release();
+  await turnsUntil(() => k.passes() >= numbers.length, k.kitchen.turn, 30);
+  assert.equal(k.passes(), numbers.length, "each gets its pass once the proofs ahead are drawn, two at a time at most");
+});
