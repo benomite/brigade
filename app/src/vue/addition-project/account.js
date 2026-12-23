@@ -79,13 +79,13 @@ export function setTheAccount(doc, state, action) {
 }
 
 // Le compte lu, tenu pour l'écran : une lecture à la fois — la dernière demandée l'emporte —, et `rendre` à chaque
-// changement. `lireUneFois` à l'ouverture du premier lancement ou de l'ajout ; `apresLaConnexion` au bout d'une connexion, ou d'un changement
-// de compte : l'ordinateur en tient peut-être un autre.
+// changement. `ask` le demande (à `gh` ici, à `glab` pour gitlab.js) ; sans réponse, `withoutAnswer` dit pourquoi.
 /**
- * @param {{ pont: { compteGitHub?(): Promise<AccountGitHub> }, rendre: () => void }} options
- * @returns {{ etat: { compte?: AccountGitHub }, lire: () => Promise<void>, lireUneFois: () => void, apresLaConnexion: () => void }}
+ * @param {() => Promise<AccountGitHub> | undefined} ask
+ * @param {string} withoutAnswer
+ * @param {() => void} render
  */
-export function holdTheAccount({ pont: bridge, rendre: render }) {
+export function holdTheReadingOfAccount(ask, withoutAnswer, render) {
   /** @type {{ compte?: AccountGitHub }} */
   const state = {};
   let reading = 0;
@@ -96,20 +96,24 @@ export function holdTheAccount({ pont: bridge, rendre: render }) {
     /** @type {AccountGitHub} */
     let readOne;
     try {
-      readOne = (await bridge.compteGitHub?.()) ?? { refus: WITHOUT_ANSWER };
+      readOne = (await ask()) ?? { refus: withoutAnswer };
     } catch (error) {
-      readOne = { refus: WITHOUT_ANSWER, detail: error instanceof Error ? error.message : String(error) };
+      readOne = { refus: withoutAnswer, detail: error instanceof Error ? error.message : String(error) };
     }
     if (requested !== reading) return;
     state.compte = readOne;
     render();
   }
-  return {
-    etat: state,
-    lire: read,
-    lireUneFois: () => {
-      if (reading === 0) void read();
-    },
-    apresLaConnexion: () => void read(),
-  };
+  return { etat: state, lire: read, lireUneFois: () => void (reading === 0 && void read()) };
+}
+
+// `lireUneFois` à l'ouverture du premier lancement ou de l'ajout ; `apresLaConnexion` au bout d'une connexion, ou d'un changement
+// de compte : l'ordinateur en tient peut-être un autre.
+/**
+ * @param {{ pont: { compteGitHub?(): Promise<AccountGitHub> }, rendre: () => void }} options
+ * @returns {{ etat: { compte?: AccountGitHub }, lire: () => Promise<void>, lireUneFois: () => void, apresLaConnexion: () => void }}
+ */
+export function holdTheAccount({ pont: bridge, rendre: render }) {
+  const reading = holdTheReadingOfAccount(() => bridge.compteGitHub?.(), WITHOUT_ANSWER, render);
+  return { ...reading, apresLaConnexion: () => void reading.lire() };
 }
