@@ -507,8 +507,8 @@ test("a red delivery goes back to a cook with the last lines of its failing chec
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["in-pass"]);
-  const log = Array.from({ length: 60 }, (_, i) => `tests\tRun tests\t2026-11-26T10:00:00Z line ${i + 1}`);
-  log[58] = "tests\tRun tests\tnot ok 3 - token ghp_secretvalue1234 rejected";
+  const log = Array.from({ length: 100 }, (_, i) => `tests\tRun tests\t2026-11-26T10:00:00Z line ${i + 1}`);
+  log[98] = "tests\tRun tests\tnot ok 3 - token ghp_secretvalue1234 rejected";
   fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: `${log.join("\n")}\n` });
   const lines: string[] = [];
   const kitchen = openKitchen({
@@ -531,9 +531,9 @@ test("a red delivery goes back to a cook with the last lines of its failing chec
   const comment = fake.issues.get(issue)?.comments.at(-1) ?? "";
   assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests/);
   assert.match(comment, /#### tests/);
-  assert.match(comment, /line 60\n````$/);
-  assert.match(comment, /2026-11-26T10:00:00Z line 21\n/);
-  assert.doesNotMatch(comment, /line 20\n/);
+  assert.match(comment, /line 100\n````$/);
+  assert.match(comment, /2026-11-26T10:00:00Z line 41\n/);
+  assert.doesNotMatch(comment, /line 40\n/);
   assert.doesNotMatch(comment, /Run tests\t/);
   assert.match(comment, /token \[secret:GH_TOKEN\] rejected/);
   assert.doesNotMatch(comment, /ghp_secretvalue1234/);

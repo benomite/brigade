@@ -33,7 +33,7 @@ const VARIABLE_DANGEREUSE = /^(PATH|HOME|SHELL|IFS|ENV|BASH_ENV|NODE_.*|LD_.*|DY
 const HORS_DU_WORKTREE = /(^|[=,@]|^--?[\w-]+:|^-[A-Za-z0-9]+)[\/~]/;
 const BINAIRE = /^\.\/node_modules\/\.bin\/[A-Za-z0-9_@][A-Za-z0-9_@.-]*$/;
 
-function unMaillon(maillon: string): boolean {
+function unMaillon(maillon: string, declarees: string[][]): boolean {
   const mots = maillon.split(/\s+/).filter((mot) => mot !== "");
   if (mots.length === 0) return true;
   if (mots.some((mot) => mot.split("/").includes("..") || HORS_DU_WORKTREE.test(mot))) return false;
@@ -47,15 +47,18 @@ function unMaillon(maillon: string): boolean {
   const commande = mots[debut];
   if (commande === undefined) return false;
   if (BINAIRE.test(commande)) return true;
+  // Une commande de test que le projet déclare (`verification`, `declaration.ts`) : ses mots en tête, des arguments après.
+  const reste = mots.slice(debut);
+  if (declarees.some((mots_) => mots_.every((mot, i) => reste[i] === mot))) return true;
   if (!GESTIONNAIRES.includes(commande)) return false;
   const script = mots[debut + 1] === "run" ? mots[debut + 2] : mots[debut + 1];
   return script !== undefined && SCRIPTS.includes(script);
 }
 
-export function estUneVerification(commande: string): boolean {
+export function estUneVerification(commande: string, declarees: string[][] = []): boolean {
   if (INTERDIT.test(commande)) return false;
   const maillons = commande.split(";");
-  return maillons.some((maillon) => maillon.trim() !== "") && maillons.every(unMaillon);
+  return maillons.some((maillon) => maillon.trim() !== "") && maillons.every((maillon) => unMaillon(maillon, declarees));
 }
 
 // Une commande qui vise visiblement les tests ou les linters du projet (un

@@ -94,7 +94,7 @@ export type Reglages = {
     filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[] };
     network: { allowedDomains: string[]; strictAllowlist: true; allowLocalBinding: true; allowAllUnixSockets: false };
   };
-  hooks: { PreToolUse: typeof CROCHET_BASH; PermissionRequest?: ReturnType<typeof crochetBrigade> };
+  hooks: { PreToolUse: ReturnType<typeof crochetBash>; PermissionRequest?: ReturnType<typeof crochetBrigade> };
   permissions: { allow: string[]; deny: string[]; disableBypassPermissionsMode: "disable" };
 };
 
@@ -179,6 +179,8 @@ export const CROCHET_BASH = [{ matcher: "Bash", hooks: [{ type: "command" as con
 // est lue par un shell, et un chemin peut porter `"`, `$` ou une espace ;
 // encodé, il ne porte plus rien qu'un shell lise entre guillemets.
 const CROCHET_DE_BRIGADE = fileURLToPath(new URL("./crochet-brigade.ts", import.meta.url));
+// Avec les commandes de test que le projet déclare, le crochet les reçoit en argument.
+const crochetBash = (declarees: string[][]) => declarees.length === 0 ? CROCHET_BASH : [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}" "${encodeURIComponent(JSON.stringify(declarees))}"` }] }];
 const crochetBrigade = (worktree: string) => [{ matcher: "Write|Edit", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET_DE_BRIGADE}" "${encodeURIComponent(worktree)}"` }] }];
 
 // Ce que le cook lit quand `claude` lui refuse une commande : le refus de
@@ -239,7 +241,7 @@ export function configurer(cook: Cook): ConfigDeBacASable {
         // soit le mode — sans lui, `bypassPermissions` le laisserait passer.
         network: { allowedDomains: unique([...hotes.flatMap(({ noms }) => noms), ...entreesReseau(cook.services ?? [])]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
       },
-      hooks: { PreToolUse: CROCHET_BASH, ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
+      hooks: { PreToolUse: crochetBash(cook.declaration?.verification ?? []), ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
       permissions: {
         allow: unique([
           ...ecrits.map((lieu) => `Edit(/${lieu}/**)`),

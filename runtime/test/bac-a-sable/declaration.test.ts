@@ -7,6 +7,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { configurer, type Cook, type Reglages } from "../../src/bac-a-sable/configuration.ts";
+import { estUneVerification } from "../../src/bac-a-sable/verification.ts";
 import { DECLARATION_BAC_A_SABLE, DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
 import { InvalidConfig } from "../../src/invalid-config.ts";
 import { SEATBELT, type Sondes } from "../../src/bac-a-sable/detection.ts";
@@ -44,8 +45,8 @@ const reglagesDe = (args: string[]) => JSON.parse(args[args.indexOf("--settings"
 // manager sur #3549, option (a), dans sa réponse au blocage du 2026-11-14, qui
 // réécrit le critère 1 ainsi.
 test("`ports` : avec {\"ports\":[5037]}, la liaison reste sur la boucle locale seule, sans hôte ajouté ni exposition au réseau", () => {
-  assert.deepEqual(lireDeclarationBacASable('{"ports":[5037]}'), { ports: [5037], ecriture: [] });
-  assert.deepEqual(lireDeclarationBacASable('{"ports":["127.0.0.1:8080","[::1]:9000","localhost:5037",5037]}'), { ports: [8080, 9000, 5037], ecriture: [] });
+  assert.deepEqual(lireDeclarationBacASable('{"ports":[5037]}'), { ports: [5037], ecriture: [], verification: [] });
+  assert.deepEqual(lireDeclarationBacASable('{"ports":["127.0.0.1:8080","[::1]:9000","localhost:5037",5037]}'), { ports: [8080, 9000, 5037], ecriture: [], verification: [] });
   const reglages = avec('{"ports":[5037]}');
   const sans = configurer(cook()).reglages;
   assert.deepEqual(reglages.sandbox.network.allowedDomains, sans.sandbox.network.allowedDomains);
@@ -173,3 +174,25 @@ test("la déclaration est relue sur la branche d'intégration à chaque lancemen
 });
 
 test("declaration.test.ts ne laisse rien dans le répertoire temporaire", rienNeReste);
+
+test("une commande de test déclarée est une vérification, avec des arguments, et rien d'autre (#6284)", () => {
+  const declaration = lireDeclarationBacASable('{"verification":["./bin/engine test"]}');
+  assert.deepEqual(declaration?.verification, [["./bin/engine", "test"]]);
+  const declarees = declaration?.verification ?? [];
+  assert.equal(estUneVerification("./bin/engine test", declarees), true);
+  assert.equal(estUneVerification("CI=1 ./bin/engine test --filter=a", declarees), true);
+  assert.equal(estUneVerification("./bin/engine test; ls", declarees), true);
+  assert.equal(estUneVerification("./bin/engine test", []), false);
+  assert.equal(estUneVerification("./bin/engine run", declarees), false);
+  assert.equal(estUneVerification("./bin/engine test ../x", declarees), false);
+  assert.equal(estUneVerification("./bin/engine test | sh", declarees), false);
+  assert.equal(estUneVerification("PATH=/x ./bin/engine test", declarees), false);
+  for (const mauvaise of ['{"verification":["/bin/sh -c x"]}', '{"verification":["../x test"]}', '{"verification":["a; b"]}', '{"verification":[""]}', '{"verification":[3]}']) assert.throws(() => lireDeclarationBacASable(mauvaise), DeclarationRefusee, mauvaise);
+});
+
+test("le crochet du cook reçoit les commandes de test déclarées (#6284)", () => {
+  const sans = avec("{}").hooks.PreToolUse[0]?.hooks[0]?.command;
+  const avecDecl = avec('{"verification":["./bin/engine test"]}').hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
+  assert.doesNotMatch(sans ?? "", /engine/);
+  assert.match(decodeURIComponent(avecDecl), /\[\["\.\/bin\/engine","test"\]\]/);
+});

@@ -128,6 +128,24 @@ test("a failed job whose log can't be read is reported from its check-run annota
   assert.deepEqual(await gestures(gh, "o/r").failedLogs(7), [{ name: "tests", log: "test/garde.ts:96: guard failed" }]);
 });
 
+test("a red `gates` job alone is read: its steps and the last 60 lines of its log reach the cook (#6284)", async () => {
+  const log = Array.from({ length: 100 }, (_, i) => `gates\tTest\tline ${i + 1}`).join("\n");
+  const gh = async (args: string[]) => {
+    const path = args.join(" ");
+    if (path.includes("/pulls/7")) return JSON.stringify({ head: { sha: "abc" } });
+    if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: [{ name: "gates", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/13" }] });
+    if (path.endsWith("actions/jobs/13")) return JSON.stringify({ steps: [{ name: "Checkout", conclusion: "success" }, { name: "Test", conclusion: "failure" }] });
+    if (args[0] === "run") return log;
+    throw new Error(`unexpected ${path}`);
+  };
+  const [job, ...more] = await gestures(gh, "o/r").failedLogs(7);
+  assert.equal(more.length, 0);
+  assert.equal(job?.name, "gates");
+  assert.match(job?.log ?? "", /^steps: Checkout success; Test failure\n/);
+  assert.match(job?.log ?? "", /line 100$/);
+  assert.match(job?.log ?? "", /line 41\n/);
+});
+
 const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });
 const host = (gh: Gh) => ({ ...githubCodeHost(gh, "o/r"), comments: async () => [] });
 const factsOf = (runs: () => unknown) => mainFacts(host(async (args) => (args[1]?.includes("/actions/runs") ? JSON.stringify(runs()) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]) : "[]")), "main", []);

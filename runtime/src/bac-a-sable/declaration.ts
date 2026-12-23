@@ -1,7 +1,7 @@
 // La déclaration du bac à sable d'un projet : ce que son dépôt demande en plus
 // pour ses cooks, dans `.claude/brigade/bac-a-sable.json` —
 //
-//   {"ports": [5037, 8080], "ecriture": ["~/.gradle", "build-cache"]}
+//   {"ports": [5037, 8080], "ecriture": ["~/.gradle", "build-cache"], "verification": ["./bin/engine test"]}
 //
 // `ports` : les ports TCP que le cook ouvre sur la boucle locale, elle seule
 // (un nombre, ou `127.0.0.1:port`, `[::1]:port`, `localhost:port`).
@@ -20,11 +20,11 @@
 
 export const DECLARATION_BAC_A_SABLE = ".claude/brigade/bac-a-sable.json";
 
-export type DeclarationBacASable = { ports: number[]; ecriture: string[] };
+export type DeclarationBacASable = { ports: number[]; ecriture: string[]; verification: string[][] };
 
 export class DeclarationRefusee extends Error {}
 
-const CLES = ["ports", "ecriture"];
+const CLES = ["ports", "ecriture", "verification"];
 
 // Les adresses de la boucle locale qu'une entrée de `ports` peut nommer.
 const BOUCLE = /^(?:127\.0\.0\.1|\[::1\]|localhost):(.*)$/i;
@@ -48,6 +48,18 @@ function ecriture(brut: unknown): string {
   return brut.trim();
 }
 
+const MOT_SIMPLE = /^[A-Za-z0-9_@.][A-Za-z0-9_@.:=,+/-]*$/;
+
+function verification(brut: unknown): string[] {
+  const dit = JSON.stringify(brut);
+  const mots = typeof brut === "string" ? brut.trim().split(/\s+/) : [];
+  if (mots.length === 0 || mots[0] === "") throw refus(`verification ${dit}`, "une commande se donne en texte non vide");
+  const mauvais = mots.find((mot) => !MOT_SIMPLE.test(mot) || mot.split("/").includes(".."));
+  if (mauvais !== undefined) throw refus(`verification ${dit}`, `le mot « ${mauvais} » n'est pas simple : ni \`..\`, ni chemin absolu, ni caractère de shell`);
+  if (/^[A-Za-z_][A-Za-z0-9_]*=/.test(mots[0] as string)) throw refus(`verification ${dit}`, "la commande commence par son programme, non par une affectation");
+  return mots;
+}
+
 // La déclaration d'un dépôt, d'après le contenu de son fichier. Nulle : le
 // dépôt n'en a pas — le bac à sable reste celui d'avant. Lève
 // `DeclarationRefusee` sur la première entrée hors des limites.
@@ -62,10 +74,11 @@ export function lireDeclarationBacASable(texte: string | null | undefined): Decl
   if (typeof brut !== "object" || brut === null || Array.isArray(brut)) throw refus("le fichier", "un objet est attendu, avec `ports` et `ecriture`");
   const champs = brut as Record<string, unknown>;
   const inconnue = Object.keys(champs).find((cle) => !CLES.includes(cle));
-  if (inconnue !== undefined) throw refus(`la clé « ${inconnue} »`, "clé inconnue — seules `ports` et `ecriture` sont lues");
+  if (inconnue !== undefined) throw refus(`la clé « ${inconnue} »`, "clé inconnue — seules `ports`, `ecriture` et `verification` sont lues");
   for (const cle of CLES) if (champs[cle] !== undefined && !Array.isArray(champs[cle])) throw refus(`la clé « ${cle} »`, "une liste est attendue");
   return {
     ports: [...new Set(((champs.ports ?? []) as unknown[]).map(port))],
     ecriture: [...new Set(((champs.ecriture ?? []) as unknown[]).map(ecriture))],
+    verification: ((champs.verification ?? []) as unknown[]).map(verification),
   };
 }
