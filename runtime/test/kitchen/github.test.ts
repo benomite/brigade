@@ -57,6 +57,13 @@ test("a red verdict carries when its last check ended, a check run's or a commit
   assert.deepEqual(checksOf({ state: "FAILURE", contexts: { nodes } }), { checks: "failure", failing: ["tests runtime"], redAt: Date.parse("2026-12-21T17:18:00Z") });
 });
 
+test("a workflow that ended in failure makes the CI red while another run is still queued, never pending (#6271)", () => {
+  const nodes = [{ __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2026-12-22T23:00:00Z" }, { __typename: "CheckRun", name: "ticket-git-macos", status: "QUEUED", conclusion: null }];
+  const verdict = checksOf({ state: "PENDING", contexts: { nodes } }, [{ status: "QUEUED", app: { slug: "github-actions" } }]);
+  assert.deepEqual(verdict, { checks: "failure", failing: ["tests"], redAt: Date.parse("2026-12-22T23:00:00Z") });
+  assert.equal(checksOf({ state: "PENDING", contexts: { nodes: [nodes[1] as never] } }, [{ status: "QUEUED", app: { slug: "github-actions" } }]).checks, "pending");
+});
+
 test("an unfinished Actions suite is flagged even when a check run also reads unfinished, so the runs' verdict can apply (#5497)", () => {
   const stale = { state: "PENDING", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "IN_PROGRESS", conclusion: null }] } };
   assert.deepEqual(checksOf(stale, [{ status: "IN_PROGRESS", app: { slug: "github-actions" } }]), { checks: "pending", failing: [], suite: true });
