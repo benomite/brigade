@@ -204,7 +204,7 @@ export function openKitchen(options: KitchenOptions) {
       if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => failing(red.number), (details) => sendBack(issue as Issue, reason, true, details, true)); }
     }
     switch (action.kind) {
-      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" && !red.conflicting ? await failing(red.number) : "", red?.checks === "failure" && !red.conflicting);
+      case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" ? await failing(red.number) : "", red?.checks === "failure" && !red.conflicting);
       case "epic-child": {
         const isRed = red?.checks === "failure" && !red.conflicting;
         return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, isRed ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await failing(red.number)}` : "");
