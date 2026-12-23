@@ -668,3 +668,22 @@ test("a kitchen that restarts every 20 minutes (each merge updates it) still lau
   for (let i = 0; i < 3; i++) await kitchen.turn();
   assert.equal(k.passes(), 1, k.lines.join("\n"));
 });
+
+test("a ticket that leaves in-pass without a pass loses its wait: back in the pass, it waits its half hour anew (#6311)", async () => {
+  let at = 1_000_000;
+  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise<string | null>(() => {}) });
+  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  writeFileSync(join(k.seed, "feature.txt"), "work 1");
+  sh(k.seed, "add", "feature.txt");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — work");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  for (let i = 0; i < 2; i++) await k.kitchen.turn();
+  k.ticket.labels = ["fire"];
+  at += 20 * 60_000;
+  await k.kitchen.turn();
+  k.ticket.labels = ["fire", "in-pass"];
+  at += 11 * 60_000;
+  const kitchen = k.restart();
+  for (let i = 0; i < 3; i++) await kitchen.turn();
+  assert.equal(k.passes(), 0, `the earlier wait is forgotten: ${k.lines.join("\n")}`);
+});

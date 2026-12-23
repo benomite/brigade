@@ -1,8 +1,8 @@
 // One turn of a project's kitchen: read what the finished agents left, read
 // GitHub, decide, act. The agents judge; this file only does the few
 // gestures that stay locked in code: merge, the try count, places, risk zones.
-import { readJson } from "../read-json.ts";
-import { existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
+import { readJson, readText } from "../read-json.ts";
+import { existsSync, mkdirSync, statfsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { answeredBlock, parkForSupervisor } from "../ask-chef.ts";
@@ -70,7 +70,7 @@ export function openKitchen(options: KitchenOptions) {
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
-  const lastSupervisor = () => (existsSync(lastSupervisorFile) ? Number(readFileSync(lastSupervisorFile, "utf8")) || 0 : 0);
+  const lastSupervisor = () => Number(readText(lastSupervisorFile)) || 0;
   const failing = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
   // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.
   const IN_PLACE = "\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failing checks below, with the tail of their output.";
@@ -239,7 +239,7 @@ export function openKitchen(options: KitchenOptions) {
         // A proof that fails for a cause that is not GitHub's passing error, (its repair ticket cannot be opened, a ref cannot be pushed), or that fails on it three times in a row, holds nothing: it would fail again at every retry, the pass never launched (#6173). Only GitHub's passing error, twice, holds the pass; any other failure launches it with an unseen proof (#6179). A proof whose tool still runs holds this review only (#6153).
         const unseen = <T>(what: string, fallback: T) => (error: Error): T => { if (isTemporary(error) && (proofTemporary.set(action.issue, (proofTemporary.get(action.issue) ?? 0) + 1).get(action.issue) as number) <= 2) throw error; log(`#${action.issue} its proof could not be ${what}, the pass is launched with an unseen proof — ${error.message}`); return fallback; };
         const made = baseFor(issue) !== base || (await proving(issue as Issue, judged, wt).catch(unseen("made", true))); // a proof queued or drawing for over half an hour no longer holds its pass: it is launched unseen (#6293)
-        if (made !== true && (made !== "making" || fresh(action.issue))) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
+        if (made === false || (made === "making" && fresh(action.issue))) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
         const captures = await gate(issue as Issue, judged).catch(unseen("read", "")); proofTemporary.delete(action.issue), delete since[action.issue];
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return; // a review left behind at its limit (#6231) launches nothing once a newer turn runs
@@ -329,7 +329,7 @@ export function openKitchen(options: KitchenOptions) {
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const going = (kind: string) => (r: Run) => r.kind === kind && !answers.held(r), live = () => Object.values(listRuns(runs)).flat();
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
-    const making = proving.making(); for (const n of making) since[n] ??= now(); writeFileSync(sinceFile, JSON.stringify(since)); // the half hour a proof has waited is kept on disk until its pass is launched: the proof queue is in memory and every merge restarts the kitchen, each restart held the pass for another 30 minutes for ever (#6293, #6311)
+    const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeFileSync(sinceFile, JSON.stringify(since)); // the half hour a proof has waited is kept on disk until its pass is launched: the proof queue is in memory and every merge restarts the kitchen, each restart held the pass for another 30 minutes for ever (#6293, #6311)
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const context = {
       places: options.places(),

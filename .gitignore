@@ -9,6 +9,6 @@
 .brigade-state/
 
 # Dépendances de dev du runtime.
-node_modules/
+node_modules
 brigade-runtime-compile-cache/
 .brigade-tools/
