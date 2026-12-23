@@ -3,7 +3,7 @@
 // iconv-lite/.idea. Le setup ne doit alors rien purger si node_modules est déjà
 // complet pour le lockfile — la station l'a posé avant le lancement du cook.
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { execFileSync } from "node:child_process";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
@@ -83,6 +83,14 @@ describe("setup du worktree sous la cloison du cook", { skip: posixOnly("runs th
     mkdirSync(join(nm, "iconv-lite"), { recursive: true });
     jouer();
     assert.equal(installations(), 1);
+    assert.ok(complet(nm));
+  });
+
+  test("un .git qui pointe vers un gitdir absent (dossier d'une preuve) ne fait pas échouer le setup", (t) => {
+    const { wt, nm, jouer } = projet(t);
+    rmSync(join(wt, ".git"), { recursive: true, force: true });
+    writeFileSync(join(wt, ".git"), "gitdir: /nonexistent/depot/.git/worktrees/base-github\n");
+    jouer();
     assert.ok(complet(nm));
   });
 });
