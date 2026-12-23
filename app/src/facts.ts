@@ -15,7 +15,7 @@ import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
 import type { CardOfChef, FileAsked } from "./board/todo-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
-import type { ImagesShare } from "../../runtime/src/shared/design/decisions.ts";
+import type { ImagesShare } from "./board/epic-groups.ts";
 export const COMMAND = "facts";
 
 // La carte du chef lue de GitHub (board/todo-github.ts) : sa sorte et son texte, ou rien si elle n'a pas cette forme.

@@ -62,19 +62,10 @@ export function requestBody(request: ReviewRequest, reasons: { screens: number |
   return `${OPENING}${request.pr}, but ${why.join(", and ")}: it waits for ${request.judge === undefined || request.judge === "chef" ? "the chef" : request.judge}.${since}`;
 }
 
-// The requests of the last day for deliveries that change screens (#6276): those that showed the judge images, and those that showed none, with
-// why (the proof's reason in the request). `comments`: the trusted ones, with when each was posted (ms). The kitchen and the app read it alike.
-export type ImagesShare = { shown: number; unseen: number; reasons: string[] };
-const UNSEEN_REQUEST = /^The pass approves PR #\d+, but it changes screens[^:]*: (.*?)(?:, and it touches a risk zone \(|, and this project's release is the chef's|: it waits for )/;
-export function imagesShare(comments: ReadonlyArray<{ body: string; at: number }>, now: number): ImagesShare {
-  const share: ImagesShare = { shown: 0, unseen: 0, reasons: [] };
-  for (const { body, at } of comments) {
-    const request = now - at <= 86_400_000 ? requestOf(body) : null, why = UNSEEN_REQUEST.exec(body)?.[1];
-    if (request?.kind === "review" && request.images !== NO_IMAGES) share.shown++;
-    else if (request?.kind === "review" && why !== undefined) share.unseen++, share.reasons.push(why);
-  }
-  return share;
-}
+// What a request of the kitchen showed its judge (#6276): `true`, the images of the screens its delivery changes; a text, none, and why (the proof's
+// reason the request gave); `null`, it is no review of screens (a risk zone, a release, or no request). The kitchen and the app count by it alike.
+const UNSEEN = /^The pass approves PR #\d+, but it changes screens[^:]*: (.*?)(?:, and it touches a risk zone \(|, and this project's release is the chef's|: it waits for )/;
+export const imagesOf = (body: string): true | string | null => (requestOf(body)?.kind !== "review" ? null : requestOf(body)?.images !== NO_IMAGES || (UNSEEN.exec(body)?.[1] ?? null));
 
 // A round of sketches (spec 8.6): the kitchen's request starts with these words, and only an answer naming the latest request's images counts.
 export const SKETCHES_OPENING = "Parked for the chef: choose a direction. ";

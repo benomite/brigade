@@ -7,7 +7,7 @@ import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type A
 import { answeredBlock } from "../ask-chef.ts";
 import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
-import { brigadeRail, kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
+import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { stalePass } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
@@ -24,7 +24,7 @@ import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; im
 import { GITHUB } from "../shared/providers.ts";
 import { proofAgain as failedProofsAgain, proofMaker, type ProofRun } from "../design/proof.ts"; import { decided, type KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery, proofRefusals } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { reviewImagesWatch } from "../review-images.ts"; import { saidSince } from "../ticket-store/github/github.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
+import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts";
@@ -98,7 +98,7 @@ export function openKitchen(options: KitchenOptions) {
   const baseFor = (issue: Issue | undefined) => (issue?.epic !== undefined && epicBranches.includes(issue.epic) ? baseOf(issue, base) : base);
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, head, target, sketches) => kept.deliver(issue, head, target, "", sketches) });
   const reviews = reviewRepos({ git, clone: options.clone, worktrees: options.worktrees, headOf: tickets.headOf }); const repairsSettings = (pr: { head?: string } | undefined) => pr?.head === undefined ? Promise.resolve(false) : changesSettings(git, options.clone, base, pr.head); // the delivery that can repair an unreadable kitchen.json is judged and merged anyway (#6188)
-  const proving = proofMaker({ git, clone: options.clone, base: baseFor, settings, ...(options.tools === undefined ? {} : { tools: options.tools }), ...(options.proof === undefined ? {} : { run: options.proof }), baseFolder: (_issue, branch) => reviews.kitchenFolder(branch), sendBack: (issue, reason) => sendBack(issue, reason, true), comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker), tickets: act, brigade: brigadeRail(gh, repo) });
+  const proving = proofMaker({ git, clone: options.clone, base: baseFor, settings, ...(options.tools === undefined ? {} : { tools: options.tools }), ...(options.proof === undefined ? {} : { run: options.proof }), baseFolder: (_issue, branch) => reviews.kitchenFolder(branch), sendBack: (issue, reason) => sendBack(issue, reason, true), comments: commentsOf, comment: act.comment, tickets: act, brigade: brigadeRail(gh, repo) });
   const againstBase = redAgainstBase({ act, state: options.state, base, now, baseFor, mergeIn: tickets.mergeIn });
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
@@ -263,13 +263,12 @@ export function openKitchen(options: KitchenOptions) {
   let openNow = new Set<number>();
   const onDisk = diskGuard(options.worktrees, () => sweepClosedWorktrees(openNow, true), (args) => git(options.clone, args), log);
   const closeOrphanPrs = closedTicketPrs({ act, log }), closeMergedTickets = mergedTicketSweep({ act, base, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
-  const watchImages = reviewImagesWatch({ proved: () => decided(settings()).design && (options.settings?.()?.providers ?? GITHUB).ticketStore === "github", said: (since) => saidSince(gh, options.ticketsRepo ?? repo, since), brigade: brigadeRail(gh, repo), now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log, () => options.settings?.()?.providers); const publishPlans = cookPlans({ act, mask, log });
   const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
-  const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), mask, log });
-  const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
+  const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: commentsOf, comment: act.comment, log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: commentsOf, comment: act.comment, mask, log });
+  const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: act.comment });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
   const reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
@@ -319,7 +318,7 @@ export function openKitchen(options: KitchenOptions) {
     const publishing = kept.waiting(), issues = new Map(state.issues.map((issue) => [issue.number, issue]));
     await upkeep(() => kept.retry(issues), "the kept deliveries could not be retried");
     await upkeep(rerunMain, "a red main could not be run again");
-    await upkeep(() => disk(state.issues), "the station's disk could not be watched"); await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await upkeep(watchImages, "the reviews' images could not be counted"); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
+    await upkeep(() => disk(state.issues), "the station's disk could not be watched"); await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await watchReviewImages(options); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
     await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
     await upkeep(() => closeOrphanPrs(new Set(issues.keys()), state.prs, new Set(busy)), "the pull requests of closed tickets could not be closed");
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");
@@ -359,7 +358,7 @@ export function openKitchen(options: KitchenOptions) {
       const quota = options.quotaWait?.();
       if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
       const skipped = waiting && !(action.kind === "review" && repairing.has(action.issue)) && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved))), n = (action as { issue: number }).issue, id = `${action.kind} ${n}`;
-      if (skipped && !waited.has(id)) { waited.add(id); log(`#${n} ${action.kind} skipped: kitchen.json cannot be read`); if (action.kind === "review") void saySettingsHold(commentsOf, (k, body, marker) => act.comment(k, body, marker), n).catch(() => undefined); }
+      if (skipped && !waited.has(id)) { waited.add(id); log(`#${n} ${action.kind} skipped: kitchen.json cannot be read`); if (action.kind === "review") void saySettingsHold(commentsOf, act.comment, n).catch(() => undefined); }
       return !skipped;
     });
     if (options.quotaWait?.() == null) waitedQuota = false;

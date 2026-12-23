@@ -1,7 +1,7 @@
 // Ce que l'app dit d'une lecture : ses sorties ou son échec, rendues mot pour mot. L'app ne lance rien du runtime
 // que la cuisine (`runtime/src/kitchen/main.ts`) : ces lectures viennent de GitHub (board/rail.ts).
 import type { PauseOfReads } from "./board/read.ts";
-import type { ImagesShare } from "../../runtime/src/shared/design/decisions.ts";
+import type { ImagesShare } from "./board/epic-groups.ts";
 export type Output = { commande: string; texte: string };
 // `atteinte` : la station a été jointe et la commande a échoué ou n'a rien rendu ; fausse : rien ne le prouve (commande non lancée, ou arrêtée sans dire jusqu'où).
 // `cas` : toujours nul, la lecture de GitHub ne dit aucun refus. `duTableau` : la lecture du projet sur GitHub (board/rail.ts) a échoué, `erreur` en est la raison.

@@ -1,6 +1,5 @@
 // The open epics in the three groups of a project's page and the state line's facts, from the board alone.
 import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
-import type { ImagesShare } from "../../../runtime/src/shared/design/decisions.ts";
 export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string; holder?: "manager" };
 // `held`: nothing for the chef, the kitchen holds it, with why. `offTheRail`: not split and without `fire`, so no agent splits it.
 // No group is named after a kanban column: "Parked" is only the label's column there.
@@ -35,6 +34,8 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
   return groups;
 }
 
+// Of the day's reviews that change screens, those that reached the chef with their images and those without (review-images-github.ts).
+export type ImagesShare = { shown: number; unseen: number };
 export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; main?: "green" | "checking" | "red"; images?: { shown: number; total: number } };
 
 // `main` is what the reading of main's head says; nothing read, or no check, says nothing. A failed reading keeps the last state, stale.

@@ -12,7 +12,7 @@ import type { TicketProvider } from "../ticket-store/provider.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
-import type { ImagesShare } from "../../../runtime/src/shared/design/decisions.ts";
+import type { ImagesShare } from "./epic-groups.ts";
 export type HeadingOfBoard = { titre: string; lignes: string[] };
 // La ligne `status` d'un ticket du rail, et sa priorité (`prio:<n>`, nulle sans).
 export type LineOfRail = { ticket: number; priorite: number | null; ligne: string };
