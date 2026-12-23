@@ -1,0 +1,72 @@
+# Quand aucune app n'est publiée depuis des heures alors que main a bougé (#6279), un ticket Brigade dit pourquoi :
+# le job qui échoue et la raison (aucun runner, une erreur de construction), et ce qui a déjà été tenté (les runs
+# depuis la dernière release, leurs tentatives). Le 22 décembre, de 11 h 42 à 22 h 29 UTC, aucun runner macos-15
+# n'est venu : l'alerte de chaque run ne le disait qu'au chef, sans diagnostic. Le diagnostic vient de
+# scripts/app-release/diagnosis.ts, sur les faits lus ici ; son titre est l'alerte de publication que la cuisine prend
+# (runtime/src/shared/trust.ts). Un seul ticket ouvert : il est récrit quand le diagnostic change, et fermé quand
+# une release plus récente que lui est publiée.
+name: publier-app-retard
+
+on:
+  schedule:
+    - cron: "23 * * * *"
+  workflow_dispatch:
+
+permissions:
+  actions: read
+  contents: read
+  issues: write
+
+jobs:
+  diagnostiquer:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Dire à la cuisine pourquoi l'app n'est pas publiée
+        run: |
+          set -euo pipefail
+          release=$(gh release list --limit 50 --json tagName,publishedAt,isDraft \
+            --jq '[.[] | select((.tagName | startswith("app-v")) and (.isDraft | not))] | sort_by(.publishedAt) | last // null')
+          depuis=$(jq -r '.publishedAt // ""' <<< "$release")
+          runs=$(gh run list --workflow publier-app.yml --branch main --limit 30 --json databaseId,url,headSha,createdAt,status,conclusion,attempt)
+          : > "$RUNNER_TEMP/runs.jsonl"
+          while read -r run; do
+            [ -n "$run" ] || continue
+            jobs=$(gh api "repos/$GH_REPO/actions/runs/$(jq -r .databaseId <<< "$run")/jobs?per_page=100" \
+              --jq '[.jobs[] | {id, name, status, conclusion, runner_name, labels, created_at, html_url, steps: [(.steps // [])[] | {name, conclusion}]}]')
+            jq -c --argjson jobs "$jobs" '. + {jobs: $jobs}' <<< "$run" >> "$RUNNER_TEMP/runs.jsonl"
+          done < <(jq -c --arg depuis "$depuis" '.[] | select(.createdAt > $depuis)' <<< "$runs")
+          jq -n --arg now "$(date -u +%Y-%m-%dT%H:%M:%SZ)" --argjson private "$(gh api "repos/$GH_REPO" --jq .private)" \
+            --argjson release "$release" --slurpfile runs "$RUNNER_TEMP/runs.jsonl" \
+            '{now: $now, private: $private, release: $release, runs: $runs}' > "$RUNNER_TEMP/faits.json"
+          node scripts/app-release/diagnosis.ts < "$RUNNER_TEMP/faits.json" > "$RUNNER_TEMP/ticket.json"
+          ouvert=$(gh issue list --state open --search 'publier-app: main was not published in:title' --json number,title,body,createdAt \
+            --jq '[.[] | select(.title | startswith("publier-app: main was not published for"))][0] // empty')
+          if [ ! -s "$RUNNER_TEMP/ticket.json" ]; then
+            # Plus rien à dire : une release plus récente que le ticket ouvert le ferme.
+            if [ -n "$ouvert" ] && [ -n "$depuis" ] && [[ "$depuis" > "$(jq -r .createdAt <<< "$ouvert")" ]]; then
+              gh issue close "$(jq -r .number <<< "$ouvert")" --comment "$(jq -r .tagName <<< "$release") was published at $depuis."
+            fi
+            echo "No ticket due." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          titre=$(jq -r .title "$RUNNER_TEMP/ticket.json")
+          jq -r .body "$RUNNER_TEMP/ticket.json" > "$RUNNER_TEMP/corps.md"
+          cle=$(jq -r .key "$RUNNER_TEMP/ticket.json")
+          if [ -z "$ouvert" ]; then
+            gh issue create --title "$titre" --body-file "$RUNNER_TEMP/corps.md"
+            echo "Ticket opened: $titre" >> "$GITHUB_STEP_SUMMARY"
+          elif ! grep -qF -- "<!-- publier-app-diagnosis: $cle -->" <<< "$(jq -r .body <<< "$ouvert")"; then
+            # Le corps, pas un commentaire : la cuisine ne lit les commentaires que de ses auteurs de confiance.
+            gh issue edit "$(jq -r .number <<< "$ouvert")" --title "$titre" --body-file "$RUNNER_TEMP/corps.md"
+            echo "Ticket #$(jq -r .number <<< "$ouvert") rewritten: $titre" >> "$GITHUB_STEP_SUMMARY"
+          else
+            echo "Ticket #$(jq -r .number <<< "$ouvert") already says it." >> "$GITHUB_STEP_SUMMARY"
+          fi
