@@ -57,7 +57,7 @@ export type AgentAction =
   | { split: number; tickets: Array<{ title: string; body: string }> }
   | { park: number; reason: string; after?: number[] }
   | { unpark: number }
-  | { chef: number; question: string } | { kitchen: { title: string; body: string } } | ({ blocked: number } & Block)
+  | { chef: number; question: string } | { kitchen: { title: string; body: string; defect?: number } } | ({ blocked: number } & Block)
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }

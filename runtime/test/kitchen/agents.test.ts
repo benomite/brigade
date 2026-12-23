@@ -392,7 +392,7 @@ test("the supervisor's `kitchen` gesture files one prio:0 ticket on Brigade, and
   await run("supervisor");
   const create = calls.find((args) => args[0] === "issue" && args[1] === "create")!;
   assert.deepEqual([create[create.indexOf("-R") + 1], create[create.indexOf("--label") + 1]], ["benomite/brigade", "fire,prio:0,kitchen-defect"]);
-  calls.length = 0; listed = JSON.stringify([{ number: 77, title: "a cook cannot  reach main" }]);
+  calls.length = 0; listed = JSON.stringify([{ number: 77, title: "a cook cannot  reach main", state: "OPEN" }]);
   await run("supervisor");
   assert.equal(calls.some((args) => args[0] === "issue" && args[1] === "create"), false);
   assert.ok(calls.some((args) => args[0] === "issue" && args[1] === "comment" && args[2] === "77"));

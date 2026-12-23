@@ -12,7 +12,7 @@ import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryError
 import { stalePass } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
-import { takeStuck } from "../take-stuck.ts"; import { diskGuard, isDiskFull } from "../station-disk.ts";
+import { takeStuck } from "../take-stuck.ts"; import { stationSteady } from "../station-steady.ts"; import { diskGuard, isDiskFull } from "../station-disk.ts";
 import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
@@ -50,7 +50,7 @@ export type KitchenOptions = {
   settings?: () => KitchenSettings | null;
   proof?: ProofRun; // runs a review's tool in a folder, in the agents' sandbox: how the pass makes the proof of a delivery (design/proof.ts)
   secrets?: Record<string, string>; // the kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's
-  prompts?: Prompts; supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; log: (line: string) => void;
+  prompts?: Prompts; supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; awake?: () => number; log: (line: string) => void; // awake: a clock that stops while the station sleeps (station-steady.ts)
 };
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
   model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
@@ -60,7 +60,7 @@ const COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", eff
 const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
-  const { repo, base, gh, git, log } = options;
+  const { repo, base, git, log } = options, steady = stationSteady({ wall: options.now ?? Date.now, awake: options.awake ?? options.now ?? (() => performance.now()) }, log), gh = steady.watch(options.gh);
   const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB, options.gl, undefined, options.ticketsRepo), log }), act = answers.act;
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now;
@@ -295,7 +295,7 @@ export function openKitchen(options: KitchenOptions) {
         try { options.finished?.(run); } catch (error) { log(`${run.name} ended, its quota could not be read — ${(error as Error).message}`); }
         try {
           if (stalePass(run, issue, prs.has(run.issue as number), answers.held, now())) log(`${run.name} ended over 2 hours ago and its answer is still not applied: dropped, the pass judges its delivery again`); else if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; } // kept on a temporary GitHub error
-          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(actions, { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
+          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.answer(run.kind, actions, issues, proving.making()), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing
@@ -353,7 +353,7 @@ export function openKitchen(options: KitchenOptions) {
     if (mb < 500 && !diskFull) log(`the station's disk is full: ${Math.floor(mb)} MB free, 500 needed`);
     diskFull = mb < 500; const repairing = new Set<number>(); if (waiting) for (const action of decided) if (action.kind === "review" && await repairsSettings(state.prs.find((pr) => pr.issue === action.issue))) repairing.add(action.issue);
     const actions = decided.filter((action) => {
-      if (diskFull && ["take", "review", "manager", "supervisor"].includes(action.kind)) return false; // no try is counted, no ticket parked
+      if ((diskFull && ["take", "review", "manager", "supervisor"].includes(action.kind)) || (action.kind === "supervisor" && steady.held())) return false; // no try is counted, no ticket parked; nor a supervisor while the station just woke or has no network
       // While no engine can start an agent, nothing that starts one is taken: no run, no try, and the supervisor keeps its turn.
       const quota = options.quotaWait?.();
       if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
