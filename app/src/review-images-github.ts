@@ -1,4 +1,4 @@
-// The reviews of the open project that reached the chef with their images over the last day, and those without (#6276): read with the board,
+// The reviews of the open project that reached the chef with their images over the last day, and those without: read with the board,
 // at most every ten minutes, never during the budget's pause (budget-github.ts: the call under budget throws `ReadsInPause`, the last share stays),
 // and told by the kitchen's own rule (`imagesOf`), from the trusted comments of the day. Null: the reading failed; nothing: the project is not open.
 import type { CallGitHub } from "./account/board/client.ts";
