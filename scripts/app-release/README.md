@@ -38,3 +38,11 @@ The notes are a table: package, platform, what it is, and the steps to open it w
 ## Retention
 
 The releases page keeps the 5 latest app releases and the 5 latest station releases, tags included. `garder-les-dernieres.sh <app-v|station-> <n> [--simuler]` deletes the older ones (`gh release delete --cleanup-tag`); `publier-app` and `publier-station` run it after each publication, and the `retention-releases` workflow (run by hand) purges the backlog. A box more than 5 versions behind cannot reach the next one: it must be reinstalled from the page.
+
+## Why the app is not published — `diagnosis.ts`
+
+The `publier-app-retard` workflow runs it every hour on what GitHub says: the latest `app-v*` release and the `publier-app` runs of main since it, with their jobs. When runs tried to publish for three hours (`HOURS_BEFORE_TICKET`) and none did, it prints the ticket the kitchen gets: the job that fails and why (no runner assigned, still waiting for one, or the failing step of a build), the runs already tried with their reruns, and the fix to make in the repository. It never asks a person to act: on a public repository it says Actions minutes are not the cause. Nothing is printed when no ticket is due.
+
+```
+jq -n '{now, private, release, runs}' | node scripts/app-release/diagnosis.ts
+```

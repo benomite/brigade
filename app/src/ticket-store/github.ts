@@ -21,7 +21,7 @@ export function githubTickets<T>(repository: string, read: (path: string) => Pro
   return {
     ticket: (ticket) => read(issue(ticket)), timeline: (ticket) => read(`${issue(ticket)}/timeline?per_page=100`), blockers: (ticket) => read(`${issue(ticket)}/dependencies/blocked_by?per_page=100`),
     comments: (ticket, since, page) => read(`${issue(ticket)}/comments?${since === undefined ? "" : `since=${new Date(since).toISOString()}&`}per_page=100${page === undefined ? "" : `&page=${page}`}`),
-    allComments: (ticket) => pages(read, `${issue(ticket)}/comments`),
+    allComments: (ticket) => pages(read, `${issue(ticket)}/comments`), saidSince: (since) => pages(read, `${base}/comments?since=${new Date(since).toISOString()}`),
     open: (label) => pages(read, `${base}?state=open${label === undefined ? "" : `&labels=${label}`}&sort=created&direction=asc`),
     closedChildren: (epic) => pages(read, search(`is:closed "Epic: #${epic}" in:body`), "items"),
     activity: (last) => Promise.all([read(`${base}/comments?sort=created&direction=desc&per_page=100`), read(`${base}/events?per_page=100`), read(`${base}?state=all&sort=updated&direction=desc&per_page=100`), read(search(`"Closing pass" in:title`, `&sort=created&order=desc&per_page=${last}`))]),

@@ -14,6 +14,7 @@ import { requestBody } from "../../src/shared/design/decisions.ts";
 import { checkCaptures } from "../../src/design/captures.ts";
 import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
+import { station } from "../../src/station-pause.ts";
 import { brigadeRailGh } from "../support/brigade-rail.ts";
 import { brigadeRail } from "../../src/ticket-store/github/kitchen-defect.ts";
 
@@ -490,4 +491,30 @@ test("eight deliveries sent to the pass together are proved one after another, e
     const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(issue.number)}:docs/captures/${issue.number}/review.json`));
     assert.deepEqual([review.reason, review.screens.map((one: { name: string; before: string; after: string }) => [one.name, one.before, one.after])], [undefined, [["card", "card-before.png", "card-after.png"]]], `#${issue.number} reaches the chef with its images, none stopped at a limit its queue used up`);
   }
+});
+
+// Last in this file: it puts the station's resolver back as it found it, a station that finds the code host.
+test("a proof that fails while the station has no network opens no repair ticket, files no defect, tells and sends back nothing: it is made again once the network is back (#6278)", async (t) => {
+  t.mock.method(console, "log", () => {});
+  const rail = repairs(), brigade = brigadeRailGh(), s = scene({ "app/vue/card.txt": "two\n" });
+  station.reach = async () => true;
+  await station.round(60_000);
+  let lost = true;
+  const draw = s.run({ card: { base: "same", head: "other" } });
+  // As on the chef's Mac: the base's install cannot resolve the registry, and the station's resolver no longer finds the code host either.
+  const run: ProofRun = async (folder, tool) => {
+    if (!lost) return draw(folder, tool);
+    station.reach = async () => false;
+    await station.online();
+    return "installing the dependencies failed: npm error code ENOTFOUND\nnpm error getaddrinfo ENOTFOUND registry.npmjs.org";
+  };
+  const make = s.maker({ run, tickets: rail.tickets, brigade: { ...brigadeRail(brigade.gh, "benomite/espace"), project: async () => "benomite/lectore" } });
+  assert.equal(await make(s.issue, s.head, s.folders.head), "making", "the review waits: its proof is made again");
+  assert.deepEqual([rail.opened, brigade.tickets, s.comments, s.sentBack], [[], [], [], []], "no repair ticket, no defect, nothing said or sent back");
+  lost = false;
+  station.reach = async () => true;
+  await station.online();
+  assert.equal(await make(s.issue, s.head, s.folders.head), true);
+  assert.deepEqual(JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`)).screens.map((one: { name: string }) => one.name), ["card"], "once the network is back the proof has its screens");
+  assert.deepEqual([rail.opened, brigade.tickets, s.sentBack], [[], [], []]);
 });

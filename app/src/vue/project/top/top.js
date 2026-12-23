@@ -16,7 +16,8 @@ const ago = (ms) => (ms < 60_000 ? "just now" : ms < 3_600_000 ? `${Math.floor(m
 const made = (doc, balise, className, text) => Object.assign(doc.createElement(balise), { className, textContent: text });
 
 /**
- * The state line: cooks at work, what main says (nothing when nothing is read), the last merge and the age of the reading.
+ * The state line: cooks at work, what main says (nothing when nothing is read), the share of the day's reviews that came with their
+ * images (none asked says nothing), the last merge and the age of the reading.
  * `dim`: the reading failed and this is the last one kept, so its time is told instead of its age. `line` is absent when the
  * project could not be read at all.
  * @param {Fabrique} doc @param {StateLine | undefined} line @param {{ now: number, dim: boolean }} options
@@ -25,6 +26,7 @@ export function setTheStateLine(doc, line, { now, dim }) {
   const said = line === undefined || line.unread ? ["This project could not be read."] : [
     line.cooks === 0 ? "No cook at work." : `${line.cooks} ${line.cooks === 1 ? "cook" : "cooks"} at work.`,
     ...(line.main === undefined ? [] : [MAIN[line.main]]),
+    ...(line.images === undefined ? [] : [`${line.images.shown} of ${line.images.total} ${line.images.total === 1 ? "review" : "reviews"} in 24 h came with images.`]),
     ...(line.lastMerge === null ? [] : [`Last merge #${line.lastMerge.ticket}, ${ago(now - line.lastMerge.at)}.`]),
     ...(line.readAt === null ? [] : [dim ? `Last read at ${new Date(line.readAt).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}.` : `Read ${ago(now - line.readAt)}.`]),
   ];

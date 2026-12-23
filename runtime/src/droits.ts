@@ -136,12 +136,6 @@ $acl.AddAccessRule((New-Object System.Security.AccessControl.FileSystemAccessRul
 [System.IO.File]::SetAccessControl($env:BRIGADE_FICHIER_PROTEGE, $acl)
 `;
 
-// Ne laisse à `fichier` qu'une entrée : le compte du service, sans rien hériter
-// de son dossier. Lève si Windows refuse.
-export function protectUnderWindows(fichier: string): void {
-  play(PROTEGER, fichier);
-}
-
 // Les fichiers que ce process a déjà fermés : les réécrire garde leur ACL.
 const fermes = new Set<string>();
 
@@ -155,7 +149,7 @@ export function writeSecret(fichier: string, contenu: string): void {
   const chemin = resolve(fichier);
   if (!fermes.has(chemin) || !existsSync(chemin)) {
     if (!existsSync(chemin)) writeFileSync(chemin, "");
-    protectUnderWindows(chemin);
+    play(PROTEGER, chemin); // ne lui laisse qu'une entrée : le compte du service, sans rien hériter de son dossier ; lève si Windows refuse
     fermes.add(chemin);
   }
   writeFileSync(chemin, contenu);

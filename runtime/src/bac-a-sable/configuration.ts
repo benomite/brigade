@@ -94,7 +94,7 @@ export type Reglages = {
     filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[] };
     network: { allowedDomains: string[]; strictAllowlist: true; allowLocalBinding: true; allowAllUnixSockets: false };
   };
-  hooks: { PreToolUse: typeof CROCHET_BASH; PermissionRequest?: ReturnType<typeof crochetBrigade> };
+  hooks: { PreToolUse: ReturnType<typeof crochetBash>; PermissionRequest?: ReturnType<typeof crochetBrigade> };
   permissions: { allow: string[]; deny: string[]; disableBypassPermissionsMode: "disable" };
 };
 
@@ -172,7 +172,8 @@ const regles = (outil: string, lieu: string) => [`${outil}(/${lieu})`, `${outil}
 // Le crochet qui autorise les commandes de vérification du projet (tests et
 // linters, `verification.ts`) : aucune règle `Bash(…)` ne sait les borner.
 const CROCHET = fileURLToPath(new URL("./crochet-bash.ts", import.meta.url));
-export const CROCHET_BASH = [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}"` }] }];
+// Les commandes de test que le projet déclare lui passent en argument (encodées).
+const crochetBash = (declarees: string[]) => [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}"${declarees.map((d) => ` "${encodeURIComponent(d)}"`).join("")}` }] }];
 
 // Le crochet qui ouvre au cook d'un ticket de setup Write et Edit sous
 // `.claude/brigade/` de son worktree. Le worktree passe encodé : la commande
@@ -187,8 +188,7 @@ export const CONSIGNE_DE_REFUS =
   "Si une commande Bash t'est refusée avec « Permission to use Bash has been denied because Claude Code is running in don't ask mode », ce n'est pas une panne : seules les commandes de vérification du projet sont autorisées, dans ton worktree. À la place, joue ses tests et ses linters ainsi : `./node_modules/.bin/<outil> <args>` (vitest, prettier, eslint…, sans `..`), éventuellement précédé de variables (`DATABASE_URL=… LLM_MODE=mock ./node_modules/.bin/vitest run <chemin>`), ou `pnpm test`, `pnpm lint`, `pnpm format`, `pnpm typecheck` (aussi `npm`, `yarn`, `pnpm run <script>`). Pas de `&&`, de `|`, de redirection ni de guillemets dans ces commandes, et pas de `cd` hors du worktree ; les lectures (`ls`, `cat`, `head`, `tail`, `wc`, `pwd`) passent seules, et on peut les enchaîner avec `;`. Ne contourne pas un refus : si rien de cela ne convient, dis dans ton compte-rendu ce que tu voulais lancer.";
 
 export function configurer(cook: Cook): ConfigDeBacASable {
-  if (!posix.isAbsolute(cook.home)) throw new BacASableInvalide(`répertoire du compte (« ${cook.home} ») : un chemin absolu est attendu`);
-  const home = chemin(cook.home, cook.home, "répertoire du compte");
+  const home = chemin(cook.home, cook.home, "répertoire du compte"); // un chemin absolu, sinon lève
   const interdits = unique([...LECTURES_INTERDITES.map((relatif) => posix.join(home, relatif)), ...(cook.prod ?? []).map((acces) => chemin(acces, home, "accès de prod"))]);
   const worktree = chemin(cook.worktree, home, "worktree");
   // Les `ports` de la déclaration n'ajoutent rien ici : le bac à sable de
@@ -239,7 +239,7 @@ export function configurer(cook: Cook): ConfigDeBacASable {
         // soit le mode — sans lui, `bypassPermissions` le laisserait passer.
         network: { allowedDomains: unique([...hotes.flatMap(({ noms }) => noms), ...entreesReseau(cook.services ?? [])]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
       },
-      hooks: { PreToolUse: CROCHET_BASH, ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
+      hooks: { PreToolUse: crochetBash(cook.declaration?.verification ?? []), ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
       permissions: {
         allow: unique([
           ...ecrits.map((lieu) => `Edit(/${lieu}/**)`),

@@ -1,8 +1,8 @@
 // The kitchen's entry point on a station: one loop that serves every project of `<BRIGADE_STATION_DIR>/kitchen/projects`
 // (format in projects.ts, read at every turn: no restart). Settings: `.brigade/kitchen.json` on the base branch (design/review-file.ts): {"risk": ["runtime/"], "release": "auto"|"chef", "design": "auto"|"chef", "screens": []}.
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sleep } from "../sleep.ts";
+import { sleep } from "../sleep.ts"; import { station } from "../station-pause.ts";
 import { sondesDeLaMachine, startTurn } from "../bac-a-sable/detection.ts";
 import { projectHosts } from "../bac-a-sable/kitchen-sandbox.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
@@ -42,9 +42,9 @@ function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env, project.clone));
   // Read at each launch: the gate may open the project's port after the kitchen started.
-  const portOf = () => (portsFile && existsSync(portsFile) ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
+  const portOf = () => (portsFile ? (lirePortes(portsFile).projets[project.name] ?? null) : null);
   // A cook asks the kitchen for its project's tools (`.brigade/tools.json`); the kitchen runs them, with their secret, outside the cook's sandbox.
-  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), ...(process.env.BRIGADE_SECRETS_FILE ? { secretsFile: process.env.BRIGADE_SECRETS_FILE } : {}), log: log(project.name) });
+  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf });
@@ -59,7 +59,7 @@ function kitchenOf(project: KitchenProject) {
     },
     kitchen: openKitchen({
       repo: project.repo,
-      ...(project.ticketsRepo === undefined ? {} : { ticketsRepo: project.ticketsRepo }),
+      ticketsRepo: project.ticketsRepo,
       base: project.base,
       clone: project.clone,
       worktrees: worktreesOf(project),
@@ -86,7 +86,7 @@ function kitchenOf(project: KitchenProject) {
 
 if (import.meta.main) {
   // On a station whose service may only reach localhost, the kitchen's own `gh` and `git` go through its gate too.
-  const stationPort = portsFile && existsSync(portsFile) ? lirePortes(portsFile).station : null;
+  const stationPort = portsFile ? lirePortes(portsFile).station : null;
   if (stationPort !== null) passerParLaPorte(stationPort);
   // The station's own ID, read once: a problem is logged, and every project is still served.
   try { stationId(root); } catch (error) { console.error(`kitchen: the station's ID is unusable — ${(error as Error).message}; every project is still served`); }
@@ -98,9 +98,7 @@ if (import.meta.main) {
   const failures = new Map<string, { message: string; turns: number }>(); // a turn failing the same way twice in a row shows with the refusals
   // What the station's update and the app wait for: this kitchen started, and the projects it serves (and, for the app, why a closer opens no closing issue, closer.ts).
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
-  const locks = () => sorted((served) => served.lock.last()?.state ?? null);
-  const closers = () => sorted((served) => served.kitchen.closer());
-  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: locks(), closers: closers(), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  annoncerEnService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
   let names: string[] = [];
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
@@ -117,7 +115,8 @@ if (import.meta.main) {
       if (turns >= 2) refusals.set(name, `turn failed ${turns} times in a row — ${message}`);
     }
   }
-  for (;;) {
+  for (;; await sleep(TURN_MS)) {
+    if (!(await station.round(TURN_MS))) continue; // asleep or without network, the station pauses: no turn is taken, and nothing counts (station-pause.ts)
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
     names = projects.map((project) => project.name);
@@ -133,6 +132,5 @@ if (import.meta.main) {
       } else { refusals.delete(project.name); causes.delete(project.name); kitchens.set(project.name, served); }
     }
     serve(projects.flatMap((project) => { const served = kitchens.get(project.name); return served === undefined ? [] : [{ name: project.name, turn: () => turnOf(project.name, served) }]; }));
-    await sleep(TURN_MS);
   }
 }

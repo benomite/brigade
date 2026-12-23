@@ -49,7 +49,7 @@ import { keptReadsInFile } from "./board/kept-reads.ts";
 import { readingUnderBudget, holdTheBudgetGitHub } from "./budget-github.ts";
 import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
 import { holdTheDetailsGitHub, type CardKey } from "./details-github.ts";
-import { holdTheGreenOfMain } from "./main-green-github.ts";
+import { holdTheGreenOfMain } from "./main-green-github.ts"; import { holdTheReviewImages } from "./review-images-github.ts";
 import { RELEASES_URL } from "./update/android.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/served/freshness.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "./board/read.ts";
@@ -258,14 +258,15 @@ ipcMain.handle("lireDetailsDeFiche", async (_, name: unknown, ticket: unknown, p
 const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> => {
   const repository = await repositoryOfProject(project);
   nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
-  const [readOne, quota, green] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base)]);
+  const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
   const withQuota = withTheQuota(readOne, quota);
-  return withQuota.lu && green !== undefined ? { ...withQuota, mainVerte: green } : withQuota;
+  return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
 };
 // Main est vert ? (main-green-github.ts) : lu seulement pour le projet ouvert, celui que la vue regarde seul.
 const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
 const readOfGreen = readConditional(callUnderBudget, new Map());
 const greenOfMain = holdTheGreenOfMain({ appeler: readOfGreen, hoteDe: (repository) => hostOfAnswers(nameOfHostByRepository.get(repository) ?? "github", repository, { lire: readOfGreen }, gitlab) });
+const imagesOfReviews = holdTheReviewImages({ appeler: callUnderBudget }); // the share of the day's reviews that came with images (review-images-github.ts)
 let nameOfOpen: unknown = null;
 const readTheBoardOfGitLab = async (project: Project, repository: string): Promise<ReadOfBoardOfRepository> => {
   const host = hostOfBoard(codeHostOfFolder(project.dossier), repository, gitlab);

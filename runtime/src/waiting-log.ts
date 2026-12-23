@@ -33,9 +33,8 @@ export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest
   return reasons;
 }
 
-// An agent runs or one is started this turn: the kitchen is not idle.
+// An agent runs, or this turn takes or reviews a ticket.
 const busy = ({ cooks, passes, manager, supervisor }: Running, actions: readonly Action[]) => cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review");
-
 // A kitchen with no agent running that takes none of its ready tickets says why, once, and again only when the reason changes (#5911).
 export function idleLog(log: (line: string) => void) {
   let said = "";

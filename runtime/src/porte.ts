@@ -4,7 +4,7 @@
 // réponse immédiate, qui nomme l'hôte et le geste qui l'ouvre. Mécanique pure :
 // la liste et le journal lui sont donnés.
 import type { IncomingMessage, ServerResponse } from "node:http";
-import { connect, type Socket } from "node:net";
+import { connect, type AddressInfo, type Socket } from "node:net";
 import type { Duplex } from "node:stream";
 import { TOOLS_DECLARATION } from "./shared/tools-declaration.ts";
 import { autorise, REGLES_DE_BASE, type Regle } from "./reseau.ts";
@@ -136,9 +136,8 @@ export function ouvrirPorte(options: OptionsPorte): Promise<Porte> {
     serveur.once("error", rejeter);
     // La boucle locale seulement : la porte n'est celle de personne d'autre.
     serveur.listen(options.port, "127.0.0.1", () => {
-      const adresse = serveur.address();
       resoudre({
-        port: typeof adresse === "object" && adresse !== null ? adresse.port : options.port,
+        port: (serveur.address() as AddressInfo).port, // une écoute TCP : son adresse a toujours son port
         fermer: () => new Promise((ferme) => {
           serveur.close(() => ferme());
           serveur.closeAllConnections();
