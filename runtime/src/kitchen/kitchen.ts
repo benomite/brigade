@@ -353,7 +353,7 @@ export function openKitchen(options: KitchenOptions) {
     for (const issue of state.issues) {
       const pr = prs.get(issue.number), seen = stranded.get(issue.number);
       if (pr?.checks !== "success" || pr.conflicting || !issue.labels.includes(LABELS.inPass) || issue.labels.includes(LABELS.epic) || busy.includes(issue.number)) stranded.delete(issue.number);
-      else if (seen?.head !== pr.head) stranded.set(issue.number, { head: pr.head, at: now() });
+      else if (!seen || seen.head !== pr.head) stranded.set(issue.number, { head: pr.head, at: now() });
       else if (now() - seen.at >= STRANDED_MS && room-- > 0) { unseenFor.add(issue.number); seen.at = now(); }
     }
     const decided: Action[] = [...[...unseenFor].map((n) => ({ kind: "review" as const, issue: n, pr: (prs.get(n) as PullRequest).number })), ...(await upkeepHeld(decide(state.issues, state.prs, context), state.issues)).filter((action) => !(action.kind === "review" && unseenFor.has(action.issue)))];
