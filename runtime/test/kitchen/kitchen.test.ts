@@ -540,6 +540,25 @@ test("a red delivery goes back to a cook with the last lines of its failing chec
   assert.deepEqual(fake.issues.get(issue)?.labels, ["try:1"]);
 });
 
+test("a delivery that conflicts and whose CI is red goes back to a cook with the failing check's steps and log tail (#6316)", async () => {
+  const root = mkdtempSync(join(tmpdir(), "kitchen-"));
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["in-pass"]);
+  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", conflicting: true, merged: false, log: "tests\tRun GUT\tnot ok 7 - test_pass_bounces\n" });
+  const kitchen = openKitchen({
+    repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(process.env, root),
+    launch: () => {
+      throw new Error("no agent is launched");
+    },
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => {},
+  });
+  await kitchen.turn();
+  const comment = fake.issues.get(issue)?.comments.at(-1) ?? "";
+  assert.match(comment, /^Sent back to a cook/);
+  assert.match(comment, /#### tests/);
+  assert.match(comment, /not ok 7 - test_pass_bounces/);
+});
+
 test("a ticket refused for the third time is parked for the supervisor, never for the chef (#4600)", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
