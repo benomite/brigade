@@ -21,10 +21,17 @@ export type RawPr = { number: number; headRefName: string; headRefOid?: string; 
 const FAILED = new Set(["FAILURE", "TIMED_OUT", "CANCELLED", "STARTUP_FAILURE", "ACTION_REQUIRED", "ERROR"]);
 // A workflow still running is pending even when every check it has created so far is green: jobs that wait on
 // another job's output (a planned matrix) appear only later. Other apps' suites can stay queued forever: only GitHub Actions' count.
+// A check that has ended in failure makes the verdict red whatever else still runs or waits (#6271): the cook is told now, not after a timeout.
+const RED = new Set(["FAILURE", "TIMED_OUT", "STARTUP_FAILURE"]);
 export function checksOf(rollup: { state: string; contexts: { nodes: Context[] } } | null, suites: Suite[] = []): { checks: Checks; failing: string[]; suite?: boolean; redAt?: number } {
+  // The last try of a name counts, as in `gh pr checks`: a red check whose rerun is still queued or running is not final.
+  const nodes = rollup?.contexts.nodes ?? [];
+  const rerun = (one: Context) => nodes.some((other) => other.name === one.name && (other.status !== "COMPLETED" || Date.parse(other.completedAt ?? "") > Date.parse(one.completedAt ?? "")));
+  const ended = nodes.filter((one) => one.__typename === "CheckRun" && one.status === "COMPLETED" && RED.has(one.conclusion ?? "") && !rerun(one));
+  if (ended.length > 0) return { checks: "failure", failing: ended.map((one) => one.name ?? "?"), ...(Math.max(...ended.map((one) => Date.parse(one.completedAt ?? ""))) > 0 ? { redAt: Math.max(...ended.map((one) => Date.parse(one.completedAt ?? ""))) } : {}) };
   if (suites.some((one) => one.app?.slug === "github-actions" && one.status !== "COMPLETED")) return { checks: "pending", failing: [], suite: true };
   if (rollup === null) return { checks: "none", failing: [] };
-  const contexts = rollup.contexts.nodes;
+  const contexts = nodes.filter((one) => !(one.status === "COMPLETED" && one.name !== undefined && nodes.some((other) => other.name === one.name && other.status === "COMPLETED" && Date.parse(other.completedAt ?? "") > Date.parse(one.completedAt ?? ""))));
   const failing = contexts.filter((one) => FAILED.has(one.conclusion ?? one.state ?? "")).map((one) => one.name ?? one.context ?? "?");
   const pending = contexts.some((one) => (one.__typename === "CheckRun" ? one.status !== "COMPLETED" : one.state === "PENDING" || one.state === "EXPECTED"));
   // A red check is final only when the run is over: a rerun may still be on its way. It is as old as its last check (`redAt`).
