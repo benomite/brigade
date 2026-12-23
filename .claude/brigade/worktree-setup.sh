@@ -25,7 +25,10 @@ case "$N" in ""|*[!0-9]*) echo "numéro d'issue non numérique : $N" >&2; exit 1
 [ "$N" -le $((65535 - PORT_BASE)) ] || { echo "numéro d'issue hors plage de ports : $N" >&2; exit 1; }
 [ -d "$WT" ] || { echo "worktree introuvable : $WT" >&2; exit 1; }
 WT="$(cd "$WT" && pwd)"
-MAIN="$(git -C "$WT" worktree list --porcelain | awk '/^worktree /{print $2; exit}')"
+# Le dossier d'une preuve peut porter un `.git` dont le gitdir n'existe pas (ou n'est pas lisible)
+# dans la cloison : MAIN n'est qu'informatif, son absence ne doit pas faire échouer le setup (128).
+MAIN="$(git -C "$WT" worktree list --porcelain 2>/dev/null | awk '/^worktree /{print $2; exit}' || true)"
+[ -n "$MAIN" ] || MAIN="(inconnu)"
 [ -f "$WT/.claude-plugin/plugin.json" ] || { echo "ce worktree ne porte pas le plugin : $WT" >&2; exit 1; }
 
 # Installe <dossier> avec <options npm ci>, sauf si node_modules y est déjà
