@@ -209,6 +209,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/simulation/faults.test.ts", test: "a search that finds a failure prints its seed, the rule broken, a sequence that breaks it and that sequence as a test (`--budget 0`: not shrunk here, the shrinking has its own tests)" },
   { file: "test/simulation/replays.test.ts", test: "the sequences that find a fault when it is put back break no rule in the kitchen as it is" },
   { file: "test/simulation/replays.test.ts", test: "the failures the simulation found and nobody fixed yet still break their rule; the day one is fixed, its test fails and its entry moves to FIXED" },
+  { file: "test/simulation/replays.test.ts", test: "the failures the simulation found and the kitchen no longer has break no rule" },
   { file: "test/simulation/simulation.test.ts", test: "in a simulated world a ticket is cooked, delivered, judged and merged by the real kitchen, and closes" },
   { file: "test/simulation/simulation.test.ts", test: "a delivery in a risk zone waits for the chef with its request, and is merged once the chef answers merge" },
   { file: "test/simulation/simulation.test.ts", test: "network failures, a restart and a kitchen stopped in the middle of a turn still end with the ticket merged" },
