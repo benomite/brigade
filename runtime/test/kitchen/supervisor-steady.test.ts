@@ -10,7 +10,6 @@ import { applyAgentActions, type AgentAction } from "../../src/kitchen/agents.ts
 import type { Gestures, Gh } from "../../src/kitchen/github.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { stationSteady } from "../../src/station-steady.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
@@ -103,7 +102,8 @@ test("a ticket that waits for a ticket it depends on is never put on the chef's 
   await turnsUntil(() => s.ticket.comments.length > 0, () => s.kitchen.turn(), 50);
   assert.deepEqual(s.waiting.labels, ["fire", "prio:1"], s.lines.join("\n"));
   assert.deepEqual(s.waiting.comments.filter((one) => one.startsWith("The kitchen's supervisor")), ["The kitchen's supervisor: It waits for its dependency."]);
-  assert.equal(s.lines.filter((line) => line.includes(`waits for its proof or a ticket it depends on: it is not stuck`)).length, 3, s.lines.join("\n"));
+  const ignored = s.lines.flatMap((line) => /^supervisor: gesture ignored — \{"(\w+)":(\d+)/.exec(line)?.slice(1) ?? []);
+  assert.deepEqual(ignored, ["chef", String(s.waiting.number), "blocked", String(s.waiting.number), "park", String(s.waiting.number)], s.lines.join("\n"));
   assert.match(readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8"), /\*\*Un ticket qui attend n'est pas bloqué\.\*\*[^\n]*ni `chef`, ni `blocked`, ni `park`/);
 });
 
@@ -111,11 +111,10 @@ test("a ticket whose proof is made or waits its turn is never put on the chef's 
   const done: string[] = [];
   const act = { labels: async (n: number, add: string[]) => void done.push(`labels #${n} +${add.join(",")}`), comment: async (n: number) => void done.push(`comment #${n}`) } as unknown as Gestures;
   const issues = new Map<number, Issue>([[7, { number: 7, title: "Review", labels: ["in-pass"], trusted: true, dependsOn: [] }]]);
-  const steady = stationSteady({ wall: () => 0, awake: () => 0 }, () => {});
   const answer: AgentAction[] = [{ chef: 7, question: "Stuck?" }, { blocked: 7, cause: "c", who: "w", gesture: "g" }, { park: 7, reason: "r" }];
-  await applyAgentActions(steady.answer("supervisor", answer, issues, [7]), { act, issues, log: () => {}, who: "supervisor" });
+  await applyAgentActions(answer, { act, issues, log: () => {}, who: "supervisor", proofs: [7] });
   assert.deepEqual(done, []);
-  await applyAgentActions(steady.answer("supervisor", answer, issues, []), { act, issues, log: () => {}, who: "supervisor" });
+  await applyAgentActions(answer, { act, issues, log: () => {}, who: "supervisor", proofs: [] });
   assert.ok(done.length > 0, "without its proof under way, the same answer acts");
 });
 

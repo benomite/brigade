@@ -4,12 +4,12 @@
 import { existsSync, mkdirSync, readFileSync, statfsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
-import { answeredBlock } from "../ask-chef.ts";
+import { answeredBlock, parkForSupervisor } from "../ask-chef.ts";
 import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
-import { stalePass } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
+import { stalePass } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
 import { takeStuck } from "../take-stuck.ts"; import { stationSteady } from "../station-steady.ts"; import { diskGuard, isDiskFull } from "../station-disk.ts";
@@ -50,7 +50,7 @@ export type KitchenOptions = {
   settings?: () => KitchenSettings | null;
   proof?: ProofRun; // runs a review's tool in a folder, in the agents' sandbox: how the pass makes the proof of a delivery (design/proof.ts)
   secrets?: Record<string, string>; // the kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's
-  prompts?: Prompts; supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; awake?: () => number; log: (line: string) => void; // awake: a clock that stops while the station sleeps (station-steady.ts)
+  supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; awake?: () => number; log: (line: string) => void; // awake: a clock that stops while the station sleeps (station-steady.ts)
 };
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
   model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
@@ -60,12 +60,12 @@ const COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", eff
 const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
-  const { repo, base, git, log } = options, steady = stationSteady({ wall: options.now ?? Date.now, awake: options.awake ?? options.now ?? (() => performance.now()) }, log), gh = steady.watch(options.gh);
+  const { repo, base, git, log } = options; const { gh, ...steady } = stationSteady(options);
   const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB, options.gl, undefined, options.ticketsRepo), log }), act = answers.act;
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now;
   const settings = options.settings ?? (() => ({ reviews: [] }));
-  const text = prompts({ ...(options.prompts ?? { dir: DEFAULT_DIR }), design: () => decided(settings()).design ? "chef" : "auto" });
+  const text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
@@ -77,8 +77,7 @@ export function openKitchen(options: KitchenOptions) {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
     // The reason first, then the labels and the try: a cook never starts on a refused ticket without it.
     if (counts && tries >= TRIES_MAX) {
-      await act.comment(issue.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}${details}`);
-      await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
+      await parkForSupervisor(act, issue.number, `refused ${tries} times. Last reason: ${reason}${details}`);
       return log(`#${issue.number} parked for the supervisor after ${tries} tries — ${reason}`);
     }
     const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : [];
@@ -131,8 +130,7 @@ export function openKitchen(options: KitchenOptions) {
     // What git cannot read is never "nothing delivered": no try, no cook, the branch and its worktree kept.
     if (read.kind === "staged") throw new Error("unreachable: a staged read returned above");
     if (read.kind === "unreadable") {
-      await act.labels(issue.number, [LABELS.parked], [LABELS.taken]);
-      await act.comment(issue.number, `Parked for the supervisor: git cannot tell what its cook delivered, and its branch and worktree are kept. ${mask(read.reason)}`);
+      await parkForSupervisor(act, issue.number, `git cannot tell what its cook delivered, and its branch and worktree are kept. ${mask(read.reason)}`, [LABELS.taken]);
       return log(`#${issue.number} parked for the supervisor — git cannot tell what its cook delivered: ${mask(read.reason)}`);
     }
     // A goal already reached is proved, not delivered: the pass checks the proof, and the ticket closes instead of counting a refusal.
@@ -295,7 +293,7 @@ export function openKitchen(options: KitchenOptions) {
         try { options.finished?.(run); } catch (error) { log(`${run.name} ended, its quota could not be read — ${(error as Error).message}`); }
         try {
           if (stalePass(run, issue, prs.has(run.issue as number), answers.held, now())) log(`${run.name} ended over 2 hours ago and its answer is still not applied: dropped, the pass judges its delivery again`); else if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; } // kept on a temporary GitHub error
-          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.answer(run.kind, actions, issues, proving.making()), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
+          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.unless(run.kind, actions), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save, proofs: proving.making() }), onTemporary, managerRetry, issues });
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing
@@ -337,7 +335,7 @@ export function openKitchen(options: KitchenOptions) {
         cooks: running.filter((run) => run.kind === "cook" && !held.includes(run)).map((run) => run.issue as number),
         passes: running.filter((run) => run.kind === "pass" && !held.includes(run)).map((run) => run.issue as number),
         manager: running.some((run) => run.kind === "manager"),
-        supervisor: running.some((run) => run.kind === "supervisor"),
+        supervisor: running.some((run) => run.kind === "supervisor") || !!steady.held(), // none is launched while the station just woke or has no network
         publishing: [...publishing, ...held.map((run) => run.issue as number)],
         heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number), proving.making()),
       },
@@ -353,7 +351,7 @@ export function openKitchen(options: KitchenOptions) {
     if (mb < 500 && !diskFull) log(`the station's disk is full: ${Math.floor(mb)} MB free, 500 needed`);
     diskFull = mb < 500; const repairing = new Set<number>(); if (waiting) for (const action of decided) if (action.kind === "review" && await repairsSettings(state.prs.find((pr) => pr.issue === action.issue))) repairing.add(action.issue);
     const actions = decided.filter((action) => {
-      if ((diskFull && ["take", "review", "manager", "supervisor"].includes(action.kind)) || (action.kind === "supervisor" && steady.held())) return false; // no try is counted, no ticket parked; nor a supervisor while the station just woke or has no network
+      if (diskFull && ["take", "review", "manager", "supervisor"].includes(action.kind)) return false; // no try is counted, no ticket parked
       // While no engine can start an agent, nothing that starts one is taken: no run, no try, and the supervisor keeps its turn.
       const quota = options.quotaWait?.();
       if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }

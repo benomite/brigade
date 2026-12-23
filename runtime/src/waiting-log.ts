@@ -33,12 +33,14 @@ export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest
   return reasons;
 }
 
+// An agent runs or one is started this turn: the kitchen is not idle.
+const busy = ({ cooks, passes, manager, supervisor }: Running, actions: readonly Action[]) => cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review");
+
 // A kitchen with no agent running that takes none of its ready tickets says why, once, and again only when the reason changes (#5911).
 export function idleLog(log: (line: string) => void) {
   let said = "";
   return (issues: readonly Issue[], prs: readonly PullRequest[], actions: readonly Action[], context: { places: number; running: Running }) => {
-    const { cooks, passes, manager, supervisor } = context.running;
-    if (cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review")) return void (said = "");
+    if (busy(context.running, actions)) return void (said = "");
     const reasons = [...readyReasons(issues, prs, context)].map(([n, why]) => `#${n} (${why})`);
     const line = reasons.length === 0 ? "" : `idle, with ready tickets and no take: ${reasons.join("; ")}`;
     if (line !== said && line !== "") log(line);
@@ -50,8 +52,7 @@ export function idleLog(log: (line: string) => void) {
 export function heldNotice({ comments, comment, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void }) {
   const said = new Map<number, string>();
   return async (reasons: ReadonlyMap<number, string>, context: { running: Running }, actions: readonly Action[]) => {
-    const { cooks, passes, manager, supervisor } = context.running;
-    if (cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review")) return said.clear();
+    if (busy(context.running, actions)) return said.clear();
     for (const [n, why] of reasons) {
       if (said.get(n) === why) continue;
       const marker = `<!-- kitchen-held: ${why} -->`;

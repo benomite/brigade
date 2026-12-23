@@ -6,7 +6,7 @@
 // Chaque porte écoute sur un port de la boucle locale que personne ne choisit : elle reprend celui qu'elle avait, ou en prend
 // un libre. Ces ports sont écrits dans un fichier (`BRIGADE_STATION_PORTES`), que la station relit pour donner à chaque projet
 // le sien. La bascule y écrit, avant le premier démarrage, ceux de l'ancienne installation : un cook en vol retrouve sa porte.
-import { chownSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
@@ -41,12 +41,10 @@ export function lirePortes(fichier: string): Portes {
   return { station: estUnPort(station) ? station : null, projets: lus };
 }
 
-export function ecrirePortes(fichier: string, portes: Portes, proprietaire?: { uid: number; gid: number }): void {
+export function ecrirePortes(fichier: string, portes: Portes): void {
   mkdirSync(dirname(fichier), { recursive: true });
   const provisoire = `${fichier}.${process.pid}`;
   writeFileSync(provisoire, `${JSON.stringify(portes)}\n`, { mode: 0o644 });
-  // La bascule l'écrit sous root ; les portes le réécriront sous le compte.
-  if (proprietaire) chownSync(provisoire, proprietaire.uid, proprietaire.gid);
   renameSync(provisoire, fichier);
 }
 

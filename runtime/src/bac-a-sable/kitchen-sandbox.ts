@@ -14,6 +14,7 @@ import { LEGACY_NETWORK_FILE, projectNetwork } from "../shared/legacy-network-fi
 import { TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import type { Sondes } from "./detection.ts";
+import type { StartRequest } from "../engine/engine.ts";
 import { timedOut } from "../worktree-git.ts";
 import { dansLeBacASableLocal, lireCaches, verifier, PLATEFORME_LOCALE, type BacASableLocal } from "./local.ts";
 
@@ -39,7 +40,7 @@ export type EnclosurePlace = {
   probes: Sondes;
 };
 
-export type Wrap = (claude: string, args: string[], cwd: string, write: boolean, brigade?: boolean) => { commande: string; args: string[] };
+export type Wrap = StartRequest["sandbox"];
 
 export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refused: string; cause?: RefusalCode } {
   const { env } = place;

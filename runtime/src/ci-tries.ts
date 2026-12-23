@@ -4,8 +4,9 @@
 // never for the chef.
 import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
-import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
+import type { Issue, PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
+import { parkForSupervisor } from "./ask-chef.ts";
 
 // `jobs`: the failed jobs run again, so a turn that still reads them knows the new attempt has not shown yet.
 type Counted = { head: string; jobs?: number[] };
@@ -17,8 +18,7 @@ export function ciTries({ file, act, log }: Deps) {
   const keep = (issue: number, counted: Counted) => writeFileSync(file, JSON.stringify({ ...read(), [issue]: counted }));
   async function park(issue: Issue, head: string, why: string, cause: string) {
     keep(issue.number, { head }); // the next delivery of the same commit, once unparked, gets one more run of its failed jobs
-    await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
-    await act.comment(issue.number, `Parked for the supervisor: commit ${head.slice(0, 7)} was delivered again unchanged after its CI failed, and ${why}. Its failure already counted one try; delivering it again cannot fix it. Last reason: ${cause}`);
+    await parkForSupervisor(act, issue.number, `commit ${head.slice(0, 7)} was delivered again unchanged after its CI failed, and ${why}. Its failure already counted one try; delivering it again cannot fix it. Last reason: ${cause}`);
     log(`#${issue.number} parked for the supervisor — commit ${head.slice(0, 7)} delivered again, ${why}`);
   }
   return async function redTry(issue: Issue, pr: PullRequest, reason: string, details: () => Promise<string>, toCook: (details: string) => Promise<void>): Promise<void> {

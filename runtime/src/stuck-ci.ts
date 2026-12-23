@@ -10,6 +10,7 @@ import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
+import { parkForSupervisor } from "./ask-chef.ts";
 
 export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000; // a head GitHub gave no run at all is restarted sooner (#5826)
 
@@ -47,8 +48,7 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
         await act.updatePr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be brought up to date with its base — ${error.message}`));
         log(`PR #${pr.number} still has no CI run ${Math.round((at - entry.retriggered) / 60_000)} minutes after its restart: its branch brought up to date with its base to start one`);
       } else if (at - entry.retriggered >= STUCK_MS && issue !== undefined && issue.labels.includes(LABELS.inPass)) {
-        await act.labels(issue.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
-        await act.comment(issue.number, `Parked for the supervisor: the CI of PR #${pr.number} (commit ${head.slice(0, 7)}) has been pending for ${minutes} minutes, and starting it again (its unfinished runs cancelled, the pull request closed and reopened) did not give it a result. On GitHub: ${entry.runs}. No pass can judge it without one.`);
+        await parkForSupervisor(act, issue.number, `the CI of PR #${pr.number} (commit ${head.slice(0, 7)}) has been pending for ${minutes} minutes, and starting it again (its unfinished runs cancelled, the pull request closed and reopened) did not give it a result. On GitHub: ${entry.runs}. No pass can judge it without one.`);
         log(`#${issue.number} parked for the supervisor — the CI of PR #${pr.number} is stuck pending after ${minutes} minutes`);
         delete memory[pr.number];
       }

@@ -2,10 +2,17 @@
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import { OTHER_REQUEST } from "./shared/design/decisions.ts";
+import { BRIGADE_REPO } from "./ticket-store/github/kitchen-defect.ts";
 
 export async function askChef(act: Gestures, n: number, says: string, question: string) {
   await act.labels(n, [LABELS.parkedChef], [LABELS.parked]);
   await act.comment(n, `${says}Parked for the chef: ${question}`);
+}
+
+// The kitchen's way to the supervisor: the reason first, then `parked` in place of `from` (`in-pass` and `taken`).
+export async function parkForSupervisor(act: Pick<Gestures, "labels" | "comment">, n: number, why: string, from = [LABELS.inPass, LABELS.taken]) {
+  await act.comment(n, `Parked for the supervisor: ${why}`);
+  await act.labels(n, [LABELS.parked], from);
 }
 
 // A ticket the kitchen cannot unblock itself (a guard of the kitchen, a kitchen defect, a CI that gives no run) goes on the chef's card
@@ -15,7 +22,7 @@ const CANNOT = "the kitchen cannot unblock it: ";
 const isBlock = (body = "") => /^(?:The kitchen's \w+: )?Parked for the chef: [^\n]*the kitchen cannot unblock it: /.test(body);
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
-export async function askChefBlocked(act: Gestures, n: number, says: string, block: Block, brigade: string) {
+export async function askChefBlocked(act: Gestures, n: number, says: string, block: Block, brigade = BRIGADE_REPO) {
   const fix = typeof block.fix === "number" ? `; its fix waits for its merge: https://github.com/${brigade}/pull/${block.fix}` : "";
   const defect = typeof block.defect === "number" ? `\nKitchen defect: https://github.com/${brigade}/issues/${block.defect}${fix}` : "";
   await askChef(act, n, says, `${CANNOT}${flat(block.cause)}\nWho can act: ${flat(block.who)}\nWhat to do: ${flat(block.gesture)}${defect}\nAn answer in words cannot lift it: no cook takes it again before the cause is gone; then the supervisor puts it back on the rail.`);

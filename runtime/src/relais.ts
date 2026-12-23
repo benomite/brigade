@@ -47,7 +47,6 @@ export type ConsigneDuRelais = {
   // Les valeurs à masquer dans ce que dit le cook, par nom.
   secrets: Record<string, string>;
   graceMs: number;
-  attenteMax?: number;
   // La racine temporaire de l'agent (son TMPDIR, `agent-temp.ts`) : retirée à sa mort, seulement dans `brigade-cc`, jamais à travers un lien (#6145).
   temporaire?: string;
 };
@@ -125,7 +124,7 @@ function relayer(consigne: ConsigneDuRelais): void {
   const fichiers = [createWriteStream(consigne.flux, { flags: "a" }), createWriteStream(`${consigne.flux}.stderr`, { flags: "a" })] as const;
   const garder = (tube: Readable, fichier: WriteStream) => {
     fichier.on("error", () => {});
-    const lignes = lignesMasquees(masquer, (texte) => void (fichier.writable && fichier.write(texte)), consigne.attenteMax);
+    const lignes = lignesMasquees(masquer, (texte) => void (fichier.writable && fichier.write(texte)));
     let fini = false;
     const clore = () => {
       if (!fini) (fini = true, lignes.vider(), fichier.end());

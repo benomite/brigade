@@ -9,7 +9,7 @@ import { ACCEPTED } from "../shared/trust.ts";
 import { type Gestures, type Gh } from "./github.ts";
 import type { Run } from "./runs.ts";
 import { parseActions } from "../final-answer.ts";
-import { askChef, askChefBlocked, type Block } from "../ask-chef.ts"; import { BRIGADE_REPO, fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
+import { askChef, askChefBlocked, type Block } from "../ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
 import { isTemporary } from "../github-temporary.ts";
 export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 // Next to the runtime in a station's package, at the repository's root in a clone.
@@ -68,7 +68,7 @@ const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 // Labels an agent never sets or removes: the try count, trust and the pass's approval stay the kitchen's.
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
 // Applies what an agent asked for, and says which tickets it acted on.
-export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; brigade?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string> }): Promise<Set<number>> {
+export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; brigade?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string>; proofs?: readonly number[] }): Promise<Set<number>> {
   const acted = new Set<number>(context.resume?.acted); // temporary errors of earlier turns are kept, to be retried:
   for (const [n, message] of context.resume?.failed ?? []) context.failed?.set(n, message);
   const { act, issues, log, who, base = "main" } = context;
@@ -76,6 +76,8 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
   // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it.
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
+  // A ticket that waits, its proof made or queued or an open ticket it depends on, is not stuck: no agent parks it or puts it on the chef's card (#6277).
+  const waits = (n: number) => context.proofs?.includes(n) || issues.get(n)?.dependsOn.some((d) => issues.has(d)), free = (n: number) => !held(n) && !waits(n);
   // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed.
   const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true); // a split epic keeps `epic`
   const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
@@ -109,12 +111,12 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.appendToBody(action.park, `Depends on ${on} (noted by the supervisor).`);
         await act.labels(action.park, [], [LABELS.parked]);
         await act.comment(action.park, `${says}Held back until ${on} ${waitingFor(action).length > 1 ? "are" : "is"} merged, then it resumes by itself: ${action.reason}`); did(action.park, `held back for ${on}`);
-      } else if ("park" in action && known(action.park) && typeof action.reason === "string") {
+      } else if ("park" in action && known(action.park) && !waits(action.park) && typeof action.reason === "string") {
         const forChef = who !== "supervisor" ? " for the chef" : "";
         await act.labels(action.park, [forChef ? LABELS.parkedChef : LABELS.parked]);
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`); did(action.park, `parked${forChef}`);
-      } else if ("chef" in action && who === "supervisor" && known(action.chef) && !held(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
-      } else if ("blocked" in action && who === "supervisor" && known(action.blocked) && !held(action.blocked) && [action.cause, action.who, action.gesture].every((one) => typeof one === "string" && one.trim() !== "")) { await askChefBlocked(act, action.blocked, says, action, context.brigade ?? BRIGADE_REPO); did(action.blocked, "blocked, on the chef's card");
+      } else if ("chef" in action && who === "supervisor" && known(action.chef) && free(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
+      } else if ("blocked" in action && who === "supervisor" && known(action.blocked) && free(action.blocked) && [action.cause, action.who, action.gesture].every((one) => typeof one === "string" && one.trim() !== "")) { await askChefBlocked(act, action.blocked, says, action, context.brigade); did(action.blocked, "blocked, on the chef's card");
       } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") { log(`${who}: ${await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade)}`);
       } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
