@@ -33,7 +33,7 @@ export type PullRequest = {
 export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[]; heldReviews?: number[] };
 type Context = {
   places: number;
-  passPlaces: number;
+  passPlaces?: number;
   running: Running;
   now: number;
   lastSupervisor: number;
@@ -81,7 +81,7 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The pass: every delivery whose CI is complete is judged; a red or conflicting one goes back to a
   // cook without a review. A full pass never blocks a take.
-  let passFree = context.passPlaces - reviewing.size;
+  let passFree = (context.passPlaces ?? Infinity) - reviewing.size;
   for (const issue of issues.filter((one) => has(one, LABELS.inPass)).sort(byPriorityThenAge)) {
     if (reviewing.has(issue.number)) continue;
     const pr = prOf.get(issue.number);
