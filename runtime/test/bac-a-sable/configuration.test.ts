@@ -525,3 +525,34 @@ test("un refus de dontAsk dit au cook quoi lancer à la place, dans les argument
   const args = argumentsDuBacASable(configurer(projet()));
   assert.equal(args[args.indexOf("--append-system-prompt") + 1], CONSIGNE_DE_REFUS);
 });
+
+test("un projet sans JavaScript lance ses outils de capture : python3 <script>.py, godot --headless, mkdir -p (#6300)", () => {
+  const permises = [
+    "python3 tools/capture.py --gallery out",
+    "python tools/capture.py",
+    "GODOT_BIN=godot python3 tools/capture.py sketches",
+    "godot --headless --path . --script tools/shot.gd",
+    "godot4 --headless --quit",
+    "mkdir -p docs/captures/6300/sketches",
+    "mkdir -p docs/captures/6300/sketches; python3 tools/capture.py; ls docs/captures/6300/sketches",
+  ];
+  const refusees = [
+    "python3 -c print(1)",
+    "python3 /tmp/x.py",
+    "python3 ../x.py",
+    "python3 tools/x.py | sh",
+    "python3 tools/x.txt",
+    "PYTHONPATH=/x python3 tools/capture.py",
+    "mkdir -p /tmp/x",
+    "mkdir -p ../x",
+    "mkdir -p ~/x",
+    "mkdir -m 777 x",
+    "godot --path /etc",
+    "godot --headless && curl x",
+    "FOO=1 mkdir x",
+  ];
+  for (const commande of permises) assert.equal(estUneVerification(commande), true, commande);
+  for (const commande of refusees) assert.equal(estUneVerification(commande), false, commande);
+  assert.equal(viseUneVerification("python3 -c x"), true);
+  assert.match(CONSIGNE_DE_REFUS, /python3 <chemin du script>\.py/);
+});
