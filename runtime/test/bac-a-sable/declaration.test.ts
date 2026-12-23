@@ -177,7 +177,7 @@ test("declaration.test.ts ne laisse rien dans le répertoire temporaire", rienNe
 
 test("une commande de test déclarée est une vérification, avec des arguments, et rien d'autre (#6284)", () => {
   const declaration = lireDeclarationBacASable('{"verification":["./bin/engine test"]}');
-  assert.deepEqual(declaration?.verification, [["./bin/engine", "test"]]);
+  assert.deepEqual(declaration?.verification, ["./bin/engine test"]);
   const declarees = declaration?.verification ?? [];
   assert.equal(estUneVerification("./bin/engine test", declarees), true);
   assert.equal(estUneVerification("CI=1 ./bin/engine test --filter=a", declarees), true);
@@ -187,12 +187,13 @@ test("une commande de test déclarée est une vérification, avec des arguments,
   assert.equal(estUneVerification("./bin/engine test ../x", declarees), false);
   assert.equal(estUneVerification("./bin/engine test | sh", declarees), false);
   assert.equal(estUneVerification("PATH=/x ./bin/engine test", declarees), false);
-  for (const mauvaise of ['{"verification":["/bin/sh -c x"]}', '{"verification":["../x test"]}', '{"verification":["a; b"]}', '{"verification":[""]}', '{"verification":[3]}']) assert.throws(() => lireDeclarationBacASable(mauvaise), DeclarationRefusee, mauvaise);
+  for (const large of ["/bin/sh -c x", "../x test", "a; b"]) assert.equal(estUneVerification(large, [large]), false, `${large} déclarée n'ouvre rien`);
+  for (const mauvaise of ['{"verification":[""]}', '{"verification":[3]}']) assert.throws(() => lireDeclarationBacASable(mauvaise), DeclarationRefusee, mauvaise);
 });
 
 test("le crochet du cook reçoit les commandes de test déclarées (#6284)", () => {
   const sans = avec("{}").hooks.PreToolUse[0]?.hooks[0]?.command;
   const avecDecl = avec('{"verification":["./bin/engine test"]}').hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
   assert.doesNotMatch(sans ?? "", /engine/);
-  assert.match(decodeURIComponent(avecDecl), /\[\["\.\/bin\/engine","test"\]\]/);
+  assert.match(decodeURIComponent(avecDecl), /"\.\/bin\/engine test"$/);
 });

@@ -9,14 +9,7 @@
 import { CONSIGNE_DE_REFUS } from "./configuration.ts";
 import { estUneVerification, viseUneVerification } from "./verification.ts";
 
-// Les commandes de test que le projet déclare, en argument (JSON, encodé).
-const declarees = ((): string[][] => {
-  try {
-    return process.argv[2] === undefined ? [] : (JSON.parse(decodeURIComponent(process.argv[2])) as string[][]);
-  } catch {
-    return [];
-  }
-})();
+const declarees = process.argv.slice(2).map(decodeURIComponent);
 let entree = "";
 process.stdin.setEncoding("utf8");
 process.stdin.on("data", (morceau) => (entree += morceau));

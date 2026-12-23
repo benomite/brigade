@@ -172,15 +172,14 @@ const regles = (outil: string, lieu: string) => [`${outil}(/${lieu})`, `${outil}
 // Le crochet qui autorise les commandes de vérification du projet (tests et
 // linters, `verification.ts`) : aucune règle `Bash(…)` ne sait les borner.
 const CROCHET = fileURLToPath(new URL("./crochet-bash.ts", import.meta.url));
-export const CROCHET_BASH = [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}"` }] }];
+// Les commandes de test que le projet déclare lui passent en argument (encodées).
+const crochetBash = (declarees: string[]) => [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}"${declarees.map((d) => ` "${encodeURIComponent(d)}"`).join("")}` }] }];
 
 // Le crochet qui ouvre au cook d'un ticket de setup Write et Edit sous
 // `.claude/brigade/` de son worktree. Le worktree passe encodé : la commande
 // est lue par un shell, et un chemin peut porter `"`, `$` ou une espace ;
 // encodé, il ne porte plus rien qu'un shell lise entre guillemets.
 const CROCHET_DE_BRIGADE = fileURLToPath(new URL("./crochet-brigade.ts", import.meta.url));
-// Avec les commandes de test que le projet déclare, le crochet les reçoit en argument.
-const crochetBash = (declarees: string[][]) => declarees.length === 0 ? CROCHET_BASH : [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}" "${encodeURIComponent(JSON.stringify(declarees))}"` }] }];
 const crochetBrigade = (worktree: string) => [{ matcher: "Write|Edit", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET_DE_BRIGADE}" "${encodeURIComponent(worktree)}"` }] }];
 
 // Ce que le cook lit quand `claude` lui refuse une commande : le refus de
