@@ -45,8 +45,7 @@ function unMaillon(maillon: string, declarees: string[]): boolean {
     if (affectation === null) break;
     if (VARIABLE_DANGEREUSE.test(affectation[1] ?? "")) return false;
   }
-  const commande = mots[debut];
-  if (commande === undefined) return false;
+  const commande = mots[debut] ?? "";
   if (BINAIRE.test(commande)) return true;
   // Un script usuel d'un gestionnaire, ou une commande que le projet déclare (`declaration.ts`) : ses mots en tête, des arguments après.
   const reste = `${mots.slice(debut).join(" ")} `;
