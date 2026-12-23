@@ -17,7 +17,7 @@ import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts"; import { mergedTicketSweep } from "../merged-ticket-sweep.ts";
-import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
+import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import { closeDelivered } from "../delivery-closing.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
