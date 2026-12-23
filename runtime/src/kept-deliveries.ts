@@ -7,6 +7,7 @@ import { readJson } from "./read-json.ts";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
 import { branchOf } from "./code-host/github/github.ts";
 import { type Gestures } from "./kitchen/github.ts";
+import { parkForSupervisor } from "./ask-chef.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { SKETCHES_OPENING, sketchesState } from "./shared/design/decisions.ts";
 import { requestMarker } from "./shared/design/review-file.ts";
@@ -64,8 +65,7 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
       const failed = { ...kept, pushed, attempts: kept.attempts + (timedOut(error) ? 0 : 1), error: message, toCook: false };
       save(failed);
       if (failed.attempts >= PUBLISH_ATTEMPTS_MAX) {
-        await act.labels(issue.number, [LABELS.parked], [LABELS.taken, LABELS.inPass]);
-        await act.comment(issue.number, `Parked for the supervisor: its delivery (commit ${kept.head}) could not be published ${failed.attempts} times in a row. It is kept: once unparked, the ticket publishes it again, with no cook. The error:\n\n\`\`\`\`\n${message.replaceAll("````", "` ` ` `")}\n\`\`\`\``);
+        await parkForSupervisor(act, issue.number, `its delivery (commit ${kept.head}) could not be published ${failed.attempts} times in a row. It is kept: once unparked, the ticket publishes it again, with no cook. The error:\n\n\`\`\`\`\n${message.replaceAll("````", "` ` ` `")}\n\`\`\`\``);
         save({ ...failed, parked: true });
         return log(`#${issue.number} parked for the supervisor: its delivery could not be published ${failed.attempts} times — ${message}`);
       }

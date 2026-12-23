@@ -2,6 +2,7 @@
 // the kitchen closes it once every child is closed.
 import { isParked, LABELS, triesOf, TRIES_MAX, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
+import { parkForSupervisor } from "./ask-chef.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { bringBaseIn } from "./code-host/github/branch.ts";
 import { join } from "node:path";
@@ -76,8 +77,7 @@ export async function countEpicTry(act: Pick<Gestures, "labels" | "comment">, ep
   if (tries !== triesOf(epic.labels)) await act.labels(epic.number, [`try:${tries}`], epic.labels.filter((label) => /^try:\d+$/.test(label)));
   if (tries < TRIES_MAX) return "again";
   if (!epic.labels.includes(LABELS.parked)) {
-    await act.labels(epic.number, [LABELS.parked], [LABELS.inPass, LABELS.taken]);
-    await act.comment(epic.number, `Parked for the supervisor: refused ${tries} times. Last reason: ${reason}`);
+    await parkForSupervisor(act, epic.number, `refused ${tries} times. Last reason: ${reason}`);
   }
   return "parked";
 }

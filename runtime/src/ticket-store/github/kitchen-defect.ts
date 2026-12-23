@@ -11,11 +11,17 @@ import { githubTicketStore, saidSince } from "./github.ts";
 export const BRIGADE_REPO = "benomite/brigade";
 export const DEFECT_LABELS = ["fire", "prio:0", "kitchen-defect"];
 const norm = (text: string) => text.trim().toLowerCase().replace(/\s+/g, " ");
+// One cause, whatever words its repeat takes: "again", "a fourth time", "(regression of #N)" and ticket numbers name no cause (#6277).
+const REPEAT = /\([^()]*#\d+[^()]*\)|#\d+|\b(?:again|still|once more|(?:(?:a|for the) )?(?:second|third|fourth|fifth|sixth|\d+(?:st|nd|rd|th)) time)\b/gi;
+const causeOf = (title: string) => norm(title.replace(REPEAT, " ").replace(/\(\s*\)/g, " ")).replace(/[\s.:;,—-]+$/, "");
 
-// What was done, for the log: the ticket opened, or the comment added to the open ticket about the same defect.
-export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: string }, says: string, repo = BRIGADE_REPO): Promise<string> {
-  const store = githubTicketStore(gh, repo), found = (await store.labelled("kitchen-defect", 100)).find((one) => norm(one.title) === norm(defect.title));
-  if (found) return await store.comment(found.number, `${says}Seen again.\n\n${defect.body}`), `kitchen defect already filed, commented on ${repo}#${found.number}`;
+// What was done, for the log: the ticket opened, or the comment added to the ticket about the same cause, open, or closed and reopened
+// rather than filed again (#6277). The supervisor may name that ticket (`defect`), among the kitchen's defects only.
+export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: string; defect?: number }, says: string, repo = BRIGADE_REPO): Promise<string> {
+  const store = githubTicketStore(gh, repo), same = (await store.labelled("kitchen-defect", 100, true)).filter((one) => one.number === defect.defect || causeOf(one.title) === causeOf(defect.title));
+  const found = same.find((one) => one.open) ?? same[0];
+  if (found && !found.open) await gh(["issue", "reopen", String(found.number), "-R", repo]);
+  if (found) return await store.comment(found.number, `${says}Seen again${found.open ? "" : ", so reopened"}.\n\n${defect.body}`), `kitchen defect already filed, ${found.open ? "commented on" : "reopened"} ${repo}#${found.number}`;
   await store.ensureLabels(DEFECT_LABELS);
   return `kitchen defect filed as ${repo}#${await store.open(defect.title, `${defect.body}\n\nFiled by the kitchen's supervisor.`, DEFECT_LABELS)}`;
 }

@@ -8,7 +8,7 @@ import { TOOLS_DECLARATION, readTools } from "../shared/tools-declaration.ts";
 import { callTool, readSecrets, type ToolResult } from "./call.ts";
 import { SPOOL, servePending } from "./spool.ts";
 
-export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void; intervalMs?: number };
+export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void };
 
 // The base branch exported to a temporary directory: its tools, and the files their commands are.
 function exportBase(clone: string, base: string, into: string): void {
@@ -47,7 +47,7 @@ export function serveTools(options: ServeOptions): { stop(): void } {
     busy = true;
     const work = readdirSync(options.worktrees).filter((name) => existsSync(join(options.worktrees, name, SPOOL))).map((name) => servePending(join(options.worktrees, name), handlerFor(options), served.get(name) ?? served.set(name, new Set()).get(name)));
     void Promise.allSettled(work).finally(() => { busy = false; });
-  }, options.intervalMs ?? 500);
+  }, 500);
   timer.unref();
   return { stop: () => clearInterval(timer) };
 }
