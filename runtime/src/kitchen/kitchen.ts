@@ -9,7 +9,7 @@ import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
-import { droppedRun } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
+import { droppedRun } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
 import { takeStuck } from "../take-stuck.ts"; import { stationSteady } from "../station-steady.ts"; import { diskGuard, isDiskFull } from "../station-disk.ts";
@@ -50,7 +50,7 @@ export type KitchenOptions = {
   settings?: () => KitchenSettings | null;
   proof?: ProofRun; // runs a review's tool in a folder, in the agents' sandbox: how the pass makes the proof of a delivery (design/proof.ts)
   secrets?: Record<string, string>; // the kitchen's own secrets, masked by value in the CI logs it posts, as the relay masks an agent's
-  supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; awake?: () => number; log: (line: string) => void; // awake: a clock that stops while the station sleeps (station-steady.ts)
+  supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; resumed?: () => number; log: (line: string) => void; // resumed: when the station last came back from a sleep or a lost network (station-pause.ts)
 };
 const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
   model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
@@ -60,10 +60,10 @@ const COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", eff
 const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
-  const { repo, base, git, log } = options; const { gh, ...steady } = stationSteady(options);
+  const { repo, base, gh, git, log } = options;
   const answers = keptAnswers({ act: gestures(gh, repo, () => options.settings?.()?.providers ?? GITHUB, options.gl, undefined, options.ticketsRepo), log }), act = answers.act;
   const runs = join(options.state, "runs");
-  const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now;
+  const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now, steady = stationSteady(options);
   const settings = options.settings ?? (() => ({ reviews: [] }));
   const text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
@@ -335,7 +335,7 @@ export function openKitchen(options: KitchenOptions) {
         cooks: running.filter(going("cook")).map((run) => run.issue as number),
         passes: running.filter(going("pass")).map((run) => run.issue as number),
         manager: running.some((run) => run.kind === "manager"),
-        supervisor: running.some((run) => run.kind === "supervisor") || !!steady.held(), // none is launched while the station just woke or has no network
+        supervisor: running.some((run) => run.kind === "supervisor") || steady.held(), // none is launched while the station just woke or has no network
         publishing: [...publishing, ...heldIssues],
         heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, proving.making()),
       },

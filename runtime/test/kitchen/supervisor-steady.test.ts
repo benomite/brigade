@@ -10,84 +10,92 @@ import { applyAgentActions, type AgentAction } from "../../src/kitchen/agents.ts
 import type { Gestures, Gh } from "../../src/kitchen/github.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
+import { stationPauses } from "../../src/station-pause.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
 
 const MIN = 60_000;
 const DEFECT = { title: "The kitchen again launches no pass for in-pass tickets whose PRs have green CI and no conflict while no pass runs (regression of #6264)", body: "facts" };
-const OFFLINE = "error connecting to api.github.com\ncheck your internet connection or https://githubstatus.com";
 
-// A project whose supervisor answers `answer` at each pass: Brigade's defects are `defects`, the station's two clocks are the test's.
+// A project whose supervisor answers `answer` at each pass: Brigade's defects are `defects`, and its station (station-pause.ts) runs on the
+// test's clock. A turn is a round of the station, every quarter of an hour, then the kitchen's turn unless the station pauses, as main.ts does.
 function station(answer: (ticket: number, waiting: number) => AgentAction[], defects = "[]") {
   const { root, clone } = origin();
   const fake = fakeGh();
   const ticket = fake.add("Something that waits for the supervisor", ["parked"]);
   const waiting = fake.add("A screen that waits for the first", ["fire", "prio:1"], `Depends on #${ticket}`);
   const brigade: string[][] = [], launched: Kind[] = [], lines: string[] = [];
-  let offline = false;
   const gh: Gh = (args, input) => {
-    if (offline) return Promise.reject(new Error(OFFLINE));
     if (args[args.indexOf("-R") + 1] !== "benomite/brigade") return fake.gh(args, input);
     brigade.push(args);
     return Promise.resolve(args[1] === "list" ? defects : args[1] === "create" ? "https://github.com/benomite/brigade/issues/9000\n" : "");
   };
   const result = JSON.stringify({ type: "result", result: `\`\`\`json\n${JSON.stringify({ actions: answer(ticket, waiting) })}\n\`\`\`` });
   writeFileSync(join(root, "supervisor.sh"), `#!/bin/sh\ncat > /dev/null\ncat <<'END'\n${result}\nEND\n`, { mode: 0o755 });
-  const clock = { wall: 10 * 60 * MIN, awake: 60 * MIN };
+  const clock = { now: 10 * 60 * MIN }, net = { up: true }, pauses = stationPauses(() => clock.now);
+  pauses.reach = async () => net.up;
+  void pauses.round(15 * MIN); // the station's first round
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli({ ...ENV_GIT }, clone),
     launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), { command: kind === "supervisor" ? join(root, "supervisor.sh") : "true", args: [], input, cwd, env: { ...ENV_GIT }, secrets: {} }),
-    places: () => 2, supervisorEveryMs: 15 * MIN, now: () => clock.wall, awake: () => clock.awake, log: (line) => lines.push(line),
+    places: () => 2, supervisorEveryMs: 15 * MIN, now: () => clock.now, resumed: pauses.resumed, log: (line) => lines.push(line),
   });
   const issue = (n: number) => fake.issues.get(n) as FakeIssue;
   return {
-    kitchen, launched, lines, brigade, ticket: issue(ticket), waiting: issue(waiting),
-    pass: (ms: number) => void ((clock.wall += ms), (clock.awake += ms)), sleep: (ms: number) => void (clock.wall += ms), network: (up: boolean) => void (offline = !up),
+    kitchen, turn: async () => void ((await pauses.round(15 * MIN)) && (await kitchen.turn())), launched, lines, brigade, ticket: issue(ticket), waiting: issue(waiting),
+    pass: (ms: number) => void (clock.now += ms), network: (up: boolean) => void (net.up = up),
     filed: () => brigade.filter((args) => args[0] === "issue" && args[1] !== "list"),
   };
 }
 const toChefAndBrigade = (ticket: number): AgentAction[] => [{ kitchen: DEFECT }, { chef: ticket, question: "Every review waits: should the kitchen be restarted?" }];
 
-test("right after the station wakes from sleep, the supervisor is not launched: it files no defect and parks nothing for the chef until a quarter of an hour has passed (#6277, 2)", async () => {
+const WHY = "the station came back from a sleep or a lost network less than 15 minutes ago";
+
+test("right after the station wakes from sleep, the supervisor is not launched: it files no defect and parks nothing for the chef until a quarter of an hour has passed (#6277, 2)", async (t) => {
+  t.mock.method(console, "log", () => {});
   const s = station(toChefAndBrigade);
-  s.sleep(8 * 60 * MIN);
-  await s.kitchen.turn();
+  s.pass(8 * 60 * MIN); // the computer sleeps: no round for eight hours
+  await s.turn();
   s.pass(14 * MIN);
-  await s.kitchen.turn();
+  await s.turn();
   assert.deepEqual(s.launched, [], s.lines.join("\n"));
-  assert.ok(s.lines.includes("the supervisor waits: the station woke from sleep less than 15 minutes ago"), s.lines.join("\n"));
+  assert.ok(s.lines.includes(`the supervisor waits: ${WHY}`), s.lines.join("\n"));
   assert.deepEqual(s.filed(), []);
   assert.ok(!s.ticket.labels.includes("parked:chef"));
   // Steady again, the same answer is applied: the wake was the only thing holding it.
   s.pass(2 * MIN);
-  await turnsUntil(() => s.ticket.labels.includes("parked:chef"), () => s.kitchen.turn(), 50);
+  await turnsUntil(() => s.ticket.labels.includes("parked:chef"), s.turn, 50);
   assert.deepEqual(s.launched, ["supervisor"]);
   assert.ok(s.filed().some((args) => args[1] === "create"), s.lines.join("\n"));
 });
 
-test("a supervisor's answer that ends after the station slept is not applied: no defect filed, nothing parked for the chef (#6277, 2)", async () => {
+test("a supervisor's answer that ends after the station slept is not applied: no defect filed, nothing parked for the chef (#6277, 2)", async (t) => {
+  t.mock.method(console, "log", () => {});
   const s = station(toChefAndBrigade);
-  await s.kitchen.turn();
+  await s.turn();
   assert.deepEqual(s.launched, ["supervisor"], s.lines.join("\n"));
-  s.sleep(3 * 60 * MIN);
-  await turnsUntil(() => s.lines.some((line) => line.startsWith("the supervisor's answer is not applied")), () => s.kitchen.turn(), 50);
-  assert.ok(s.lines.includes("the supervisor's answer is not applied: the station woke from sleep less than 15 minutes ago"), s.lines.join("\n"));
+  s.pass(3 * 60 * MIN);
+  await turnsUntil(() => s.lines.some((line) => line.startsWith("the supervisor's answer is not applied")), s.turn, 50);
+  assert.ok(s.lines.includes(`the supervisor's answer is not applied: ${WHY}`), s.lines.join("\n"));
   assert.deepEqual(s.filed(), []);
   assert.ok(!s.ticket.labels.includes("parked:chef"));
 });
 
-test("while the station has no network, and for a quarter of an hour after it is back, the supervisor is not launched (#6277, 2)", async () => {
+test("while the station has no network, and for a quarter of an hour after it is back, the supervisor is not launched (#6277, 2)", async (t) => {
+  t.mock.method(console, "log", () => {});
   const s = station(toChefAndBrigade);
   s.network(false);
-  await assert.rejects(s.kitchen.turn());
+  await s.turn();
+  s.pass(MIN);
+  await s.turn();
   s.network(true);
   s.pass(MIN);
-  await s.kitchen.turn();
+  await s.turn();
   assert.deepEqual(s.launched, [], s.lines.join("\n"));
-  assert.ok(s.lines.includes("the supervisor waits: the station could not reach GitHub in the last 15 minutes"), s.lines.join("\n"));
+  assert.ok(s.lines.includes(`the supervisor waits: ${WHY}`), s.lines.join("\n"));
   s.pass(15 * MIN);
-  await s.kitchen.turn();
+  await s.turn();
   assert.deepEqual(s.launched, ["supervisor"], s.lines.join("\n"));
 });
 
@@ -99,7 +107,7 @@ test("a ticket that waits for a ticket it depends on is never put on the chef's 
     { comment: waiting, body: "It waits for its dependency." },
     { comment: ticket, body: "Read." },
   ]);
-  await turnsUntil(() => s.ticket.comments.length > 0, () => s.kitchen.turn(), 50);
+  await turnsUntil(() => s.ticket.comments.length > 0, s.turn, 50);
   assert.deepEqual(s.waiting.labels, ["fire", "prio:1"], s.lines.join("\n"));
   assert.deepEqual(s.waiting.comments.filter((one) => one.startsWith("The kitchen's supervisor")), ["The kitchen's supervisor: It waits for its dependency."]);
   const ignored = s.lines.flatMap((line) => /^supervisor: gesture ignored — \{"(\w+)":(\d+)/.exec(line)?.slice(1) ?? []);
