@@ -94,7 +94,7 @@ export type Reglages = {
     filesystem: { allowWrite: string[]; denyWrite: string[]; denyRead: string[] };
     network: { allowedDomains: string[]; strictAllowlist: true; allowLocalBinding: true; allowAllUnixSockets: false };
   };
-  hooks: { PreToolUse: typeof CROCHET_BASH; PermissionRequest?: ReturnType<typeof crochetBrigade> };
+  hooks: { PreToolUse: ReturnType<typeof crochetBash>; PermissionRequest?: ReturnType<typeof crochetBrigade> };
   permissions: { allow: string[]; deny: string[]; disableBypassPermissionsMode: "disable" };
 };
 
@@ -172,7 +172,8 @@ const regles = (outil: string, lieu: string) => [`${outil}(/${lieu})`, `${outil}
 // Le crochet qui autorise les commandes de vérification du projet (tests et
 // linters, `verification.ts`) : aucune règle `Bash(…)` ne sait les borner.
 const CROCHET = fileURLToPath(new URL("./crochet-bash.ts", import.meta.url));
-export const CROCHET_BASH = [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}"` }] }];
+// Les commandes de test que le projet déclare lui passent en argument (encodées).
+const crochetBash = (declarees: string[]) => [{ matcher: "Bash", hooks: [{ type: "command" as const, command: `"${process.execPath}" "${CROCHET}"${declarees.map((d) => ` "${encodeURIComponent(d)}"`).join("")}` }] }];
 
 // Le crochet qui ouvre au cook d'un ticket de setup Write et Edit sous
 // `.claude/brigade/` de son worktree. Le worktree passe encodé : la commande
@@ -239,7 +240,7 @@ export function configurer(cook: Cook): ConfigDeBacASable {
         // soit le mode — sans lui, `bypassPermissions` le laisserait passer.
         network: { allowedDomains: unique([...hotes.flatMap(({ noms }) => noms), ...entreesReseau(cook.services ?? [])]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
       },
-      hooks: { PreToolUse: CROCHET_BASH, ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
+      hooks: { PreToolUse: crochetBash(cook.declaration?.verification ?? []), ...(setup ? { PermissionRequest: crochetBrigade(ecrits[0]!) } : {}) },
       permissions: {
         allow: unique([
           ...ecrits.map((lieu) => `Edit(/${lieu}/**)`),
