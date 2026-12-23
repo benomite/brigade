@@ -39,7 +39,7 @@ export type ImagesShare = { shown: number; unseen: number };
 export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; main?: "green" | "checking" | "red"; images?: { shown: number; total: number } };
 
 // `main` is what the reading of main's head says; nothing read, or no check, says nothing. A failed reading keeps the last state, stale.
-// `images`: of the day's reviews that change screens, how many reached the chef with their images; none asked says nothing (#6276).
+// `images`: of the day's reviews that change screens, how many reached the chef with their images; none asked says nothing.
 export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean, main?: "green" | "checking" | "red" | null, images?: ImagesShare): StateLine {
   if (board === null || readAt === null) return { cooks: 0, lastMerge: null, readAt: null, stale: false, unread: true };
   const served = board.columns.flatMap((column) => column.cards).filter((card): card is BoardCard & { mergedAt: number } => typeof card.mergedAt === "number");
