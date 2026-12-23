@@ -8,7 +8,7 @@ import type { Gh } from "../../src/kitchen/github.ts";
 
 import type { Kind } from "../../src/kitchen/runs.ts";
 
-export type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string; blockedBy?: number[]; reason?: string; saidAt?: string };
+export type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string; blockedBy?: number[]; reason?: string; saidAt?: string; closedAt?: string };
 export type FakePr = { additions?: number; deletions?: number; number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; completedAt?: string; mergedHead?: string; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
 
 export function fakeGh() {
@@ -104,6 +104,7 @@ export function fakeGh() {
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/actions/runs?branch=main")) return JSON.stringify({ workflow_runs: [{ workflow_id: 1, name: "tests", event: "workflow_dispatch", conclusion: "failure", updated_at: "2026-11-27T12:00:00Z" }] });
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/commits?sha=main")) return JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]);
     if (args[0] === "api" && args[1]?.startsWith("repos/o/r/pulls?state=closed&base=")) return JSON.stringify(prs.filter((p) => p.merged && p.base === args[1]?.split("&base=")[1]?.split("&")[0]).map((p) => ({ number: p.number, created_at: "2026-11-29T10:00:00Z", merged_at: "2026-11-29T11:00:00Z", head: { ref: p.head } })));
+    if (args[0] === "api" && args[1] === "repos/o/r" && args.includes(".private")) return "false";
     if (args[0] === "api" && args[1]?.startsWith("repos/")) {
       const i = issues.get(Number(args[1].split("/").pop())) as FakeIssue;
       return JSON.stringify({ id: i.number + 10000, state: i.closed ? "closed" : "open", title: i.title, body: i.body, author_association: "OWNER", labels: i.labels.map((name) => ({ name })) });
@@ -126,7 +127,9 @@ export function fakeGh() {
       });
     }
     const n = Number(args[2]);
-    // An epic's children, closed ones with how they closed (`openFinishedEpics`).
+    // The issues that carry a label, closed ones too with `--state all` (the kitchen's defects, #6275); an epic's children, closed ones with how they closed (`openFinishedEpics`).
+    if (args[0] === "issue" && args[1] === "list" && args.includes("--label")) return JSON.stringify([...issues.values()].filter((i) => i.labels.includes(flag("--label")) && (!i.closed || flag("--state") === "all")).map((i) => ({ number: i.number, title: i.title, state: i.closed ? "CLOSED" : "OPEN", closedAt: i.closed ? (i.closedAt ?? null) : null, closedByPullRequestsReferences: [] })));
+    if (args[0] === "issue" && args[1] === "reopen") return void ((issues.get(n) as FakeIssue).closed = false), "";
     if (args[0] === "issue" && args[1] === "list") {
       const epic = /"Epic: #(\d+)"/.exec(flag("--search"))?.[1];
       return JSON.stringify([...issues.values()].filter((i) => i.body.includes(`Epic: #${epic}`)).map((i) => ({ number: i.number, title: i.title, body: i.body, stateReason: !i.closed ? "" : i.reason === "not planned" ? "NOT_PLANNED" : "COMPLETED" })));
