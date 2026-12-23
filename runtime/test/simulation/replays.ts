@@ -72,21 +72,6 @@ export const FAULT_REPLAYS: Array<Replay & { fault: string }> = [
 // and fails the day the kitchen is fixed: the entry then moves to FIXED.
 export const FINDINGS: Array<Replay & { finding: string }> = [
   {
-    finding: "a delivery that fails to publish three times parks its ticket with the label first and the comment second: a GitHub error between the two leaves it parked with no reason (kept-deliveries.ts)",
-    name: "a ticket parked after three failed publications says why, even when GitHub fails between the label and the comment",
-    seed: 91,
-    rule: "parked-without-a-reason",
-    steps: [
-      { op: "file", label: "fire" },
-      { op: "git-fail", times: 4, mode: "network" },
-      { op: "turn", minutes: 5 },
-      { op: "net", calls: 2, landed: true, reads: false },
-      { op: "turn", minutes: 5 },
-      { op: "crash", call: 3, landed: false },
-      { op: "turn", minutes: 1 },
-    ],
-  },
-  {
     finding: "an epic whose children are all closed with no commit on its branch (the supervisor closed its only child, or the cook found its goal already reached) gets no pull request and is not closed (epics.ts: openFinishedEpics skips a branch with no commit, closeFinishedEpics skips an epic with a branch)",
     name: "an epic whose every child closed with nothing delivered is closed or parked, not left open for ever",
     seed: 54,
@@ -119,6 +104,20 @@ export const FINDINGS: Array<Replay & { finding: string }> = [
 
 // Failures the simulation found and the kitchen no longer has: the sequence must break no rule.
 export const FIXED: Replay[] = [
+  {
+    name: "a ticket parked after three failed publications says why, even when GitHub fails between the label and the comment",
+    seed: 91,
+    rule: "parked-without-a-reason",
+    steps: [
+      { op: "file", label: "fire" },
+      { op: "git-fail", times: 4, mode: "network" },
+      { op: "turn", minutes: 5 },
+      { op: "net", calls: 2, landed: true, reads: false },
+      { op: "turn", minutes: 5 },
+      { op: "crash", call: 3, landed: false },
+      { op: "turn", minutes: 1 },
+    ],
+  },
   {
     name: "a child of an epic whose pull request was merged is not cooked again after a kitchen stopped between the merge and the closing",
     seed: 848,
