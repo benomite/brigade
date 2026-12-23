@@ -14,6 +14,8 @@ import { requestBody } from "../../src/shared/design/decisions.ts";
 import { checkCaptures } from "../../src/design/captures.ts";
 import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
+import { brigadeRailGh } from "../support/brigade-rail.ts";
+import { brigadeRail } from "../../src/ticket-store/github/kitchen-defect.ts";
 
 const settings = { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) };
 const TOOL: Tool = { name: "capture", command: "scripts/capture.sh", hosts: [], capability: "navigateur-headless" };
@@ -70,7 +72,7 @@ function scene(changed: Record<string, string>) {
     return null;
   };
   const station = (capabilities: string[]) => ({ station: () => ({ name: "station-1", capabilities: new Set(capabilities), secrets: new Set<string>() }), declared: async () => [TOOL] });
-  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings; tickets?: Repairs["tickets"]; brigade?: { tickets: Repairs["tickets"]; repo: string; project: () => Promise<string | null> }; deadlineMs?: number }) => proofMaker({
+  const maker = (options: { capabilities?: string[]; run?: ProofRun; settings?: KitchenSettings; tickets?: Repairs["tickets"]; brigade?: ReturnType<typeof brigadeRail>; deadlineMs?: number }) => proofMaker({
     ...(options.deadlineMs === undefined ? {} : { deadlineMs: options.deadlineMs }),
     git, clone, base: () => "main", settings: () => options.settings ?? settings, tools: station(options.capabilities ?? ["navigateur-headless"]), ...(options.run === undefined ? {} : { run: options.run }), ...(options.tickets === undefined ? {} : { tickets: options.tickets }), ...(options.brigade === undefined ? {} : { brigade: options.brigade }),
     baseFolder: async () => folders.base, sendBack: async (_issue, reason) => { sentBack.push(reason); }, comments: async () => comments, comment: async (_n, body, marker) => { comments.push(`${body}${marker}`); },
@@ -168,25 +170,25 @@ test("a tool that fails on the base puts one repair ticket on the rail per reaso
 });
 
 test("a failure on the base that only the kitchen's folder makes is filed on Brigade's repository with the project and the failure; the card names it, never asks the chef; the project's own failure stays on its rail (#6247)", async () => {
-  const rail = repairs(), brigade = repairs(), s = scene({ "app/vue/card.txt": "two\n" }), own = scene({ "app/vue/card.txt": "three\n" }), hidden = scene({ "app/vue/card.txt": "four\n" });
+  const rail = repairs(), brigade = brigadeRailGh(), s = scene({ "app/vue/card.txt": "two\n" }), own = scene({ "app/vue/card.txt": "three\n" }), hidden = scene({ "app/vue/card.txt": "four\n" });
   const missing = "it exited with 1: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright' imported from scripts/capture.ts";
-  const on = (project: string | null) => ({ tickets: brigade.tickets, repo: "benomite/brigade", project: async () => project });
+  const on = (project: string | null) => ({ ...brigadeRail(brigade.gh, "benomite/espace"), project: async () => project });
   assert.equal(await s.maker({ run: async () => missing, tickets: rail.tickets, brigade: on("benomite/espace") })(s.issue, s.head, s.folders.head), true, "the pass is launched, held for nothing");
   assert.equal(rail.opened.length, 0, "nothing on the project's rail: no cook of the project can repair the kitchen");
-  assert.deepEqual(brigade.opened.map((one) => [one.title, one.labels]), [["Repair the kitchen's proof folder: the tool “capture” of benomite/espace fails on the base with ERR_MODULE_NOT_FOUND", ["fire", "prio:0", "kitchen-defect"]]]);
-  assert.match(brigade.opened[0]?.body as string, /The pass cannot make the proofs of benomite\/espace.*failure of the kitchen's environment.*benomite\/espace#7.*Cannot find package 'playwright'/s, "the project and the failure in its body");
-  assert.match(brigade.opened[0]?.body as string, /On the station, `commands\/proof-replay\.ts <project> 7` replays this proof as the pass makes it and says what the base and the delivery each produced/, "and how its cook gets what each side produced (#6274)");
+  assert.deepEqual(brigade.tickets.map((one) => [one.title, one.labels]), [["Repair the kitchen's proof folder: the tool “capture” of benomite/espace fails on the base with ERR_MODULE_NOT_FOUND", ["fire", "prio:0", "kitchen-defect"]]]);
+  assert.match(brigade.tickets[0]?.body as string, /The pass cannot make the proofs of benomite\/espace.*failure of the kitchen's environment.*benomite\/espace#7.*Cannot find package 'playwright'/s, "the project and the failure in its body");
+  assert.match(brigade.tickets[0]?.body as string, /On the station, `commands\/proof-replay\.ts <project> 7` replays this proof as the pass makes it and says what the base and the delivery each produced/, "and how its cook gets what each side produced (#6274)");
   assert.equal(s.comments.length, 1);
   assert.match(s.comments[0] as string, /kitchen's own environment, not this project's code: Brigade's ticket benomite\/brigade#100 repairs it, and this delivery is not held for it/);
   const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
   assert.match(review.reason, /^The proof was not made.*its screens wait for benomite\/brigade#100: /, "the card says which Brigade ticket it waits for");
   for (const text of [s.comments[0] as string, review.reason as string]) assert.doesNotMatch(text, /chef (to|must|should) repair|needs repair/, "the chef is never asked to repair the kitchen");
   assert.equal(await own.maker({ run: async () => "it exited with 1: Godot not found", tickets: rail.tickets, brigade: on("benomite/espace") })({ ...own.issue, number: 8 }, own.head, own.folders.head), true);
-  assert.deepEqual([rail.opened.map((one) => one.labels.at(-1)), brigade.opened.length], [["proof-repair"], 1], "the project's own tool failing goes on its rail, as before");
+  assert.deepEqual([rail.opened.map((one) => one.labels.at(-1)), brigade.tickets.length], [["proof-repair"], 1], "the project's own tool failing goes on its rail, as before");
   assert.match(own.comments[0] as string, /#100 repairs it, on the rail/);
   await hidden.maker({ run: async () => missing, tickets: rail.tickets, brigade: on(null) })({ ...hidden.issue, number: 9 }, hidden.head, hidden.folders.head);
-  assert.equal(brigade.opened[1]?.title, "Repair the kitchen's proof folder: the tool “capture” of a private project fails on the base with ERR_MODULE_NOT_FOUND");
-  assert.doesNotMatch(brigade.opened[1]?.body as string, /espace|playwright|capture\.ts/, "nothing of a private project goes on Brigade's rail");
+  assert.equal(brigade.tickets[1]?.title, "Repair the kitchen's proof folder: the tool “capture” of a private project fails on the base with ERR_MODULE_NOT_FOUND");
+  assert.doesNotMatch(brigade.tickets[1]?.body as string, /espace|playwright|capture\.ts/, "nothing of a private project goes on Brigade's rail");
 });
 
 test("the supervisor files a proof repair that the kitchen's environment caused on Brigade, never on the project's rail nor for the chef (#6247)", () => {
