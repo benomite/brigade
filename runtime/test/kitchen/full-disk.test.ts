@@ -46,6 +46,7 @@ test("under 10% free, the station says it once, in one parked:chef issue with wh
   assert.deepEqual(alert.labels, ["parked:chef"]);
   assert.match(alert.body, /has 13\.0 GB free of 145\.0 GB/);
   assert.match(alert.body, /What takes the space in the station's folders:\n\n```\n13G\t\/var\/lib\/brigade\/kitchen\n9\.1G\t\/var\/lib\/brigade\/espace\n```/);
+  assert.match(alert.body, /cleans by itself[^]*still grows[^]*Claude CLI logs[^]*removed after 2 days[^]*proof folders[^]*removed after 1 day/);
   assert.ok(a.lines.includes(`#${alert.number} opened: the station's disk has 13.0 GB free`), a.lines.join("\n"));
   // Between 10% and 15%, nothing moves: the alert stays open, no other is opened.
   space.free = 18 * GB;
