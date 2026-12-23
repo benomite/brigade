@@ -108,6 +108,7 @@ export function gitlabTickets<T>(project: string, read: (path: string) => Promis
       const declared = await Promise.all(dependsOn(body).filter((n) => n !== ticket && !links.some((one) => one.number === n)).map(async (n) => { const one = object(dataOf(await read(issue(n)).catch(() => null))); return one === null || typeof one.iid !== "number" ? null : { number: n, state: one.state === "opened" ? "open" : "closed" }; }));
       return shape(first, () => [...links, ...declared.filter((one) => one !== null)]);
     },
+    saidSince: async () => [], // GitLab lists a project's notes ticket by ticket only
     allComments: async (ticket) => { const associate = await associating(); return commentsOf(await pages(async (path) => dataOf(await read(path)), notes(ticket)), associate, project, ticket); },
     open: (label) => listing(`state=opened${label === undefined ? "" : `&labels=${encodeURIComponent(label)}`}&order_by=created_at&sort=asc`)(),
     closedChildren: (epic) => listing(`state=closed&in=description&search=${encodeURIComponent(`"Epic: #${epic}"`)}`)(),
