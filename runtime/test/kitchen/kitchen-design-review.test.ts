@@ -887,3 +887,20 @@ test("green in-pass tickets whose proofs wait in the queue for over half an hour
   for (let i = 0; i < 6; i++) await k.kitchen.turn();
   assert.equal(k.passes(), numbers.length, k.lines.join("\n"));
 });
+
+test("a ticket whose proof is queued is held for the whole half hour, not launched at its next turn: the pass waits 30 minutes, not one turn (#6293)", async () => {
+  let at = 1_000_000;
+  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise<string | null>(() => {}) });
+  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  writeFileSync(join(k.seed, "feature.txt"), "work 1");
+  sh(k.seed, "add", "feature.txt");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — work");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  for (let i = 0; i < 2; i++) await k.kitchen.turn();
+  at += 10 * 60_000;
+  for (let i = 0; i < 2; i++) await k.kitchen.turn();
+  assert.equal(k.passes(), 0, `still held after 10 minutes: ${k.lines.join("\n")}`);
+  at += 21 * 60_000;
+  for (let i = 0; i < 2; i++) await k.kitchen.turn();
+  assert.equal(k.passes(), 1, "launched unseen after half an hour");
+});

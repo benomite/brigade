@@ -245,7 +245,7 @@ export function openKitchen(options: KitchenOptions) {
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
         const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return; // a review left behind at its limit (#6231) launches nothing once a newer turn runs
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
-        return reviewFailures.delete(action.issue), delete since[action.issue], log(`#${action.issue} in review (PR #${action.pr})`);
+        return reviewFailures.delete(action.issue), log(`#${action.issue} in review (PR #${action.pr})`);
       }
       case "manager": {
         const tickets = await Promise.all(action.issues.map((n) => act.text(n)));
@@ -270,7 +270,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: (n) => commentsOf(n), comment: (n, body, marker) => act.comment(n, body, marker), mask, log });
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: (n, body, marker) => act.comment(n, body, marker) });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
-  const since: Record<number, number> = {}, reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
+  let since: Record<number, number> = {}, reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
@@ -330,6 +330,7 @@ export function openKitchen(options: KitchenOptions) {
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const going = (kind: string) => (r: Run) => r.kind === kind && !answers.held(r), live = () => Object.values(listRuns(runs)).flat();
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
+    const making = proving.making(); since = Object.fromEntries(making.map((n) => [n, since[n] ?? now()])); // a ticket whose proof is no longer queued starts its half hour again (#6293)
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const context = {
       places: options.places(),
@@ -339,7 +340,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
         publishing: [...publishing, ...heldIssues],
-        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, proving.making().filter((n) => now() - (since[n] ??= now()) < 18e5)),
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, making.filter((n) => now() - (since[n] as number) < 18e5)),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
@@ -373,7 +374,7 @@ export function openKitchen(options: KitchenOptions) {
         log(`${action.kind}${"issue" in action ? ` #${action.issue}` : ""} failed — ${(error as Error).message}`);
       }
     }
-    await upkeep(async () => { stuckReasons = await stuckTakes.stuck(decided, takeFailed); for (const [n, why] of stuckReasons) notTaken = new Map(notTaken).set(n, why); }, "the takes that fail could not be explained");
+    await upkeep(async () => { stuckReasons = await stuckTakes.stuck(decided, takeFailed); notTaken = new Map([...notTaken, ...stuckReasons]); }, "the takes that fail could not be explained");
     await upkeep(() => sweepClosedWorktrees(new Set(issues.keys())), "the worktrees of closed tickets could not be swept");
     await closer.run();
   }
