@@ -258,7 +258,7 @@ ipcMain.handle("lireDetailsDeFiche", async (_, name: unknown, ticket: unknown, p
 const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> => {
   const repository = await repositoryOfProject(project);
   nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
-  const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews.lire(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
+  const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
   const withQuota = withTheQuota(readOne, quota);
   return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
 };

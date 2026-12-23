@@ -23,13 +23,13 @@ test("the day's reviews of the open project are counted with their images or wit
   const paths: string[] = [], clock = { t: NOW };
   const call: CallGitHub = async (path) => (paths.push(path), { status: 200, data: [asked(1, 2), asked(2, NO_DISPLAY), asked(3, NO_DISPLAY), asked(4, 3, "NONE"), { ...asked(5, NO_DISPLAY), created_at: new Date(NOW - 30 * 3_600_000).toISOString() }, { body: "a word", created_at: new Date(NOW).toISOString(), author_association: "OWNER" }] });
   const images = holdTheReviewImages({ appeler: call, maintenant: () => clock.t });
-  assert.equal(await images.lire("o/r", false), undefined, "a project that is not open is not read");
-  assert.deepEqual(await images.lire("o/r", true), { shown: 1, unseen: 2 });
+  assert.equal(await images("o/r", false), undefined, "a project that is not open is not read");
+  assert.deepEqual(await images("o/r", true), { shown: 1, unseen: 2 });
   assert.deepEqual(paths, [`/repos/o/r/issues/comments?since=${new Date(NOW - 86_400_000).toISOString()}&per_page=100&page=1`]);
   clock.t += 9 * 60_000;
-  await images.lire("o/r", true);
+  await images("o/r", true);
   assert.equal(paths.length, 1);
-  assert.equal(await holdTheReviewImages({ appeler: async () => ({ status: 500, data: {} }) }).lire("o/r", true), null, "a failed reading says nothing");
+  assert.equal(await holdTheReviewImages({ appeler: async () => ({ status: 500, data: {} }) })("o/r", true), null, "a failed reading says nothing");
 });
 
 test("the project view says how many of the day's reviews came with images; with none asked, it says nothing of them", () => {
