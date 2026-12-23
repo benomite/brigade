@@ -28,9 +28,7 @@ const GESTIONNAIRES = ["pnpm", "npm", "yarn"];
 const SCRIPTS = ["test", "lint", "format", "typecheck"];
 const COMMANDES = GESTIONNAIRES.flatMap((g) => SCRIPTS.flatMap((s) => [`${g} ${s}`, `${g} run ${s}`]));
 const LECTURES = ["ls", "pwd", "cat", "head", "tail", "wc"];
-const INTERPRETES = /^python3?$/;
-const MOTEURS = /^godot4?$/i;
-const SCRIPT_PYTHON = /^[A-Za-z0-9_@][A-Za-z0-9_@./-]*\.py$/;
+const OUTILS = /^(godot4?|python3? [^-\s]\S*\.py)( |$)|^mkdir( -p)?( [^-\s]\S*)+ $/;
 const INTERDIT = /[&|$`()<>{}\\"'\n\r\t]/;
 const AFFECTATION = /^([A-Za-z_][A-Za-z0-9_]*)=(\S*)$/;
 const VARIABLE_DANGEREUSE = /^(PATH|HOME|SHELL|IFS|ENV|BASH_ENV|NODE_.*|LD_.*|DYLD_.*|PYTHON.*|npm_config_.*|NPM_CONFIG_.*)$/i;
@@ -53,12 +51,9 @@ function unMaillon(maillon: string, declarees: string[]): boolean {
     if (VARIABLE_DANGEREUSE.test(affectation[1] ?? "")) return false;
   }
   const commande = mots[debut] ?? "";
-  if (BINAIRE.test(commande)) return true;
-  if (INTERPRETES.test(commande) && SCRIPT_PYTHON.test(mots[debut + 1] ?? "")) return true;
-  if (MOTEURS.test(commande)) return true;
-  if (commande === "mkdir" && debut === 0) return mots.slice(1).every((m) => m === "-p" || /^[A-Za-z0-9_@.][A-Za-z0-9_@./-]*$/.test(m));
   // Un script usuel d'un gestionnaire, ou une commande que le projet déclare (`declaration.ts`) : ses mots en tête, des arguments après.
   const reste = `${mots.slice(debut).join(" ")} `;
+  if (BINAIRE.test(commande) || OUTILS.test(reste)) return true;
   return [...COMMANDES, ...declarees].some((d) => reste.startsWith(`${d} `));
 }
 

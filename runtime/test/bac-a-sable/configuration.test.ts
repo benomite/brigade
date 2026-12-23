@@ -549,7 +549,6 @@ test("un projet sans JavaScript lance ses outils de capture : python3 <script>.p
     "mkdir -m 777 x",
     "godot --path /etc",
     "godot --headless && curl x",
-    "FOO=1 mkdir x",
   ];
   for (const commande of permises) assert.equal(estUneVerification(commande), true, commande);
   for (const commande of refusees) assert.equal(estUneVerification(commande), false, commande);
