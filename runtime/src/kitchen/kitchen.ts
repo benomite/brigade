@@ -17,7 +17,7 @@ import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch
 import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
 import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
 import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts"; import { mergedTicketSweep } from "../merged-ticket-sweep.ts";
-import { forget, listRuns, startRun, type Finished, type Kind, type Launch } from "./runs.ts";
+import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
 import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
 import { closeDelivered } from "../delivery-closing.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
@@ -328,18 +328,18 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => openFinishedEpics(state, epicDeps), "the finished epics could not be opened");
     await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass"); await upkeep(() => failedProofsAgain({ git, clone: options.clone, act, log, comments: (n) => act.comments(n), base: baseFor, branch: (one) => branchOf(one.number), settings }, state.issues), "the proofs failed on the base could not be made again");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
-    if (superseded()) return; const running = Object.values(listRuns(runs)).flat(), held = running.filter(answers.held), waiting = settings() === null;
+    const going = (kind: string) => (r: Run) => r.kind === kind && !answers.held(r), live = () => Object.values(listRuns(runs)).flat();
+    if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const context = {
       places: options.places(),
-      passPlaces: options.passPlaces ?? 2,
       running: {
-        cooks: running.filter((run) => run.kind === "cook" && !held.includes(run)).map((run) => run.issue as number),
-        passes: running.filter((run) => run.kind === "pass" && !held.includes(run)).map((run) => run.issue as number),
+        cooks: running.filter(going("cook")).map((run) => run.issue as number),
+        passes: running.filter(going("pass")).map((run) => run.issue as number),
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor"),
-        publishing: [...publishing, ...held.map((run) => run.issue as number)],
-        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(held.map((run) => run.issue as number), proving.making()),
+        publishing: [...publishing, ...heldIssues],
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, proving.making()),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
@@ -363,7 +363,7 @@ export function openKitchen(options: KitchenOptions) {
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
-    for (const action of actions) { if (superseded()) return;
+    for (const action of actions) { if (superseded()) return; if (action.kind === "review" && live().filter(going("pass")).length >= (options.passPlaces ?? 2)) continue;
       try {
         await (action.kind === "review" ? bounded(() => execute(action, issues, prs), `the pass of #${action.issue}`, stepLimit) : execute(action, issues, prs));
       } catch (error) {

@@ -130,7 +130,7 @@ export function proofMaker(deps: {
   sendBack: (issue: Issue, reason: string) => Promise<unknown>;
   comments: (issue: number) => Promise<string[]>; comment: (issue: number, body: string, marker: string) => Promise<unknown>;
   tickets?: Pick<TicketStore, "labelled" | "open" | "ensureLabels">; // where the repair of a tool failing on the base is put on the rail (#6127)
-  brigade?: { tickets: Pick<TicketStore, "labelled" | "open" | "ensureLabels">; repo: string; project: () => Promise<string | null> }; // Brigade's rail, and the project's name, `null` when it is private (#6247)
+  brigade?: { file: (title: string, body: string) => Promise<number>; repo: string; project: () => Promise<string | null> }; // Brigade's rail, and the project's name, `null` when it is private (#6247)
   deadlineMs?: number; // how long a proof may run before it counts as failed (tests); the default holds both sides' setup and tool, each at its own limit
 }) {
   // A tool's failure, kept for the base commit and the head it failed on: the tool runs again when either moves (#6116). A failure on the base keeps its reason
@@ -144,12 +144,13 @@ export function proofMaker(deps: {
   // its limit. The base is drawn once per base commit and tool, in the one base folder, and every delivery on it is compared with that render; a render that
   // drew no screen (the tool failed, or had no display) is drawn again, the box or the tool may have changed since (`proofAgain`).
   let queue: Promise<unknown> = Promise.resolve(), drawn = { at: "", folder: "", before: undefined as Shots["before"] };
-  // The open repair ticket of this reason, else a new one on the project's rail, or on Brigade's when the kitchen's folder failed: the delivery's card names it (#6127, #6247).
+  // The open repair ticket of this reason, else a new one on the project's rail, or on Brigade's when the kitchen's folder failed (which reopens its
+  // closed one once its fix is installed, #6275): the delivery's card names it (#6127, #6247).
   const repair = async (issue: number, tool: string, reason: string): Promise<string> => {
-    const brigade = KITCHEN.test(reason) ? deps.brigade : undefined, project = await brigade?.project(), tickets = brigade?.tickets ?? deps.tickets!;
-    const [title, label, labels] = brigade ? [`Repair the kitchen's proof folder: the tool “${tool}” of ${project ?? "a private project"} fails on the base with ${KITCHEN.exec(reason)?.[0]}`, "kitchen-defect", [LABELS.ready, "prio:0", "kitchen-defect"]] : [repairTitle(tool, reason), REPAIR_LABEL, REPAIR_LABELS];
-    const open = (await tickets.labelled(label, 100)).find((one) => one.open && one.title === title);
-    return `${brigade ? brigade.repo : ""}#${open ? open.number : await tickets.ensureLabels(labels).then(() => tickets.open(title, repairBody(tool, reason, issue, project), labels))}`;
+    const brigade = KITCHEN.test(reason) ? deps.brigade : undefined, project = await brigade?.project(), body = repairBody(tool, reason, issue, project), title = repairTitle(tool, reason), tickets = deps.tickets!;
+    if (brigade) return `${brigade.repo}#${await brigade.file(`Repair the kitchen's proof folder: the tool “${tool}” of ${project ?? "a private project"} fails on the base with ${KITCHEN.exec(reason)?.[0]}`, body)}`;
+    const open = (await tickets.labelled(REPAIR_LABEL, 100)).find((one) => one.open && one.title === title);
+    return `#${open ? open.number : await tickets.ensureLabels(REPAIR_LABELS).then(() => tickets.open(title, body, REPAIR_LABELS))}`;
   };
   // `true` when the delivery needs no proof or its proof is made; `false` when the pass cannot make it: the ticket says why, once, and nothing merges;
   // `"making"` while its tool still runs: the ticket waits, and its project's other tickets do not (`making()` names those tickets).
