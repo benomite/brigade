@@ -18,6 +18,7 @@ on:
     branches: [main]
     paths:
       - "runtime/src/**"
+      - "runtime/commands/**"
       - "runtime/package.json"
       - "runtime/deploy/**"
       - "runtime/paquet/**"

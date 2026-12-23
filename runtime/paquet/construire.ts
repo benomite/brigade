@@ -141,6 +141,8 @@ try {
   // station dit quand elle démarre, et que sa mise à jour attend.
   const runtime = dans(INSTALLATION.slice(1), "runtime");
   cpSync(join(RUNTIME, "src"), join(runtime, "src"), { recursive: true });
+  // The commands a person runs on the station beside it, on its own modules (commands/proof-replay.ts, #6274).
+  cpSync(join(RUNTIME, "commands"), join(runtime, "commands"), { recursive: true });
   writeFileSync(join(runtime, "package.json"), `${JSON.stringify({ ...JSON.parse(readFileSync(join(RUNTIME, "package.json"), "utf8")), version }, null, 2)}\n`);
   chmodSync(join(runtime, "package.json"), 0o644);
   // Les fichiers du dépôt hors de runtime/src que le runtime importe
@@ -163,6 +165,7 @@ try {
     }
   };
   parcourir(join(RUNTIME, "src"));
+  parcourir(join(RUNTIME, "commands"));
   for (const chemin of horsDuRuntime) poser(chemin, dans(INSTALLATION.slice(1), relative(RACINE, chemin)), 0o644);
   // The prompts of the new kitchen (`runtime/src/kitchen/`), next to it the same way. The
   // second judge's brief is one of them (`agents/kitchen/second-judge.md`): read from the
@@ -187,7 +190,7 @@ try {
     for (const entree of readdirSync(repertoire, { withFileTypes: true })) {
       const chemin = join(repertoire, entree.name);
       if (entree.isDirectory()) normaliser(chemin);
-      else if (chemin.startsWith(join(runtime, "src")) || chemin.startsWith(join(runtime, "agents"))) chmodSync(chemin, 0o644);
+      else if (["src", "commands", "agents"].some((dossier) => chemin.startsWith(join(runtime, dossier)))) chmodSync(chemin, 0o644);
     }
   };
   normaliser(arbre);

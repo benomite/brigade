@@ -175,6 +175,7 @@ test("a failure on the base that only the kitchen's folder makes is filed on Bri
   assert.equal(rail.opened.length, 0, "nothing on the project's rail: no cook of the project can repair the kitchen");
   assert.deepEqual(brigade.opened.map((one) => [one.title, one.labels]), [["Repair the kitchen's proof folder: the tool “capture” of benomite/espace fails on the base with ERR_MODULE_NOT_FOUND", ["fire", "prio:0", "kitchen-defect"]]]);
   assert.match(brigade.opened[0]?.body as string, /The pass cannot make the proofs of benomite\/espace.*failure of the kitchen's environment.*benomite\/espace#7.*Cannot find package 'playwright'/s, "the project and the failure in its body");
+  assert.match(brigade.opened[0]?.body as string, /On the station, `commands\/proof-replay\.ts <project> 7` replays this proof as the pass makes it and says what the base and the delivery each produced/, "and how its cook gets what each side produced (#6274)");
   assert.equal(s.comments.length, 1);
   assert.match(s.comments[0] as string, /kitchen's own environment, not this project's code: Brigade's ticket benomite\/brigade#100 repairs it, and this delivery is not held for it/);
   const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
