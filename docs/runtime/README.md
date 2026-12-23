@@ -515,6 +515,37 @@ and no network): an empty tree, `brigade <brigade@localhost>` at `1000000000 +00
 every project's turn runs as before, whatever its lock says — held by another station, refused by the repository's
 rules, or unknown. Part B will make a station that does not hold the lock act on nothing for that project.
 
+## Replaying a proof on the station
+
+When a review's proof fails on a box and nowhere else, replay it there as the pass makes it (#6274): one command, on the station that
+serves the project, for the base and for the delivery.
+
+```bash
+sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/proof-replay.ts <project> <ticket> [<branch>]
+```
+
+`<project>` is the project's name in `/var/lib/brigade/kitchen/projects`, `<ticket>` the ticket whose delivery is replayed (its branch
+`cook/<ticket>-github`, or the `<branch>` given, `epic/<n>` for an epic). Run as root, it runs itself again under `systemd-run` with
+what `systemctl cat brigade-station.service` gives the service (its user, environment, network rules, `/tmp` and folders), so it draws
+in the very conditions of the pass; run as any other user it runs as it is, on the station `BRIGADE_STATION_DIR` names (a cook of
+Brigade replays a proof on a station of its own this way, as `runtime/test/design/proof-replay.test.ts` does). It takes the tool of
+the review that covers the delivery's files from the base (`.brigade/kitchen.json`, `.brigade/tools.json`), draws the base and the
+delivery with the station's own proof chain (`bac-a-sable/proof-run.ts`: the enclosure, the project's gate, the base's
+`worktree-setup.sh`, the `npm-install` of the tool's dependencies) in folders of its own, `<worktrees>/replay/`, never the pass's,
+removed after, and prints one line a side:
+
+```
+The proof of cook/42-github on main, replayed on this station as the pass makes it:
+- base 1a2b3c4d5e6f: 110 screens
+- delivery 9f8e7d6c5b4a: failed at its setup step: preparing the folder failed: the project's worktree setup exited with 1 [...]: ...
+```
+
+A side says its number of screens (and `no display` with the tool's reason, when it wrote `no-display.txt`), or the step it broke at
+(`setup`, `dependencies`, `modules`, `display`, `fonts`, `output` for what it wrote, `tool`) and what was said. It exits 0 when both
+sides drew, 1 when one did not or no review of the delivery names a declared tool, 2 when it was called wrong. It runs beside the
+kitchen's proofs, never in their queue: on a loaded box both take longer. It is no part of the kitchen (nothing in `runtime/src` runs
+it), so it lives in `runtime/commands/`, which the station package carries beside `src/`.
+
 ## Where it runs
 
 | Station | What starts the kitchen |

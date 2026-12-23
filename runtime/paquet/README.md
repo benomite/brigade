@@ -34,7 +34,7 @@ Le paquet pèse une trentaine de mégaoctets : le binaire `node` en fait l'essen
 
 | Chemin | Quoi |
 |---|---|
-| `/usr/lib/brigade-station/runtime/` | `src/`, `agents/kitchen/second-judge.md` (la consigne du second juge, celle de ce commit — les archives macOS et Windows la portent aussi) et `package.json` du runtime — ni tests ni dépendances de dev |
+| `/usr/lib/brigade-station/runtime/` | `src/`, `commands/` (les commandes qu'on lance à la main sur la station : `proof-replay.ts` rejoue la preuve d'une revue, [`docs/runtime/README.md`](../../docs/runtime/README.md) « Replaying a proof on the station »), `agents/kitchen/second-judge.md` (la consigne du second juge, celle de ce commit — les archives macOS et Windows la portent aussi) et `package.json` du runtime — ni tests ni dépendances de dev |
 | `/usr/lib/brigade-station/node/bin/node` | le `node` de la station : celui de la machine n'y est pour rien |
 | `/usr/lib/systemd/system/brigade-station.service` | la station : la cuisine, un seul process, tous les projets de `/var/lib/brigade/kitchen/projects` |
 | `/usr/lib/systemd/system/brigade-station-porte.service` | ses portes : la sortie réseau de la station et de chaque projet, un process pour toutes |
@@ -129,7 +129,7 @@ gh release create station-<version> runtime/deploy/installer-station.sh runtime/
 ```
 
 Ce geste n'est pas à faire à la main : `.github/workflows/publier-station.yml` le fait à chaque
-merge sur `main` qui touche `runtime/src/`, `runtime/deploy/`, `runtime/package.json` ou `runtime/paquet/`. Il construit le
+merge sur `main` qui touche `runtime/src/`, `runtime/commands/`, `runtime/deploy/`, `runtime/package.json` ou `runtime/paquet/`. Il construit le
 paquet sans `--version` (donc `0.<AAAAMMJJ>.<HHMMSS>+g<commit>`), et publie la release
 `station-<version>` — ni brouillon ni pré-version, jamais marquée « latest » (c'est l'app qui l'est, pour que
 `releases/latest` mène à elle). Elle copie aussi ses fichiers dans la release à l'adresse stable

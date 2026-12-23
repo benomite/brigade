@@ -112,6 +112,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
       "/usr/lib/brigade-station/node/bin/node",
       "/usr/lib/brigade-station/runtime/package.json",
       "/usr/lib/brigade-station/runtime/src/kitchen/main.ts",
+      "/usr/lib/brigade-station/runtime/commands/proof-replay.ts",
       "/usr/lib/brigade-station/runtime/agents/kitchen/cook.md",
       "/usr/lib/systemd/system/brigade-station.service",
       "/usr/lib/tmpfiles.d/brigade-station.conf",
@@ -124,6 +125,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
     const droits = (chemin: string) => fichiers.find((f) => f.chemin === chemin)?.droits;
     assert.equal(droits("/usr/lib/brigade-station/node/bin/node"), "-rwxr-xr-x");
     assert.equal(droits("/usr/lib/brigade-station/runtime/src/kitchen/main.ts"), "-rw-r--r--");
+    assert.equal(droits("/usr/lib/brigade-station/runtime/commands/proof-replay.ts"), "-rw-r--r--", "the replay of a proof is run on the station's node (#6274)");
     // The station is the kitchen: nothing of the old runtime's entry points.
     assert.deepEqual(chemins.filter((c) => c.endsWith("/src/station/main.ts") || c === "/usr/lib/brigade-station/brigade"), []);
   });
