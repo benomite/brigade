@@ -9,7 +9,7 @@ import { branchOf } from "../code-host/github/github.ts";
 import { gestures, mainFacts, type Gh } from "./github.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects } from "../ticket-store/github/kitchen-defect.ts";
 import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
-import { stalePass } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
+import { droppedRun } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts, type Prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
 import { takeStuck } from "../take-stuck.ts"; import { diskGuard, isDiskFull } from "../station-disk.ts";
@@ -294,7 +294,7 @@ export function openKitchen(options: KitchenOptions) {
         const issue = run.issue === null ? undefined : issues.get(run.issue);
         try { options.finished?.(run); } catch (error) { log(`${run.name} ended, its quota could not be read — ${(error as Error).message}`); }
         try {
-          if (stalePass(run, issue, prs.has(run.issue as number), answers.held, now())) log(`${run.name} ended over 2 hours ago and its answer is still not applied: dropped, the pass judges its delivery again`); else if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; } // kept on a temporary GitHub error
+          const dropped = await droppedRun(run, issue, prs.has(run.issue as number), answers.held, now()); if (dropped !== null) log(`${run.name} ${dropped}`); else if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; } // kept on a temporary GitHub error
           else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(actions, { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save }), onTemporary, managerRetry, issues });
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);

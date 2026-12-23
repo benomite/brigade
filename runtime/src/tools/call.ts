@@ -4,7 +4,7 @@
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, relative, resolve, isAbsolute } from "node:path";
 import { spawn } from "../shared/sans-invite.ts";
-import { masque } from "../masque.ts";
+import { masqueDesSecrets } from "../masque.ts";
 import { ouvrirPorte } from "../porte.ts";
 import { variablesDeRelais } from "../reseau.ts";
 import { ruleOf } from "../shared/host-rules.ts";
@@ -68,7 +68,7 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const argv = argvOf(tool, root);
   if (typeof argv === "string") return refuse(argv);
 
-  const masked = masque(secrets).masquer;
+  const masked = masqueDesSecrets(secrets);
   // The tool's own gate: its hosts, and nothing of the project's.
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
   const gate = await ouvrirPorte({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });

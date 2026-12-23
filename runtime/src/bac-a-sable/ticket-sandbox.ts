@@ -9,8 +9,8 @@ export function ticketSandbox(clone: string, env: NodeJS.ProcessEnv = process.en
   const bin = env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap", mac = platform === "darwin";
   let refusal: string | null | undefined;
   return {
-    write: ticketGit(clone, true, { env, platform, ...(mac ? { bin: seatbelt } : {}) }),
-    read: ticketGit(clone, false, { env, platform, ...(mac ? { bin: seatbelt } : {}) }),
+    write: ticketGit(clone, true, { env, platform, bin: mac ? seatbelt : bin }),
+    read: ticketGit(clone, false, { env, platform, bin: mac ? seatbelt : bin }),
     // Nothing of the kitchen's environment goes in: only what git needs to find its programs.
     uploadPack: (folder) => {
       if (mac) {
