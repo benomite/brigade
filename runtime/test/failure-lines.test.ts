@@ -62,3 +62,11 @@ test("#5083 replayed: from the annotations of a job whose log is refused, the co
   assert.deepEqual(job?.log.split("\n").slice(-2), GUARD, job?.log);
   assert.doesNotMatch(job?.log ?? "", /Node\.js 20 is deprecated/);
 });
+
+test("a failing GUT test reaches the cook with its name and its assertion message, before a tail that passed (#6319)", () => {
+  const failed = ["* test_shield_blocks", "    [Failed]:  [1] expected 3 to equal 5", "        at line 12", "* test_other"];
+  const log = ["res://test/unit/test_a.gd", ...failed, ...passed(5), ...passed(60), "Failures: 1"];
+  const lines = failureLines(log, 10).split("\n");
+  assert.deepEqual(lines.slice(0, 4), [failed[0], failed[1], failed[2], "…"]);
+  assert.equal(lines.at(-1), "Failures: 1");
+});
