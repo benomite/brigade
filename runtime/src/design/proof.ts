@@ -146,7 +146,7 @@ export function proofMaker(deps: {
   let queue: Promise<unknown> = Promise.resolve(), drawn = { at: "", folder: "", before: undefined as Shots["before"] };
   // The open repair ticket of this reason, else a new one on the project's rail, or on Brigade's when the kitchen's folder failed: the delivery's card names it (#6127, #6247).
   const repair = async (issue: number, tool: string, reason: string): Promise<string> => {
-    const brigade = KITCHEN.test(reason) ? deps.brigade : undefined, project = await brigade?.project(), tickets = brigade?.tickets ?? (deps.tickets as NonNullable<typeof deps.tickets>);
+    const brigade = KITCHEN.test(reason) ? deps.brigade : undefined, project = await brigade?.project(), tickets = brigade?.tickets ?? deps.tickets!;
     const [title, label, labels] = brigade ? [`Repair the kitchen's proof folder: the tool “${tool}” of ${project ?? "a private project"} fails on the base with ${KITCHEN.exec(reason)?.[0]}`, "kitchen-defect", [LABELS.ready, "prio:0", "kitchen-defect"]] : [repairTitle(tool, reason), REPAIR_LABEL, REPAIR_LABELS];
     const open = (await tickets.labelled(label, 100)).find((one) => one.open && one.title === title);
     return `${brigade ? brigade.repo : ""}#${open ? open.number : await tickets.ensureLabels(labels).then(() => tickets.open(title, repairBody(tool, reason, issue, project), labels))}`;
