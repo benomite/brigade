@@ -63,7 +63,7 @@ turn (`gestures` in `runtime/src/kitchen/github.ts`); the app's gestures command
 | `childrenOf(epic)` | The tickets whose body says `Epic: #N`, closed ones included, and whether each was dropped | A text search over ticket bodies, and the closing reason | `GET /issues?state=all&search=Epic: #N&in=description`, kept when a line says `Epic: #N`; `dropped` when it carries `not-planned` |
 
 Also in the folder: `checked-close.ts` (the closing that reads its state back) and `github/kitchen-defect.ts` (a defect of the kitchen filed
-on Brigade's own repository, once).
+on Brigade's own repository, once; the pass's own one is reopened when its failure comes back on a station that runs its fix, #6275).
 
 ## The code host (`runtime/src/code-host/`)
 
