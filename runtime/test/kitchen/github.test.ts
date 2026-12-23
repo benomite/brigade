@@ -64,6 +64,14 @@ test("a workflow that ended in failure makes the CI red while another run is sti
   assert.equal(checksOf({ state: "PENDING", contexts: { nodes: [nodes[1] as never] } }, [{ status: "QUEUED", app: { slug: "github-actions" } }]).checks, "pending");
 });
 
+test("a red check whose rerun of the same name is queued is not final: pending, while another name queued stays red (#6271)", () => {
+  const red = { __typename: "CheckRun", name: "tests", status: "COMPLETED", conclusion: "FAILURE", completedAt: "2026-12-22T23:00:00Z" };
+  const suites = [{ status: "QUEUED", app: { slug: "github-actions" } }];
+  assert.equal(checksOf({ state: "PENDING", contexts: { nodes: [red, { __typename: "CheckRun", name: "tests", status: "QUEUED", conclusion: null }] } }, suites).checks, "pending");
+  assert.equal(checksOf({ state: "PENDING", contexts: { nodes: [red, { ...red, conclusion: "SUCCESS", completedAt: "2026-12-22T23:30:00Z" }] } }, []).checks, "success");
+  assert.equal(checksOf({ state: "PENDING", contexts: { nodes: [red, { __typename: "CheckRun", name: "ticket-git-macos", status: "QUEUED", conclusion: null }] } }, suites).checks, "failure");
+});
+
 test("an unfinished Actions suite is flagged even when a check run also reads unfinished, so the runs' verdict can apply (#5497)", () => {
   const stale = { state: "PENDING", contexts: { nodes: [{ __typename: "CheckRun", name: "build", status: "IN_PROGRESS", conclusion: null }] } };
   assert.deepEqual(checksOf(stale, [{ status: "IN_PROGRESS", app: { slug: "github-actions" } }]), { checks: "pending", failing: [], suite: true });
