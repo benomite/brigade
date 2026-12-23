@@ -232,7 +232,7 @@ test("the kitchen takes the repository's own publication alert with no human lab
   } } };
   const state = await readState(async () => JSON.stringify(answer), "o/r");
   assert.deepEqual(state.issues.map((one) => [one.number, one.trusted]), [[1, true], [2, false], [3, false], [4, false], [5, false], [6, true], [7, true], [8, false], [9, false]]);
-  const takes = decide(state.issues, [], { places: 9, passPlaces: 1, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 1 });
+  const takes = decide(state.issues, [], { places: 9, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 1 });
   assert.deepEqual(takes.filter((one) => one.kind === "take"), [{ kind: "take", issue: 1 }, { kind: "take", issue: 7 }, { kind: "take", issue: 6 }]);
 });
 

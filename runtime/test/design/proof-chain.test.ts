@@ -12,6 +12,7 @@ import { pathToFileURL } from "node:url";
 import type { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import type { ouvrirPorte } from "../../src/porte.ts";
 import type { reviewRepos } from "../../src/review-repo.ts";
+import type { stepOf } from "../../commands/proof-replay.ts";
 
 const RUNTIME = join(import.meta.dirname, "..", ".."), SAMPLE = join(import.meta.dirname, "proof-chain");
 const works = (bin: string, args: string[]) => spawnSync(bin, args, { stdio: "ignore" }).status === 0;
@@ -22,16 +23,6 @@ const lacking = process.platform !== "linux" || process.arch !== "x64" ? "the sa
 // On the CI's Linux runners the chain always runs: a missing piece fails there, never skips.
 const skip = lacking !== null && (process.platform !== "linux" || process.env.CI !== "true") && `skipped: ${lacking}`;
 
-// The step a failure belongs to: the tool says its own first (draw.mjs), the pass says the others in its own words.
-function stepOf(said: string): string {
-  const own = /\b(dependencies|display|fonts|modules): /.exec(said)?.[1];
-  if (own !== undefined) return own;
-  if (/^preparing the folder failed|has a worktree setup/.test(said)) return "setup";
-  if (/^installing the dependencies|need their dependencies|outside the hosts/.test(said)) return "dependencies";
-  if (/display/i.test(said)) return "display";
-  return /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)/.test(said) ? "modules" : "tool";
-}
-
 // The station package, built from this checkout and unpacked: the modules the box runs, with only what the package carries beside them.
 async function stationPackage(root: string) {
   const node = join(root, "node");
@@ -39,9 +30,10 @@ async function stationPackage(root: string) {
   chmodSync(node, 0o755);
   execFileSync(process.execPath, [join(RUNTIME, "paquet", "construire.ts"), "--repo", "acme/brigade", "--maintainer", "Test <test@example.org>", "--version", "1.0.0", "--node", node, "--sortie", join(root, "deb")], { stdio: "pipe" });
   execFileSync("dpkg-deb", ["-x", join(root, "deb", readdirSync(join(root, "deb"))[0] as string), join(root, "station")]);
-  const load = (file: string) => import(pathToFileURL(join(root, "station", "usr", "lib", "brigade-station", "runtime", "src", file)).href);
-  const [run, repos, gates] = await Promise.all([load("bac-a-sable/proof-run.ts"), load("review-repo.ts"), load("porte.ts")]);
-  return { proofRun: run.proofRun as typeof proofRun, reviewRepos: repos.reviewRepos as typeof reviewRepos, ouvrirPorte: gates.ouvrirPorte as typeof ouvrirPorte };
+  const load = (file: string) => import(pathToFileURL(join(root, "station", "usr", "lib", "brigade-station", "runtime", file)).href);
+  // The step a failure belongs to, as the station's replay of a proof says it (commands/proof-replay.ts, #6274).
+  const [run, repos, gates, replay] = await Promise.all([load("src/bac-a-sable/proof-run.ts"), load("src/review-repo.ts"), load("src/porte.ts"), load("commands/proof-replay.ts")]);
+  return { proofRun: run.proofRun as typeof proofRun, reviewRepos: repos.reviewRepos as typeof reviewRepos, ouvrirPorte: gates.ouvrirPorte as typeof ouvrirPorte, stepOf: replay.stepOf as typeof stepOf };
 }
 
 // The sample project on its origin, its base on `main` and a delivery on `cook/7` that changes the label the screen shows, and the kitchen's clone of it.
@@ -79,7 +71,7 @@ test("the proof chain draws the base and a delivery of an npm workspaces project
   try {
     for (const [side, folder, gate] of [["base", base, own === undefined ? null : Number(own)], ["delivery", head, closed.port]] as const) {
       const said = await station.proofRun(clone, { PATH: process.env.PATH }, "linux", () => gate)(folder, tool, npm, { from: base, issue: 7 }).catch((error: Error) => error.message);
-      assert.equal(said, null, `the proof chain failed at its ${stepOf(said ?? "")} step, on the ${side}: ${said}`);
+      assert.equal(said, null, `the proof chain failed at its ${station.stepOf(said ?? "")} step, on the ${side}: ${said}`);
     }
   } finally {
     await closed.fermer();

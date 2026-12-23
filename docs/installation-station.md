@@ -148,6 +148,14 @@ systemctl status brigade-station
 `active (running)` means it is running. The last lines of its log only appear there
 if your account reads the system journal; otherwise, the app will show them to you.
 
+A review's proof that fails on this server is replayed here, as the pass makes it, for
+the base and for the delivery, with one command (root, so that it runs as the station's
+service runs; [`runtime/README.md`](runtime/README.md), "Replaying a proof on the station"):
+
+```sh
+sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/proof-replay.ts <project> <ticket>
+```
+
 ## 5. Updating
 
 The station does not update itself: to move to a newer version, rerun the step 1 command. It hands the
