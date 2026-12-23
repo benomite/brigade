@@ -70,3 +70,23 @@ test("a failing GUT test reaches the cook with its name and its assertion messag
   assert.deepEqual(lines.slice(0, 4), [failed[0], failed[1], failed[2], "…"]);
   assert.equal(lines.at(-1), "Failures: 1");
 });
+
+test("a red `gates` job on a Godot project reaches the cook with its steps, the failing GUT test and its assertion (#6319)", async () => {
+  const stamp = (text: string) => `gates\tRun GUT\t2026-12-23T14:10:00.0000000Z ${text}`;
+  const out = ["res://test/unit/test_a.gd", "* test_shield_blocks", "    [Failed]:  [1] expected 3 to equal 5", "        at line 12", ...passed(80), "Failures: 1"].map(stamp).join("\n");
+  const gh = async (args: string[]) => {
+    const path = args.join(" ");
+    if (path.includes("/pulls/6319")) return JSON.stringify({ head: { sha: "15d1c9a" } });
+    if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: [{ name: "gates", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/77" }] });
+    if (path.includes("actions/jobs/77")) return JSON.stringify({ steps: [{ name: "Python unittests", conclusion: "success" }, { name: "Run GUT", conclusion: "failure" }] });
+    if (args[0] === "run") return out;
+    throw new Error(`unexpected ${path}`);
+  };
+  const [job] = await gestures(gh, "o/r").failedLogs(6319);
+  assert.equal(job?.name, "gates");
+  const lines = job?.log.split("\n") ?? [];
+  assert.equal(lines[0], "steps: Python unittests success; Run GUT failure");
+  assert.match(lines[1] ?? "", /test_shield_blocks/);
+  assert.match(lines[2] ?? "", /\[Failed\]:  \[1\] expected 3 to equal 5/);
+  assert.equal(lines.at(-1)?.replace(/^\S+ /, ""), "Failures: 1");
+});
