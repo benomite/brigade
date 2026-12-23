@@ -162,6 +162,8 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
 
     const station = lireUnite("brigade-station.service");
     assert.deepEqual(station("KillMode"), ["process"]);
+    // The proof tool `capture` asks for this capability: a station without it makes no screenshot, and every review reaches the chef without images (#6295).
+    assert.ok(station("Environment").includes("BRIGADE_STATION_PROVIDES=navigateur-headless"), station("Environment").join(" "));
     // La station ne joint que la boucle locale ; ses portes, qu'elle réclame, sortent.
     assert.deepEqual([station("IPAddressDeny"), station("IPAddressAllow")], [["any"], ["localhost"]]);
     assert.ok(station("Wants").includes("brigade-station-porte.service"), station("Wants").join(" "));

@@ -65,6 +65,11 @@ EnvironmentFile=-/etc/brigade/jeton.env
 # Le moteur de la station, et l'identifiant de Codex : l'installeur pose les deux
 # quand la station cuisine sur Codex (BRIGADE_STATION_CODEX=1).
 Environment=BRIGADE_STATION_SETTINGS=/var/lib/brigade/station-reglages.json
+# Ce que la station sait faire : l'outil `capture` d'un projet (capacité
+# `navigateur-headless`) dessine avec le navigateur que son setup installe dans
+# son dossier, sans écran ; sans cette ligne, aucune preuve visuelle ne se
+# faisait ici et chaque revue arrivait chez le chef sans image (#6295).
+Environment=BRIGADE_STATION_PROVIDES=navigateur-headless
 EnvironmentFile=-/etc/brigade/codex.env
 
 # Un /tmp à l'unité, au compte seul. `claude` range ses fichiers temporaires
