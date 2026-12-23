@@ -112,19 +112,23 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
       const found = /\/runs\/(\d+)\/job\/(\d+)/.exec(one.html_url);
       return found === null ? [] : [{ run: Number(found[1]), job: Number(found[2]) }];
     }),
-    failedLogs: async (pr, max = 5, lines = 40) => {
+    failedLogs: async (pr, max = 5, lines = 60) => {
       const sha = typeof pr === "string" ? pr : (await api<{ head: { sha: string } }>(`pulls/${pr}`)).head.sha;
       const runs = (await api<{ check_runs: Array<{ name: string; status?: string; conclusion: string | null; html_url: string }> }>(`commits/${sha}/check-runs?per_page=100`)).check_runs;
       if (typeof pr === "string" && (runs.length === 0 || runs.some((check) => check.status !== "completed"))) throw new Error(`the result of ${pr} is missing or unfinished`);
-      // `gates` only aggregates the other jobs. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure. A cancelled part (`fail-fast`) is no failure: it is not read.
-      const entries = await Promise.all(runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED" && check.name !== "gates").map(async (check): Promise<{ name: string; log: string } | null> => {
+      // `gates` only aggregates the other jobs: it is left out when another job failed, and read as any job when it is the only red one. A job whose log can't be read is explained by its check-run annotations (the failing test and its assertion), unless it was only cancelled by another failure. A cancelled part (`fail-fast`) is no failure: it is not read.
+      const red = runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED");
+      const aggregate = red.some((check) => check.name !== "gates") ? "gates" : "";
+      const entries = await Promise.all(red.filter((check) => check.name !== aggregate).map(async (check): Promise<{ name: string; log: string } | null> => {
         const job = /\/job\/(\d+)/.exec(check.html_url)?.[1]; if (job === undefined) return { name: check.name, log: `(no Actions log: ${check.html_url})` };
+        const steps = await gh(["api", `repos/${repo}/actions/jobs/${job}`]).then((out) => (JSON.parse(out) as { steps?: Array<{ name: string; conclusion: string | null }> }).steps ?? [], () => []);
+        const stepLine = steps.length === 0 ? "" : `steps: ${steps.map((step) => `${step.name} ${step.conclusion ?? "?"}`).join("; ")}\n`;
         const raw = await gh(["run", "view", "--job", job, ...r, "--log-failed"]).catch((error: Error) => error);
-        if (typeof raw === "string") return { name: check.name, log: failureLines(raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), lines) }; // each line is `<job>\t<step>\t<text>`: only the text is kept
+        if (typeof raw === "string") return { name: check.name, log: stepLine + failureLines(raw.trimEnd().split("\n").map((line) => line.replace(/^[^\t]*\t[^\t]*\t/, "")), lines) }; // each line is `<job>\t<step>\t<text>`: only the text is kept
         // A warning explains no failure; a failure's message is read whole, as a log: its end holds what ran last.
         const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; message?: string; annotation_level?: string }>).filter((note) => note.message && !["warning", "notice"].includes(note.annotation_level ?? "")), () => []);
         const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).flatMap((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${note.message ?? ""}`.trimEnd().split("\n"));
-        return notes.length > 0 && cause.length === 0 ? null : { name: check.name, log: failureLines(cause, lines) || `(log unreadable: ${raw.message})` };
+        return notes.length > 0 && cause.length === 0 ? null : { name: check.name, log: stepLine + (failureLines(cause, lines) || `(log unreadable: ${raw.message})`) };
       }));
       return entries.filter((entry): entry is { name: string; log: string } => entry !== null).slice(0, max);
     },

@@ -47,6 +47,11 @@ export async function trustedComments(gh: Gh, repo: string, issue: number): Prom
   const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`])) as Array<Array<{ user: { login: string } | null; author_association: string; body: string }>>;
   return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body }));
 }
+// The trusted comments of every ticket of the repository posted since `since` (ms), with when each was (#6276).
+export async function saidSince(gh: Gh, repo: string, since: number): Promise<Array<{ body: string; at: number }>> {
+  const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/comments?since=${new Date(since).toISOString()}&per_page=100`])) as Array<Array<{ author_association: string; body: string; created_at: string }>>;
+  return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ body: one.body, at: Date.parse(one.created_at) }));
+}
 export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): TicketStore {
   const r = ["-R", repo];
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;

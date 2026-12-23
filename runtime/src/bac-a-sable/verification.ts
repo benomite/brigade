@@ -22,6 +22,7 @@
 
 const GESTIONNAIRES = ["pnpm", "npm", "yarn"];
 const SCRIPTS = ["test", "lint", "format", "typecheck"];
+const COMMANDES = GESTIONNAIRES.flatMap((g) => SCRIPTS.flatMap((s) => [`${g} ${s}`, `${g} run ${s}`]));
 const LECTURES = ["ls", "pwd", "cat", "head", "tail", "wc"];
 const INTERDIT = /[&|$`()<>{}\\"'\n\r\t]/;
 const AFFECTATION = /^([A-Za-z_][A-Za-z0-9_]*)=(\S*)$/;
@@ -33,10 +34,10 @@ const VARIABLE_DANGEREUSE = /^(PATH|HOME|SHELL|IFS|ENV|BASH_ENV|NODE_.*|LD_.*|DY
 const HORS_DU_WORKTREE = /(^|[=,@]|^--?[\w-]+:|^-[A-Za-z0-9]+)[\/~]/;
 const BINAIRE = /^\.\/node_modules\/\.bin\/[A-Za-z0-9_@][A-Za-z0-9_@.-]*$/;
 
-function unMaillon(maillon: string): boolean {
+function unMaillon(maillon: string, declarees: string[]): boolean {
   const mots = maillon.split(/\s+/).filter((mot) => mot !== "");
   if (mots.length === 0) return true;
-  if (mots.some((mot) => mot.split("/").includes("..") || HORS_DU_WORKTREE.test(mot))) return false;
+  if (mots.some((m) => m.split("/").includes("..") || HORS_DU_WORKTREE.test(m))) return false;
   if (LECTURES.includes(mots[0] ?? "")) return true;
   let debut = 0;
   for (; debut < mots.length; debut++) {
@@ -44,18 +45,17 @@ function unMaillon(maillon: string): boolean {
     if (affectation === null) break;
     if (VARIABLE_DANGEREUSE.test(affectation[1] ?? "")) return false;
   }
-  const commande = mots[debut];
-  if (commande === undefined) return false;
+  const commande = mots[debut] ?? "";
   if (BINAIRE.test(commande)) return true;
-  if (!GESTIONNAIRES.includes(commande)) return false;
-  const script = mots[debut + 1] === "run" ? mots[debut + 2] : mots[debut + 1];
-  return script !== undefined && SCRIPTS.includes(script);
+  // Un script usuel d'un gestionnaire, ou une commande que le projet déclare (`declaration.ts`) : ses mots en tête, des arguments après.
+  const reste = `${mots.slice(debut).join(" ")} `;
+  return [...COMMANDES, ...declarees].some((d) => reste.startsWith(`${d} `));
 }
 
-export function estUneVerification(commande: string): boolean {
+export function estUneVerification(commande: string, d: string[] = []) {
   if (INTERDIT.test(commande)) return false;
-  const maillons = commande.split(";");
-  return maillons.some((maillon) => maillon.trim() !== "") && maillons.every(unMaillon);
+  const m = commande.split(";");
+  return m.some((x) => x.trim() !== "") && m.every((x) => unMaillon(x, d));
 }
 
 // Une commande qui vise visiblement les tests ou les linters du projet (un

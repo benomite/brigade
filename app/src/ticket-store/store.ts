@@ -8,6 +8,8 @@ export type TicketStore<T = unknown> = {
   ticket(ticket: number): Promise<T>; timeline(ticket: number): Promise<T>; comments(ticket: number, since?: number, page?: number): Promise<T>; blockers(ticket: number): Promise<T>;
   // Every comment of a ticket, oldest first; the open tickets, oldest first (of one `label`); the closed tickets whose body says `Epic: #epic`.
   allComments(ticket: number): Promise<Raw[]>; open(label?: string): Promise<Raw[]>; closedChildren(epic: number): Promise<Raw[]>;
+  // The comments of every ticket posted since `since` (ms), with their `created_at` and `author_association`; none where the provider cannot list them so.
+  saidSince(since: number): Promise<Raw[]>;
   // What the agents did lately: the latest comments, label events, tickets, and closing-pass tickets (`last` of them).
   activity(last: number): Promise<[T, T, T, T]>;
   // Comment on a ticket, put a label on it, take one off; the provider's answer.

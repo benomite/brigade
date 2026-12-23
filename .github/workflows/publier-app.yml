@@ -345,7 +345,12 @@ jobs:
           test -f "$RUNNER_TEMP/dist/$dmg"
           # Signé ou non, `latest-mac.yml` part : l'app installée d'un Mac se met à jour par lui (#2431).
           grep -qx "path: $dmg" "$RUNNER_TEMP/dist/latest-mac.yml" || { echo "::error::latest-mac.yml does not name $dmg"; cat "$RUNNER_TEMP/dist/latest-mac.yml"; exit 1; }
+      # Le service des artefacts de GitHub ne répond parfois pas, l'app construite et vérifiée (#6290 :
+      # « Failed to CreateArtifact … Request timeout ») : l'envoi se refait une fois, une minute plus tard.
+      # Le second échec fait échouer le job.
       - uses: actions/upload-artifact@v4
+        id: envoi-mac
+        continue-on-error: true
         with:
           name: app-mac
           path: |
@@ -353,6 +358,20 @@ jobs:
             ${{ runner.temp }}/dist/latest-mac.yml
           if-no-files-found: error
           retention-days: 7
+          overwrite: true
+      - name: Attendre avant de renvoyer app-mac
+        if: steps.envoi-mac.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/upload-artifact@v4
+        if: steps.envoi-mac.outcome == 'failure'
+        with:
+          name: app-mac
+          path: |
+            ${{ runner.temp }}/dist/Brigade-*-arm64.dmg
+            ${{ runner.temp }}/dist/latest-mac.yml
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   windows:
     needs: [decider, detecter-secrets, verifier-secrets]
@@ -434,7 +453,10 @@ jobs:
           fi
           # Signé ou non, `latest.yml` part : l'app installée sous Windows se met à jour par lui (#4058).
           tr -d '\r' < "$RUNNER_TEMP/dist/latest.yml" | grep -qx "path: $installeur" || { echo "::error::latest.yml does not name $installeur"; cat "$RUNNER_TEMP/dist/latest.yml"; exit 1; }
+      # L'envoi se refait une fois, une minute plus tard, si le service des artefacts ne répond pas (#6290).
       - uses: actions/upload-artifact@v4
+        id: envoi-windows
+        continue-on-error: true
         with:
           name: app-windows
           path: |
@@ -442,6 +464,20 @@ jobs:
             ${{ runner.temp }}/dist/latest.yml
           if-no-files-found: error
           retention-days: 7
+          overwrite: true
+      - name: Attendre avant de renvoyer app-windows
+        if: steps.envoi-windows.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/upload-artifact@v4
+        if: steps.envoi-windows.outcome == 'failure'
+        with:
+          name: app-windows
+          path: |
+            ${{ runner.temp }}/dist/Brigade-*-x64-setup.exe
+            ${{ runner.temp }}/dist/latest.yml
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   android:
     needs: [decider, detecter-secrets, verifier-secrets]
@@ -473,12 +509,27 @@ jobs:
             sleep $((30 * 2 ** (essai - 1)))
           done
           test -f "$RUNNER_TEMP/dist/Brigade-${TAG#app-v}.apk"
+      # L'envoi se refait une fois, une minute plus tard, si le service des artefacts ne répond pas (#6290).
       - uses: actions/upload-artifact@v4
+        id: envoi-android
+        continue-on-error: true
         with:
           name: app-android
           path: ${{ runner.temp }}/dist/Brigade-*.apk
           if-no-files-found: error
           retention-days: 7
+          overwrite: true
+      - name: Attendre avant de renvoyer app-android
+        if: steps.envoi-android.outcome == 'failure'
+        run: sleep 60
+      - uses: actions/upload-artifact@v4
+        if: steps.envoi-android.outcome == 'failure'
+        with:
+          name: app-android
+          path: ${{ runner.temp }}/dist/Brigade-*.apk
+          if-no-files-found: error
+          retention-days: 7
+          overwrite: true
 
   publier:
     needs: [decider, detecter-secrets, verifier-secrets, mac, windows, android]
