@@ -24,7 +24,7 @@ import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; im
 import { GITHUB } from "../shared/providers.ts";
 import { proofAgain as failedProofsAgain, proofMaker, type ProofRun } from "../design/proof.ts"; import { decided, type KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery, proofRefusals } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
 import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
+import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { reviewImagesWatch } from "../review-images.ts"; import { saidSince } from "../ticket-store/github/github.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts";
@@ -263,6 +263,7 @@ export function openKitchen(options: KitchenOptions) {
   let openNow = new Set<number>();
   const onDisk = diskGuard(options.worktrees, () => sweepClosedWorktrees(openNow, true), (args) => git(options.clone, args), log);
   const closeOrphanPrs = closedTicketPrs({ act, log }), closeMergedTickets = mergedTicketSweep({ act, base, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
+  const watchImages = reviewImagesWatch({ proved: () => decided(settings()).design && (options.settings?.()?.providers ?? GITHUB).ticketStore === "github", said: (since) => saidSince(gh, options.ticketsRepo ?? repo, since), brigade: brigadeRail(gh, repo), now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log, () => options.settings?.()?.providers); const publishPlans = cookPlans({ act, mask, log });
   const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
@@ -318,7 +319,7 @@ export function openKitchen(options: KitchenOptions) {
     const publishing = kept.waiting(), issues = new Map(state.issues.map((issue) => [issue.number, issue]));
     await upkeep(() => kept.retry(issues), "the kept deliveries could not be retried");
     await upkeep(rerunMain, "a red main could not be run again");
-    await upkeep(() => disk(state.issues), "the station's disk could not be watched"); await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
+    await upkeep(() => disk(state.issues), "the station's disk could not be watched"); await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await upkeep(watchImages, "the reviews' images could not be counted"); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
     await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
     await upkeep(() => closeOrphanPrs(new Set(issues.keys()), state.prs, new Set(busy)), "the pull requests of closed tickets could not be closed");
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");

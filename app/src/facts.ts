@@ -15,6 +15,7 @@ import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
 import type { CardOfChef, FileAsked } from "./board/todo-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
+import type { ImagesShare } from "../../runtime/src/shared/design/decisions.ts";
 export const COMMAND = "facts";
 
 // La carte du chef lue de GitHub (board/todo-github.ts) : sa sorte et son texte, ou rien si elle n'a pas cette forme.
@@ -186,7 +187,7 @@ function read(reading: Reading, awaiting?: BlockRead): { faits?: Facts; recue: D
   if ("informe" in facts) return { recue: { projet: project, demande: request, a, titre: "THE STATION DID NOT RETURN THE SHAPE OF `facts`", informe: facts.informe, rendu: rendered } };
   const publishedThe = "publieLe" in reading && typeof reading.publieLe === "string" ? { publieLe: reading.publieLe } : {};
   const paused = "pause" in reading && typeof reading.pause === "object" && reading.pause !== null ? { pause: reading.pause as PauseOfReads } : {};
-  return { faits: facts, recue: { projet: project, demande: request, a, ...publishedThe, ...paused, tableau: board(facts, awaiting, { at: a, main: reading.mainVerte }) } };
+  return { faits: facts, recue: { projet: project, demande: request, a, ...publishedThe, ...paused, tableau: board(facts, awaiting, { at: a, main: reading.mainVerte, images: reading.imagesDesRevues }) } };
 }
 
 const TONES_OF_PROJECT = new Map([
@@ -281,7 +282,7 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   };
 }
 
-export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; main?: { etat: "green" | "checking" | "red" | null } }): Board {
+export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; main?: { etat: "green" | "checking" | "red" | null }; images?: ImagesShare | undefined }): Board {
   const { compteurs: counters } = facts;
   return {
     ...colored(TONES_OF_PROJECT, facts.etat),
@@ -295,7 +296,7 @@ export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; m
     rail: rail(facts, awaiting),
     ...(facts.lectureSeule === undefined ? {} : { lectureSeule: facts.lectureSeule }),
     ...(facts.quotaGithub === undefined ? {} : { quotaGithub: facts.quotaGithub }),
-    ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat) } }),
+    ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat, read?.images) } }),
   };
 }
 

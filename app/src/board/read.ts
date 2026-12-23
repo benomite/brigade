@@ -12,6 +12,7 @@ import type { TicketProvider } from "../ticket-store/provider.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { LABEL_PARKED_CHEF } from "./parked-chef-github.ts";
 import { readConditional, type MemoryOfReads } from "./rail-github.ts";
+import type { ImagesShare } from "../../../runtime/src/shared/design/decisions.ts";
 export type HeadingOfBoard = { titre: string; lignes: string[] };
 // La ligne `status` d'un ticket du rail, et sa priorité (`prio:<n>`, nulle sans).
 export type LineOfRail = { ticket: number; priorite: number | null; ligne: string };
@@ -45,6 +46,8 @@ export type BoardRead = {
   luLe: string;
   // Main est-il vert ? (main-green-github.ts) ; posé pour le projet ouvert seul.
   mainVerte?: { etat: "green" | "checking" | "red" | null; luLe: string };
+  // Les revues du jour venues au chef avec leurs images, et sans (review-images-github.ts) ; posé pour le projet ouvert seul.
+  imagesDesRevues?: ImagesShare;
   // Les rubriques de `status` que GitHub dit : le rail et les cooks.
   cuisine: { rubriques: HeadingOfBoard[] };
   faits: FactsPublished;

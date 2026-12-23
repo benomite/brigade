@@ -1,5 +1,6 @@
 // The open epics in the three groups of a project's page and the state line's facts, from the board alone.
 import type { BoardCard, BoardEpic, KitchenBoard } from "./kitchen-board.ts";
+import type { ImagesShare } from "../../../runtime/src/shared/design/decisions.ts";
 export type EpicEntry = { epic: BoardEpic; cooks: number; humanToo: boolean; todo?: string; reason?: string; holder?: "manager" };
 // `held`: nothing for the chef, the kitchen holds it, with why. `offTheRail`: not split and without `fire`, so no agent splits it.
 // No group is named after a kanban column: "Parked" is only the label's column there.
@@ -34,13 +35,14 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
   return groups;
 }
 
-export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; main?: "green" | "checking" | "red" };
+export type StateLine = { cooks: number; lastMerge: { ticket: number; at: number } | null; readAt: number | null; stale: boolean; unread: boolean; main?: "green" | "checking" | "red"; images?: { shown: number; total: number } };
 
 // `main` is what the reading of main's head says; nothing read, or no check, says nothing. A failed reading keeps the last state, stale.
-export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean, main?: "green" | "checking" | "red" | null): StateLine {
+// `images`: of the day's reviews that change screens, how many reached the chef with their images; none asked says nothing (#6276).
+export function stateLine(board: KitchenBoard | null, readAt: number | null, failed: boolean, main?: "green" | "checking" | "red" | null, images?: ImagesShare): StateLine {
   if (board === null || readAt === null) return { cooks: 0, lastMerge: null, readAt: null, stale: false, unread: true };
   const served = board.columns.flatMap((column) => column.cards).filter((card): card is BoardCard & { mergedAt: number } => typeof card.mergedAt === "number");
   const last = served.reduce<(BoardCard & { mergedAt: number }) | null>((best, card) => (best === null || card.mergedAt > best.mergedAt ? card : best), null);
   const cooks = board.columns.find((column) => column.key === "cooking")?.cards.length ?? 0;
-  return { cooks, lastMerge: last === null ? null : { ticket: last.ticket, at: last.mergedAt }, readAt, stale: failed, unread: false, ...(main ? { main } : {}) };
+  return { cooks, lastMerge: last === null ? null : { ticket: last.ticket, at: last.mergedAt }, readAt, stale: failed, unread: false, ...(main ? { main } : {}), ...(images && images.shown + images.unseen > 0 ? { images: { shown: images.shown, total: images.shown + images.unseen } } : {}) };
 }
