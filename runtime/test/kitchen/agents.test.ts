@@ -329,7 +329,7 @@ test("a ticket that waited for its group's epic, calibrated as a single ticket, 
   assert.deepEqual(done, ["labels #5108 +fire,model:sonnet,effort:medium -epic", "labels #5106 +fire,model:opus,effort:high -"]);
   // With those labels, #5108 is a ticket like any other: a cook takes it, and the manager is no longer called on it.
   const calibrated = [...issues.values()].map((one) => (one.number === 5108 ? { ...one, labels: ["prio:1", "fire", "model:sonnet", "effort:medium"] } : one));
-  const actions = decide(calibrated, [], { places: 2, passPlaces: 2, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 15 * 60_000 });
+  const actions = decide(calibrated, [], { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 15 * 60_000 });
   assert.deepEqual(actions.flatMap((a) => (a.kind === "take" ? [a.issue] : [])), [5108, 5163]);
   assert.deepEqual(actions.filter((a) => a.kind === "manager"), []);
 });

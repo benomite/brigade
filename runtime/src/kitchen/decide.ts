@@ -33,7 +33,6 @@ export type PullRequest = {
 export type Running = { cooks: number[]; passes: number[]; manager: boolean; supervisor: boolean; publishing?: number[]; heldReviews?: number[] };
 type Context = {
   places: number;
-  passPlaces?: number;
   running: Running;
   now: number;
   lastSupervisor: number;
@@ -81,21 +80,20 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The pass: every delivery whose CI is complete is judged; a red or conflicting one goes back to a
   // cook without a review. A full pass never blocks a take.
-  let passFree = (context.passPlaces ?? Infinity) - reviewing.size;
   for (const issue of issues.filter((one) => has(one, LABELS.inPass)).sort(byPriorityThenAge)) {
     if (reviewing.has(issue.number)) continue;
     const pr = prOf.get(issue.number);
     if (has(issue, LABELS.epic)) {
       const block = epicBlock(issue, pr, issues);
       if (block !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: block });
-      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+      else if (pr !== undefined && !unjudged(pr) && !issues.some((one) => one.epic === issue.number) && !held.has(issue.number)) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
       continue;
     }
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
     else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
     // Nothing in the pass waits for another ticket: a hold on one (the repair of its proof tool, #6127) deadlocked it with the repair of main (#6166).
-    else if (!unjudged(pr) && !held.has(issue.number) && passFree-- > 0) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
+    else if (!unjudged(pr) && !held.has(issue.number)) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
   // An approved pull request waiting for the chef's merge that stops being mergeable goes back to a cook.
