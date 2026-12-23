@@ -867,3 +867,23 @@ test("every green in-pass ticket gets a pass or a place in the proof queue withi
   await turnsUntil(() => k.passes() >= numbers.length, k.kitchen.turn, 30);
   assert.equal(k.passes(), numbers.length, "each gets its pass once the proofs ahead are drawn, two at a time at most");
 });
+
+test("green in-pass tickets whose proofs wait in the queue for over half an hour get their pass, the proof unseen: nothing waits for ever (#6293, regression of #6273)", async () => {
+  let at = 1_000_000;
+  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise(() => {}) });
+  const numbers = [1, ...[2, 3].map((i) => k.fake.add(`Draw thing ${i}`, ["fire", "in-pass"]))];
+  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  for (const [i, n] of numbers.entries()) {
+    writeFileSync(join(k.seed, "feature.txt"), `work ${n}`);
+    sh(k.seed, "add", "feature.txt");
+    sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", `#${n} — work`);
+    sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+    sh(k.seed, "reset", "-q", "--hard", "HEAD~1");
+    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS", merged: false, base: "main" });
+  }
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  assert.equal(k.passes(), 0, "the proofs are still queued");
+  at += 31 * 60_000;
+  for (let i = 0; i < 6; i++) await k.kitchen.turn();
+  assert.equal(k.passes(), numbers.length, k.lines.join("\n"));
+});
