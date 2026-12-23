@@ -47,3 +47,10 @@ says why in one line, `no agent launched: on macOS every agent runs inside Claud
 usable — <reason>`. Fix what the reason names (most often `claude update`); the kitchen tries again at its next
 turn, with no restart. If the Mac cannot get a sandbox, serve the project from the box instead: move its line to the
 box's `kitchen/projects`.
+
+## When the Mac sleeps or loses its network
+
+The kitchen pauses (#6278, `runtime/src/station-pause.ts`): while the network is lost it takes no turn, and neither that time
+nor a sleep counts toward a limit. What failed meanwhile (a take, a cook or a pass that ended in error, a proof) counts no try,
+parks nothing and files no repair ticket: once the network is back, it is taken, judged or drawn again on its own. The
+station's journal says each pause (`the station slept from …`, `the station has no network …`, `the network is back …`).

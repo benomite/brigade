@@ -13,7 +13,7 @@ import type { Tool } from "../shared/tools-declaration.ts";
 import type { TicketStore } from "../ticket-store/store.ts";
 import { LABELS } from "../shared/labels.ts";
 import { standingReview } from "../shared/design/decisions.ts";
-import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts";
+import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts"; import { afterAwake, station } from "../station-pause.ts";
 import { NO_IMAGES, coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
 
 export const PROOF_DIR = ".brigade-proof";
@@ -139,7 +139,7 @@ export function proofMaker(deps: {
   const { git, clone } = deps, failed = new Map<string, string>(), told = new Map<string, string>(); // told: the repair its screens wait for
   // The runs of a proof, by ticket and by base and head: a turn does not wait for them, and the next turns go on
   // without them, the ticket held, until they end (#6153); then the turn that reviews it again uses them.
-  const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean }>();
+  const making = new Map<string, { issue: number; shots: Promise<Shots>; done: boolean; from: number }>();
   // The proofs of a project run one at a time, in the order asked (#6259): eight deliveries sent to the pass together drew sixteen renders at once, each past
   // its limit. The base is drawn once per base commit and tool, in the one base folder, and every delivery on it is compared with that render; a render that
   // drew no screen (the tool failed, or had no display) is drawn again, the box or the tool may have changed since (`proofAgain`).
@@ -196,15 +196,17 @@ export function proofMaker(deps: {
           return { ...shots, after: await draw(folder), said: fs.existsSync(file) ? fs.readFileSync(file, "utf8").trim() || `the tool wrote ${NO_DISPLAY} with no reason` : "" };
         };
         let timer: NodeJS.Timeout | undefined;
-        const late = () => new Promise<Shots>((next) => { timer = setTimeout(() => next({ before: stopped, after: stopped, said: "" }), deadline); timer.unref(); });
+        const late = () => new Promise<Shots>((next) => void (timer = afterAwake(deadline, () => next({ before: stopped, after: stopped, said: "" }))).unref()); // a sleep or a lost network uses none of it (#6278)
         const runs = queue.then(() => Promise.race([shoot(), late()])).finally(() => clearTimeout(timer));
-        const one = { issue: n, shots: runs, done: false };
+        const one = { issue: n, shots: runs, done: false, from: Date.now() };
         making.set(at, one), (queue = runs.then(() => (one.done = true), () => (one.done = true)));
         await new Promise((next) => setImmediate(next)); // a tool that ends at once (nothing to draw, a fake) is used in this very turn
       }
-      const one = making.get(at) as { shots: Promise<Shots>; done: boolean };
+      const one = making.get(at)!;
       if (!one.done) return "making";
       making.delete(at), (shots = await one.shots);
+      // A side that failed while the station slept or had no network says nothing of the tool: it is drawn again, nothing told, filed or sent back (#6278).
+      if ([shots.before, shots.after].some((side) => typeof side === "string") && (await station.paused(one.from))) return "making";
     }
     for (const side of unmade === "" ? (["before", "after"] as const) : []) {
       const pictures = shots[side] as Map<string, Output> | string;

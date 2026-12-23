@@ -1,11 +1,11 @@
 // The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
 // the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
 import { spawn } from "../shared/sans-invite.ts";
-import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
-import { readJson, readText } from "../read-json.ts";
+import { attempt, readJson, readText } from "../read-json.ts";
 import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
 // `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
@@ -16,12 +16,11 @@ const RELAY = join(import.meta.dirname, "..", "relais.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
 function alive(dir: string, name: string): boolean {
-  try {
-    const { pid } = JSON.parse(readFileSync(files(dir).relay, "utf8")) as { pid: number };
-    process.kill(pid, 0);
-    // A recycled pid must still be this relay; one still showing the kitchen's own cmdline is a relay not yet exec'd.
-    try { const cmd = readFileSync(`/proc/${pid}/cmdline`, "utf8"); return cmd.split("\0").includes(name) || cmd === readFileSync("/proc/self/cmdline", "utf8"); } catch { return true; }
-  } catch { return false; }
+  const pid = readJson<{ pid?: number } | null>(files(dir).relay, null)?.pid;
+  if (pid === undefined || !attempt(() => process.kill(pid, 0), false)) return false;
+  // A recycled pid must still be this relay; one still showing the kitchen's own cmdline is a relay not yet exec'd.
+  const cmd = readText(`/proc/${pid}/cmdline`, null);
+  return cmd === null || cmd.split("\0").includes(name) || cmd === readText("/proc/self/cmdline", cmd);
 }
 // The text the agent ended on, from the `result` of each of its turns (final-answer.ts).
 // No stream: the agent never started.

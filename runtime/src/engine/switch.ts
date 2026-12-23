@@ -1,8 +1,9 @@
 // Which engine the next agent starts on: the station's engine, or its fallback while the engine's quota is used up. A run whose
 // stream says the quota ran out marks that engine used up until the quota's end (kept in a file: a restarted kitchen still knows);
 // once that moment has passed the engine is the choice again, with nothing to do. With no fallback the kitchen waits.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
+import { readJson } from "../read-json.ts";
 import type { Engine } from "./engine.ts";
 
 export type Choice = { engine: Engine; fallback: boolean; until: number | null } | { waitUntil: number };
@@ -19,19 +20,14 @@ export type EngineSwitch = {
 // The station's engine and fallback, read from its settings file at each choice: absent, unreadable or naming no known engine, the first engine runs alone.
 export function engineSettings(file: string | undefined): () => { engine?: string; fallbackEngine?: string } {
   return () => {
-    try {
-      if (file === undefined) return {};
-      const read = JSON.parse(readFileSync(file, "utf8")) as { engine?: unknown; fallbackEngine?: unknown };
-      return { ...(typeof read.engine === "string" ? { engine: read.engine } : {}), ...(typeof read.fallbackEngine === "string" ? { fallbackEngine: read.fallbackEngine } : {}) };
-    } catch { return {}; }
+    const read = (file === undefined ? null : readJson<{ engine?: unknown; fallbackEngine?: unknown } | null>(file, null)) ?? {};
+    return { ...(typeof read.engine === "string" ? { engine: read.engine } : {}), ...(typeof read.fallbackEngine === "string" ? { fallbackEngine: read.fallbackEngine } : {}) };
   };
 }
 
 export function engineSwitch(options: { engines: readonly Engine[]; settings: () => { engine?: string; fallbackEngine?: string }; file: string; now?: () => number }): EngineSwitch {
   const now = options.now ?? Date.now;
-  const exhausted = (): Record<string, number> => {
-    try { return existsSync(options.file) ? (JSON.parse(readFileSync(options.file, "utf8")) as Record<string, number>) : {}; } catch { return {}; }
-  };
+  const exhausted = () => readJson<Record<string, number>>(options.file, {});
   const pick = (id: string | undefined) => options.engines.find((one) => one.id === id);
   const first = (): Engine => options.engines[0] as Engine;
   const mainOf = (): Engine => pick(options.settings().engine) ?? first();

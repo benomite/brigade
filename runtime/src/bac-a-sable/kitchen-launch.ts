@@ -17,7 +17,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   let made: ReturnType<typeof kitchenEnclosure> | undefined;
   const enclosureOf = () => (made ??= kitchenEnclosure(place));
   // Codex is what this station's setup can supply: its CLI's version, its platform, the sandbox it can enter.
-  const stationed = (one: Engine): Engine => one.id === "codex" ? engineOf(one, { binary: binaryOfEngine(one, place.env, place.binary), platform: place.probes.plateforme, enclosure: !("refused" in enclosureOf()), ...(place.codexVersion === undefined ? {} : { version: place.codexVersion }) }) : one;
+  const stationed = (one: Engine): Engine => one.id === "codex" ? engineOf(one, { binary: binaryOfEngine(one, place.env, place.binary), platform: place.probes.plateforme, enclosure: !("refused" in enclosureOf()), version: place.codexVersion }) : one;
   // Without its safeguards nothing is cooked: an engine that cannot supply one is refused, naming it. With a switch, the engines that can be
   // chosen now are the ones checked (an engine the station does not use never stops the other); at each launch the chosen one is checked again.
   const now = place.switch?.choose();
