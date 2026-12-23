@@ -63,6 +63,9 @@ test("l'unité de la station a son /tmp, qui survit à chaque mise à jour qui l
   assert.match(menage, /^e \/var\/cache\/brigade-tmp - - - \d+d$/m);
   // Le /tmp privé que chaque instance d'avant a laissé, un par relance, s'en va au démarrage de la machine (#6145).
   assert.match(menage, /^R! \/tmp\/systemd-private-\*-brigade-station\.service-\*$/m);
+  // Les journaux de Claude CLI et les dossiers de preuve sont bornés sans réglage fait à la main (#6280).
+  assert.match(menage, /^e \/home\/brigade\/\.cache\/claude-cli-nodejs - - - [12]d$/m);
+  assert.match(menage, /^e \/var\/cache\/brigade-tmp\/brigade-proof-\* - - - 1d$/m);
   const postinst = readFileSync(new URL("../paquet/debian/postinst", import.meta.url), "utf8");
   assert.match(postinst, /systemctl restart "\$unite"/);
 });
