@@ -332,7 +332,7 @@ export function openKitchen(options: KitchenOptions) {
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const context = {
       places: options.places(),
-      passPlaces: options.passPlaces ?? 2,
+      passPlaces: Infinity, // every green delivery is asked for, the places are counted below as passes start: a review that launches no pass (held, failed) never takes a place from the next one (#6273)
       running: {
         cooks: running.filter((run) => run.kind === "cook" && !held.includes(run)).map((run) => run.issue as number),
         passes: running.filter((run) => run.kind === "pass" && !held.includes(run)).map((run) => run.issue as number),
@@ -363,7 +363,7 @@ export function openKitchen(options: KitchenOptions) {
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
-    for (const action of actions) { if (superseded()) return;
+    for (const action of actions) { if (superseded()) return; if (action.kind === "review" && Object.values(listRuns(runs)).flat().filter((run) => run.kind === "pass" && !answers.held(run)).length >= (options.passPlaces ?? 2)) continue;
       try {
         await (action.kind === "review" ? bounded(() => execute(action, issues, prs), `the pass of #${action.issue}`, stepLimit) : execute(action, issues, prs));
       } catch (error) {
