@@ -29,15 +29,14 @@ function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic) && !stuck(epic)).sort((a, b) => rank(a) - rank(b));
   return { holding, epics, forChef, open, started };
 }
-// An epic whose only work left is its final pull request at the pass: no cook works on it, so the next epic of its group may be split, its children waiting for the place.
-const atPass = (epic: Issue, issues: readonly Issue[]) => has(epic, LABELS.inPass) && !issues.some((one) => one.epic === epic.number);
-// An epic of the group other than `except` that holds its place (not waiting only for the chef, not blocked by it, not only at the pass): while there is one, no lone ticket of the group becomes an epic (split.ts).
-export const epicOfGroup = (issues: readonly Issue[], group: number, except: number) => holdingEpics(issues, []).holding.find((one) => one.number !== except && groupOf(one) === group && !atPass(one, issues));
+// An epic of the group that holds its place and is cooked (not waiting only for the chef, not blocked by it): while there is one, no lone ticket of the group becomes
+// an epic (split.ts), and the manager is asked to split no epic of it (decide.ts). One whose only work left is its final pull request at the pass is cooked by nobody:
+// the next epic is split, its children waiting for the place.
+export const epicOfGroup = (issues: readonly Issue[], group: number) =>
+  holdingEpics(issues, []).holding.find((one) => groupOf(one) === group && (!has(one, LABELS.inPass) || issues.some((child) => child.epic === one.number)));
 export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const { holding, epics, forChef, open, started } = holdingEpics(issues, prs);
   const holder = [0, 1].map((group) => holding.find((epic) => groupOf(epic) === group));
-  // The manager splits the group's next epic once no epic of it is cooked, only at the pass at most.
-  const splits = [0, 1].map((group) => holding.every((epic) => groupOf(epic) !== group || atPass(epic, issues)));
   const needed = new Set<number>();
   // What a ticket waits for, followed: its own `Depends on`, and every child of an epic it waits for.
   const follow = (n: number): void => {
@@ -56,5 +55,5 @@ export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]
     // An epic that waits only for the chef holds nothing: its own children do not wait for it, when no other epic holds the place (#5927).
     if (epic !== undefined && !(forChef(epic) && holder[groupOf(epic)] === undefined) && !holder.includes(epic) && !holder.some((h) => h !== undefined && h.number === epic.epic) && free(one, open) && !started.has(one.number) && !needed.has(one.number)) waits.set(one.number, (holder[groupOf(epic)] ?? epic).number);
   }
-  return { holder, waits, splits };
+  return { holder, waits };
 }

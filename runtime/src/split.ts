@@ -59,7 +59,7 @@ async function finish(context: SplitContext, issue: Issue, tickets: ReadonlyArra
     const children = await opened(act, issue.number);
     // One epic at a time per group: while another epic of its group is unfinished, a lone ticket whose split has not
     // started waits, labelled `epic` and not split; the manager is called on it once the place is free.
-    const other = children.length === 0 ? epicOfGroup([...context.issues.values()], groupOf(issue), issue.number) : undefined;
+    const other = children.length === 0 ? epicOfGroup([...context.issues.values()], groupOf(issue)) : undefined;
     if (other !== undefined) {
       await act.labels(issue.number, [LABELS.epic], [LABELS.ready]);
       await act.comment(issue.number, `${says}this ticket must be split, but epic #${other.number} of its group is not finished: it waits as an epic, and is split once that epic is closed or parked.`);

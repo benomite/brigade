@@ -1,7 +1,7 @@
 // The kitchen's whole policy, as one pure function: from what GitHub says and which agents run, the
 // gestures of this turn. No memory: a restarted kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
-import { epicPlaces, groupOf } from "../epic-places.ts";
+import { epicOfGroup, epicPlaces, groupOf } from "../epic-places.ts";
 import { LABELS } from "../shared/labels.ts";
 export type Checks = "pending" | "success" | "failure" | "none";
 export type Issue = {
@@ -117,8 +117,8 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
-  // First the top epic not yet split (never a split one), whole, once its group's place is free or its holder is only at the pass; until then it is never asked.
-  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epics.splits[groupOf(issue)]).sort(byPriorityThenAge);
+  // First the top epic not yet split (never a split one), whole, once no other epic of its group is cooked; until then it is never asked.
+  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epicOfGroup(issues, groupOf(issue)) === undefined).sort(byPriorityThenAge);
   const asked = [...unsplit.slice(0, 1), ...uncalibrated].slice(0, 5);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });
 
