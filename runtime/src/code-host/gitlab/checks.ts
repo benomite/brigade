@@ -1,6 +1,6 @@
 // The code host, GitLab's CI half: pipelines as the checks of a commit, through the REST transport (`kitchen/gitlab.ts`; the words are in `host.ts`, GitLab's reading in `docs/seams.md`).
 import type { Gl } from "../../kitchen/gitlab.ts";
-import { failedJobsOf, hasRun, isActive, latestPerSource, pipelineName, pipelinesOf, resultOf, runOf, traceTail, whatFailed, type Pipeline } from "./ci.ts";
+import { failedJobsOf, hasRun, isActive, latestPerSource, pipelineName, pipelinesOf, resultOf, runOf, traceOf, whatFailed, type Pipeline } from "./ci.ts";
 import type { Checks } from "../../kitchen/decide.ts";
 import type { CodeHost } from "../host.ts";
 
@@ -24,18 +24,18 @@ export function gitlabCi(gl: Gl, repo: string): GitlabCi {
     cancelRun: async (run) => { await gl.call({ method: "POST", path: gl.project(repo, `/pipelines/${run}/cancel`) }).catch(() => ""); },
     rerunFailed: async (run) => { await gl.call({ method: "POST", path: gl.project(repo, `/pipelines/${run}/retry`) }); },
     failedJobs: async (sha) => (await failedOf(sha)).map(({ pipeline, job }) => ({ run: pipeline.id, job: job.id })),
-    failedLogs: async (delivery, max = 5, lines = 40) => {
+    failedLogs: async (delivery) => {
       const sha = typeof delivery === "string" ? await commit(delivery) : ((await gl.call({ path: gl.project(repo, `/merge_requests/${delivery}`) })) as { sha: string }).sha;
       if (typeof delivery === "string") {
         const all = latestPerSource(await pipelinesOf(gl, repo, { sha }));
         if (all.length === 0 || all.some(isActive)) throw new Error(`the result of ${delivery} is missing or unfinished`);
       }
-      return Promise.all((await failedOf(sha)).slice(0, max).map(async ({ job }) => ({ name: job.name, log: await traceTail(gl, repo, job.id, lines) })));
+      return Promise.all((await failedOf(sha)).map(async ({ job }) => ({ name: job.name, log: await traceOf(gl, repo, job.id) })));
     },
   };
 }
 
-// What the supervisor sees of the base branch: the last finished pipeline of each source, the last commit and what it ran (or that it ran nothing, and why), and the failing jobs with the tail of their traces.
+// What the supervisor sees of the base branch: the last finished pipeline of each source, the last commit and what it ran (or that it ran nothing, and why), and the failing jobs with the last lines of their traces.
 export async function baseFacts(gl: Gl, repo: string, base: string, mask: (raw: string) => string): Promise<string> {
   const unread = (error: Error) => `could not be read: ${error.message.slice(0, 200)}`;
   const finished = await pipelinesOf(gl, repo, { ref: base, per_page: "100" }).then((all) => latestPerSource(all.filter((one) => !isActive(one))), unread);
@@ -55,9 +55,9 @@ export async function baseFacts(gl: Gl, repo: string, base: string, mask: (raw: 
       : `expected pipeline missing: NO pipeline exists for it: GitLab CI did not run on this commit; the pipelines above are older and say nothing about it${typeof ci === "string" ? ` (${ci})` : ""}`;
     head = `dernière fusion : ${date}\npipeline(s) du dernier commit ${sha} : ${shown}`;
   }
-  // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the tail of their traces for them.
+  // The kitchen holds the token, the cook and the supervisor do not: it reads the failing jobs and the last lines of their traces for them.
   const reads = typeof finished === "string" ? [] : await Promise.all(finished.filter((one) => one.status === "failed").map((one) => failedJobsOf(gl, repo, one.id).then((jobs) => ({ failures: jobs.map((job) => ({ run: pipelineName(one), job: job.id, name: job.name })), note: jobs.length > 0 ? "" : `- ${pipelineName(one)}: failed, no job failed, so there is no job trace to read (the pipeline itself did not start)` }), (error: Error) => ({ failures: [], note: `- ${pipelineName(one)}: failed, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
   const failing = reads.flatMap((one) => one.failures), notes = reads.map((one) => one.note).filter(Boolean);
-  const failed = failing.length > 0 || notes.length > 0 ? `\nfailing jobs of those pipelines, with the tail of their traces (put it in a repair-main ticket's body):\n${[failing.length > 0 ? await whatFailed(gl, repo, failing, mask) : "", ...notes].filter(Boolean).join("\n")}` : "";
+  const failed = failing.length > 0 || notes.length > 0 ? `\nfailing jobs of those pipelines, with the last lines of their traces (put it in a repair-main ticket's body):\n${[failing.length > 0 ? await whatFailed(gl, repo, failing, mask) : "", ...notes].filter(Boolean).join("\n")}` : "";
   return `derniers pipelines de la branche, un par source :\n${runs}\n${head}${failed}`;
 }

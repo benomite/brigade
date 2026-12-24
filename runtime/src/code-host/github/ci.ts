@@ -1,4 +1,3 @@
-import { failureBlocks, failureLines } from "../../failure-lines.ts";
 import type { Gh } from "../../kitchen/github.ts";
 export type Step = { name: string; conclusion: string | null; status?: string };
 export type Failure = { run: string; job: number; name: string; steps?: Step[]; startedAt?: string | null };
@@ -21,7 +20,11 @@ export async function resultOf(gh: Gh, repo: string, branch: string, sha: string
 // Whether any workflow has a run for the commit `sha` of a branch: none means nothing ever started one.
 export const hasRun = async (gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> => (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
 
-// What a failing job says: its steps with their conclusions, then its failures with their lines (the duration guard's slow test and limit), else the last lines of its log.
+// The last `n` lines of a log, for a ticket's body (it has a size limit): no line is chosen for what it says.
+export const lastLines = (lines: readonly string[], n: number): string[] =>
+  [...(lines.length > n ? [`… (${lines.length - n} earlier lines)`] : []), ...lines.slice(-n)].map((line) => (line.length > 300 ? `${line.slice(0, 150)}…${line.slice(-149)}` : line));
+
+// What a failing job says, for a ticket's body: its steps with their conclusions, then the last lines of its failing step's log.
 // A log that cannot be had says why (the HTTP status, the job never started) and gives the job's annotations and check-run output.
 // When `gh` cannot follow GitHub's redirect to the log blob, the redirect is followed here with the station's own network stack, and a failure is told whole (status, or the network error and its cause).
 export type Fetcher = (url: string, init: { redirect?: "manual"; headers?: Record<string, string>; signal?: AbortSignal }) => Promise<{ ok: boolean; status: number; headers: { get(name: string): string | null }; text(): Promise<string> }>;
@@ -62,22 +65,7 @@ export async function whatFailed(gh: Gh, repo: string, failures: Failure[], mask
     const cut = post > 0 && all.slice(0, post).some((line) => line.trim() !== "") ? all.slice(0, post) : all;
     // The failing step's own output starts at its `##[group]Run` line, not at the job's set-up header.
     const log = lastRun >= 0 && lastRun < cut.length ? cut.slice(lastRun) : cut;
-    // A Playwright `github` reporter annotation is one `##[error]` line whose newlines are `%0A`: it is given whole (message, Locator, Expected/Received, code frame), once per failing test, however often the log repeats it.
-    const decode = (text: string) => text.replace(/%0D/gi, "").replace(/%0A/gi, "\n").replace(/%25/g, "%");
-    const annotations = new Map<string, string[]>();
-    const rest = log.filter((line) => {
-      const text = bare(line);
-      if (!/^##\[error\]\s*\d+\) /.test(text)) return true;
-      const [head = "", ...body] = decode(text.replace(/^##\[error\]\s*/, "")).split("\n");
-      const full = [`##[error] ${head.trim()}`, ...body.filter((one) => one.trim() !== "").map((one) => `  ${one.trimEnd()}`)].slice(0, 40);
-      const key = head.trim();
-      if (!annotations.has(key) || full.length > (annotations.get(key) as string[]).length) annotations.set(key, full);
-      return false;
-    });
-    const whole = [...annotations.values()].flat();
-    const blocks = failureBlocks(rest, 3);
-    if (whole.length > 0) return [...blocks.slice(0, 10), ...whole.slice(0, 160)];
-    return blocks.some((line) => !/^##\[error\]/.test(bare(line))) ? failureBlocks(log, 3).slice(0, 20) : failureLines(log.filter(Boolean), 15).split("\n");
+    return lastLines(log.filter(Boolean), 30);
   };
   // Every red run is read: the cap is per run (3 jobs), then 12 jobs in all, taken run by run in turn so that no run's failure is dropped for the sake of another's; what is cut is said.
   const perRun = new Map<string, Failure[]>();

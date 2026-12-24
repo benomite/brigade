@@ -503,44 +503,31 @@ test("a cook sent back that ends with no report leaves the previous description,
   assert.ok(lines.some((line) => line.includes("delivered without a report")), lines.join("\n"));
 });
 
-test("a red delivery goes back to a cook with the last lines of its failing check's log, secrets masked", async () => {
-  const root = mkdtempSync(join(tmpdir(), "kitchen-"));
+test("a red delivery goes back to a cook that finds each failed job's whole log beside its folder, named in its prompt, secrets masked (#6330)", async () => {
+  const { root, clone } = origin();
+  const agent = join(root, "agent.sh"), input = join(root, "cook-input").replaceAll("\\", "/");
+  writeFileSync(agent, `#!/bin/sh\nprompt=$(cat)\ncase "$prompt" in *"Tu es un **cook**"*) printf '%s' "$prompt" > "${input}" ;; esac\necho '{"type":"result","result":"STUCK: read only"}'\n`, { mode: 0o755 });
   const fake = fakeGh();
-  const issue = fake.add("Add a feature", ["in-pass"]);
+  const issue = fake.add("Add a feature", ["in-pass", "fire"]);
   const log = Array.from({ length: 100 }, (_, i) => `tests\tRun tests\t2026-11-26T10:00:00Z line ${i + 1}`);
-  log[98] = "tests\tRun tests\tnot ok 3 - token ghp_secretvalue1234 rejected";
+  log[49] = "tests\tRun tests\tnot ok 3 - token ghp_secretvalue1234 rejected";
   fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: `${log.join("\n")}\n` });
   const lines: string[] = [];
-  const kitchen = openKitchen({
-    repo: "o/r",
-    base: "main",
-    clone: root,
-    worktrees: join(root, "wt"),
-    state: join(root, "state"),
-    gh: fake.gh,
-    git: gitCli(process.env, root),
-    launch: () => {
-      throw new Error("no agent is launched");
-    },
-    places: () => 2,
-    secrets: { GH_TOKEN: "ghp_secretvalue1234" },
-    supervisorEveryMs: Number.MAX_SAFE_INTEGER,
-    log: (line) => lines.push(line),
-  });
-  await kitchen.turn();
-  const comment = fake.issues.get(issue)?.comments.at(-1) ?? "";
-  assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests/);
-  assert.match(comment, /#### tests/);
-  assert.match(comment, /line 100\n````$/);
-  assert.match(comment, /2026-11-26T10:00:00Z line 41\n/);
-  assert.doesNotMatch(comment, /line 40\n/);
-  assert.doesNotMatch(comment, /Run tests\t/);
-  assert.match(comment, /token \[secret:GH_TOKEN\] rejected/);
-  assert.doesNotMatch(comment, /ghp_secretvalue1234/);
-  assert.deepEqual(fake.issues.get(issue)?.labels, ["try:1"]);
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env: ENV_GIT, lines }, { secrets: { GH_TOKEN: "ghp_secretvalue1234" } });
+  await turnsUntil(() => existsSync(input), kitchen.turn);
+  const comment = fake.issues.get(issue)?.comments.find((one) => one.startsWith("Sent back")) ?? "";
+  assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests\n[^]*\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
+  const prompt = readFileSync(input, "utf8"), file = join(root, "wt", "1-github.ci", "1-tests.log");
+  assert.match(prompt, /# La CI rouge de ton ticket\n\nLa CI de ta PR #100 est rouge\./);
+  assert.ok(prompt.includes(`- \`${file}\` — le job tests, 101 lignes`), prompt);
+  const text = readFileSync(file, "utf8");
+  assert.match(text, /^== Run tests ==\n2026-11-26T10:00:00Z line 1\n/);
+  assert.match(text, /\nnot ok 3 - token \[secret:GH_TOKEN\] rejected\n/);
+  assert.match(text, /line 100\n$/);
+  assert.doesNotMatch(prompt + text + comment, /ghp_secretvalue1234/);
 });
 
-test("a delivery that conflicts and whose CI is red goes back to a cook with the failing check's steps and log tail (#6316)", async () => {
+test("a delivery that conflicts and whose CI is red goes back to a cook naming its failed jobs (#6316, #6330)", async () => {
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["in-pass"]);
@@ -555,8 +542,7 @@ test("a delivery that conflicts and whose CI is red goes back to a cook with the
   await kitchen.turn();
   const comment = fake.issues.get(issue)?.comments.at(-1) ?? "";
   assert.match(comment, /^Sent back to a cook/);
-  assert.match(comment, /#### tests/);
-  assert.match(comment, /not ok 7 - test_pass_bounces/);
+  assert.match(comment, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
 });
 
 test("a ticket refused for the third time is parked for the supervisor, never for the chef (#4600)", async () => {
@@ -649,7 +635,7 @@ test("a child is cooked from its epic's branch, its PR goes into it, and once me
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
-test("an epic's PR into main whose CI is red and that conflicts gives its child the failing check's steps and log tail (#6323)", async () => {
+test("an epic's PR into main whose CI is red and that conflicts gives its child the failed jobs (#6323, #6330)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
   const epic = fake.add("Big thing", ["epic", "in-pass", "prio:1"]);
@@ -661,8 +647,7 @@ test("an epic's PR into main whose CI is red and that conflicts gives its child 
   await kitchen.turn();
   const children = [...fake.issues.values()].filter((one) => one.number !== epic);
   assert.equal(children.length, 1, lines.join("\n"));
-  assert.match(children[0]?.body ?? "", /failing checks on the head[^]*#### /);
-  assert.match(children[0]?.body ?? "", /not ok 7 - test_pass_bounces/);
+  assert.match(children[0]?.body ?? "", /failing checks on the head \w+:\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests/);
 });
 
 test("a child PR touching a risk path is merged without the chef: its risk zones are judged at the epic's PR (#4699)", async () => {

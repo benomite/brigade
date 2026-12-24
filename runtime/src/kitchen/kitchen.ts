@@ -28,8 +28,7 @@ import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } 
 import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
-import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts";
-import { ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
+import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts"; import { ciLogFiles, ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
 import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts"; import { bounded } from "../bounded.ts";
 
@@ -71,9 +70,9 @@ export function openKitchen(options: KitchenOptions) {
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
   const lastSupervisor = () => Number(readText(lastSupervisorFile)) || 0;
-  const failing = ciLogsOf(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
+  const failing = ciLogsOf(act, mask), ciFiles = ciLogFiles(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
   // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.
-  const IN_PLACE = "\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failing checks below, with the tail of their output.";
+  const IN_PLACE = "\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failed jobs below, from their whole logs.";
   async function sendBack(issue: Issue, reason: string, counts: boolean, details = "", inPlace = false) {
     const tries = triesOf(issue.labels) + (counts ? 1 : 0), old = issue.labels.filter((label) => /^try:\d+$/.test(label));
     // The reason first, then the labels and the try: a cook never starts on a refused ticket without it.
@@ -207,7 +206,7 @@ export function openKitchen(options: KitchenOptions) {
       case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" ? await failing(red.number) : "", red?.checks === "failure" && !red.conflicting);
       case "epic-child": {
         const isRed = red?.checks === "failure" && !red.conflicting;
-        return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, red?.checks === "failure" ? `\n\nThe failing checks on the head ${red.head}, with the tail of their logs:${await failing(red.number)}` : "");
+        return epicChildOfAction(act, issues.get(action.epic) as Issue, action.reason, log, isRed ? tries : undefined, red?.checks === "failure" ? `\n\nThe failing checks on the head ${red.head}:${await failing(red.number)}` : "");
       }
       case "requeue":
         await act.labels(action.issue, [], [LABELS.taken, LABELS.inPass]);
@@ -226,7 +225,7 @@ export function openKitchen(options: KitchenOptions) {
           const wt = await onDisk(() => tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue)));
           step = "read the ticket and its pull requests on GitHub";
           const ticket = await act.text(action.issue);
-          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket, pr: pr?.number ?? 0, tools: toolsHelp(issue?.tools), remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
+          const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket, pr: pr?.number ?? 0, ci: await ciFiles(wt, pr, issue?.epic), tools: toolsHelp(issue?.tools), remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
           step = "start its cook";
           await act.labels(action.issue, [LABELS.taken]);
           startRun(runs, { kind: "cook", issue: action.issue, pr: null, worktree: wt }, options.launch("cook", wt, true, calibrationOf(issue?.labels ?? [], COOK), input, authorizesBrigade(ticket)));

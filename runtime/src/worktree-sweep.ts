@@ -11,7 +11,7 @@ const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000;
 type Context = { act: Pick<Gestures, "state">; git: Git; clone: string; worktrees: string; runs: string; now: () => number; log: (line: string) => void };
 
 // `<n>-github` or `<gesture>-<n>-github` (`gates-`, `review-`, `base-`…) and the files beside it, never an outside PR's (`…-pr-<n>-github`).
-const TICKET = /^(?![a-z-]*-pr-\d)(?:[a-z][a-z-]*-)?(\d+)-github(?:\.tools\.json|\.commit)?$/;
+const TICKET = /^(?![a-z-]*-pr-\d)(?:[a-z][a-z-]*-)?(\d+)-github(?:\.tools\.json|\.commit|\.ci)?$/;
 export const ticketOfWorktree = (name: string): number | null => Number(TICKET.exec(name)?.[1]) || null;
 
 export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: Context) {
