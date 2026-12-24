@@ -209,6 +209,13 @@ test("readState gives each issue the time of its last comment, none without one 
   assert.deepEqual(state.issues.map((one) => one.saidAt), [Date.parse("2026-12-21T17:20:00Z"), undefined]);
 });
 
+test("readState reads the folders an epic writes from its `Zones:` line, `.` being the whole repository; none without the line (#6333)", async () => {
+  const node = (number: number, body: string) => ({ number, title: "t", body, authorAssociation: "OWNER", labels: { nodes: [{ name: "epic" }] }, comments: { totalCount: 0, nodes: [] } });
+  const answer = { data: { repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(135, "The post office square.\n\nZones: `scenes/world/`, shaders/ ./assets"), node(136, "zones: ."), node(137, "Touches scenes/world.")] }, pullRequests: { nodes: [] }, refs: { nodes: [] } } } };
+  const state = await readState(async () => JSON.stringify(answer), "o/r");
+  assert.deepEqual(state.issues.map((one) => one.zones), [["scenes/world", "shaders", "assets"], ["."], undefined]);
+});
+
 const ALERT = "publier-app: v1.4.0 was not published, a build failed";
 const WATCHER_ALERT = "publier-app: the app was not published, a build failed or got no runner";
 test("the kitchen takes the repository's own publication alert with no human label, and no other outside author (#5577)", async () => {

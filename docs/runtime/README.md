@@ -195,6 +195,13 @@ and the green CI, and refuses a real fault, a test that proves nothing, or an im
 serious code's missing proof when it cannot check it itself. The rules live in `agents/kitchen/cook.md` and
 `agents/kitchen/pass.md`.
 
+A served project's `CLAUDE.md` can address rules to the manager and to the pass (#6332). The manager applies them to each
+ticket before its gesture, and rewrites a ticket such a rule refuses as it is in one gesture (`open` with `replaces` and a
+`reason`): the kitchen opens the rewrite, and only then closes the ticket, the reason naming the rule and the new ticket's
+number. A malformed or refused `open` leaves the ticket open. The pass refuses a delivery whose diff breaks one, and names the rule. A
+project whose `CLAUDE.md` addresses them none is served as before; Brigade's own (`## Brigade's goal: generic`) makes every
+ticket and change of Brigade hold for any project. The rules live in `agents/kitchen/manager.md` and `agents/kitchen/pass.md`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
 that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
@@ -250,7 +257,7 @@ there and the comment already posted are found again, never made twice. The pare
 all its children exist; the replaced ticket's rewiring and closing likewise. A nested epic split before #4967 keeps its
 `epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
 
-**One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
+**One epic at a time, plus one `prio:0` epic** (#5020), per file zone (#6333, below). The kitchen takes new tickets from two epics at most: one
 ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). An epic holds its group's place from its split until it
 is closed or parked, even while its open children all wait or none is open (#5167): the place never moves before an epic
 is finished. When several are open (as when this rule came in), the place goes first to the one whose final pull request
@@ -275,7 +282,15 @@ not yet split only when its group holds no place, and then first, before the tic
 asked again each turn. An epic whose only work left is its final pull request at the pass (`in-pass`, no open child)
 keeps its place, yet no cook works on it: the manager is then called on the group's top epic not yet split, and splits it,
 its children waiting for the epic at the pass; one epic is split ahead at most, and one sent back with a child is cooked
-again and holds its place (#6327). Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
+again and holds its place (#6327). **Epics that write other folders cook side by side** (#6333): an epic's
+`Zones: scenes/world, shaders` line (its body) names the folders its tickets write (`.`, the whole repository); two
+zones cross when one is the other or a folder inside it. The places go, in the order above, to each epic whose zones
+cross none of those of the epics of its group already placed, and a child of another epic waits for the placed epic it
+crosses. An epic with no `Zones:` line crosses every other, as before. The manager is called on an epic not yet split
+once no cooked epic of its group crosses its zones; one with no `Zones:` line is called once beside cooked epics whose
+zones are all known. Its `split` gives `zones`, from the file zones the project declares in its `CLAUDE.md`
+(`agents/kitchen/manager.md`), and the kitchen appends them to the epic's body (`Zones: …`) when it has none; a split
+without them that must wait is written `Zones: .`, so it is not called again before its place is free. Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
 split that the manager calibrates loses its `epic` label (`runtime/src/kitchen/agents.ts`), and a cook takes it like any ticket. Same state, same places: a restarted kitchen gives them to
 the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.ts` and by the waiting log
 (`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
