@@ -5,7 +5,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { closerOf } from "../src/closer.ts";
-import { gestures, type Gh } from "../src/kitchen/github.ts";
+import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
 import { annoncerEnService, lireEnService } from "../src/mise-a-jour/en-service.ts";
 import { gitCli } from "../src/worktree-git.ts";
 import { ENV_GIT, repertoireTemporaire } from "./outils.ts";

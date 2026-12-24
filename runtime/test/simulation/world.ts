@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { issueOfBranch } from "../../src/code-host/github/github.ts";
-import { type Gh } from "../../src/kitchen/github.ts";
+import { type Gh } from "../../src/code-host/github/gh.ts";
 import { runName, type Kind } from "../../src/kitchen/runs.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, type FakePr } from "../support/fake-kitchen.ts";

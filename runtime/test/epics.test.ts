@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { baseOf, closeFinishedEpics, countEpicTry, epicBranch, epicChildOfAction, openFinishedEpics } from "../src/epics.ts";
-import { gestures, type Gh } from "../src/kitchen/github.ts";
+import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
 import type { Git } from "../src/kitchen/kitchen.ts";
 
 const ticket = { number: 1, title: "t", labels: [], trusted: true, dependsOn: [] };

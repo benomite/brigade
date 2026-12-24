@@ -173,7 +173,7 @@ export function proofMaker(deps: {
     // A tool this kitchen cannot run says so on the ticket, once, and the pass is launched without screens: nothing is held for a proof nobody can make (#6114).
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
-    else if (failed.has(broken) && !told.has(broken)) await tell(failed.get(broken) as string); // told again: a GitHub error did not let it be told
+    else if (failed.has(broken) && !told.has(broken)) await tell(failed.get(broken) as string); // told again: a code host error did not let it be told
     const taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
     let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     if (!cannot && failed.has(broken)) unmade = `the proof tool “${name}” failed here: ${waits()}${visible((failed.get(broken) as string).slice(0, 300))}`;

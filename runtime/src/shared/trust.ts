@@ -1,4 +1,4 @@
-// Whose ticket the kitchen takes, read by the kitchen (kitchen/github.ts) and by the app's board (a skipped `fire` card says why).
+// Whose ticket the kitchen takes, read by the kitchen (code-host/registry.ts) and by the app's board (a skipped `fire` card says why).
 export const TRUSTED = new Set(["OWNER", "MEMBER", "COLLABORATOR"]);
 export const ACCEPTED = "accepted";
 // The repository's own publication alert (`.github/workflows/publier-app.yml`, job `alerter`, or its watcher

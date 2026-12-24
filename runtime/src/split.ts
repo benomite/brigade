@@ -11,7 +11,7 @@ import { epicInTheWay, zonesOf } from "./epic-places.ts";
 import { epicBranch, siblingDependencies } from "./epics.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import { dependsOn } from "./shared/dependencies.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 type Ticket = { title: string; body: string };
 // The manager's split: the tickets, and the folders it says they write (`zones`).

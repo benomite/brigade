@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
-import { gestures } from "../../src/kitchen/github.ts";
+import { gestures } from "../../src/code-host/registry.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 
 // A fake GitHub holding one ticket: `close` says how `gh issue close` behaves.

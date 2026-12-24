@@ -1,0 +1,10 @@
+{
+  "verification": [
+    "pnpm test", "pnpm run test", "pnpm lint", "pnpm run lint", "pnpm format", "pnpm run format", "pnpm typecheck", "pnpm run typecheck",
+    "npm test", "npm run test", "npm run lint", "npm run format", "npm run typecheck",
+    "yarn test", "yarn run test", "yarn lint", "yarn run lint", "yarn format", "yarn run format", "yarn typecheck", "yarn run typecheck",
+    "./node_modules/.bin/tsc", "./node_modules/.bin/prettier", "./node_modules/.bin/eslint",
+    ".claude/brigade/gates.sh",
+    "scripts/capture-ecran/outil.sh"
+  ]
+}

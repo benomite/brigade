@@ -1,10 +1,10 @@
 // An epic the manager split stays open after its children close, and a child that depends on it would wait for ever:
 // the kitchen closes it once every child is closed.
 import { isParked, LABELS, triesOf, TRIES_MAX, type Issue } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
 import type { Git } from "./kitchen/kitchen.ts";
-import { bringBaseIn } from "./code-host/github/branch.ts";
+import { bringBaseIn } from "./code-host/host.ts";
 import { join } from "node:path";
 
 export const waiting = (one: Issue) => one.labels.some((label) => label.startsWith("parked") || label === "human");
@@ -150,9 +150,8 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
 
 // The pass's `## What changes for the user` on an epic PR: the release notes read it from the PR's body; a later pass replaces it.
 const USER_SECTION = /^## What changes for the user\n[\s\S]*?(?=^#{1,2} |^VERDICT:|(?![\s\S]))/m;
-export const userChanges = (answer: string): string => USER_SECTION.exec(answer)?.[0].trim() ?? "";
 export async function userChangesInBody(act: Pick<Gestures, "prBody" | "setPrBody">, pr: number, answer: string): Promise<void> {
-  const section = userChanges(answer);
+  const section = USER_SECTION.exec(answer)?.[0].trim() ?? "";
   if (section === "") return;
   await act.setPrBody(pr, `${(await act.prBody(pr)).replace(USER_SECTION, "").trimEnd()}\n\n${section}\n`);
 }

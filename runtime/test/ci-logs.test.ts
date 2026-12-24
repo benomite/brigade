@@ -9,8 +9,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { boundedLog, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci-logs.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
-import { gestures } from "../src/kitchen/github.ts";
-import { gitlabApi } from "../src/kitchen/gitlab.ts";
+import { gestures } from "../src/code-host/registry.ts";
+import { gitlabApi } from "../src/code-host/gitlab/api.ts";
 
 const worktree = () => { const root = mkdtempSync(join(tmpdir(), "ci-logs-")), wt = join(root, "1-github"); mkdirSync(wt); return wt; };
 const filler = (n: number, what: string) => Array.from({ length: n }, (_, i) => `${what} ${i}`);

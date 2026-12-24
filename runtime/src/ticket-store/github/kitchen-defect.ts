@@ -1,5 +1,5 @@
 // A defect of the kitchen itself is filed as a `prio:0` ticket on Brigade's own repository, once: the supervisor asks by gesture, the kitchen files, the agent gets no new way out.
-import type { Gh } from "../../kitchen/github.ts";
+import type { Gh } from "../../code-host/github/gh.ts";
 import { imagesOf } from "../../shared/design/decisions.ts";
 import { visible } from "../../shared/design/limits.ts";
 import { bounded } from "../../bounded.ts";

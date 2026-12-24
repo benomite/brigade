@@ -6,10 +6,10 @@ import { mkdirSync, statfsSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { answeredBlock, parkForSupervisor } from "../ask-chef.ts";
-import { branchOf } from "../code-host/github/github.ts";
-import { gestures, mainFacts, type Gh } from "./github.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
+import { branchOf } from "../code-host/host.ts";
+import { mainFacts } from "./gestures.ts"; import { gestures } from "../code-host/registry.ts"; import { type Gh } from "../code-host/github/gh.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/github/kitchen-defect.ts";
-import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../github-temporary.ts"; import { takeFailures } from "../take-failure.ts";
+import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../host-temporary.ts"; import { takeFailures } from "../take-failure.ts";
 import { droppedRun } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
 import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
@@ -223,7 +223,7 @@ export function openKitchen(options: KitchenOptions) {
         let step = "prepare the ticket's repository"; openNow = new Set(issues.keys());
         try {
           const wt = await onDisk(() => tickets.prepare(action.issue, branchOf(action.issue), baseFor(issue)));
-          step = "read the ticket and its pull requests on GitHub";
+          step = "read the ticket and its pull requests on the code host";
           const ticket = await act.text(action.issue);
           const input = text.cook({ issue: action.issue, base: baseFor(issue), worktree: wt, aside: tickets.aside(action.issue), ticket, pr: pr?.number ?? 0, ci: await ciFiles(wt, pr, issue?.epic), tools: toolsHelp(issue?.tools), remote: await act.pullsText([branchOf(action.issue), baseFor(issue), epicBranch(issue?.epic ?? action.issue)]), previous: pr === undefined ? "" : await act.previousReport(action.issue, pr.number, mask, log) });
           step = "start its cook";

@@ -103,7 +103,7 @@ function ofIssue(issue: Raw, n: number): Did | null {
 }
 
 const numberOfUrl = (url: unknown) => Number(/\/issues\/(\d+)$/.exec(text(url))?.[1] ?? Number.NaN);
-// The ticket a kitchen pull request delivers: its title starts `#<n> — ` (runtime/src/kitchen/github.ts, `openPr`).
+// The ticket a kitchen pull request delivers: its title starts `#<n> — ` (runtime/src/code-host/github/github.ts, `openPr`).
 const ticketOfTitle = (title: unknown) => Number(/^#(\d+) — /.exec(text(title))?.[1] ?? Number.NaN);
 
 export async function readTheAgents({ station, cooksHere, board, repository, call, provider, now, closerSaid }: Options): Promise<Agents> {

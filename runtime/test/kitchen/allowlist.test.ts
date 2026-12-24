@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { OptionsPorte, Porte } from "../../src/porte.ts";
 import { autorise } from "../../src/reseau.ts";
 import { tenirPortes } from "../../src/station/portes.ts";

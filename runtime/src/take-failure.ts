@@ -1,7 +1,7 @@
 // A take that fails (#5611): the ticket never stays `taken` with no cook, which reads as Cooking. The kitchen says on the ticket
 // what it could not do, counts a try, and after the last one parks the ticket for the supervisor with the reason.
 import { LABELS, triesOf, TRIES_MAX, type Issue } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import { takeFailedText } from "./shared/take-failed.ts";
 import { station } from "./station-pause.ts";
 import { gitLimits, Undecided } from "./worktree-git.ts";

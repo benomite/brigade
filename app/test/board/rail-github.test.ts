@@ -11,7 +11,7 @@ const ok = (data: unknown, etag?: string): AnswerGitHub => ({ status: 200, data,
 describe("le ticket qu'une PR livre", () => {
   test("une PR livre le ticket de sa branche ou de son « Closes »", () => {
     assert.equal(ticketOfThePR("cook/2059-1268b49d", ""), 2059);
-    // La branche et le corps que la cuisine écrit en ouvrant sa PR (runtime/src/kitchen/github.ts, `branchOf`, `openPr`).
+    // La branche et le corps que la cuisine écrit en ouvrant sa PR (runtime/src/code-host/github/github.ts, `branchOf`, `openPr`).
     assert.equal(ticketOfThePR("cook/4507-github", "Closes #4507"), 4507);
     assert.equal(ticketOfThePR("feature", "Closes #12"), 12);
     assert.equal(ticketOfThePR("feature", "Fixes #13"), 13);
