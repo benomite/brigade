@@ -61,7 +61,7 @@ export type AgentAction =
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
-  | { open: { title: string; body: string; labels?: string[] } };
+  | { open: { title: string; body: string; labels?: string[] }; replaces?: number; reason?: string };
 export const parseAgentActions = (result: string): AgentAction[] => (parseActions(result) ?? []) as AgentAction[];
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
 const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
@@ -76,6 +76,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
   // A pull request approved by the pass that waits for the chef's merge: no agent unparks or closes it.
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
+  const movable = (n: unknown): n is number => known(n) && !held(n); // an agent may unpark, close or replace it
   // A ticket that waits, its proof made or queued or an open ticket it depends on, is not stuck: no agent parks it or puts it on the chef's card (#6277).
   const waits = (n: number) => context.proofs?.includes(n) || issues.get(n)?.dependsOn.some((d) => issues.has(d)), free = (n: number) => !held(n) && !waits(n);
   // A label the kitchen keeps is refused, and said: the agent's comments on that ticket are not posted, so none says it changed.
@@ -118,22 +119,23 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("chef" in action && who === "supervisor" && known(action.chef) && free(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
       } else if ("blocked" in action && who === "supervisor" && known(action.blocked) && free(action.blocked) && [action.cause, action.who, action.gesture].every((one) => typeof one === "string" && one.trim() !== "")) { await askChefBlocked(act, action.blocked, says, action, context.brigade); did(action.blocked, "blocked, on the chef's card");
       } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") { log(`${who}: ${await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade)}`);
-      } else if ("unpark" in action && known(action.unpark) && !held(action.unpark)) {
+      } else if ("unpark" in action && movable(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
         const allowed = (labels: string[] = []) => labels.filter((label) => !refuse(action.labels, label));
         const [add, remove] = [allowed(action.add), allowed(action.remove)];
         if (add.length + remove.length > 0) { await act.labels(action.labels, add, remove); log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`); }
         if (refusedOf(action).length > 0) log(`${who}: #${action.labels} label change refused, the kitchen keeps ${refusedOf(action).join(", ")}`);
-      } else if ("close" in action && known(action.close) && !held(action.close) && typeof action.reason === "string") {
+      } else if ("close" in action && movable(action.close) && typeof action.reason === "string") {
         await act.close(action.close, `${says}Closed: ${action.reason}`); did(action.close, "closed");
       } else if ("comment" in action && refused.has(action.comment)) {
         log(`${who}: #${action.comment} comment not posted, its ${splitRefused(actions.find((one) => "split" in one && one.split === action.comment) as AgentAction) ? "split" : "label change"} was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
         await act.comment(action.comment, `${says}${action.body}`), acted.add(action.comment); // a comment alone: answered, not unusable
-      } else if ("open" in action && typeof action.open?.title === "string" && opened++ < 2) {
+      } else if ("open" in action && typeof action.open?.title === "string" && (action.replaces === undefined || movable(action.replaces)) && opened++ < 2) {
         const n = await act.open(action.open.title, `${action.open.body}\n\nOpened by the kitchen's ${who}.`, (action.open.labels ?? []).filter((label) => !LOCKED(label)));
-        log(`${who}: opened #${n}`);
+        log(`${who}: opened #${n}`); // a rewrite closes the ticket it replaces only once it is open, and names it
+        if (action.replaces) await act.close(action.replaces, `${says}Replaced by #${n}: ${action.reason ?? ""}`), did(action.replaces, `replaced by #${n}`);
       } else {
         log(`${who}: gesture ignored — ${JSON.stringify(action).slice(0, 200)}`);
       }
