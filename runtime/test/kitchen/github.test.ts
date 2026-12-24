@@ -128,8 +128,8 @@ test("a failed job whose log can't be read is reported from its check-run annota
   assert.deepEqual(await gestures(gh, "o/r").failedLogs(7), [{ name: "tests", log: "test/garde.ts:96: guard failed" }]);
 });
 
-test("a red `gates` job alone is read: its steps and the last 60 lines of its log reach the cook (#6284)", async () => {
-  const log = Array.from({ length: 100 }, (_, i) => `gates\tTest\tline ${i + 1}`).join("\n");
+test("a red `gates` job alone is read: its steps and the last 150 lines of its log reach the cook (#6284)", async () => {
+  const log = Array.from({ length: 200 }, (_, i) => `gates\tTest\tline ${i + 1}`).join("\n");
   const gh = async (args: string[]) => {
     const path = args.join(" ");
     if (path.includes("/pulls/7")) return JSON.stringify({ head: { sha: "abc" } });
@@ -142,8 +142,8 @@ test("a red `gates` job alone is read: its steps and the last 60 lines of its lo
   assert.equal(more.length, 0);
   assert.equal(job?.name, "gates");
   assert.match(job?.log ?? "", /^steps: Checkout success; Test failure\n/);
-  assert.match(job?.log ?? "", /line 100$/);
-  assert.match(job?.log ?? "", /line 41\n/);
+  assert.match(job?.log ?? "", /line 200$/);
+  assert.match(job?.log ?? "", /line 51\n/);
 });
 
 const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });

@@ -112,7 +112,7 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
       const found = /\/runs\/(\d+)\/job\/(\d+)/.exec(one.html_url);
       return found === null ? [] : [{ run: Number(found[1]), job: Number(found[2]) }];
     }),
-    failedLogs: async (pr, max = 5, lines = 60) => {
+    failedLogs: async (pr, max = 5, lines = 150) => {
       const sha = typeof pr === "string" ? pr : (await api<{ head: { sha: string } }>(`pulls/${pr}`)).head.sha;
       const runs = (await api<{ check_runs: Array<{ name: string; status?: string; conclusion: string | null; html_url: string }> }>(`commits/${sha}/check-runs?per_page=100`)).check_runs;
       if (typeof pr === "string" && (runs.length === 0 || runs.some((check) => check.status !== "completed"))) throw new Error(`the result of ${pr} is missing or unfinished`);

@@ -73,7 +73,7 @@ test("a failing GUT test reaches the cook with its name and its assertion messag
 
 test("a red `gates` job on a Godot project reaches the cook with its steps, the failing GUT test and its assertion (#6319)", async () => {
   const stamp = (text: string) => `gates\tRun GUT\t2026-12-23T14:10:00.0000000Z ${text}`;
-  const out = ["res://test/unit/test_a.gd", "* test_shield_blocks", "    [Failed]:  [1] expected 3 to equal 5", "        at line 12", ...passed(80), "Failures: 1"].map(stamp).join("\n");
+  const out = ["res://test/unit/test_a.gd", "* test_shield_blocks", "    [Failed]:  [1] expected 3 to equal 5", "        at line 12", ...passed(200), "Failures: 1"].map(stamp).join("\n");
   const gh = async (args: string[]) => {
     const path = args.join(" ");
     if (path.includes("/pulls/6319")) return JSON.stringify({ head: { sha: "15d1c9a" } });
@@ -97,4 +97,14 @@ test("a Godot engine `ERROR:` that scrolled out of the tail reaches the cook wit
   const lines = failureLines(log, 10).split("\n");
   assert.deepEqual(lines.slice(0, 3), [...error, "…"]);
   assert.equal(lines.at(-1), "Failures: 1");
+});
+
+test("engine ERRORs a test raises on purpose do not crowd the failed GUT tests out of the cook's log (#6325)", () => {
+  const noise = Array.from({ length: 30 }, (_, i) => [`ERROR: expected push_error ${i}`, "   at: push_error (core/variant.cpp:1)"]).flat();
+  const failed = ["* test_shield_blocks", "    [Failed]:  [1] expected 3 to equal 5"];
+  const log = [...noise.slice(0, 20), ...failed, ...noise.slice(20), ...passed(200), "Totals", "Failing Tests  1"];
+  const text = failureLines(log, 150).split("\n").join("\n");
+  assert.match(text, /\* test_shield_blocks\n.*\[Failed\]:  \[1\] expected 3 to equal 5/);
+  assert.match(text, /ERROR: expected push_error 0/);
+  assert.equal(text.split("\n").at(-1), "Failing Tests  1");
 });
