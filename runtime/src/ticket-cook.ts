@@ -78,6 +78,8 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
       await point(n, branch);
       await run.run(folder, ["merge", "--ff-only", "--quiet", `origin/${branch}`]).catch(unlessTimedOut(() => ""));
     }
+    // An epic's branch is also a local branch of the folder (`epic/<n>`), where a cook repairing it looks for it by its plain name.
+    if (targetAt !== "" && target !== base && !forReview) await sandbox.write(folder, ["update-ref", `refs/heads/${target}`, targetAt]);
     // The integration branch too, as of this try, so a ticket that merges it can: the folder has no remote to fetch it by.
     if (baseAt !== "") await sandbox.write(folder, ["update-ref", `refs/remotes/origin/${base}`, baseAt]);
     if (forReview) {

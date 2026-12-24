@@ -115,6 +115,9 @@ test("an epic that diverged from main, with a CSS conflict, gets its merge ticke
   assert.equal(sh(folder, "rev-parse", "origin/main"), sh(seed, "rev-parse", "main"));
   assert.equal(sh(folder, "rev-parse", "origin/epic/9"), sh(seed, "rev-parse", "epic/9"));
   assert.equal(sh(folder, "remote"), "", "no remote to fetch or push by");
+  // A cook repairing the epic's branch finds it by its plain name too, at the head it must be based on (#6361).
+  assert.equal(sh(folder, "rev-parse", "epic/9"), sh(seed, "rev-parse", "epic/9"));
+  assert.equal(sh(folder, "merge-base", "HEAD", "epic/9"), sh(seed, "rev-parse", "epic/9"));
   // The cook merges main, resolves the conflict, and its work reaches the clone.
   assert.throws(() => sh(folder, "merge", "--no-edit", "origin/main"));
   writeFileSync(join(folder, "app.css"), "a { color: green; }\n");
