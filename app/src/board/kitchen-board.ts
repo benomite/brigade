@@ -33,8 +33,9 @@ export type CardTag = { text: string; yellow?: true };
 export type CardAction = "Answer" | "Choose a direction" | "Review" | "Review and merge" | "See what to do";
 export type BoardColumn = { key: BoardColumnKey; title: string; cards: BoardCard[] };
 // An open epic (label `epic`) and how far its children are: `children` is every child, open or closed; `done` those closed
-// and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`; `onTheRail`, it carries `fire`.
-export type BoardEpic = { number: number; title: string; url: string; children: number; done: number; backlog: number; ready: number; cooking: number; pass: number; parked: number; left: EpicLeft[]; pr: { number: number; url: string } | null; forTheChef: boolean; isParked: boolean; onTheRail?: true };
+// and those whose pull request was merged on `epic/<n>`; `pr`, its open pull request `epic/<n>` → `main`; `onTheRail`, it carries `fire`;
+// `waitsOn`, for one not split yet, the split epic of its group (`prio:0` or not) being cooked: the kitchen splits it after that one.
+export type BoardEpic = { number: number; title: string; url: string; children: number; done: number; backlog: number; ready: number; cooking: number; pass: number; parked: number; left: EpicLeft[]; pr: { number: number; url: string } | null; forTheChef: boolean; isParked: boolean; onTheRail?: true; waitsOn?: number };
 // Why an open child that is neither ready, cooking nor in the pass is not moving: it carries `human`, it waits for the
 // open ticket `on` (`Depends on #N`), it is parked, or nothing holds it back but the kitchen's turn.
 export type EpicLeft = { ticket: number; why: "human" | "depends" | "parked" | "idle"; on?: number };
@@ -263,11 +264,17 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     served.set(ticket, { ticket, size: "small", mergedAt: merged, title: text(pr.title).replace(/^#\d+\s*[—-]\s*/, ""), summary: `Merged ${agoOf(now - merged)} ago.`, url: issueLink?.(ticket) ?? (repo === undefined ? "" : ticketUrl("github", repo, ticket)), tries: 0, pr: { number: pr.number, url }, ...(onEpic ? { epic: epicBranch(pr) as number, notReleased: true as const } : {}), order: -merged });
   }
   columns.set("served", [...served.values()]);
-  const epics: BoardEpic[] = open.filter((issue) => epicNumbers.has(issue.number as number)).map((issue) => {
+  const epicIssues = open.filter((issue) => epicNumbers.has(issue.number as number));
+  const drawn: BoardEpic[] = epicIssues.map((issue) => {
     const number = issue.number as number;
     const pr = openPrs.find((one) => text(object(one.head)?.ref) === `epic/${number}` && text(object(one.base)?.ref) === "main" && typeof one.number === "number");
     return { number, title: text(issue.title), url: text(issue.html_url), ...(counts.get(number) as NonNullable<ReturnType<typeof counts.get>>), pr: pr === undefined ? null : { number: pr.number as number, url: text(pr.html_url) }, forTheChef: labelsOf(issue).includes(LABEL_PARKED_CHEF), isParked: parked(labelsOf(issue)), ...(labelsOf(issue).includes(FIRE) ? { onTheRail: true as const } : {}) };
   });
+  // The kitchen's rule (runtime/src/epic-places.ts): a split epic holds its group's place until closed or parked, but one whose final pull request alone is left lets the next epic be split.
+  const prio = (n: number) => priority(labelsOf(epicIssues.find((one) => one.number === n) as Raw));
+  const holding = drawn.filter((epic) => epic.children > 0 && !epic.isParked && !(epic.pr !== null && epic.children === epic.done)).sort((a, b) => prio(a.number) - prio(b.number) || a.number - b.number);
+  const holderOf = (epic: BoardEpic) => holding.find((one) => one !== epic && (prio(one.number) === 0) === (prio(epic.number) === 0));
+  const epics = drawn.map((epic) => ((on) => (epic.children === 0 && !epic.isParked && on !== undefined ? { ...epic, waitsOn: on.number } : epic))(holderOf(epic)));
   return {
     ...(epics.length === 0 ? {} : { epics }),
     columns: withFacts(COLUMNS.map(({ key, title }) => ({
@@ -408,13 +415,13 @@ export function boardOfFacts(value: unknown): { kitchenBoard?: KitchenBoard } {
   if (given === undefined) return { kitchenBoard: { columns: read as BoardColumn[] } };
   if (!Array.isArray(given)) return {};
   const epics = given.flatMap((one: unknown) => {
-    const { number, title, url, children, done, backlog, ready, cooking, pass, parked, left, pr, forTheChef, isParked, onTheRail } = object(one) ?? {};
+    const { number, title, url, children, done, backlog, ready, cooking, pass, parked, left, pr, forTheChef, isParked, onTheRail, waitsOn } = object(one) ?? {};
     const prRead = pr === null ? null : object(pr);
     const prOk = pr === null || (prRead !== null && typeof prRead.number === "number" && typeof prRead.url === "string");
     if (typeof number !== "number" || typeof title !== "string" || typeof url !== "string" || typeof forTheChef !== "boolean" || typeof isParked !== "boolean" || !prOk || [children, done, backlog, ready, cooking, pass, parked].some((n) => typeof n !== "number")) return [];
     const reasons = ["human", "depends", "parked", "idle"];
     if (!Array.isArray(left) || !left.every((l) => typeof object(l)?.ticket === "number" && reasons.includes(text(object(l)?.why)) && (object(l)?.on === undefined || typeof object(l)?.on === "number"))) return [];
-    return [{ number, title, url, children, done, backlog, ready, cooking, pass, parked, left: left.map((l) => { const { ticket, why, on } = object(l) as Raw; return { ticket, why, ...(typeof on === "number" ? { on } : {}) }; }), pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, forTheChef, isParked, ...(onTheRail === true ? { onTheRail } : {}) } as BoardEpic];
+    return [{ number, title, url, children, done, backlog, ready, cooking, pass, parked, left: left.map((l) => { const { ticket, why, on } = object(l) as Raw; return { ticket, why, ...(typeof on === "number" ? { on } : {}) }; }), pr: prRead === null ? null : { number: prRead.number as number, url: prRead.url as string }, forTheChef, isParked, ...(onTheRail === true ? { onTheRail } : {}), ...(typeof waitsOn === "number" ? { waitsOn } : {}) } as BoardEpic];
   });
   return epics.length === given.length ? { kitchenBoard: { columns: read as BoardColumn[], ...(epics.length === 0 ? {} : { epics }) } } : {};
 }

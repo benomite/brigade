@@ -241,6 +241,20 @@ test("an epic is on the rail when it carries `fire` (#5634)", () => {
   assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))).kitchenBoard?.epics?.map((one) => one.onTheRail), [true, undefined], "the board handed over in the facts keeps `onTheRail`");
 });
 
+test("an epic not split yet says which split epic of its group it waits on; none while that one has only its final PR left (#6327)", () => {
+  // lectore, 24 December 2026: #57's final PR is open, its two children closed; #133, #135, #136 wait unsplit, without `fire`.
+  const finalPr = { number: 90, html_url: `https://github.com/${REPOSITORY}/pull/90`, head: { ref: "epic/57" }, base: { ref: "main" }, body: "" };
+  const waits = (issues: ReturnType<typeof issue>[]) => boardOf({ issues, openPrs: [finalPr], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[57, 2]]) }).epics?.map((one) => [one.number, one.waitsOn]);
+  const unsplit = [epicIssue(133, ["prio:1"]), epicIssue(135, ["prio:1"]), epicIssue(136, ["prio:2"]), epicIssue(140, ["prio:0"]), epicIssue(141, ["prio:1", "parked"])];
+  assert.deepEqual(waits([epicIssue(57, ["prio:1", "in-pass"]), ...unsplit]), [[57, undefined], [133, undefined], [135, undefined], [136, undefined], [140, undefined], [141, undefined]]);
+  // #133 split and cooked: the others of its group wait on it; the prio:0 one and the parked one do not.
+  assert.deepEqual(waits([epicIssue(57, ["prio:1", "in-pass"]), ...unsplit, child(150, 133)]), [[57, undefined], [133, undefined], [135, 133], [136, 133], [140, undefined], [141, undefined]]);
+  // #57 sent back with a child: it is cooked again, and they wait on it.
+  const board = boardOf({ issues: [epicIssue(57, ["prio:1"]), child(58, 57), ...unsplit], openPrs: [finalPr], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[57, 2]]) });
+  assert.deepEqual(board.epics?.map((one) => one.waitsOn), [undefined, 57, 57, 57, undefined, undefined]);
+  assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))).kitchenBoard?.epics?.map((one) => one.waitsOn), [undefined, 57, 57, 57, undefined, undefined], "the board handed over in the facts keeps `waitsOn`");
+});
+
 test("an epic parked for the chef stays a card, and is an entry too", () => {
   const board = boardOf({ issues: [epicIssue(10, ["parked:chef"])], openPrs: [], closedPrs: [], now: NOW.getTime() });
   assert.deepEqual(ticketsByColumn(board).parked, [10]);

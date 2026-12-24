@@ -117,8 +117,8 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
-  // First the top epic not yet split (never a split one), whole, once its group's place is free; until then it is never asked.
-  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epics.holder[groupOf(issue)] === undefined).sort(byPriorityThenAge);
+  // First the top epic not yet split (never a split one), whole, once its group's place is free or its holder is only at the pass; until then it is never asked.
+  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epics.splits[groupOf(issue)]).sort(byPriorityThenAge);
   const asked = [...unsplit.slice(0, 1), ...uncalibrated].slice(0, 5);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });
 

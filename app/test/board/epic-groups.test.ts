@@ -53,6 +53,12 @@ test("an epic not split yet: on the rail (`fire`), the manager will split it; wi
   assert.deepEqual(Object.keys(g), ["moving", "waiting", "held", "offTheRail"]);
 });
 
+test("an epic not split yet that waits on another epic of its group is held, saying which, with or without `fire` (#6327)", () => {
+  const g = groupEpics(board([epic(57, { cooking: 1 }), epic(133, { children: 0, done: 0, waitsOn: 57 }), epic(135, { children: 0, done: 0, onTheRail: true, waitsOn: 57 }), epic(136, { children: 0, done: 0 })]));
+  assert.deepEqual(g.held.map((one) => [one.epic.number, one.reason, one.holder]), [[133, "waits for epic #57", undefined], [135, "waits for epic #57", undefined]]);
+  assert.deepEqual(g.offTheRail.map((one) => one.number), [136]);
+});
+
 const now = Date.UTC(2026, 11, 4, 10);
 const live = board([], { cooking: [card(1), card(2)], served: [card(10, { mergedAt: now - 7200_000 }), card(11, { mergedAt: now - 600_000 })] });
 

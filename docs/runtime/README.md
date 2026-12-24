@@ -272,7 +272,10 @@ must be split, but epic #<e> of its group is not finished: it waits as an epic, 
 parked.` The rest of the same answer sees a lone ticket it split as an epic of its group, so a second one waits too. A
 split already started finishes, and a child of an epic is still split inside its epic. The manager is called on an epic
 not yet split only when its group holds no place, and then first, before the tickets to calibrate: a waiting one is not
-asked again each turn. Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
+asked again each turn. An epic whose only work left is its final pull request at the pass (`in-pass`, no open child)
+keeps its place, yet no cook works on it: the manager is then called on the group's top epic not yet split, and splits it,
+its children waiting for the epic at the pass; one epic is split ahead at most, and one sent back with a child is cooked
+again and holds its place (#6327). Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
 split that the manager calibrates loses its `epic` label (`runtime/src/kitchen/agents.ts`), and a cook takes it like any ticket. Same state, same places: a restarted kitchen gives them to
 the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.ts` and by the waiting log
 (`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a

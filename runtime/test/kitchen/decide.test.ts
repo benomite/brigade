@@ -292,6 +292,31 @@ test("the manager splits a new epic only when its group's place is free (#5020, 
   assert.deepEqual(decide([issue(10, ["epic", "prio:2", "parked"], { split: true }), child(11, 10), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), [{ kind: "manager", issues: [5] }]);
 });
 
+// lectore, 24 December 2026 at 10:30 UTC: epic #57's final pull request is at the pass with no child left, beside #131; four
+// epics wait unsplit, set aside by the kitchen (`fire` removed). Nothing is ready, no cook works (#6327).
+const christmasEve = (more: Issue[] = []) => [
+  issue(57, ["epic", "prio:1", "in-pass"], { split: true, children: [58, 59] }), issue(131, ["prio:2", "in-pass"]),
+  issue(133, ["epic", "prio:1"]), issue(135, ["epic", "prio:1"]), issue(136, ["epic", "prio:2"]), issue(137, ["epic", "prio:2"]),
+  ...more,
+];
+const christmasPrs = [pr(57, { checks: "pending" }), pr(131, { checks: "pending" })];
+
+test("with an empty rail and an epic only at the pass, the manager splits the top unsplit epic, whose children then wait for that epic; one split ahead at most (#6327)", () => {
+  const manager = (issues: Issue[], prs = christmasPrs) => decide(issues, prs, context({ places: 4 })).filter((a) => a.kind === "manager");
+  assert.deepEqual(manager(christmasEve()), [{ kind: "manager", issues: [133] }]);
+  // Split, #133 holds no place while #57 is at the pass: its children wait for #57, and no second epic is split ahead.
+  const split = christmasEve([child(140, 133, ["fire", "prio:1"]), child(141, 133, ["fire", "prio:1"])]).map((one) => (one.number === 133 ? issue(133, ["epic", "prio:1"], { split: true, children: [140, 141] }) : one));
+  assert.deepEqual(takes(decide(split, christmasPrs, context({ places: 4 }))), []);
+  assert.deepEqual(manager(split), []);
+  assert.deepEqual(waitsOf(split, christmasPrs), ["#140 is ready but waits for epic #57", "#141 is ready but waits for epic #57"]);
+  // #57 merged and closed: #133's children are taken.
+  assert.deepEqual(takes(decide(split.filter((one) => one.number !== 57), christmasPrs.slice(1), context({ places: 4 }))), [140, 141]);
+  // #57 sent back with a child to fix it: cooked again, it holds the place, and no epic is split.
+  assert.deepEqual(manager(christmasEve([child(60, 57, ["fire", "prio:1"])])), []);
+  // A prio:0 epic at the pass leaves the ordinary group's place alone, as before.
+  assert.deepEqual(manager([issue(57, ["epic", "prio:0", "in-pass"], { split: true }), issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "taken"]), issue(133, ["epic", "prio:1"])], [pr(57)]), []);
+});
+
 // 1 December 2026 at 16:14 UTC: three prio:1 epics open at once, each split from a lone ticket. The final pull request of
 // #5106 (#5159) conflicts with main and #5163 fixes it; #5108 merges main (#5161), #5130 cooks #5154 and merges main (#5158).
 // #3527 is parked.

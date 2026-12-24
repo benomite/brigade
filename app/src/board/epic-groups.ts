@@ -27,6 +27,8 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
     const moving = epic.cooking + epic.pass + free(epic) > 0 || (epic.pr !== null && !epic.forTheChef);
     if (moving) groups.moving.push(entry);
     else if (todo !== undefined) groups.waiting.push(entry);
+    // Not split yet while an epic of its group is cooked: the kitchen set it aside (without `fire`), and splits it after that one.
+    else if (epic.children === 0 && !epic.isParked && epic.waitsOn !== undefined) groups.held.push({ ...entry, reason: `waits for epic #${epic.waitsOn}` });
     else if (epic.children === 0 && !epic.isParked && epic.onTheRail !== true) groups.offTheRail.push(epic);
     else if (epic.children === 0 && !epic.isParked) groups.held.push({ ...entry, reason: "will be split into tickets", holder: "manager" });
     else groups.held.push({ ...entry, reason: reasonOf(epic) });
