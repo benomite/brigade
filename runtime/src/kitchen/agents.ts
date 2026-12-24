@@ -100,7 +100,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         did(action.calibrate, `calibrated ${action.model}/${action.effort}`);
       } else if ("split" in action && known(action.split) && splits(action.split) && Array.isArray(action.tickets) && action.tickets.length > 0 && action.tickets.length <= 30) {
         // A child of an epic is replaced by children of that epic; a split epic gets more children; any other ticket becomes an epic (split.ts), or waits for its group's epic.
-        did(action.split, ((children) => (children.length > 0 ? `split into ${children.join(", ")}` : "not split: it waits for its group's epic"))(await split({ ...context, base, says }, issues.get(action.split) as Issue, action.tickets)));
+        did(action.split, ((children) => (children.length > 0 ? `split into ${children.join(", ")}` : "not split: it waits for its group's epic"))(await split({ ...context, base, says }, issues.get(action.split) as Issue, action)));
       } else if ("split" in action && known(action.split) && who !== "manager" && Array.isArray(action.tickets)) {
         // Only the manager splits a ticket into an epic; the supervisor replaces an epic's child or adds to a split epic. Refused, it says so.
         await act.comment(action.split, `${says}split refused: only the manager splits a ticket that is not an epic's child or a split epic; no ticket was created.`);

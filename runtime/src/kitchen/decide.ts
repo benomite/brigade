@@ -1,7 +1,7 @@
 // The kitchen's whole policy, as one pure function: from what GitHub says and which agents run, the
 // gestures of this turn. No memory: a restarted kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
-import { epicOfGroup, epicPlaces, groupOf } from "../epic-places.ts";
+import { epicInTheWay, epicPlaces } from "../epic-places.ts";
 import { LABELS } from "../shared/labels.ts";
 export type Checks = "pending" | "success" | "failure" | "none";
 export type Issue = {
@@ -14,6 +14,7 @@ export type Issue = {
   split?: boolean; // An epic the manager split (a `Split by the manager into` comment).
   children?: number[]; // The tickets its split comment names: one no longer open is closed: the epic has started.
   author?: string; comments?: number; saidAt?: number; // Who opened it, how many comments it has and when the last was posted: the kitchen closes only its own alert nobody answered (no-ci.ts); a red CI with no word since is never left in the pass (#6139).
+  zones?: string[]; // The folders an epic's tickets write (`Zones: a, b` in its body): epics whose zones do not cross cook side by side (epic-places.ts).
   tools?: string[]; // The project tools it needs (`Tools: a, b` in its body): a station lacking one's secret or capability does not take it (ticket-tools.ts).
   closing?: boolean; // A closing ticket (shared/closing.ts): its pull request must remove more than it adds.
 };
@@ -117,8 +118,9 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // The manager calibrates, splits or parks the next ones when few are ready.
   const uncalibrated = issues.filter((issue) => !has(issue, LABELS.ready) && free(issue, open)).sort(byPriorityThenAge);
-  // First the top epic not yet split (never a split one), whole, once no other epic of its group is cooked; until then it is never asked.
-  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && epicOfGroup(issues, groupOf(issue)) === undefined).sort(byPriorityThenAge);
+  // First the top epic not yet split (never a split one), whole, once no epic of its group whose zones cross its own is cooked; until then it is never asked.
+  // One with no `Zones:` line is asked once beside cooked epics whose zones are all known: its split says its zones, which the kitchen writes in its body.
+  const unsplit = issues.filter((issue) => issue.trusted && has(issue, LABELS.epic) && issue.split !== true && !isParked(issue) && !has(issue, LABELS.human) && !has(issue, LABELS.idea) && !epicInTheWay(issues, { ...issue, zones: issue.zones ?? [] })).sort(byPriorityThenAge);
   const asked = [...unsplit.slice(0, 1), ...uncalibrated].slice(0, 5);
   if (!context.running.manager && ready.length - places < context.places && asked.length > 0) actions.push({ kind: "manager", issues: asked.map((issue) => issue.number) });
 

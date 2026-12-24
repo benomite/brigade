@@ -50,7 +50,10 @@ test("the manager's prompt keeps a bug one ticket, even with several criteria, a
 
 test("the manager's prompt says a lone ticket split while an epic of its group is unfinished waits, and to calibrate one a single cook can do (#5167, 1)", () => {
   const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
-  assert.match(prompt, /Tant qu'une épique du même groupe n'est ni fermée ni garée \(ni seulement à la passe avec sa PR finale, sans enfant ouvert\), un ticket seul que tu découpes ne devient pas une épique/);
+  assert.match(prompt, /Tant qu'une épique du même groupe dont les zones croisent les siennes n'est ni fermée ni garée \(ni seulement à la passe avec sa PR finale, sans enfant ouvert\), un ticket seul que tu découpes ne devient pas une épique/);
+  // Epics that write other folders cook together: the manager gives a split's zones, from the project's declared file zones (#6333).
+  assert.match(prompt, /sauf des épiques qui n'écrivent pas dans les mêmes dossiers : celles-là cuisent ensemble/);
+  assert.match(prompt, /donne donc `zones` : les dossiers où ses tickets écriront, pris dans les zones de fichiers que le projet déclare \(son `CLAUDE.md`\)/);
   assert.match(prompt, /si un seul cook peut le faire, calibre-le comme un seul ticket/);
   assert.match(prompt, /Découper l'enfant d'une épique reste toujours possible/);
 });
@@ -253,6 +256,7 @@ function splitKitchen(recent: Array<{ number: number; body: string }> = []) {
     labels: async (n: number, add: string[], remove: string[] = []) => void done.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`),
     open: async (title: string, body: string, labels: string[]) => (recent.push({ number: ++next, body }), done.push(`open #${next} ${title} [${labels.join(",")}] ${/^Epic: #\d+$/m.exec(body)?.[0]}`), next),
     createBranch: async (name: string) => void done.push(`branch ${name}`),
+    appendToBody: async (n: number, lines: string) => void done.push(`body #${n}: ${lines}`),
   };
   const gh = async (args: string[]) => {
     const path = args.find((one) => one.startsWith("repos/")) ?? "";
@@ -262,7 +266,8 @@ function splitKitchen(recent: Array<{ number: number; body: string }> = []) {
   return { act: { ...gestures(gh, "o/r"), ...fake } as unknown as Gestures, done, gh };
 }
 const lone = (number: number, labels: string[], extra: Partial<Issue> = {}): Issue => ({ number, title: `t${number}`, labels, trusted: true, dependsOn: [], ...extra });
-const waitsFor = (n: number, epic: number) => [`labels #${n} +epic -fire`, `comment #${n}: The kitchen's manager: this ticket must be split, but epic #${epic} of its group is not finished: it waits as an epic, and is split once that epic is closed or parked.`];
+// Its zones unknown, the one set aside is said to touch everything (`Zones: .`), so it is not asked again before the place is free (#6333).
+const waitsFor = (n: number, epic: number, zones = ".") => [...(zones === "" ? [] : [`body #${n}: Zones: ${zones}`]), `labels #${n} +epic -fire`, `comment #${n}: The kitchen's manager: this ticket must be split, but epic #${epic} of its group is not finished: it waits as an epic, and is split once that epic is closed or parked.`];
 
 test("several lone tickets split in one manager answer: the first of each group becomes an epic, the others wait labelled `epic`, not split; a calibration is untouched (#5167, 1, 3, 4)", async () => {
   // 1 December 2026: the manager split #5106, #5108 and #5130, three prio:1 lone tickets; now only #5106 becomes an epic.
@@ -310,6 +315,21 @@ test("an epic set aside while another was cooked is split once that epic is only
   issues.set(58, lone(58, ["fire", "prio:1"], { epic: 57 })).delete(133);
   await applyAgentActions([{ split: 135, tickets: two }], { act: busy.act, issues, log: () => {}, who: "manager" });
   assert.deepEqual(busy.done, waitsFor(135, 57));
+});
+
+test("lectore, 24 December 2026: an epic whose zones cross none of the cooked epics' is split beside them and its zones go in its body; one that crosses waits for the epic it crosses (#6333)", async () => {
+  const { act, done } = splitKitchen();
+  const issues = new Map([
+    [133, lone(133, ["epic", "prio:1"], { split: true, children: [140], zones: ["scenes/parent", "scripts/learning", "scripts/exercises", "data"] })], [140, lone(140, ["fire", "prio:1"], { epic: 133 })],
+    [135, lone(135, ["epic", "prio:1"])], [136, lone(136, ["epic", "prio:2"])], [137, lone(137, ["epic", "prio:2"], { zones: ["data/words"] })], [138, lone(138, ["epic", "prio:2"])],
+  ]);
+  const two = [{ title: "a", body: "A" }, { title: "b", body: "B" }];
+  await applyAgentActions([{ split: 135, tickets: two, zones: ["scenes/world/", "`shaders/`", "./assets"] }, { split: 136, tickets: two, zones: ["scenes/world/post-office"] }, { split: 137, tickets: two, zones: ["scenes/menu"] }, { split: 138, tickets: two }] as AgentAction[], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done, [
+    "body #135: Zones: scenes/world,shaders,assets", "branch epic/135", "open #101 a [fire,prio:1] Epic: #135", "open #102 b [fire,prio:1] Epic: #135", "labels #135 +epic -fire", "comment #135: The kitchen's manager: split into #101, #102.",
+    // #136 writes in #135's world; #137's body already says it writes in #133's data, whatever the manager says; #138 says nothing: it crosses both.
+    ...waitsFor(136, 135, "scenes/world/post-office"), ...waitsFor(137, 133, ""), ...waitsFor(138, 135),
+  ]);
 });
 
 test("while an epic of its group is unfinished, a lone ticket waits; a split already started finishes, a child is split inside its epic, and a parked epic takes no place (#5167, 1, 3)", async () => {
