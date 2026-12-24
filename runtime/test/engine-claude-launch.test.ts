@@ -16,7 +16,7 @@ test("le binaire est lancé en flux JSON, avec le calibrage du ticket, et la con
 });
 
 test("un cook n'attend aucune permission, mais ni le merge ni le push ne lui sont ouverts", () => {
-  const args = argumentsClaude(CALIBRAGE);
+  const args = argumentsClaude(CALIBRAGE, undefined, deniedOn("github"));
 
   assert.equal(args[args.indexOf("--permission-mode") + 1], "bypassPermissions");
   const interdits = args.slice(args.indexOf("--disallowedTools") + 1);
