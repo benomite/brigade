@@ -33,9 +33,9 @@ test("the pass checks a criterion itself before refusing for a missing proof, an
 });
 
 test("the instructions stay about the same length, and the runtime doc says the same (#5040, 3)", () => {
-  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass).
+  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass); #6359 one to pass.md (no refusal over kitchen-written or unproducible description text).
   const total = ["cook.md", "cook-again.md", "pass.md"].reduce((sum, name) => sum + words(read(`agents/kitchen/${name}`)), 0);
-  assert.ok(total <= 1575, `${total} words`);
+  assert.ok(total <= 1640, `${total} words`);
   const doc = read("docs/runtime/README.md").replace(/\s+/g, " ");
   assert.match(doc, /the cook breaks the code on purpose, and says so in its short report, only for code that decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks \(#5040\)/);
   assert.match(doc, /A proof missing from the report is never enough for the pass to refuse: it first checks the criterion from the code, the tests and the green CI/);
@@ -46,6 +46,12 @@ test("the pass does not refuse a `Part of #N` PR for the points it leaves (#5460
   const pass = read("agents/kitchen/pass.md");
   assert.match(pass, /`Part of #N`/);
   assert.match(pass, /ces points ne sont pas une raison de refuser/);
+});
+
+test("the pass never refuses over description text the kitchen writes or the cook cannot produce (#6359)", () => {
+  const pass = read("agents/kitchen/pass.md").replace(/\s+/g, " ");
+  assert.match(pass, /Tu ne refuses jamais pour un texte de la description que la cuisine écrit elle-même \(`Part of #N`, `Closes #N`\) ni pour une preuve que le cook ne peut pas produire/);
+  assert.match(pass, /ni accès au log d'un job vert, et ne peut pas changer la description/);
 });
 
 test("the cook's instructions have it run the CI checks that cover its files before delivering, and name those it could not run (#6137)", () => {
