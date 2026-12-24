@@ -848,3 +848,15 @@ test("main's facts for a pull_request-only CI, read from a real clone through th
     await check(async () => { throw new Error("git: fatal: detected dubious ownership"); });
   } finally { rmSync(root, { recursive: true, force: true }); }
 });
+
+test("readState lists every epic branch past the first hundred, so a child of epic/6339 is cooked from it (#6361)", async () => {
+  const page = (names: string[], next: string | null) => ({ pageInfo: { hasNextPage: next !== null, endCursor: next }, nodes: names.map((name) => ({ name })) });
+  const calls: string[][] = [];
+  const gh = async (args: string[]) => {
+    calls.push(args);
+    if (args.some((arg) => arg === "cursor=c1")) return JSON.stringify({ data: { repository: { refs: page(["6339"], null) } } });
+    return JSON.stringify({ data: { viewer: { login: "v" }, repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [] }, refs: page(["1", "2"], "c1"), pullRequests: { nodes: [] } } } });
+  };
+  assert.deepEqual((await readState(gh, "o/r")).epicBranches, [1, 2, 6339]);
+  assert.equal(calls.length, 2);
+});
