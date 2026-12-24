@@ -32,3 +32,5 @@ its base branch and changed by a pull request ([`reglages.md`](reglages.md)):
 | **Tools** and what each needs (secret, capability) | `.brigade/tools.json` | [`tools.md`](tools.md) |
 | A tool's **need for a screen** | to come (#6346, not merged yet) | to come; until then, [`tools.md`](tools.md#declare-a-tool) says how the pass gives a screen |
 | **Code host** (and ticket store) | `"codeHost"` and `"ticketStore"` in `.brigade/kitchen.json` | [`seams.md`](seams.md) |
+
+A whole project that declares all of this, with its sources, its tests, its CI and its proof tool, is [the demonstration project](demo-project.md).

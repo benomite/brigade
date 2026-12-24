@@ -1,0 +1,5 @@
+{
+  "tools": [
+    { "name": "report", "command": "tools/proof.sh", "hosts": [] }
+  ]
+}
