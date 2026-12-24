@@ -214,7 +214,7 @@ test("once the repair is merged, the held delivery gets its proof with its scree
   const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
   let repaired = false;
   const draw = s.run({ card: { base: "same", head: "other" } });
-  const make = s.maker({ run: async (folder, tool, npm, setup) => (folder === s.folders.base && !repaired ? "it exited with 1: Godot not found" : draw(folder, tool, npm, setup)), tickets: fix.tickets });
+  const make = s.maker({ run: async (folder, tool, setup) => (folder === s.folders.base && !repaired ? "it exited with 1: Godot not found" : draw(folder, tool, setup)), tickets: fix.tickets });
   assert.equal(await make(s.issue, s.head, s.folders.head), true);
   // The repair is merged: the base moves, and the delivery is asked again by the next pass the kitchen launches.
   repaired = true;
@@ -233,7 +233,7 @@ test("once the repair is merged, the held delivery gets its proof with its scree
 test("the repair's own delivery is proved by its head alone: the failure on its base is the one it repairs, and no other repair is opened (#6127)", async () => {
   const fix = repairs(), s = scene({ "app/vue/card.txt": "two\n" });
   const draw = s.run({ card: { base: "same", head: "fixed" } });
-  const run: ProofRun = async (folder, tool, npm, setup) => (folder === s.folders.base ? "it exited with 1: Godot not found" : draw(folder, tool, npm, setup));
+  const run: ProofRun = async (folder, tool, setup) => (folder === s.folders.base ? "it exited with 1: Godot not found" : draw(folder, tool, setup));
   assert.equal(await s.maker({ run, tickets: fix.tickets })({ ...s.issue, labels: ["in-pass", "proof-repair"] }, s.head, s.folders.head), true);
   assert.equal(fix.opened.length, 0);
   const review = JSON.parse(s.sh(s.clone, "show", `${proofRef(7)}:docs/captures/7/review.json`));
