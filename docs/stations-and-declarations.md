@@ -28,7 +28,7 @@ its base branch and changed by a pull request ([`reglages.md`](reglages.md)):
 |---|---|---|
 | **Commands** an agent may run | `.claude/brigade/bac-a-sable.json` | [`runtime/bac-a-sable.md`](runtime/bac-a-sable.md#the-commands-an-agent-may-run-claudebrigadebac-a-sablejson) |
 | **Worktree setup**: what a fresh worktree needs before a cook starts | `.claude/brigade/worktree-setup.sh` | [`runtime/README.md`](runtime/README.md) |
-| **Generated files** a tool writes, left out of the chef's approval | to come (#6345, not merged yet) | to come |
+| **Generated files** a tool writes, left out of the chef's approval | `"generatedFiles"` in `.claude/brigade/projet.json` | [`reglages.md`](reglages.md#claudebrigadeprojetjson) |
 | **Tools** and what each needs (secret, capability) | `.brigade/tools.json` | [`tools.md`](tools.md) |
 | A tool's **need for a screen** | to come (#6346, not merged yet) | to come; until then, [`tools.md`](tools.md#declare-a-tool) says how the pass gives a screen |
 | **Code host** (and ticket store) | `"codeHost"` and `"ticketStore"` in `.brigade/kitchen.json` | [`seams.md`](seams.md) |
