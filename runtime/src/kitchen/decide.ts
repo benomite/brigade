@@ -50,7 +50,6 @@ export type Action =
   | { kind: "supervisor" };
 
 export { LABELS };
-
 // A delivery with no test verdict (CI unfinished, or none) is neither judged nor merged.
 export const unjudged = (pr: PullRequest) => pr.checks === "pending" || pr.checks === "none";
 export const redReason = ({ failing }: { failing: string[] }) => `the CI is red: ${failing.slice(0, 5).join(", ") || "a check failed"}${failing.length > 5 ? ` and ${failing.length - 5} more` : ""}`;
@@ -106,7 +105,6 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
 
   // An approved epic the chef answered (no longer parked) is merged by a take, or judged again.
   for (const issue of issues.filter((one) => has(one, LABELS.epic) && has(one, LABELS.approved) && !isParked(one) && prOf.has(one.number))) actions.push({ kind: "take", issue: issue.number });
-
   // A ticket marked taken that no cook of this kitchen holds lost its cook.
   for (const issue of issues) if (has(issue, LABELS.taken) && !cooking.has(issue.number) && !publishing.has(issue.number)) actions.push({ kind: "requeue", issue: issue.number, reason: "its cook is gone" });
 

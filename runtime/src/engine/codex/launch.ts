@@ -1,6 +1,5 @@
 import { DENIED_COMMANDS } from "../engine.ts";
 import { TRUSTED_TEXT_ONLY } from "../../shared/engine/codex-trusted.ts";
-export { TRUSTED_TEXT_ONLY };
 
 // What a cook's `codex` process is launched with: its arguments and its environment.
 

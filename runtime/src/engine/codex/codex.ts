@@ -2,8 +2,7 @@
 import { execFileSync } from "../../shared/sans-invite.ts";
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { CODEX_SHOWN } from "../../shared/engines-shown.ts";
-import { CODEX_SAFEGUARDS, codexSafeguards, MINIMUM_VERSION, type CodexStation } from "../../shared/engine-safeguards.ts";
-export { MINIMUM_VERSION, type CodexStation };
+import { CODEX_SAFEGUARDS, codexSafeguards, type CodexStation } from "../../shared/engine-safeguards.ts";
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
 
@@ -66,5 +65,3 @@ export const codex: Engine = {
   credentialVariable: CREDENTIAL_FILE,
   credentialFile: (env) => env[CREDENTIAL_FILE] || null,
 };
-
-export { CODEX_SAFEGUARDS };
