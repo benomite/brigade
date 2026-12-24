@@ -1,7 +1,7 @@
 {
   "tools": [
     { "name": "npm-install", "command": ".claude/brigade/worktree-setup.sh", "hosts": ["registry.npmjs.org"] },
-    { "name": "capture", "command": "scripts/capture-ecran/outil.sh capture", "capability": "navigateur-headless", "display": true },
+    { "name": "capture", "command": "scripts/capture-ecran/outil.sh capture", "hosts": ["registry.npmjs.org"], "capability": "navigateur-headless", "display": true },
     { "name": "drive", "command": "scripts/capture-ecran/outil.sh drive", "capability": "navigateur-headless", "display": true }
   ]
 }

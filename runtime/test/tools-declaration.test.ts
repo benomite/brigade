@@ -19,12 +19,12 @@ describe("readTools", () => {
     assert.deepEqual(tools.map(({ hosts }) => hosts), [[], []]);
     assert.deepEqual(agentHosts(tools), []);
   });
-  test("Brigade's own file declares the screen captures: no secret, no host, the headless browser", () => {
+  test("Brigade's own file declares the screen captures: no secret, the headless browser, and for capture the registry its setup installs from", () => {
     const { tools, problemes } = readTools(readFileSync(new URL("../../.brigade/tools.json", import.meta.url), "utf8"));
     assert.deepEqual(problemes, []);
     for (const name of ["capture", "drive"]) {
       const tool = tools.find((one) => one.name === name);
-      assert.deepEqual(tool, { name, command: `scripts/capture-ecran/outil.sh ${name}`, hosts: [], capability: "navigateur-headless", display: true });
+      assert.deepEqual(tool, { name, command: `scripts/capture-ecran/outil.sh ${name}`, hosts: name === "capture" ? ["registry.npmjs.org"] : [], capability: "navigateur-headless", display: true });
     }
   });
   test("each bad entry gives one problem and leaves the others", () => {
