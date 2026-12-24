@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bounded, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci-logs.ts";
+import { boundedLog, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci-logs.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
 import { gestures } from "../src/kitchen/github.ts";
 import { gitlabApi } from "../src/kitchen/gitlab.ts";
@@ -69,7 +69,7 @@ test("GitLab, a C library tested by CTest: the failing test is in the file the c
 
 test("a log over the size limit keeps its start and its end, and says what was cut (#6330)", async () => {
   const log = [...filler(100, "start"), ...filler(1000, "middle"), ...filler(100, "end")].join("\n");
-  const kept = bounded(log, 2000);
+  const kept = boundedLog(log, 2000);
   assert.ok(kept.length < 2200, String(kept.length));
   assert.match(kept, /^start 0\nstart 1\n/);
   assert.match(kept, /\nend 99$/);
@@ -77,7 +77,7 @@ test("a log over the size limit keeps its start and its end, and says what was c
   assert.match(said, /^\[… the kitchen cut \d+ lines \(\d+ characters\) here: a job's log is kept to 2000 characters, its start and its end …\]$/);
   const cut = Number(/cut (\d+) lines/.exec(said)?.[1]);
   assert.equal(kept.split("\n").length - 1 + cut, log.split("\n").length, "the lines kept and the lines said cut are the whole log");
-  assert.equal(bounded("short"), "short");
+  assert.equal(boundedLog("short"), "short");
   // The real limit, through the file the cook gets, and the limit stated in its prompt.
   const huge = `first line\n${"x".repeat(99)}\n`.repeat(LOG_LIMIT / 50) + "last line";
   const wt = worktree();

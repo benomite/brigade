@@ -15,7 +15,7 @@ export const ciLogsDir = (worktree: string) => `${worktree}.ci`;
 // The log files beside a worktree, out of its cook's writing reach (none: an empty list).
 export const ciLogPaths = (worktree: string): string[] => attempt(() => readdirSync(ciLogsDir(worktree)), []).sort().map((name) => join(ciLogsDir(worktree), name));
 
-export function bounded(log: string, limit = LOG_LIMIT): string {
+export function boundedLog(log: string, limit = LOG_LIMIT): string {
   const half = Math.floor(limit / 2), head = log.lastIndexOf("\n", half) + 1 || half, tail = log.indexOf("\n", log.length - half) + 1 || log.length - half, cut = log.slice(head, tail);
   return log.length <= limit ? log : `${log.slice(0, head)}[… the kitchen cut ${cut.split("\n").length - 1} lines (${cut.length} characters) here: a job's log is kept to ${limit} characters, its start and its end …]\n${log.slice(tail)}`;
 }
@@ -34,7 +34,7 @@ export const ciLogFiles = (act: Logs, mask: (raw: string) => string) => async (w
   if (logs.length === 0) return "";
   mkdirSync(ciLogsDir(worktree));
   const files = logs.map((one, i) => {
-    const path = join(ciLogsDir(worktree), `${i + 1}-${one.name.replace(/[^\w.-]+/g, "-")}.log`), text = bounded(mask(`${one.steps ? `steps: ${one.steps}\n` : ""}${one.log}`));
+    const path = join(ciLogsDir(worktree), `${i + 1}-${one.name.replace(/[^\w.-]+/g, "-")}.log`), text = boundedLog(mask(`${one.steps ? `steps: ${one.steps}\n` : ""}${one.log}`));
     writeFileSync(path, `${text}\n`);
     return `- \`${path}\` — le job ${one.name}, ${text.split("\n").length} lignes`;
   });
