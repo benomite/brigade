@@ -317,6 +317,37 @@ test("with an empty rail and an epic only at the pass, the manager splits the to
   assert.deepEqual(manager([issue(57, ["epic", "prio:0", "in-pass"], { split: true }), issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "taken"]), issue(133, ["epic", "prio:1"])], [pr(57)]), []);
 });
 
+// lectore, 24 December 2026 at 11:10 UTC: #133 (parent space and learning) is split and cooked; #135 (the post office square in
+// 3D) writes other folders, yet waits unsplit; #136 and #137 (prio:2, the world) wait behind it (#6333).
+const PARENT = ["scenes/parent", "scripts/learning", "scripts/exercises", "data"], WORLD = ["scenes/world", "shaders", "assets"];
+const lectore = (more: Issue[] = [], zones: string[] | null = PARENT) => [
+  issue(133, ["epic", "prio:1"], { split: true, children: [140, 141], zones: zones ?? undefined }), child(140, 133, ["fire", "prio:1", "taken"]), child(141, 133, ["fire", "prio:1"]),
+  issue(135, ["epic", "prio:1"], { zones: WORLD }), issue(136, ["epic", "prio:2"], { zones: ["scenes/world/post-office"] }), issue(137, ["epic", "prio:2"]),
+  ...more,
+];
+
+test("lectore: the manager splits an epic whose zones cross none of the cooked epics', whose children then cook beside the other's; one that crosses waits for the epic it crosses (#6333)", () => {
+  const running = { cooks: [140], passes: [], manager: false, supervisor: true };
+  const manager = (issues: Issue[]) => decide(issues, [], context({ places: 4, running })).filter((a) => a.kind === "manager");
+  assert.deepEqual(manager(lectore()), [{ kind: "manager", issues: [135] }]);
+  // #133 split before its zones were known: it may write anywhere, so #135 waits for it, as before.
+  assert.deepEqual(manager(lectore([], null)), []);
+  // #135 split: its children are taken beside #133's, three free places for three tickets.
+  const split = lectore([child(150, 135, ["fire", "prio:1"]), child(151, 135, ["fire", "prio:1"])]).map((one) => (one.number === 135 ? issue(135, ["epic", "prio:1"], { split: true, children: [150, 151], zones: WORLD }) : one));
+  assert.deepEqual(takes(decide(split, [], context({ places: 4, running }))), [141, 150, 151]);
+  assert.deepEqual(waitsOf(split), []);
+  // #136 writes in #135's world: never asked. #137 has no `Zones:` line: asked once, its split says its zones.
+  assert.deepEqual(manager(split), [{ kind: "manager", issues: [137] }]);
+  const touchesAll = split.map((one) => (one.number === 137 ? { ...one, zones: ["."] } : one));
+  assert.deepEqual(manager(touchesAll), []);
+  // Split all the same (say, before #6333), #136 cooks after #135, the epic it crosses, not after #133.
+  const crossing = touchesAll.map((one) => (one.number === 136 ? { ...one, split: true, children: [160] } : one));
+  assert.deepEqual(waitsOf([...crossing, child(160, 136, ["fire", "prio:2"])]), ["#160 is ready but waits for epic #135"]);
+  // Zones are folders: `scenes` crosses `scenes/parent`, so #135 is not asked and #136, crossing no cooked epic, is; `scenes/worlds` does not cross `scenes/world`.
+  assert.deepEqual(manager(lectore().map((one) => (one.number === 135 ? { ...one, zones: ["scenes"] } : one))), [{ kind: "manager", issues: [136] }]);
+  assert.deepEqual(manager(split.map((one) => (one.number === 136 ? { ...one, zones: ["scenes/worlds"] } : one))), [{ kind: "manager", issues: [136] }]);
+});
+
 // 1 December 2026 at 16:14 UTC: three prio:1 epics open at once, each split from a lone ticket. The final pull request of
 // #5106 (#5159) conflicts with main and #5163 fixes it; #5108 merges main (#5161), #5130 cooks #5154 and merges main (#5158).
 // #3527 is parked.

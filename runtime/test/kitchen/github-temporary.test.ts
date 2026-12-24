@@ -60,8 +60,8 @@ test("a lone ticket's split that fails on the 2nd child is retried: each child e
   };
   const context = { act: gestures(gh, "o/r"), gh, repo: "o/r", base: "main", says: "", issues: new Map([[lone, { number: lone, labels: [] } as unknown as Issue]]) };
   const tickets = [{ title: "A", body: "a" }, { title: "B", body: "b" }, { title: "C", body: "c" }];
-  await assert.rejects(split(context, context.issues.get(lone) as Issue, tickets), /Something went wrong/);
-  const children = await split(context, context.issues.get(lone) as Issue, tickets);
+  await assert.rejects(split(context, context.issues.get(lone) as Issue, { tickets }), /Something went wrong/);
+  const children = await split(context, context.issues.get(lone) as Issue, { tickets });
   assert.equal(children.length, 3);
   assert.deepEqual([...fake.issues.values()].map((one) => one.title), ["Big", "A", "B", "C"]);
 });
