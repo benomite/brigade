@@ -22,6 +22,8 @@ as a pull request. You need nothing but this page. The words (*cook*, *rail*, *s
 
 Not covered: Intel Macs, 32-bit or ARM Windows. Linux: [`installation-linux.md`](installation-linux.md).
 
+**Stations.** The machine that makes the cooks work is a **station**, and Brigade's stations are macOS and Linux with systemd, as an assumed limit; Windows and Linux without systemd are not supported as stations. See [`stations-and-declarations.md`](stations-and-declarations.md), which also lists what a project declares.
+
 ## Get the packages
 
 Everything is on the **[releases page](https://github.com/benomite/brigade/releases/latest)**. Take the

@@ -15,6 +15,8 @@ one command to type.
 
 ## What you need
 
+Brigade's stations are macOS and Linux with systemd, an assumed limit: see [`stations-and-declarations.md`](stations-and-declarations.md) for what is not supported.
+
 | | |
 |---|---|
 | **A Debian server** | Debian 12 or newer (or a derivative, Ubuntu included), on `amd64` or `arm64`, with systemd — not a container. It is always on: it is what will make the cooks work. |
