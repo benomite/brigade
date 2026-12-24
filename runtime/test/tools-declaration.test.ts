@@ -24,7 +24,7 @@ describe("readTools", () => {
     assert.deepEqual(problemes, []);
     for (const name of ["capture", "drive"]) {
       const tool = tools.find((one) => one.name === name);
-      assert.deepEqual(tool, { name, command: `scripts/capture-ecran/outil.sh ${name}`, hosts: [], capability: "navigateur-headless" });
+      assert.deepEqual(tool, { name, command: `scripts/capture-ecran/outil.sh ${name}`, hosts: [], capability: "navigateur-headless", display: true });
     }
   });
   test("each bad entry gives one problem and leaves the others", () => {
