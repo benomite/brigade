@@ -9,7 +9,7 @@ import { prompts } from "../../src/kitchen/agents.ts";
 const RACINE = join(import.meta.dirname, "../../..");
 const claude = readFileSync(join(RACINE, "CLAUDE.md"), "utf8").replace(/\r\n/g, "\n");
 // Le corps de la section, jusqu'au prochain titre de niveau 2, espaces ramenés à un seul.
-const section = (titre: string) => claude.match(new RegExp(`^## ${titre}\\n([\\s\\S]*?)(?=^## )`, "m"))?.[1].replace(/\s+/g, " ") ?? "";
+const section = (titre: string) => claude.match(new RegExp(`^## ${titre}\\n([\\s\\S]*?)(?=^## )`, "m"))?.[1]?.replace(/\s+/g, " ") ?? "";
 const generic = section("Brigade's goal: generic");
 
 test("CLAUDE.md carries the generic goal next to autonomy and security: any project, the seen case only an example (#6332, 1)", () => {
