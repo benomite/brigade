@@ -14,13 +14,15 @@ as a pull request. You need nothing but this page. The words (*cook*, *rail*, *s
 |---|---|
 | **A GitHub account**, and a repository you can push to and merge in. For a first run, use a **throwaway repository** with a `README.md` on its default branch. Or, for a project on GitLab, **a gitlab.com account** and a project you can push to and merge in (Developer or above) | the cooks push branches there; the pass merges there |
 | **A Claude Max subscription** | every cook, judgment and review runs on your Max session. **An API key does not fit**: the station refuses to start if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set in its environment |
-| **Your own computer**: a Mac (Apple silicon, M1 or newer) or a Windows PC (64-bit x64) | it runs the app, and the station that makes the cooks work |
+| **Your own computer**: a Mac (Apple silicon, M1 or newer) | it runs the app, and the station that makes the cooks work. A Windows PC (64-bit x64) runs the app only, never a station |
 | **`git`, `gh` (the GitHub CLI) and `claude` (Claude Code)** on that machine; **`glab` (the GitLab CLI)** too if a project uses GitLab | the app finds them through your shell's `PATH` |
 
 **Codex is your only engine** (a ChatGPT subscription, no Claude)? You need neither the Max subscription nor `claude`: see
 "Cooking on Codex" at the end of this page.
 
-Not covered: Intel Macs, 32-bit or ARM Windows. Linux: [`installation-linux.md`](installation-linux.md).
+Not covered: Intel Macs, 32-bit or ARM Windows, a Windows station. Linux: [`installation-linux.md`](installation-linux.md).
+
+**Stations.** The machine that makes the cooks work is a **station**, and Brigade's stations are macOS and Linux with systemd, as an assumed limit; Windows and Linux without systemd are not supported as stations. See [`stations-and-declarations.md`](stations-and-declarations.md), which also lists what a project declares.
 
 ## Get the packages
 
@@ -67,7 +69,7 @@ it over the old one.
 
 ## Your first ticket
 
-Same on Mac and Windows, up to the station: only a Mac cooks (step 3). **This computer is the
+Same on Mac and Windows, up to the station: only a Mac cooks (step 3), Windows is not a station. **This computer is the
 station**: the app starts it under your account, with your `gh` and your `claude`.
 
 ### 1. Open the app: the first-run screen

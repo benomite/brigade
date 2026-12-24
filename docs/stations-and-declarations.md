@@ -1,0 +1,34 @@
+# Where Brigade runs, and what a project declares
+
+## The stations Brigade supports
+
+A **station** is the machine that makes the cooks work (see [`glossary.md`](glossary.md)). Brigade's stations are:
+
+- **macOS**, on Apple silicon (the station runs under your account, with `launchd`);
+- **Linux with systemd** (Debian 12 or newer, or a derivative such as Ubuntu; `amd64` or `arm64`).
+
+This is an **assumed limit**: Brigade is built, tested and run on these two, and it does not try to hold elsewhere. It is not a limit of
+the projects: any project, in any language, can be cooked by a station of these two kinds.
+
+**Not supported as a station:**
+
+- Windows, and any other operating system;
+- Intel Macs;
+- Linux without systemd (Alpine with OpenRC, for example), and a container or a WSL where systemd does not run as the init;
+- a disk on `nfs` or `cifs` for `/var/lib` (the project lock depends on it).
+
+The install steps are in [`installation-station.md`](installation-station.md); the app's own platforms are in [`installation.md`](installation.md).
+
+## What a project declares for Brigade to run it
+
+Brigade names no language, tool or code host of its own. A project tells the kitchen what it needs, in files of its repository, read from
+its base branch and changed by a pull request ([`reglages.md`](reglages.md)):
+
+| What | Where it is declared | Doc |
+|---|---|---|
+| **Commands** an agent may run | `.claude/brigade/bac-a-sable.json` | [`runtime/bac-a-sable.md`](runtime/bac-a-sable.md#the-commands-an-agent-may-run-claudebrigadebac-a-sablejson) |
+| **Worktree setup**: what a fresh worktree needs before a cook starts | `.claude/brigade/worktree-setup.sh` | [`runtime/README.md`](runtime/README.md) |
+| **Generated files** a tool writes, left out of the chef's approval | `"generatedFiles"` in `.claude/brigade/projet.json` | [`reglages.md`](reglages.md#claudebrigadeprojetjson) |
+| **Tools** and what each needs (secret, capability) | `.brigade/tools.json` | [`tools.md`](tools.md) |
+| A tool's **need for a screen** | to come (#6346, not merged yet) | to come; until then, [`tools.md`](tools.md#declare-a-tool) says how the pass gives a screen |
+| **Code host** (and ticket store) | `"codeHost"` and `"ticketStore"` in `.brigade/kitchen.json` | [`seams.md`](seams.md) |

@@ -1,6 +1,6 @@
 # Install a station
 
-A **station** is the machine that cooks your tickets: a Linux server, a Mac or a Windows PC. You need
+A **station** is the machine that cooks your tickets: a Linux server with systemd, or a Mac. Windows is not supported. You need
 a GitHub account and a Claude Max subscription (an API key does not fit).
 
 **One command, in a terminal on that machine:**
@@ -8,7 +8,6 @@ a GitHub account and a Claude Max subscription (an API key does not fit).
 | System | Command |
 |---|---|
 | Linux (Debian, Ubuntu, systemd) and Mac | `curl -fsSL https://github.com/benomite/brigade/releases/download/station/installer-station.sh \| sh` |
-| Windows (PowerShell) | `irm https://github.com/benomite/brigade/releases/download/station/installer-station.ps1 \| iex` |
 
 It installs the station, starts it, and keeps it up to date. Rerunning it is safe.
 
