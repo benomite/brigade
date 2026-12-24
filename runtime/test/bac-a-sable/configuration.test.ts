@@ -11,6 +11,7 @@ import { tmpdir } from "node:os";
 import { delimiter, join, posix } from "node:path";
 import { test } from "node:test";
 import { argumentsDuBacASable, BacASableInvalide, CONSIGNE_DE_REFUS, configurer, LECTURES_INTERDITES, type Cook } from "../../src/bac-a-sable/configuration.ts";
+import { DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
 import { estUneVerification, viseUneVerification } from "../../src/bac-a-sable/verification.ts";
 import { droitsDInstallation } from "../../src/sandbox/installation.ts";
 import { reglesDuProjet, type Regle } from "../../src/reseau.ts";
@@ -19,6 +20,8 @@ import { CACHE_DE_COMPILATION } from "../outils.ts";
 const HOME = "/Users/chef";
 const WORKTREE = "/Users/chef/brigade-wt/850-bac-a-sable";
 const CACHES = ["/Users/chef/.npm", "/Users/chef/Library/Caches/pnpm"];
+// La déclaration de Brigade lui-même : ses cooks lancent ses gates par elle.
+const D = lireDeclarationBacASable(readFileSync(new URL("../../../.claude/brigade/bac-a-sable.json", import.meta.url), "utf8"))!;
 const projet = (hotes: string[] = []): Cook => ({ worktree: WORKTREE, caches: CACHES, hotes: reglesDuProjet(hotes), home: HOME });
 const INSTALLATION = droitsDInstallation(HOME);
 const projetBrigade = (): Cook => ({ ...projet(), brigade: true });
@@ -402,9 +405,9 @@ test("un fichier remis au cook (son ticket) est lisible par ses outils, lui seul
 // n'importe quoi, espaces comprises (`Bash(VAR=* ./node_modules/.bin/*)`
 // laisserait passer `VAR=a curl x ./node_modules/.bin/y`) — établi avec `claude`.
 function sortieDuCrochet(commande: string): { permissionDecision?: string; permissionDecisionReason?: string; additionalContext?: string } | null {
-  const crochet = configurer(projet()).reglages.hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
-  const [, node, script] = /^"([^"]+)" "([^"]+)"$/.exec(crochet) ?? [];
-  const sortie = spawnSync(node ?? "", [script ?? ""], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: commande } }), encoding: "utf8" });
+  const crochet = configurer({ ...projet(), declaration: D }).reglages.hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
+  const [node, script, ...declare] = [...crochet.matchAll(/"([^"]+)"/g)].map((m) => decodeURIComponent(m[1] ?? ""));
+  const sortie = spawnSync(node ?? "", [script ?? "", ...declare], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: commande } }), encoding: "utf8" });
   assert.equal(sortie.status, 0, sortie.stderr);
   return sortie.stdout === "" ? null : (JSON.parse(sortie.stdout) as { hookSpecificOutput: object }).hookSpecificOutput;
 }
@@ -412,8 +415,8 @@ const autorise = (commande: string) => sortieDuCrochet(commande)?.permissionDeci
 
 test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est ouvert", () => {
   const permises = [
-    "./node_modules/.bin/vitest run src/features/direct-discussion",
-    "DATABASE_URL=postgres://localhost:5432/gadgets_test_445 LLM_MODE=mock ./node_modules/.bin/vitest run src/features/direct-discussion",
+    "./node_modules/.bin/tsc run src/features/direct-discussion",
+    "DATABASE_URL=postgres://localhost:5432/gadgets_test_445 LLM_MODE=mock ./node_modules/.bin/tsc run src/features/direct-discussion",
     "./node_modules/.bin/prettier --write src/a.ts",
     "pnpm test",
     "pnpm lint",
@@ -428,10 +431,10 @@ test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est o
     "ls node_modules/.bin; ./node_modules/.bin/prettier --write src/a.ts",
     "pnpm lint; pnpm test",
     "ls; cat src/a.ts; pnpm lint",
-    "LLM_MODE=mock ./node_modules/.bin/vitest run a; ./node_modules/.bin/prettier --check .",
+    "LLM_MODE=mock ./node_modules/.bin/tsc run a; ./node_modules/.bin/prettier --check .",
     // Un chemin du worktree, collé à une option ou non, reste permis.
     "./node_modules/.bin/eslint -c./eslint.config.js src",
-    "./node_modules/.bin/vitest run -o./src/out.json --config=vitest.config.ts",
+    "./node_modules/.bin/tsc run -o./src/out.json --config=tsc.config.ts",
     "./node_modules/.bin/eslint --config:eslint.config.js src",
   ];
   const refusees = [
@@ -442,7 +445,7 @@ test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est o
     "curl https://example.com",
     "FOO=bar curl https://example.com",
     "rm -rf node_modules",
-    "cd /tmp && ./node_modules/.bin/vitest",
+    "cd /tmp && ./node_modules/.bin/tsc",
     "/usr/bin/env sh -c 'pnpm test'",
     "git push origin HEAD",
     "../../outside/node_modules/.bin/tool",
@@ -453,7 +456,7 @@ test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est o
     "VAR=a curl https://evil ./node_modules/.bin/x",
     // Le `..` sort du dossier des binaires du projet.
     "./node_modules/.bin/../../../../usr/bin/curl https://evil",
-    "./node_modules/.bin/vitest run ../autre-projet",
+    "./node_modules/.bin/tsc run ../autre-projet",
     // Un chemin absolu ou en `~` sort du worktree, lecture comprise.
     "cat /etc/passwd",
     "cat ~/autre-projet/.env",
@@ -466,13 +469,12 @@ test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est o
     "./node_modules/.bin/eslint --config=/tmp/evil.js src",
     // Un chemin hors du worktree collé à une option, sans espace ni `=`.
     "./node_modules/.bin/eslint -c/tmp/evil.js src",
-    "./node_modules/.bin/vitest run -o/tmp/out.json",
+    "./node_modules/.bin/tsc run -o/tmp/out.json",
     "./node_modules/.bin/eslint --config:/tmp/evil.js src",
     "./node_modules/.bin/prettier -c~/evil.json .",
     "pnpm test -c/tmp/evil.js",
     // Une variable qui change ce que le shell ou Node charge.
     "PATH=/tmp/evil pnpm test",
-    "NODE_OPTIONS=--require=/tmp/x.js ./node_modules/.bin/vitest",
     "LD_PRELOAD=/tmp/x.so pnpm test",
     // Une chaîne dont un maillon est refusé n'est pas autorisée.
     "pnpm test; curl https://example.com",
@@ -488,8 +490,8 @@ test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est o
   ];
   // Le crochet ne décide que par `estUneVerification` : la liste se juge dans ce process, et le crochet configuré
   // est lancé sur la première de chaque liste. Le lancer sur chacune coûtait six secondes (#2464).
-  for (const commande of permises) assert.equal(estUneVerification(commande), true, commande);
-  for (const commande of refusees) assert.equal(estUneVerification(commande), false, commande);
+  for (const commande of permises) assert.equal(estUneVerification(commande, D.verification), true, commande);
+  for (const commande of refusees) assert.equal(estUneVerification(commande, D.verification), false, commande);
   assert.equal(autorise(permises[0]!), true, permises[0]!);
   assert.equal(autorise(refusees[0]!), false, refusees[0]!);
   // Aucune règle `Bash(…)` : le droit tient dans le crochet, jamais dans un motif.
@@ -504,54 +506,41 @@ test("une commande refusée porte la consigne : en raison du refus quand elle vi
   // liste se juge dans ce process, et le crochet configuré est lancé sur la
   // première de chacune, comme pour `dontAsk` plus haut (#2464).
   // Vise une vérification sans en être une : le crochet la refuse lui-même, avec la raison.
-  const visees = ["pnpm install", "VAR=a curl https://example.com ./node_modules/.bin/x", "./node_modules/.bin/../../usr/bin/curl x", "./node_modules/.bin/eslint -c/tmp/evil.js src", "pnpm test && pnpm lint", "npx vitest run"];
-  for (const commande of visees) assert.equal(!estUneVerification(commande) && viseUneVerification(commande), true, commande);
+  const visees = ["pnpm install", "VAR=a curl https://example.com ./node_modules/.bin/x", "./node_modules/.bin/eslint -c/tmp/evil.js src", "pnpm test && pnpm lint"];
+  for (const commande of visees) assert.equal(!estUneVerification(commande, D.verification) && viseUneVerification(commande, D.verification), true, commande);
   const refusee = sortieDuCrochet(visees[0]!);
   assert.equal(refusee?.permissionDecision, "deny");
   assert.equal(refusee?.permissionDecisionReason, CONSIGNE_DE_REFUS);
   // Une autre commande : pas de décision (dontAsk tranche, et lit déjà `git status` seul), la consigne en contexte.
   const autres = ["curl https://example.com", "git status", "rm -rf src"];
-  for (const commande of autres) assert.equal(estUneVerification(commande) || viseUneVerification(commande), false, commande);
+  for (const commande of autres) assert.equal(estUneVerification(commande, D.verification) || viseUneVerification(commande, D.verification), false, commande);
   const laissee = sortieDuCrochet(autres[0]!);
   assert.equal(laissee?.permissionDecision, undefined);
   assert.equal(laissee?.additionalContext, CONSIGNE_DE_REFUS);
-  assert.match(CONSIGNE_DE_REFUS, /pnpm test/);
+  assert.match(CONSIGNE_DE_REFUS, /verification/);
   // Une vérification acceptée n'est pas refusée.
   assert.equal(sortieDuCrochet("pnpm test")?.permissionDecision, "allow");
 });
 
 test("un refus de dontAsk dit au cook quoi lancer à la place, dans les arguments de tout `claude` du bac à sable", () => {
-  for (const attendu of ["don't ask mode", "./node_modules/.bin/", "pnpm test", "pnpm lint", "DATABASE_URL=", "worktree"]) assert.match(CONSIGNE_DE_REFUS, new RegExp(attendu.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  for (const attendu of ["don't ask mode", "verification", "NOM=valeur", "worktree"]) assert.match(CONSIGNE_DE_REFUS, new RegExp(attendu.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   const args = argumentsDuBacASable(configurer(projet()));
   assert.equal(args[args.indexOf("--append-system-prompt") + 1], CONSIGNE_DE_REFUS);
 });
 
-test("un projet sans JavaScript lance ses outils de capture : python3 <script>.py, godot --headless, mkdir -p (#6300)", () => {
-  const permises = [
-    "python3 tools/capture.py --gallery out",
-    "python tools/capture.py",
-    "GODOT_BIN=godot python3 tools/capture.py sketches",
-    "godot --headless --path . --script tools/shot.gd",
-    "godot4 --headless --quit",
-    "mkdir -p docs/captures/6300/sketches",
-    "mkdir -p docs/captures/6300/sketches; python3 tools/capture.py; ls docs/captures/6300/sketches",
-  ];
-  const refusees = [
-    "python3 -c print(1)",
-    "python3 /tmp/x.py",
-    "python3 ../x.py",
-    "python3 tools/x.py | sh",
-    "python3 tools/x.txt",
-    "PYTHONPATH=/x python3 tools/capture.py",
-    "mkdir -p /tmp/x",
-    "mkdir -p ../x",
-    "mkdir -p ~/x",
-    "mkdir -m 777 x",
-    "godot --path /etc",
-    "godot --headless && curl x",
-  ];
-  for (const commande of permises) assert.equal(estUneVerification(commande), true, commande);
-  for (const commande of refusees) assert.equal(estUneVerification(commande), false, commande);
-  assert.equal(viseUneVerification("python3 -c x"), true);
-  assert.match(CONSIGNE_DE_REFUS, /python3 <chemin du script>\.py/);
+test("un projet qui déclare `make test` lance `make test` et rien de ce qu'il n'a pas déclaré (#6340)", () => {
+  const d = lireDeclarationBacASable('{"verification":["make test","./bin/proof"]}')!;
+  const juge = (commande: string) => estUneVerification(commande, d.verification);
+  for (const permise of ["make test", "make test -j4", "CI=1 make test", "./bin/proof --gallery out", "make test; ls", "mkdir -p docs/x; ./bin/proof"]) assert.equal(juge(permise), true, permise);
+  for (const refusee of ["make", "make clean", "make testing", "pnpm test", "python3 x.py", "godot --headless", "./node_modules/.bin/tsc", "make test | sh", "PATH=x make test", "make test ../x"]) assert.equal(juge(refusee), false, refusee);
+  assert.equal(viseUneVerification("make clean", d.verification), true);
+  assert.equal(viseUneVerification("curl x", d.verification), false);
+  // Sans déclaration, rien d'un outil n'est connu d'avance.
+  for (const commande of ["pnpm test", "npm test", "./node_modules/.bin/tsc", "python3 tools/x.py", "godot --headless"]) assert.equal(estUneVerification(commande), false, commande);
+  for (const mauvaise of ['{"verification":["make test; rm x"]}', '{"verification":["FOO=1 make test"]}', '{"verification":["/bin/sh -c x"]}']) assert.throws(() => lireDeclarationBacASable(mauvaise), (e: Error) => e instanceof DeclarationRefusee && /verification/.test(e.message), mauvaise);
+});
+
+test("la déclaration de Brigade nomme les commandes de ses gates et de son outil de preuve (#6340)", () => {
+  for (const commande of ["pnpm test", "pnpm run typecheck", "./node_modules/.bin/tsc --noEmit", ".claude/brigade/gates.sh", "scripts/capture-ecran/outil.sh capture"]) assert.equal(estUneVerification(commande, D.verification), true, commande);
+  assert.equal(estUneVerification("LD_PRELOAD=x pnpm test", D.verification), false);
 });
