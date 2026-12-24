@@ -11,7 +11,7 @@ import { agentTemp } from "./agent-temp.ts";
 import { PLATEFORME_LOCALE } from "./local.ts";
 
 // The station's gates file, and the project's port in it, read at each launch.
-export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engines?: readonly Engine[]; switch?: EngineSwitch; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null };
+export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engines?: readonly Engine[]; switch?: EngineSwitch; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null; denied?: () => readonly string[] };
 
 export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; finished: KitchenOptions["finished"] } | { refused: string } {
   let made: ReturnType<typeof kitchenEnclosure> | undefined;
@@ -48,7 +48,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
-      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }) }), engine: engine.id };
+      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }) }), engine: engine.id };
     },
   };
 }

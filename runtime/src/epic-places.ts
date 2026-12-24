@@ -9,12 +9,11 @@ import { byPriorityThenAge, free, has, isParked, LABELS, priority, type Issue, t
 // open epic waits for the place (`waits`: the epic it waits for), unless its pull request is open (started work finishes)
 // or a child of the holder waits for it, through its `Depends on`: two epics never wait for each other. Epics whose file zones
 // do not cross hold places side by side (#6333): an epic's zones unknown, it crosses every other.
-export const groupOf = (issue: Issue) => (priority(issue) === 0 ? 0 : 1);
 // `Zones: scenes/world, shaders/` in an epic's body: the folders its tickets write, `.` being the whole repository.
 export const zonesOf = (body: string) => /^Zones:[ \t]*(.+)$/im.exec(body)?.[1]?.match(/[^,\s`]+/g)?.map((one) => one.replace(/^\.\/|^\/+|\/+$/g, "") || ".");
 const inside = (x: string, y: string) => y === "." || `${x}/`.startsWith(`${y}/`);
 // Two epics of the same group whose zones cross: one is the other or a folder inside it. Unknown zones cross every other.
-const crosses = (a: Issue, b: Issue) => groupOf(a) === groupOf(b) && (!a.zones || !b.zones || a.zones.some((x) => b.zones?.some((y) => inside(x, y) || inside(y, x))));
+const crosses = (a: Issue, b: Issue) => (priority(a) === 0) === (priority(b) === 0) && (!a.zones || !b.zones || a.zones.some((x) => b.zones?.some((y) => inside(x, y) || inside(y, x))));
 const unfinished = (epic: Issue, issues: readonly Issue[]) =>
   epic.trusted && has(epic, LABELS.epic) && (!isParked(epic) || (has(epic, LABELS.parkedChef) && has(epic, LABELS.approved))) && !has(epic, LABELS.human) && !has(epic, LABELS.idea) && (epic.split === true || issues.some((one) => one.epic === epic.number));
 function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {

@@ -150,9 +150,8 @@ export async function openFinishedEpics(state: { issues: Issue[]; prs: Array<{ i
 
 // The pass's `## What changes for the user` on an epic PR: the release notes read it from the PR's body; a later pass replaces it.
 const USER_SECTION = /^## What changes for the user\n[\s\S]*?(?=^#{1,2} |^VERDICT:|(?![\s\S]))/m;
-export const userChanges = (answer: string): string => USER_SECTION.exec(answer)?.[0].trim() ?? "";
 export async function userChangesInBody(act: Pick<Gestures, "prBody" | "setPrBody">, pr: number, answer: string): Promise<void> {
-  const section = userChanges(answer);
+  const section = USER_SECTION.exec(answer)?.[0].trim() ?? "";
   if (section === "") return;
   await act.setPrBody(pr, `${(await act.prBody(pr)).replace(USER_SECTION, "").trimEnd()}\n\n${section}\n`);
 }
