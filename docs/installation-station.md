@@ -6,14 +6,15 @@ project is not an installation, it is a line in a station's configuration, and i
 later, from the app.
 
 On a Mac, the same command installs the station under your account, so that it runs even when the
-app is closed: see "On a Mac", at the end. On Windows, one PowerShell command does the same: see
-"On Windows", after it.
+app is closed: see "On a Mac", at the end. Windows is not a station.
 
 **You can get help.** Paste this guide into an assistant (Claude, for example) and
 ask it to walk you through step by step: everything it needs to know is here, and there is only
 one command to type.
 
 ## What you need
+
+Brigade's stations are macOS and Linux with systemd, an assumed limit: see [`stations-and-declarations.md`](stations-and-declarations.md) for what is not supported.
 
 | | |
 |---|---|

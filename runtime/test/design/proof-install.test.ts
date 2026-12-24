@@ -8,6 +8,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
 import { PROOF_DIR } from "../../src/design/proof.ts";
+import { readTools } from "../../src/shared/tools-declaration.ts";
 
 const noSh = process.platform === "win32" && "skipped on win32: the stand-in enclosure, and tool are #!/bin/sh scripts, which Node on Windows cannot execute";
 const script = (path: string, body: string) => { writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); };
@@ -23,7 +24,7 @@ function setup() {
   script(join(root, "bwrap"), `echo "tool" >> ${log}; while [ "$1" != "--" ]; do shift; done; shift; exec "$@"`);
   script(join(folder, "scripts", "tool", "outil.sh"), `cd "$BRIGADE_WORKTREE"; mkdir -p "$3"; echo png > "$3/a.png"`);
   const env = { PATH: process.env.PATH, BRIGADE_SANDBOX_BIN: join(root, "bwrap") };
-  const tool = { name: "capture", command: "scripts/tool/outil.sh capture", hosts: [], capability: "navigateur-headless" };
+  const tool = { name: "capture", command: "scripts/tool/outil.sh capture", hosts: [], capability: "navigateur-headless", display: true as const };
   return { clone, folder, log, env, tool, run: proofRun(clone, env, "linux") };
 }
 
@@ -144,4 +145,22 @@ test("on a station with gates, the setup goes through the project's gate, never 
   const alone = setup();
   assert.equal(await proofRun(alone.clone, alone.env, "linux", () => null)(alone.folder, alone.tool), null);
   assert.doesNotMatch(readFileSync(alone.log, "utf8"), /proxy=http:\/\/127\.0\.0\.1:4242/, "a station with no gate for the project opens one for the tool's hosts");
+});
+
+test("only a tool that declares `display` is given a screen; an undeclared one is not, whatever its name (#6346)", { skip: noSh }, async () => {
+  const s = setup(), seen = join(s.folder, "..", "seen");
+  // A stand-in enclosure that records what it is asked to run after `--`.
+  script(join(s.folder, "..", "..", "bwrap"), `while [ "$1" != "--" ]; do shift; done; shift; echo "$*" >> ${seen}; exec "$@"`);
+  const { display: _declared, ...undeclared } = s.tool;
+  const ran = async (tool: typeof s.tool | typeof undeclared) => { await s.run(s.folder, tool); return (readFileSync(seen, "utf8").trim().split("\n").at(-1) as string).includes("xvfb-run"); };
+  assert.equal(await ran({ ...undeclared, name: "godot" }), false);
+  assert.equal(await ran({ ...s.tool, name: "capture" }), true);
+});
+
+test("`display` in the tools declaration is a boolean, and is kept only when true (#6346)", () => {
+  const read = (display: unknown) => readTools(JSON.stringify({ tools: [{ name: "t", command: "tools/t.sh", display }] }));
+  assert.equal(read(true).tools[0]?.display, true);
+  assert.equal(read(false).tools[0]?.display, undefined);
+  assert.equal(read("yes").tools.length, 0);
+  assert.match(read("yes").problemes[0] as string, /`display` must be true or false/);
 });

@@ -63,7 +63,7 @@ test("the proof chain draws the base and a delivery of an npm workspaces project
   const git = (cwd: string, args: string[]) => new Promise<string>((done, failed) => execFile("git", ["-C", cwd, ...args], (error, out) => (error ? failed(error) : done(out))));
   const reviews = station.reviewRepos({ git, clone, worktrees: join(root, "worktrees") });
   const base = await reviews.kitchenFolder("main"), head = await reviews.open(7, "cook/7");
-  const tool = { name: "capture", command: "tools/capture/draw.sh", hosts: ["registry.npmjs.org"], capability: "navigateur-headless" };
+  const tool = { name: "capture", command: "tools/capture/draw.sh", hosts: ["registry.npmjs.org"], capability: "navigateur-headless", display: true as const };
   // The base reaches the registry: through the project's gate on a station whose service reaches only localhost (#6229), else through one the pass opens.
   // The delivery does not: its own setup gets what the base's setup made (the setup's cache, #6216), whatever it could fetch.
   const own = /^http:\/\/127\.0\.0\.1:(\d+)\/?$/.exec(process.env.HTTPS_PROXY ?? "")?.[1], closed = await station.ouvrirPorte({ port: 0, projet: "sample", regles: () => [] });

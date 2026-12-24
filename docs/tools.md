@@ -34,10 +34,11 @@ before the cook reads them.
 | `command` | yes | A file of the repository, relative, no `..`, with fixed arguments after it. It never goes through a shell. |
 | `hosts` | yes | The hosts the tool reaches: `host`, `*.domain` or `host:port` (see [settings](reglages.md)). Nothing else is reachable. |
 | `secret` | no | The NAME of the secret the tool holds (like `ELEVENLABS_API_KEY`), never its value: a value is refused. |
+| `display` | no | `true` when the tool draws and needs a screen: only then does the sandbox give it one (see below). |
 | `capability` | no | A capability a station must have to run the tool (`navigateur-headless`…). |
 
-**A screen for the tool.** When the pass runs a review's tool, it gives it a screen: on Linux a virtual display (`xvfb-run`, which the
-station's package installs with software GL) inside the same enclosure; on a Mac the station's own session draws. Nothing names an engine: a
+**A screen for the tool.** When the pass runs a tool that declares `"display": true`, and no other, it gives it a screen: on Linux a virtual display (`xvfb-run`, which the
+station's package installs with software GL) inside the same enclosure; on a Mac the station's own session draws. Nothing names an engine, the key alone decides: a
 game (scenes, shaders), a native app, a canvas or a render all get it, the project only declares its tool. The display is no way
 out: no network, no more to read or write. A render that still cannot be made leaves the proof's fallback (the reason, no image): the chef's
 review card says so in one line, with the tool's own reason.

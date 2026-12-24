@@ -15,7 +15,7 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
-// Gives the tool a screen (#6100): a virtual display (`xvfb-run`, when the station has it) and software GL on Linux; as it is on a Mac, whose session draws. It runs inside
+// Gives a tool that declares `display: true` a screen (#6100, #6346): a virtual display (`xvfb-run`, when the station has it) and software GL on Linux; as it is on a Mac, whose session draws. It runs inside
 // the proof's enclosure as `sh -c`, so it needs no file on the station (#6219: a script beside the runtime was not in the station package).
 const DISPLAY = 'if [ "$(uname)" != Darwin ] && command -v xvfb-run >/dev/null 2>&1; then export LIBGL_ALWAYS_SOFTWARE=1; exec xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp" "$@"; fi; exec "$@"';
 const SHOW = () => ["sh", "-c", DISPLAY, "sh"];
@@ -84,7 +84,7 @@ function cacheOf(from: string): string | undefined {
 
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
-  const enclose = (dir: string, net: boolean, tmp?: string) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), !net, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
+  const enclose = (dir: string, net: boolean, tmp?: string, display = false) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), display, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
   return async (folder, tool, setup) => {
     // The gate the setup goes through, closed once the folder is prepared: the project's own (`portOf`, the station's gates) on a station whose service reaches
     // nothing but localhost, where a gate opened here could reach nothing (#6229); else one opened here for the hosts of the proof tool only.
@@ -99,6 +99,6 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     // A private /tmp for Xvfb's lock and socket, beside the folder (never under the /tmp it covers), removed after. It is the tool's TMPDIR too: a bundled browser
     // that unpacks there finds its fonts where its own config names them, `/tmp/fonts` (#6225).
     const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
-    return exec(bin, [...enclose(dir, false, tmp).slice(1), ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+    return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? SHOW() : []), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
   };
 }

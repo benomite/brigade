@@ -2,9 +2,9 @@
 import { ruleOf } from "./host-rules.ts";
 
 export const TOOLS_DECLARATION = ".brigade/tools.json";
-export type Tool = { name: string; command: string; hosts: string[]; secret?: string; capability?: string };
+export type Tool = { name: string; command: string; hosts: string[]; secret?: string; capability?: string; display?: true };
 
-const ALLOWED = new Set(["name", "command", "hosts", "secret", "capability"]);
+const ALLOWED = new Set(["name", "command", "hosts", "secret", "capability", "display"]);
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
 // Un nom de secret s'écrit comme une variable d'environnement : une valeur (jeton, clé, mot de passe) ne passe pas cette forme.
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
@@ -26,7 +26,7 @@ function toolOf(entry: unknown, seen: Set<string>): Tool | string {
       if (text(part) && looksLikeSecret(part)) return `\`${key}\` looks like a secret value: a secret is declared by its name only, never its value`;
     }
   }
-  const { name, command, hosts, secret, capability } = fields;
+  const { name, command, hosts, secret, capability, display } = fields;
   if (!text(name) || !NAME.test(name)) return "`name` is missing or not a name (lower case letters, digits, `.`, `_`, `-`)";
   if (seen.has(name)) return `\`name\` “${name}” is already used by another tool`;
   if (!text(command) || command.trim() === "") return "`command` is missing";
@@ -38,10 +38,11 @@ function toolOf(entry: unknown, seen: Set<string>): Tool | string {
   }
   if (secret !== undefined && (!text(secret) || !SECRET_NAME.test(secret))) return "`secret` must be the NAME of the secret (like `GODOT_TOKEN`), never its value";
   if (capability !== undefined && (!text(capability) || !CAPABILITY.test(capability))) return "`capability` is not a capability name";
+  if (display !== undefined && typeof display !== "boolean") return "`display` must be true or false (true: the tool draws, so it is given a screen)";
   seen.add(name);
   return {
     name, command: command.trim(), hosts: ((hosts ?? []) as string[]).map((host) => host.trim().toLowerCase()),
-    ...(secret === undefined ? {} : { secret: secret as string }), ...(capability === undefined ? {} : { capability: capability as string }),
+    ...(secret === undefined ? {} : { secret: secret as string }), ...(capability === undefined ? {} : { capability: capability as string }), ...(display === true ? { display: true as const } : {}),
   };
 }
 
