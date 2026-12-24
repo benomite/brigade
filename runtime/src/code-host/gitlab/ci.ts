@@ -1,5 +1,5 @@
-// GitLab's CI as the code host reads it: a run is a pipeline, a job is a pipeline job; the pipelines of a commit, the result of an epic branch, and the tail of a failed job's trace (`ci.ts` is GitHub's).
-import { failureLines } from "../../failure-lines.ts";
+// GitLab's CI as the code host reads it: a run is a pipeline, a job is a pipeline job; the pipelines of a commit, the result of an epic branch, and a failed job's trace (`ci.ts` is GitHub's).
+import { lastLines } from "../../ci-logs.ts";
 import type { Gl } from "../../kitchen/gitlab.ts";
 import type { Failure, Result } from "../github/ci.ts";
 import type { Run } from "../host.ts";
@@ -49,14 +49,14 @@ export async function hasRun(gl: Gl, repo: string, branch: string, sha: string):
 
 // A job's trace as lines: the runner's colours and the section markers (`section_start:<time>:<name>`) say nothing of the failure.
 export const traceLines = (raw: string): string[] => raw.replace(/section_(?:start|end):\d+:\S*\r?/g, "").replace(/\x1b\[[0-9;]*[A-Za-z]/g, "").split(/\r?\n/).map((line) => line.trimEnd());
-// The tail of a failed job's trace: the failures it holds and its last lines; a trace that cannot be read says why.
-export const traceTail = (gl: Gl, repo: string, job: number, lines: number): Promise<string> =>
-  gl.text({ path: gl.project(repo, `/jobs/${job}/trace`) }).then((raw) => failureLines(traceLines(raw).filter(Boolean), lines) || "(the trace is empty)", (error: Error) => `(log unreadable: ${error.message.slice(0, 200)})`);
+// A failed job's whole trace; a trace that cannot be read says why.
+export const traceOf = (gl: Gl, repo: string, job: number): Promise<string> =>
+  gl.text({ path: gl.project(repo, `/jobs/${job}/trace`) }).then((raw) => traceLines(raw).join("\n").trim() || "(the trace is empty)", (error: Error) => `(log unreadable: ${error.message.slice(0, 200)})`);
 
-// What failed, for a ticket's body: each failing job with the tail of its trace, at most 12 jobs (what is cut is said).
+// What failed, for a ticket's body: each failing job with the last lines of its trace, at most 12 jobs (what is cut is said).
 export async function whatFailed(gl: Gl, repo: string, failures: Failure[], mask: (raw: string) => string): Promise<string> {
   const picked = failures.slice(0, 12);
-  const lines = await Promise.all(picked.map(async (one) => `- ${one.run} / ${one.name}:\n${(await traceTail(gl, repo, one.job, 15)).split("\n").map((line) => `  ${line.trim()}`).join("\n")}`));
+  const lines = await Promise.all(picked.map(async (one) => `- ${one.run} / ${one.name}:\n${lastLines((await traceOf(gl, repo, one.job)).split("\n").filter(Boolean), 15).map((line) => `  ${line.trim()}`).join("\n")}`));
   if (failures.length > picked.length) lines.push(`- ${failures.length - picked.length} more failing job(s) not read: ${failures.slice(12).map((one) => `${one.run} / ${one.name}`).join(", ")}`);
   return mask(lines.join("\n"));
 }

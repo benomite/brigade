@@ -221,16 +221,14 @@ function replay5083() {
   const deliverAgain = () => void (k.ticket.labels = ["in-pass", ...k.tried()]);
   return { ...k, pr, deliverAgain };
 }
-const hasGuardLines = (text: string) => /✖ garde de durée \(#2129\)/.test(text) && /le test « a pass that ends while the CI's workflow still runs .* » dure 12733 ms, la limite est 2000 ms/.test(text);
 
 test("#5083 replayed: one failed CI on one commit, delivered again, counts one try, runs its failed jobs once more, then parks for the supervisor with the cause (#5088)", async () => {
   const k = replay5083();
   await k.kitchen.turn();
-  // The first delivery: one try, and the cook reads the duration guard's lines, the slow test and the limit, not the warning.
+  // The first delivery: one try, and the failed job named; its cook gets the job's whole log as a file (ci-logs.test.ts, #6330).
   assert.deepEqual(k.tried(), ["try:1"]);
   assert.equal(k.sentBack().length, 1);
-  assert.ok(hasGuardLines(k.sentBack()[0] as string), k.sentBack().join("\n"));
-  assert.doesNotMatch(k.sentBack()[0] as string, /Node\.js 20 is deprecated/);
+  assert.match(k.sentBack()[0] as string, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
   // The second delivery, same commit: no new try, no cook, its failed jobs run again once.
   k.deliverAgain();
   await k.restart().turn();
@@ -247,7 +245,7 @@ test("#5083 replayed: one failed CI on one commit, delivered again, counts one t
   assert.deepEqual([k.tried(), k.sentBack().length, k.fake.options.reruns.length, k.launched], [["try:1"], 1, 1, []]);
   const parked = k.ticket.comments.at(-1) ?? "";
   assert.match(parked, /^Parked for the supervisor: commit 2e31f21 was delivered again unchanged after its CI failed, and its failed jobs failed again when run once more\./);
-  assert.ok(hasGuardLines(parked), parked);
+  assert.match(parked, /Last reason: the CI is red: tests\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
 });
 
 test("a commit delivered again whose failed jobs pass when run once more is judged by the pass, with no try counted; a new commit counts its own try (#5088)", async () => {

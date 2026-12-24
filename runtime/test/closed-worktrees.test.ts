@@ -15,6 +15,7 @@ test("le ticket d'un worktree se lit de son nom, une PR externe n'en a pas (#465
   assert.equal(ticketOfWorktree("essais"), null);
   // Les fichiers posés à côté d'un dossier de ticket sont à lui (#6145).
   assert.equal(ticketOfWorktree("12-github.tools.json"), 12);
+  assert.equal(ticketOfWorktree("12-github.ci"), 12);
   assert.equal(ticketOfWorktree("review-12-github.commit"), 12);
   assert.equal(ticketOfWorktree("review-pr-9-github.commit"), null);
   assert.equal(ticketOfWorktree("12-github.broken"), null);
@@ -33,11 +34,12 @@ test("worktrees/ ne garde que les worktrees des tickets ouverts, ni les fichiers
   const noms = ["1-github", "2-github", "3-github", "4-github", "gates-2-github", "base-2-github", "review-pr-2-github", "essais"];
   for (const nom of noms) mkdirSync(join(dossier, nom, "node_modules"), { recursive: true });
   writeFileSync(join(dossier, "2-github.tools.json"), "{}");
+  mkdirSync(join(dossier, "2-github.ci"));
   // 1 ouvert, 3 dans la liste ouverte du tour, 4 illisible, une PR externe et `essais` ne sont pas à lui.
   const { dits, git } = await balayer(dossier, new Set([2, 3]), new Set([3]));
   assert.deepEqual(readdirSync(dossier).sort(), ["1-github", "3-github", "4-github", "essais", "review-pr-2-github"]);
   const retires = dits.filter((m) => m.endsWith(" removed: its ticket is closed")).map((m) => m.slice("worktree ".length, -" removed: its ticket is closed".length));
-  assert.deepEqual(retires.sort(), ["2-github", "2-github.tools.json", "base-2-github", "gates-2-github"].map((nom) => join(dossier, nom)));
+  assert.deepEqual(retires.sort(), ["2-github", "2-github.ci", "2-github.tools.json", "base-2-github", "gates-2-github"].map((nom) => join(dossier, nom)));
   assert.deepEqual(dits.filter((m) => m.includes("could not be removed")), ["worktree 4-github could not be removed — Error: GitHub illisible"]);
   assert.deepEqual(git, [["worktree", "prune"]], "the clone forgets the worktrees removed");
 });

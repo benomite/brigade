@@ -9,6 +9,7 @@ import { existsSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { configCloison, envelopper, sous } from "../cloison.ts";
 import { answersOf } from "../tools/spool.ts";
+import { ciLogPaths } from "../ci-logs.ts";
 import { reglesDuProjet, type Regle } from "../reseau.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork } from "../shared/legacy-network-file.ts";
 import { TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
@@ -58,10 +59,12 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
     wrap: (claude, args, cwd, write, brigade) => {
       // The kitchen's answers sit beside the worktree, where the partition shows nothing: the agent gets that very file back, read-only
       // (it exists before the launch, and the kitchen rewrites it in place).
-      const answers = answersOf(cwd);
-      const lit = cloison !== null && sous(place.worktrees, cwd) && cwd !== place.worktrees && existsSync(dirname(answers)) ? [answers] : [];
-      if (lit.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
-      return envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, [], brigade === true, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit });
+      // The whole logs of a red CI the kitchen wrote beside it (`ci-logs.ts`) are given the same way, read-only, to a cook only.
+      const answers = answersOf(cwd), beside = cloison !== null && sous(place.worktrees, cwd) && cwd !== place.worktrees && existsSync(dirname(answers));
+      const logs = write && sous(place.worktrees, cwd) && cwd !== place.worktrees ? ciLogPaths(cwd) : [];
+      const lit = beside ? [answers, ...logs] : [];
+      if (beside && !existsSync(answers)) writeFileSync(answers, "{}");
+      return envelopper(cloison, { commande: claude, args: dansLeBacASableLocal(sandbox, args, cwd, logs, brigade === true, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit });
     },
   };
 }
