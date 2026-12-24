@@ -48,7 +48,7 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
-      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, ...(place.denied === undefined ? {} : { denied: place.denied() }), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }) }), engine: engine.id };
+      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : variablesDeRelais(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }) }), engine: engine.id };
     },
   };
 }

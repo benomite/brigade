@@ -4,6 +4,7 @@ import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { argumentsClaude, cookEnvironment, SETTING_SOURCES } from "../src/engine/claude/launch.ts";
 import { deniedOn } from "../src/code-host/denied.ts";
+import { DENIED_COMMANDS } from "../src/engine/engine.ts";
 import { ENV_ENFANT, FAUX_CLAUDE, lancementsDuFauxClaude, repertoireTemporaire } from "./outils.ts";
 import { posixOnly } from "./support/plateforme.ts";
 
@@ -16,7 +17,7 @@ test("le binaire est lancé en flux JSON, avec le calibrage du ticket, et la con
 });
 
 test("un cook n'attend aucune permission, mais ni le merge ni le push ne lui sont ouverts", () => {
-  const args = argumentsClaude(CALIBRAGE, undefined, deniedOn("github"));
+  const args = argumentsClaude(CALIBRAGE, undefined, [...deniedOn("github"), ...DENIED_COMMANDS]);
 
   assert.equal(args[args.indexOf("--permission-mode") + 1], "bypassPermissions");
   const interdits = args.slice(args.indexOf("--disallowedTools") + 1);
@@ -24,7 +25,7 @@ test("un cook n'attend aucune permission, mais ni le merge ni le push ne lui son
 });
 
 test("un cook ne charge aucune source de réglages, aucune skill, aucun serveur MCP", () => {
-  const args = argumentsClaude(CALIBRAGE, undefined, deniedOn("github"));
+  const args = argumentsClaude(CALIBRAGE, undefined, [...deniedOn("github"), ...DENIED_COMMANDS]);
 
   assert.deepEqual(SETTING_SOURCES, []);
   assert.equal(args[args.indexOf("--setting-sources") + 1], "");

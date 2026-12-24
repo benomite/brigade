@@ -32,7 +32,7 @@ export type StartRequest = {
   privateTemp?: string;
   // An earlier conversation to continue, forked.
   resume?: string;
-  // The code host's merge commands and `DENIED_COMMANDS`; default: `DENIED_COMMANDS`.
+  // The code host's own merge commands, denied on top of `DENIED_COMMANDS`.
   denied?: readonly string[];
 };
 

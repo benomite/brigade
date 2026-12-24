@@ -28,13 +28,12 @@ export async function mainFacts(act: Pick<Gestures, "comments" | "baseFacts">, b
   const parked = issues.filter((one) => one.labels.includes("parked") || (one.labels.includes("parked:chef") && !one.labels.includes("approved"))).map(async (one) => {
     const last = (await act.comments(one.number).catch(() => [])).at(-1)?.body;
     if (!one.labels.includes("parked") && blockedLast(last) === undefined) return [];
-    return [`#${one.number}: ${last?.slice(0, 1500) ?? "(no comment)"}${stuckEpic(one, issues) ? "\nSTUCK: this epic has no open child, so it waits for nothing; open the missing child (split on this epic)." : ""}`];
+    return [`#${one.number}: ${last?.slice(0, 1500) ?? "(no comment)"}${one.labels.includes("epic") && !issues.some((child) => child.epic === one.number) ? "\nSTUCK: this epic has no open child, so it waits for nothing; open the missing child (split on this epic)." : ""}`];
   });
   return { main: await act.baseFacts(base, mask, local), parked: (await Promise.all(parked)).flat() };
 }
 
 // A parked epic with no open child of its own is not waiting for a ticket: the child it names does not exist.
-export const stuckEpic = (epic: Issue, issues: Issue[]): boolean => epic.labels.includes("epic") && !issues.some((one) => one.epic === epic.number);
 
 export type Gestures = TicketStore & CodeHost;
 // The services a project may declare, GitLab included: the adapters of GitLab are other tickets of the epic (#5759), so naming it fails with the service it leaves unserved.
@@ -45,9 +44,6 @@ export type Transports = { gh: Gh; gl: Gl };
 export type Adapters = { ticketStore: Partial<Record<Provider, (transports: Transports, repo: string, declared: Declared, codeRepo: string) => TicketStore>>; codeHost: Partial<Record<Provider, (transports: Transports, repo: string, ticketsAt: TicketsAt) => CodeHost>> };
 // The adapter each declared service is served by (the project's `.brigade/kitchen.json`, shared/providers.ts): the one place that names the provider.
 export const ADAPTERS: Adapters = { ticketStore: { github: (transports, repo, declared, codeRepo) => githubTicketStore(transports.gh, repo, declared.codeHost === "gitlab" ? hostReader("gitlab", transports, codeRepo) : undefined), gitlab: (transports, repo, declared, codeRepo) => gitlabTicketStore(transports.gl, repo, hostReader(declared.codeHost, transports, codeRepo)) }, codeHost: { github: ({ gh }, repo, ticketsAt) => githubCodeHost(gh, repo, ticketsAt), gitlab: ({ gl }, repo, ticketsAt) => gitlabCodeHost(gl, repo, ticketsAt) } };
-// Where the number of a ticket is appended to name it in full, when the tickets are not on the code host's own project (another provider, or another repository); undefined when `#N` is the code host's own link.
-export const ticketsAtOf = (declared: Declared, repo: string, ticketsRepo: string): TicketsAt =>
-  declared.ticketStore === declared.codeHost && ticketsRepo === repo ? undefined : declared.ticketStore === "gitlab" ? `https://gitlab.com/${ticketsRepo}/-/issues/` : `https://github.com/${ticketsRepo}/issues/`;
 const SERVICE = { ticketStore: "the ticket store (tickets)", codeHost: "the code host (code, deliveries and CI)" };
 function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, adapters: Adapters): NonNullable<Adapters[K][Provider]> {
   const adapter = adapters[service][provider];
@@ -59,7 +55,7 @@ function adapterOf<K extends keyof Adapters>(service: K, provider: Provider, ada
 export const gestures = (gh: Gh, repo: string, providers: () => Declared = () => GITHUB, gl: Gl = gitlabApi(process.env), adapters: Adapters = ADAPTERS, ticketsRepo: string = repo): Gestures => {
   const current = (): Gestures => {
     const declared = providers();
-    return { ...adapterOf("ticketStore", declared.ticketStore, adapters)({ gh, gl }, ticketsRepo, declared, repo), ...adapterOf("codeHost", declared.codeHost, adapters)({ gh, gl }, repo, ticketsAtOf(declared, repo, ticketsRepo)) };
+    return { ...adapterOf("ticketStore", declared.ticketStore, adapters)({ gh, gl }, ticketsRepo, declared, repo), ...adapterOf("codeHost", declared.codeHost, adapters)({ gh, gl }, repo, (declared.ticketStore === declared.codeHost && ticketsRepo === repo ? undefined : declared.ticketStore === "gitlab" ? `https://gitlab.com/${ticketsRepo}/-/issues/` : `https://github.com/${ticketsRepo}/issues/`)) };
   };
   type Gesture = (...args: unknown[]) => unknown;
   return Object.fromEntries(Object.keys(current()).map((name) => [name, (...args: unknown[]) => (current() as unknown as Record<string, Gesture>)[name]!(...args)])) as unknown as Gestures;

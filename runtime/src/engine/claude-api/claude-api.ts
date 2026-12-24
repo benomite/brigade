@@ -34,7 +34,7 @@ export const claudeApiKey: Engine = {
     const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp, TMPDIR: request.privateTemp }), ...request.relay };
     const key = readKey(request.environment[API_KEY_FILE]);
     if (key === null) throw new Error(`engine Claude (API key) has no key: ${API_KEY_FILE} must name a readable file that holds an Anthropic API key`);
-    const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, request.denied ?? DENIED_COMMANDS), request.cwd, request.write);
+    const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, [...DENIED_COMMANDS, ...(request.denied ?? [])]), request.cwd, request.write);
     return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: { ...base, [API_KEY_VARIABLE]: key }, secrets: {} };
   },
   retainCredential: (env) => {
