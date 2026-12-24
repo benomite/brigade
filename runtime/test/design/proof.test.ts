@@ -19,7 +19,7 @@ import { brigadeRailGh } from "../support/brigade-rail.ts";
 import { brigadeRail } from "../../src/ticket-store/github/kitchen-defect.ts";
 
 const settings = { reviews: reviewsOfOldKeys({ design: "chef", screens: ["app/vue/"] }) };
-const TOOL: Tool = { name: "capture", command: "scripts/capture.sh", hosts: [], capability: "navigateur-headless", display: true };
+const TOOL: Tool = { name: "capture", command: "scripts/capture.sh", hosts: [], capability: "navigateur-headless", display: true as const };
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
 
 // The tickets the kitchen opens and links to repair a tool (#6127): opened from #100 on; `refuse` makes the next opening fail as GitHub would.
