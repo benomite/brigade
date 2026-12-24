@@ -75,10 +75,10 @@ test("a delivery no review's proof covers, or a call without a ticket, is said, 
   assert.deepEqual([wrong.code, /^usage: proof-replay\.ts <project> <ticket>/.test(wrong.err)], [2, true]);
 });
 
-test("each failure names its step in the pass's own words: the project's setup, the install of its dependencies, the tool, what it wrote (#6274)", () => {
+test("each failure names its step in the pass's own words: the project's setup, the tool, what it wrote (#6274)", () => {
   const line = (drawn: string) => sideLine({ side: "base", commit: "0123456789abcdef", drawn });
   assert.equal(line("preparing the folder failed: the project's worktree setup exited with 1 [it ran 3 s]: no space"), "base 0123456789ab: failed at its setup step: preparing the folder failed: the project's worktree setup exited with 1 [it ran 3 s]: no space");
-  assert.equal(stepOf("installing the dependencies of app failed: npm exited with 1: ETIMEDOUT"), "dependencies");
+  assert.equal(stepOf("it exited with 3: dependencies: no browser"), "dependencies", "the tool says its own step");
   assert.equal(stepOf("it exited with 1: Error [ERR_MODULE_NOT_FOUND]: Cannot find package 'playwright'"), "modules");
   assert.equal(stepOf("what it wrote: home.png is not a PNG"), "output");
   assert.equal(sideLine({ side: "delivery", commit: "fedcba9876543210", drawn: { screens: 0, noDisplay: "Godot needs a window" } }), "delivery fedcba987654: 0 screens, no display: Godot needs a window");

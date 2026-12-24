@@ -63,14 +63,13 @@ test("the proof chain draws the base and a delivery of an npm workspaces project
   const git = (cwd: string, args: string[]) => new Promise<string>((done, failed) => execFile("git", ["-C", cwd, ...args], (error, out) => (error ? failed(error) : done(out))));
   const reviews = station.reviewRepos({ git, clone, worktrees: join(root, "worktrees") });
   const base = await reviews.kitchenFolder("main"), head = await reviews.open(7, "cook/7");
-  const tool = { name: "capture", command: "tools/capture/draw.sh", hosts: [], capability: "navigateur-headless", display: true as const };
-  const npm = { name: "npm-install", command: ".claude/brigade/worktree-setup.sh", hosts: ["registry.npmjs.org"] };
+  const tool = { name: "capture", command: "tools/capture/draw.sh", hosts: ["registry.npmjs.org"], capability: "navigateur-headless", display: true as const };
   // The base reaches the registry: through the project's gate on a station whose service reaches only localhost (#6229), else through one the pass opens.
-  // The delivery does not: its package files are the base's, so it runs on the modules the base's folder has (#6238), whatever its own setup could fetch.
+  // The delivery does not: its own setup gets what the base's setup made (the setup's cache, #6216), whatever it could fetch.
   const own = /^http:\/\/127\.0\.0\.1:(\d+)\/?$/.exec(process.env.HTTPS_PROXY ?? "")?.[1], closed = await station.ouvrirPorte({ port: 0, projet: "sample", regles: () => [] });
   try {
     for (const [side, folder, gate] of [["base", base, own === undefined ? null : Number(own)], ["delivery", head, closed.port]] as const) {
-      const said = await station.proofRun(clone, { PATH: process.env.PATH }, "linux", () => gate)(folder, tool, npm, { from: base, issue: 7 }).catch((error: Error) => error.message);
+      const said = await station.proofRun(clone, { PATH: process.env.PATH }, "linux", () => gate)(folder, tool, { from: base, issue: 7 }).catch((error: Error) => error.message);
       assert.equal(said, null, `the proof chain failed at its ${station.stepOf(said ?? "")} step, on the ${side}: ${said}`);
     }
   } finally {

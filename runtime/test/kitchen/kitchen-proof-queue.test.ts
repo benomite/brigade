@@ -10,7 +10,7 @@ import type { ProofRun } from "../../src/design/proof.ts";
 test("a proof whose tool waits on its setup holds only reviews: the turn ends, another ticket is taken meanwhile, its proof waits its turn behind the first, never beside it, and is compared with the same render of the base (#6153, #6259)", async () => {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun, ran: number[] = [];
-  const k = designKitchen({ design: "chef", proof: async (folder, tool, npm, setup) => { ran.push(setup?.issue ?? 0); if (setup?.issue === 1) await released; return draw(folder, tool, npm, setup); } });
+  const k = designKitchen({ design: "chef", proof: async (folder, tool, setup) => { ran.push(setup?.issue ?? 0); if (setup?.issue === 1) await released; return draw(folder, tool, setup); } });
   const n = k.fake.add("Draw another thing", ["fire"]), other = k.fake.issues.get(n) as FakeIssue;
   await turnsUntil(() => k.lines.some((line) => new RegExp(`^#${n} review held back \\(PR #\\d+\\): its proof tool still runs`).test(line)), k.kitchen.turn, 10);
   assert.ok(k.lines.includes("#1 review held back (PR #100): its proof tool still runs, the other tickets go on"), k.lines.join("\n"));
@@ -24,7 +24,7 @@ test("a proof whose tool waits on its setup holds only reviews: the turn ends, a
 test("every green in-pass ticket gets a pass or a place in the proof queue within a few turns, however many proofs are already queued ahead of it (#6273)", async () => {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun;
-  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], proof: async (folder, tool, npm, setup) => { if ((setup?.issue ?? 0) <= 2) await released; return draw(folder, tool, npm, setup); } });
+  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], proof: async (folder, tool, setup) => { if ((setup?.issue ?? 0) <= 2) await released; return draw(folder, tool, setup); } });
   const numbers = [1, ...[2, 3, 4, 5].map((i) => k.fake.add(`Draw thing ${i}`, ["fire", "in-pass"]))];
   for (const [i, n] of numbers.entries()) {
     writeFileSync(join(k.seed, "feature.txt"), `work ${n}`);
