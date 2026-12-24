@@ -3,7 +3,7 @@
 // Until the station serves again what it served, its update tries no new version (mettre-a-jour.ts, #6149).
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Gh } from "../kitchen/github.ts";
+import type { Gh } from "../code-host/github/gh.ts";
 import { readText } from "../read-json.ts";
 import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
 import { direIssue } from "./dire.ts";

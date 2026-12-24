@@ -4,7 +4,7 @@
 // the supervisor's reading of the base.
 import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 const RED = new Set(["failure", "timed_out"]);
 type Deps = { file: string; head: () => Promise<string | undefined>; act: Pick<Gestures, "runs" | "rerunFailed">; log: (line: string) => void };

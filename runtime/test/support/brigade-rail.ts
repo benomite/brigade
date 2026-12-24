@@ -1,6 +1,6 @@
 // A fake `gh` for Brigade's own rail, where the pass files the repair of its proof folder (#6247): it opens tickets from #100 on,
 // lists them by label (closed ones too with `--state all`), reopens, labels and comments them, and says whether a project is private.
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 
 export type RailTicket = { number: number; title: string; body: string; labels: string[]; closed: boolean; closedAt: string | null; comments: string[] };
 

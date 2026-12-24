@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gestures } from "../../src/kitchen/github.ts";
+import { gestures } from "../../src/code-host/registry.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";

@@ -26,7 +26,7 @@ export type PullRequest = {
   failing: string[]; // The failing checks by name, when `checks` is "failure".
   conflicting: boolean;
   head?: string; redAt?: number; // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts); and when its red CI ended.
-  suite?: boolean; // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
+  suite?: boolean; // Pending only because a check suite of the host reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
 };
 
 // `publishing`: tickets whose finished delivery waits to be published (kept-deliveries.ts): never taken, never requeued.

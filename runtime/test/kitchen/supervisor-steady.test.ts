@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { applyAgentActions, type AgentAction } from "../../src/kitchen/agents.ts";
-import type { Gestures, Gh } from "../../src/kitchen/github.ts";
+import type { Gestures } from "../../src/kitchen/gestures.ts"; import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { stationPauses } from "../../src/station-pause.ts";

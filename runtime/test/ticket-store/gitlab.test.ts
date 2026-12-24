@@ -1,7 +1,7 @@
 // The GitLab ticket store against a fake GitLab API: trust by access level, system notes, `Depends on #N`, the `not-planned` label, every gesture of the checklist (docs/seams.md).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Gl, GlCall } from "../../src/kitchen/gitlab.ts";
+import type { Gl, GlCall } from "../../src/code-host/gitlab/api.ts";
 import { gitlabTicketStore } from "../../src/ticket-store/gitlab/gitlab.ts";
 
 type Issue = { iid: number; title: string; description: string; state: string; created_at: string; labels: string[]; author: { id: number; username: string }; user_notes_count: number };

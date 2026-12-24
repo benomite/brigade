@@ -12,7 +12,7 @@ import { identityOf, stationPublisher } from "../account/github/publication.ts";
 import { REGLES_DE_BASE, passerParLaPorte, type Regle } from "../reseau.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import { lirePortes } from "../station/portes.ts";
-import { ghCli } from "./github.ts";
+import { ghCli } from "../code-host/github/gh.ts";
 import { capabilitiesOf, declaredTools, secretNames } from "../ticket-tools.ts";
 import { secretsOf } from "./secrets.ts";
 import { launcherOf } from "../bac-a-sable/kitchen-launch.ts";

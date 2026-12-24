@@ -23,9 +23,9 @@ const FEED = ["update", "mise-a-jour"];
 // Files that still call GitHub themselves, to move behind a seam: the list only shrinks (a file that no longer matches must leave it).
 const LEGACY: string[] = [];
 
-// GitLab is held to the same two seams: its API host and its transport (`runtime/src/kitchen/gitlab.ts`) are named by the adapters only (and by the transport and by the wiring that hands it to them).
-const GITLAB = /gitlab\.com\/api|\/api\/v4\b|from\s+"[^"]*\/gitlab\.ts"/;
-const GITLAB_APART = ["runtime/src/kitchen/gitlab.ts", "runtime/src/kitchen/github.ts"];
+// GitLab is held to the same two seams: its API host and its transport (`runtime/src/code-host/gitlab/api.ts`) are named by the adapters only.
+const GITLAB = /gitlab\.com\/api|\/api\/v4\b|from\s+"[^"]*\/gitlab(?:\/api)?\.ts"/;
+const GITLAB_APART: string[] = [];
 
 const comment = /^\s*(?:\/\/|\/\*|\*|#)/;
 // `claude auth login` is the engine's sign-in, not the account's.
@@ -120,12 +120,12 @@ test("the rule that fails is named with its place: an agent's instruction is hel
 test("a file outside the seams that calls the GitLab API or imports its transport fails; the adapters, the transport and its wiring pass", () => {
   const dir = mkdtempSync(join(tmpdir(), "seams-"));
   for (const [path, text] of [
-    ["runtime/src/ticket-store/gitlab/gitlab.ts", 'import type { Gl } from "../kitchen/gitlab.ts";\n'],
+    ["runtime/src/ticket-store/gitlab/gitlab.ts", 'import type { Gl } from "../../code-host/gitlab/api.ts";\n'],
     ["runtime/src/code-host/gitlab/gitlab.ts", 'await gl.call({ path: "/projects/x/merge_requests" });\n'],
-    ["runtime/src/kitchen/gitlab.ts", 'export const GITLAB_API = "https://gitlab.com/api/v4";\n'],
-    ["runtime/src/kitchen/github.ts", 'import { gitlabApi } from "./gitlab.ts";\n'],
+    ["runtime/src/code-host/gitlab/api.ts", 'export const GITLAB_API = "https://gitlab.com/api/v4";\n'],
+    ["runtime/src/code-host/registry.ts", 'import { gitlabApi } from "./gitlab/api.ts";\n'],
     ["runtime/src/new-feature.ts", '// https://gitlab.com/api/v4 in a comment\nconst api = "https://gitlab.com/api/v4/projects";\n'],
-    ["app/src/other.ts", 'import { gitlabApi } from "../../runtime/src/kitchen/gitlab.ts";\n'],
+    ["app/src/other.ts", 'import { gitlabApi } from "../../runtime/src/code-host/gitlab/api.ts";\n'],
     ["app/src/clean.ts", 'const site = "https://gitlab.com/group/project";\n'],
   ] as const) {
     mkdirSync(join(dir, path, ".."), { recursive: true });
