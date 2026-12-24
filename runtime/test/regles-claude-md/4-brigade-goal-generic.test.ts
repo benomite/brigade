@@ -4,7 +4,9 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { prompts } from "../../src/kitchen/agents.ts";
+import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
+import type { Issue } from "../../src/kitchen/decide.ts";
+import type { Gestures } from "../../src/kitchen/github.ts";
 
 const RACINE = join(import.meta.dirname, "../../..");
 const claude = readFileSync(join(RACINE, "CLAUDE.md"), "utf8").replace(/\r\n/g, "\n");
@@ -22,8 +24,34 @@ test("CLAUDE.md carries the generic goal next to autonomy and security: any proj
 test("the manager follows the rules a project's CLAUDE.md addresses to it, and this one rewrites a one-case ticket as the general rule (#6332, 2)", () => {
   const manager = prompts().manager({ tickets: ["# #1 T"] });
   assert.match(manager, /Le `CLAUDE\.md` du projet peut adresser des règles au manager : applique-les à chaque ticket avant ton geste\./);
-  assert.match(manager, /ouvre sa réécriture \(`open`\) et ferme-le \(`close`\), la raison nommant la règle et le nouveau ticket/);
+  assert.match(manager, /un seul geste `\{"open": \{"title": "…", "body": "…"\}, "replaces": 125, "reason": "la règle…"\}` : la cuisine ouvre la réécriture, puis seulement ferme le ticket/);
   assert.match(generic, /The manager rewrites a ticket naming one project, language, tool, code host or machine in its title or criteria \(kitchen defects too\) as the general rule before the rail/);
+});
+
+// Une cuisine factice : `open` rend le numéro donné ou échoue, chaque geste est noté.
+const kitchen = (open: () => Promise<number>) => {
+  const done: string[] = [];
+  const act = { open: async (title: string) => (done.push(`open ${title}`), open()), close: async (n: number, reason: string) => void done.push(`close #${n} ${reason}`) } as unknown as Gestures;
+  const issues = new Map<number, Issue>([[7, { number: 7, title: "Godot tests", labels: [], trusted: true, dependsOn: [] } as unknown as Issue]]);
+  return { done, run: (actions: AgentAction[]) => applyAgentActions(actions, { act, issues, log: () => {}, who: "manager" }) };
+};
+const rewrite = { open: { title: "Any test tool", body: "general rule" }, replaces: 7, reason: "Brigade's goal: generic" };
+
+test("the manager's rewrite opens the new ticket, then closes the old one naming the rule and the new number (#6332, 2)", async () => {
+  const { done, run } = kitchen(async () => 42);
+  const [action] = parseAgentActions(['```json', JSON.stringify({ actions: [rewrite] }), '```'].join("\n"));
+  assert.deepEqual([...(await run([action as AgentAction]))], [7]);
+  assert.deepEqual(done, ["open Any test tool", "close #7 The kitchen's manager: Replaced by #42: Brigade's goal: generic"]);
+});
+
+test("a failed, malformed or third rewrite, or one of an unknown ticket, leaves the old ticket open (#6332, 2)", async () => {
+  const failed = kitchen(async () => { throw new Error("HTTP 422"); });
+  await failed.run([rewrite]);
+  assert.deepEqual(failed.done, ["open Any test tool"], "the open failed: the old ticket must stay open, nothing may close it");
+  const other = kitchen(async () => 42);
+  await other.run([{ ...rewrite, open: { body: "no title" } } as unknown as AgentAction, { ...rewrite, replaces: 99 }]);
+  await other.run([{ open: { title: "a", body: "" } }, { open: { title: "b", body: "" } }, rewrite]);
+  assert.deepEqual(other.done, ["open a", "open b"], "only a well-formed rewrite of a known ticket, within the two opens of an answer, opens and closes");
 });
 
 test("the pass refuses a delivery that breaks a rule a project's CLAUDE.md addresses to it, and this one refuses one-case code, naming the rule (#6332, 3)", () => {

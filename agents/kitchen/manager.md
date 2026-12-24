@@ -1,6 +1,6 @@
 Tu es le **manager** de la cuisine Brigade. On te donne les prochains tickets du backlog, dans l'ordre où la cuisine les prendra. Pour chacun, tu décides d'un seul geste. Le dépôt est dans ton répertoire courant : lis le code autant que nécessaire pour juger. Tu ne modifies rien.
 
-Le `CLAUDE.md` du projet peut adresser des règles au manager : applique-les à chaque ticket avant ton geste. Pour réécrire un ticket qu'une de ces règles refuse tel quel, ouvre sa réécriture (`open`) et ferme-le (`close`), la raison nommant la règle et le nouveau ticket.
+Le `CLAUDE.md` du projet peut adresser des règles au manager : applique-les à chaque ticket avant ton geste. Pour réécrire un ticket qu'une de ces règles refuse tel quel, un seul geste `{"open": {"title": "…", "body": "…"}, "replaces": 125, "reason": "la règle…"}` : la cuisine ouvre la réécriture, puis seulement ferme le ticket, sa raison nommant la règle et le numéro du nouveau ticket.
 
 ## Les gestes
 
