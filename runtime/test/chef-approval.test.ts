@@ -126,7 +126,7 @@ test("the change is the fingerprint of the PR's own diff on its risk zones, or o
 });
 
 test("the change ignores generated files and the lines the base moved around it, and says which files changed since (#6120, 1, 2)", async () => {
-  const { clone, sh, commit, git } = repository({ generatedFiles: ["*.uid"] });
+  const { clone, sh, commit, git } = repository({ generatedFiles: ["**/*.uid"] });
   sh(clone, "checkout", "-q", "-b", "work");
   const first = commit({ "risk/a.ts": "a\nb\n", "scene.tscn": "x" }, "work");
   const asked = await changeOf(git, clone, "main", first, null);
@@ -223,7 +223,7 @@ test("a request with no fingerprint, posted before #4878, never approves: the ch
 });
 
 test("the chef's approval holds after the base is merged in and a tool's file is committed, and is asked again, naming the file, when the delivery's own content changes (#6120, 1, 2)", async () => {
-  const { clone, sh, commit, git } = repository({ generatedFiles: ["*.uid"] });
+  const { clone, sh, commit, git } = repository({ generatedFiles: ["**/*.uid"] });
   sh(clone, "checkout", "-q", "-b", "work");
   const first = commit({ "risk/a.ts": "a\nb\n" }, "work");
   const comments: Array<{ body: string }> = [];
@@ -377,13 +377,13 @@ test("generated files: a project that declares none has every changed file in th
   none.sh(none.clone, "checkout", "-q", "-b", "work");
   const head = none.commit({ "risk/a.ts": "b\n", "scene.tscn.uid": "uid://abc\n" }, "work");
   assert.deepEqual((await changeOf(none.git, none.clone, "main", head, null)).files, ["risk/a.ts", "scene.tscn.uid"]);
-  const declared = repository({ generatedFiles: ["*.uid", "gen/**", "/abs", "../up", 3, ""] });
+  const declared = repository({ generatedFiles: ["**/*.uid", "gen/**", "/abs", "../up", 3, ""] });
   declared.sh(declared.clone, "checkout", "-q", "-b", "work");
   const other = declared.commit({ "risk/a.ts": "b\n", "a/scene.tscn.uid": "x", "gen/x/y.txt": "y", "keep/gen.txt": "z" }, "work");
   assert.deepEqual((await changeOf(declared.git, declared.clone, "main", other, null)).files, ["keep/gen.txt", "risk/a.ts"]);
-  const read = readGeneratedFiles(JSON.stringify({ generatedFiles: ["*.uid", "/abs", "../up", 3, "", "!x"] }));
-  assert.deepEqual(read.patterns, ["*.uid"]);
+  const read = readGeneratedFiles(JSON.stringify({ generatedFiles: ["**/*.uid", "/abs", "../up", 3, "", "!x"] }));
+  assert.deepEqual(read.keep("a.uid\0b.txt\0"), ["b.txt"]);
   assert.equal(read.refused.length, 5);
-  assert.match(read.refused[0]?.reason ?? "", /relative to the repository/);
-  assert.match(readGeneratedFiles('{"generatedFiles":"*.uid"}').refused[0]?.reason ?? "", /list of strings/);
+  assert.match(read.refused[0] ?? "", /"\/abs": a glob from the repository root/);
+  assert.match(readGeneratedFiles('{"generatedFiles":"/x"}').refused[0] ?? "", /"\/x": a glob/);
 });

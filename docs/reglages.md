@@ -72,7 +72,7 @@ Two keys are read at this level: `closer` (`runtime/src/closer.ts`), to open the
 |---|---|---|---|
 | `closer.calibration` | `{ "model": "…", "effort": "…" }` | none | The model and effort of the closing issue. Without it the kitchen opens no closing pass. |
 | `closer.maxRemovedLines` | a positive integer | `500` | The most lines a closing pass may remove. |
-| `generatedFiles` | a list of patterns (`*` any characters but `/`, `**` any, `?` one; no `/` in a pattern: the file name at any depth) | none | The files a tool generates (and the kitchen commits for a cook) that the chef's approval leaves out (`runtime/src/shared/generated-files.ts`), read on the base branch. Without it, every changed file is in the approval. An entry that is not a relative pattern (not a string, empty, starting with `/` or `!`, with `..`) is refused with its reason in the kitchen's log, and counts for nothing. |
+| `generatedFiles` | a list of globs from the repository root (`**/*.uid`, `gen/**`) | none | The files a tool generates (and the kitchen commits for a cook) that the chef's approval leaves out (`runtime/src/shared/generated-files.ts`), read on the base branch. Without it, every changed file is in the approval. An entry that is not a glob from the root (not a string, empty, starting with `/` or `!`, with `..`) is refused with its reason in the kitchen's log, and counts for nothing. |
 
 ### `.brigade/tools.json`
 
