@@ -8,6 +8,7 @@ import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
 import { proofRef } from "./design/proof.ts";
 import { answerOf, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
+import { GENERATED_FILE, generatedOn } from "./shared/generated-files.ts";
 import { NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { answerOf, REFUSED };
 
@@ -16,19 +17,20 @@ export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigad
 
 // The fingerprint of a pull request's own change: its diff from its merge base with `base` (no context lines, so lines the base moved around it
 // do not count), as `git patch-id --verbatim` computes it, over the files in risk zones, or the whole pull request when `zones` is null. Files
-// a tool generates (Godot's `.uid`, which the kitchen commits for a cook) are no part of it. A clean update from the base leaves it as it is;
+// a tool generates, as the project declares them (`generatedFiles`), are no part of it. A clean update from the base leaves it as it is;
 // any other change to those files, or a file added to them, changes it. `prior` (the head last shown and
 // its print) settles where a line sits, which the print ignores, over the files of both heads (one put back to the base asks again): the prior head merged with the base gives, file for file, the tree of this head
 // (the print is then the prior's), or the change is another, even with the same print (a line moved, one of two identical lines removed).
 export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null, prior?: { head: string; change: string } | null): Promise<{ risky: string[]; change: string; files: string[] }> {
   const from = (await git(clone, ["merge-base", `origin/${base}`, head])).trim();
-  const files = (await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head])).split("\0").filter((file) => file !== "" && !file.endsWith(".uid"));
+  const { keep } = await generatedOn(git, clone, base);
+  const files = keep(await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head]));
   const risky = files.filter((file) => (zones ?? []).some((zone) => file.startsWith(zone)));
   if (files.length === 0 || (zones !== null && risky.length === 0)) return { risky, change: files.length === 0 ? "empty" : "", files };
   const diff = await git(clone, ["--literal-pathspecs", "diff", "-U0", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? files : risky)]);
   const change = (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty";
   if (!prior || prior.head === head) return { risky, change, files };
-  const approved = (await Promise.resolve().then(async () => git(clone, ["diff", "--name-only", "-z", "--no-renames", (await git(clone, ["merge-base", `origin/${base}`, prior.head])).trim(), prior.head])).catch(() => "")).split("\0").filter((file) => file !== "" && !file.endsWith(".uid"));
+  const approved = keep(await Promise.resolve().then(async () => git(clone, ["diff", "--name-only", "-z", "--no-renames", (await git(clone, ["merge-base", `origin/${base}`, prior.head])).trim(), prior.head])).catch(() => ""));
   const scoped = [...new Set([...(zones === null ? files : risky), ...approved.filter((file) => zones === null || zones.some((zone) => file.startsWith(zone)))])];
   if (await sameTree(git, clone, base, prior.head, head, scoped)) return { risky, change: prior.change, files };
   return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files };
@@ -71,6 +73,7 @@ const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, 
 export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
+  for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
   // Missing, invalid or out-of-date captures never merge, a risk zone's approval or not: the pass and the captures check judge it again.
   if (seen?.kind === "bad") {
     k.log(`#${n} has bad captures, so it is not merged: the pass judges it again — ${seen.reason}`);
