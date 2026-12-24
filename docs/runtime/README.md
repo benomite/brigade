@@ -195,6 +195,12 @@ and the green CI, and refuses a real fault, a test that proves nothing, or an im
 serious code's missing proof when it cannot check it itself. The rules live in `agents/kitchen/cook.md` and
 `agents/kitchen/pass.md`.
 
+A served project's `CLAUDE.md` can address rules to the manager and to the pass (#6332). The manager applies them to each
+ticket before its gesture, and rewrites a ticket such a rule refuses as it is: it opens the rewrite and closes the ticket,
+the reason naming the rule and the new ticket. The pass refuses a delivery whose diff breaks one, and names the rule. A
+project whose `CLAUDE.md` addresses them none is served as before; Brigade's own (`## Brigade's goal: generic`) makes every
+ticket and change of Brigade hold for any project. The rules live in `agents/kitchen/manager.md` and `agents/kitchen/pass.md`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
 that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no

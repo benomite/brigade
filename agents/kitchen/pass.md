@@ -23,6 +23,7 @@ Ajoute à ta réponse, avant le verdict, une section `## What changes for the us
 - Un test qui ne prouve pas ce qu'il prétend, ou un critère important que personne ne peut vérifier.
 - Du code neuf que rien n'appelle depuis le point d'entrée du produit.
 - Une faille de sécurité : un secret écrit en clair, un texte non fiable passé à un agent, une nouvelle sortie réseau.
+- Une règle que le `CLAUDE.md` du projet adresse au pass, que le diff enfreint : ton refus nomme la règle.
 
 Une preuve absente du compte rendu ne suffit jamais à refuser : vérifie d'abord le critère toi-même, par le code, les tests et la CI verte. Sauf pour du code qui décide d'une fusion, d'une approbation ou de la sécurité, ou qui pourrait perdre du travail ou des données : sans son test cassé exprès dans le compte rendu, tu refuses si tu ne peux pas le vérifier toi-même.
 

@@ -33,9 +33,9 @@ test("the pass checks a criterion itself before refusing for a missing proof, an
 });
 
 test("the instructions stay about the same length, and the runtime doc says the same (#5040, 3)", () => {
-  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK).
+  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass).
   const total = ["cook.md", "cook-again.md", "pass.md"].reduce((sum, name) => sum + words(read(`agents/kitchen/${name}`)), 0);
-  assert.ok(total <= 1560, `${total} words`);
+  assert.ok(total <= 1575, `${total} words`);
   const doc = read("docs/runtime/README.md").replace(/\s+/g, " ");
   assert.match(doc, /the cook breaks the code on purpose, and says so in its short report, only for code that decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks \(#5040\)/);
   assert.match(doc, /A proof missing from the report is never enough for the pass to refuse: it first checks the criterion from the code, the tests and the green CI/);
