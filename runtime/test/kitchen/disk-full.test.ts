@@ -17,11 +17,11 @@ function station(full: (stale: string) => boolean, closedStale = true) {
   const issue = fake.add("Add a feature", ["fire"]);
   const old = fake.add("Old", []);
   if (closedStale) fake.issues.get(old)!.closed = true;
-  const worktrees = join(root, "wt"), stale = join(worktrees, `${old}-github`);
+  const worktrees = join(root, "wt"), stale = join(worktrees, `${old}`);
   mkdirSync(stale, { recursive: true });
   writeFileSync(join(stale, "big"), "x");
   const lines: string[] = [];
-  const write: Git = (cwd, args, input) => (args.includes("checkout") && full(stale) ? Promise.reject(new Error(`Command failed: git checkout\nfatal: update_ref failed for ref 'refs/remotes/origin/main': couldn't write '/wt/1-github/.git/refs/remotes/origin/main.lock'\n`)) : plainGit(cwd, args, input));
+  const write: Git = (cwd, args, input) => (args.includes("checkout") && full(stale) ? Promise.reject(new Error(`Command failed: git checkout\nfatal: update_ref failed for ref 'refs/remotes/origin/main': couldn't write '/wt/1/.git/refs/remotes/origin/main.lock'\n`)) : plainGit(cwd, args, input));
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees, state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), sandbox: { ...plainSandbox, write },
     launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }),
@@ -31,7 +31,7 @@ function station(full: (stale: string) => boolean, closedStale = true) {
 }
 
 test("a lock write failure of a full disk is read as a full disk", () => {
-  assert.equal(isDiskFull(new Error("ENOSPC: no space left on device, mkdir '/wt/6139-github'")), true);
+  assert.equal(isDiskFull(new Error("ENOSPC: no space left on device, mkdir '/wt/6139'")), true);
   assert.equal(isDiskFull(new Error("fatal: empty string is not a valid pathspec")), false);
 });
 

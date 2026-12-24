@@ -38,7 +38,7 @@ This applies to each issue Sentry opens, so a human stays in the loop for every 
 Once the issue is accepted, this is Brigade's ordinary path:
 
 3. **It goes to a cook.** With `fire`, it is in **Ready** and taken as soon as a place is free. Without it, the manager calibrates it first (labels `fire`, `model:`, `effort:`), splits it, or parks it for you if it needs a product choice.
-4. **A cook takes it** in its own worktree on a branch `cook/<n>-github`, reads the Sentry error in the issue body and implements a fix; the kitchen opens its pull request. The card goes from **Cooking** to **Pass**.
+4. **A cook takes it** in its own worktree on a branch `cook/<n>`, reads the Sentry error in the issue body and implements a fix; the kitchen opens its pull request. The card goes from **Cooking** to **Pass**.
 5. **The pass judges it**: it waits for the CI, then reviews the diff. A red CI or a refused review sends it back to a cook, with the reason on the issue.
 6. **The ticket is fixed**: a green delivery is merged by the kitchen, the issue closed, the card is in **Served**.
 

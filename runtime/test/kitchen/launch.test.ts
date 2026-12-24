@@ -45,7 +45,7 @@ const settingsOf = (args: string[]) => JSON.parse(args[args.indexOf("--settings"
 test("on darwin, a cook's launch goes through Claude Code's sandbox with the project's hosts, and writes only in its worktree", async () => {
   const launcher = launcherOf(place(mac(), await projectHosts(git, posix.join(root, "depot"), "main")));
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
-  const wt = posix.join(worktrees, "7-github");
+  const wt = posix.join(worktrees, "7");
   const launch = launcher.launch("cook", wt, true, CALIBRATION, "ticket");
   assert.equal(launch.command, "claude");
   assert.equal(launch.args[launch.args.indexOf("--permission-mode") + 1], "dontAsk");
@@ -62,7 +62,7 @@ test("on darwin, a cook's launch goes through Claude Code's sandbox with the pro
 test("on darwin, a cook whose ticket authorizes .claude/brigade/ starts in default mode with the hook that opens it (#6057)", () => {
   const launcher = launcherOf(place(mac()));
   assert.ok("launch" in launcher);
-  const launch = launcher.launch("cook", posix.join(worktrees, "7-github"), true, CALIBRATION, "ticket", true);
+  const launch = launcher.launch("cook", posix.join(worktrees, "7"), true, CALIBRATION, "ticket", true);
   assert.equal(launch.args[launch.args.indexOf("--permission-mode") + 1], "default");
   assert.match(JSON.stringify(settingsOf(launch.args).hooks.PermissionRequest), /crochet-brigade/);
 });
@@ -93,7 +93,7 @@ test("on Linux, the launch goes through bwrap unchanged, without Claude Code's s
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env: { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: bwrap, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) }, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
-  const launch = launcher.launch("cook", join(state, "worktrees", "7-github"), true, CALIBRATION, "ticket");
+  const launch = launcher.launch("cook", join(state, "worktrees", "7"), true, CALIBRATION, "ticket");
   assert.ok(launch.args.includes(bwrap) && launch.args.includes("--unshare-pid"), launch.args.join(" "));
   assert.ok(launch.args.includes("claude"));
   assert.equal(launch.args[launch.args.indexOf("--permission-mode") + 1], "bypassPermissions");
@@ -111,7 +111,7 @@ test("on Linux with BRIGADE_STATION_PORTES not set, no agent is launched and the
   assert.equal(without.refused, "no agent launched: on linux no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)");
   const shut = launcherOf({ ...base, portsFile: "/ports" });
   assert.ok("launch" in shut);
-  assert.throws(() => shut.launch("cook", join(state, "worktrees", "7-github"), true, CALIBRATION, "ticket"), /no network gate is open for demo/);
+  assert.throws(() => shut.launch("cook", join(state, "worktrees", "7"), true, CALIBRATION, "ticket"), /no network gate is open for demo/);
 });
 
 test("on darwin, no gates file is needed: nothing changes", () => {
@@ -125,7 +125,7 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
   const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
-  const [seven, eight] = [join(state, "worktrees", "7-github"), join(state, "worktrees", "8-github")];
+  const [seven, eight] = [join(state, "worktrees", "7"), join(state, "worktrees", "8")];
   const rootOf = (kind: "cook" | "pass" | "manager", cwd: string) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
   const cook = rootOf("cook", seven);
   assert.equal(dirname(cook), join(temporary, "brigade-cc"));
@@ -155,7 +155,7 @@ test("a cook started again in place continues its own conversation, forked; any 
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
   const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
-  const seven = join(state, "worktrees", "7-github");
+  const seven = join(state, "worktrees", "7");
   const resumed = launcher.launch("cook", seven, true, CALIBRATION, "input", false, "0b5e5510-6132").args;
   const at = resumed.indexOf("--resume");
   assert.deepEqual(resumed.slice(at, at + 3), ["--resume", "0b5e5510-6132", "--fork-session"], resumed.join(" "));
@@ -169,7 +169,7 @@ function swapped() {
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
   const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
-  const seven = join(state, "worktrees", "7-github");
+  const seven = join(state, "worktrees", "7");
   const rootOf = (kind: "cook" | "supervisor" | "manager" = "cook", cwd: string = seven) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
   const own = rootOf();
   // A folder of the same name elsewhere, and a link to it in place of the common folder.
@@ -193,7 +193,7 @@ async function relayed(temp: string, script = ""): Promise<void> {
 test("an agent's root, its TMPDIR, goes with it: its relay removes it with what the agent left there, so the station's temporary folder does not grow with the runs (#6145)", { skip: process.platform === "win32" }, async () => {
   const temporary = realpathSync(mkdtempSync(join(tmpdir(), "kitchen-tmp-")));
   const leave = 'const fs = require("node:fs"), path = require("node:path"); fs.writeFileSync(path.join(fs.mkdtempSync(path.join(require("node:os").tmpdir(), "kitchen-")), "left"), "x".repeat(1e6));';
-  for (const n of [1, 2, 3]) await relayed(agentTemp(temporary, n === 3 ? "pass" : "cook", `/work/${n}-github`), leave);
+  for (const n of [1, 2, 3]) await relayed(agentTemp(temporary, n === 3 ? "pass" : "cook", `/work/${n}`), leave);
   assert.deepEqual(readdirSync(join(temporary, "brigade-cc")), []);
   assert.deepEqual(readdirSync(temporary), ["brigade-cc"], "nothing was left beside the roots");
   // A root that is not one of `brigade-cc` (a shared temporary folder given by mistake) is never emptied.
@@ -266,7 +266,7 @@ test("the supervisor and the manager, launched from the clone, each get a real, 
 test("on darwin, the launch keeps Claude Code's own temporary root (#5156)", () => {
   const launcher = launcherOf(place(mac()));
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
-  assert.equal(launcher.launch("cook", posix.join(worktrees, "7-github"), true, CALIBRATION, "ticket").env.CLAUDE_CODE_TMPDIR, undefined);
+  assert.equal(launcher.launch("cook", posix.join(worktrees, "7"), true, CALIBRATION, "ticket").env.CLAUDE_CODE_TMPDIR, undefined);
 });
 
 test("off macOS without bwrap — Windows, a Linux desktop —, no agent is launched and the one-line reason says why", () => {
@@ -299,7 +299,7 @@ test("worktrees sit beside the project's clone, outside the station dir, and the
   const forbidden = mac({ existe: () => true });
   const launcher = launcherOf({ ...place(forbidden), state: `${station}/kitchen/secondes`, clone: (project as KitchenProject).clone, worktrees: wts });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
-  const wt = posix.join(wts, "7-github");
+  const wt = posix.join(wts, "7");
   assert.ok(settingsOf(launcher.launch("cook", wt, true, CALIBRATION, "ticket").args).sandbox.filesystem.allowWrite.includes(wt));
   const before = launcherOf({ ...place(forbidden), worktrees: `${station}/kitchen/secondes/worktrees` });
   assert.ok("refused" in before, "the old layout must stay refused");
@@ -341,7 +341,7 @@ test("an agent's Claude Code root is a real path even when the temporary folder 
   const disk = realpathSync(mkdtempSync(join(tmpdir(), "kitchen-link-")));
   mkdirSync(join(disk, "real"));
   symlinkSync(join(disk, "real"), join(disk, "link"));
-  const place = agentTemp(join(disk, "link"), "cook", "/work/7-github");
+  const place = agentTemp(join(disk, "link"), "cook", "/work/7");
   assert.equal(realpathSync(place), place, `${place} runs through a link`);
   assert.ok(place.startsWith(join(disk, "real")));
 });
@@ -353,7 +353,7 @@ test("GITLAB_TOKEN in the station's environment is one of the kitchen's secrets 
   const launcher = launcherOf({ ...place(mac()), env });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
   for (const kind of ["cook", "pass", "manager"] as const) {
-    const launch = launcher.launch(kind, posix.join(worktrees, "7-github"), kind === "cook", CALIBRATION, "ticket");
+    const launch = launcher.launch(kind, posix.join(worktrees, "7"), kind === "cook", CALIBRATION, "ticket");
     for (const name of ["GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN"]) assert.equal(launch.env[name], undefined, `${kind} got ${name}`);
     assert.ok(!JSON.stringify(launch).includes("gitlab-secret"));
   }

@@ -165,7 +165,7 @@ export async function openWorld(): Promise<World> {
     if (gen.dead) return new Promise<string>(() => {});
     if (args[0] === "push" && gitFails.times > 0) {
       gitFails.times -= 1;
-      const branch = /refs\/heads\/(cook\/\d+-github)/.exec(args.join(" "))?.[1];
+      const branch = /refs\/heads\/(cook\/\d+)/.exec(args.join(" "))?.[1];
       if (gitFails.mode === "rejected") {
         const issue = Number(issueOfBranch(branch ?? ""));
         if (issue) cause(issue, "push-rejected");
@@ -369,13 +369,13 @@ export async function openWorld(): Promise<World> {
       }
       case "push": {
         const n = ticket(step.ticket);
-        if (n === undefined || tipOf(`cook/${n}-github`) === null) break;
+        if (n === undefined || tipOf(`cook/${n}`) === null) break;
         sh(seed, "fetch", "-q", "origin");
-        sh(seed, "checkout", "-q", "-B", "pushing", `origin/cook/${n}-github`);
+        sh(seed, "checkout", "-q", "-B", "pushing", `origin/cook/${n}`);
         writeFileSync(join(seed, "feature.txt"), `pushed by hand at step ${index}`);
         sh(seed, "add", "feature.txt");
         sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "by hand");
-        sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+        sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`);
         cause(n, "pushed-by-hand");
         break;
       }

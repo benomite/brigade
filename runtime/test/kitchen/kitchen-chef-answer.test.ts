@@ -25,14 +25,14 @@ const mergedAt = (k: { fake: ReturnType<typeof fakeGh> }) => k.fake.prs[0]?.merg
 // A commit on the delivery's branch, as the chef would see it change after answering.
 function moveBranch(k: { seed: string }, files: Record<string, string | Buffer>) {
   sh(k.seed, "fetch", "-q", "origin");
-  sh(k.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+  sh(k.seed, "checkout", "-q", "-B", "moved", "origin/cook/1");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(join(k.seed, name, ".."), { recursive: true });
     writeFileSync(join(k.seed, name), content);
   }
   sh(k.seed, "add", "-A");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
-  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
 }
 
 test("a lone ticket that changes a screen and a protected file gets one request listing both; approved, it merges with no new pass (#4907)", async () => {
@@ -61,9 +61,9 @@ test("approved, then a clean update from the base: the pass judges the new commi
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "main moves");
   sh(k.seed, "push", "-q", "origin", "HEAD:main");
   sh(k.seed, "fetch", "-q", "origin");
-  sh(k.seed, "checkout", "-q", "-B", "updated", "origin/cook/1-github");
+  sh(k.seed, "checkout", "-q", "-B", "updated", "origin/cook/1");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "merge", "-q", "--no-edit", "origin/main");
-  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   await turnsUntil(() => k.ticket.closed, k.kitchen.turn);
   assert.equal(mergedAt(k), true, k.lines.join("\n"));
   // The branch moved: the pass judges the new commit (#5124), and the same images need no new question.

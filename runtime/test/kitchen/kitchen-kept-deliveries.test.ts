@@ -25,8 +25,8 @@ test("two PRs with no check wait over several turns and a restart: no review, no
   const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
   const first = fake.add("One", ["fire", "in-pass"]);
   fake.add("Two", ["fire", "in-pass"]);
-  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github", "HEAD:refs/heads/cook/2-github");
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true }, { number: 101, head: "cook/2-github", checks: "SUCCESS", merged: false, noCi: true });
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1", "HEAD:refs/heads/cook/2");
+  fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, noCi: true }, { number: 101, head: "cook/2", checks: "SUCCESS", merged: false, noCi: true });
   let kitchen = noCiKitchen(fake, root, clone, agent, clock);
   await kitchen.turn();
   clock.t += 11 * MINUTE;
@@ -53,7 +53,7 @@ test("an old PR whose new head has no check yet opens no issue for ten minutes f
   const fake = fakeGh();
   const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
   fake.add("One", ["fire", "in-pass"]);
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, noCi: true });
   await noCiKitchen(fake, root, clone, agent, clock).turn();
   clock.t += 9 * MINUTE;
   await noCiKitchen(fake, root, clone, agent, clock).turn();
@@ -73,7 +73,7 @@ test("a conflicting PR with no check is never read as a project with no CI; once
   const { root, clone, agent } = origin();
   const fake = fakeGh();
   const clock = { t: Date.parse("2026-11-30T10:00:00Z") };
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, noCi: true, conflicting: true });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, noCi: true, conflicting: true });
   const kitchen = noCiKitchen(fake, root, clone, agent, clock);
   for (let i = 0; i < 3; i++, clock.t += 30 * MINUTE) await kitchen.turn();
   assert.equal(noCiIssues(fake).length, 0);
@@ -94,7 +94,7 @@ test("the kitchen replays #4980: an older PR delivered again asks the chef nothi
   const fake = fakeGh();
   const clock = { t: Date.parse("2026-11-30T10:54:27Z") };
   const lines: string[] = [];
-  for (const n of [4951, 4952, 4953, 4954, 4955, 4956]) fake.prs.push({ number: n, head: `cook/${n - 49}-github`, checks: "SUCCESS", merged: false, running: n !== 4956 });
+  for (const n of [4951, 4952, 4953, 4954, 4955, 4956]) fake.prs.push({ number: n, head: `cook/${n - 49}`, checks: "SUCCESS", merged: false, running: n !== 4956 });
   const kitchen = noCiKitchen(fake, root, clone, agent, clock, lines);
   await kitchen.turn();
   clock.t += 10_000;
@@ -176,7 +176,7 @@ test("a delivery whose push fails is kept with its report, then pushed by the ki
 
 test("a reopened ticket whose delivery waits to be published is not closed for its old merged PR (#6088)", async () => {
   const k = keptKitchen();
-  k.fake.prs.push({ number: 50, head: "cook/1-github", checks: "SUCCESS", merged: true, base: "main", body: "an earlier delivery, no keyword" });
+  k.fake.prs.push({ number: 50, head: "cook/1", checks: "SUCCESS", merged: true, base: "main", body: "an earlier delivery, no keyword" });
   sh(k.clone, "remote", "set-url", "--push", "origin", join(k.root, "unreachable.git"));
   const kitchen = k.restart();
   await turnsUntil(() => k.lines.some((line) => line.includes("not published")), kitchen.turn, 20);
@@ -195,7 +195,7 @@ test("a push that worked and a pull request that failed: the retry only opens th
   await kitchen.turn();
   assert.equal(k.fake.prs.length, 1, k.lines.join("\n"));
   assert.equal(k.pushes(), 1, "the branch is not pushed again");
-  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1-github").startsWith(sh(k.clone, "rev-parse", "refs/brigade/tickets/1").trim()));
+  assert.ok(sh(k.clone, "ls-remote", "origin", "refs/heads/cook/1").startsWith(sh(k.clone, "rev-parse", "refs/brigade/tickets/1").trim()));
   assert.ok(k.ticket.labels.includes("in-pass"), k.ticket.labels.join(","));
   assert.equal(k.cooks(), 1);
 });

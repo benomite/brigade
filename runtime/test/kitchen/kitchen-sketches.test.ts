@@ -46,7 +46,7 @@ test("two valid sketches: the branch is pushed, no PR opens, one request is post
   const request = readRequest(k.asked()[0] as string);
   assert.equal(request?.kind, "sketches");
   assert.equal(request?.head, sh(k.clone, "rev-parse", "refs/brigade/tickets/1").trim());
-  assert.equal(sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1-github").trim(), request?.head);
+  assert.equal(sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1").trim(), request?.head);
   assert.ok(k.asked()[0]?.startsWith("Parked for the chef: choose a direction. Which layout?\n\n<!-- brigade:design-sketches head="));
   assert.deepEqual([k.passes(), k.cooks().length, tryLabels(k.ticket)], [0, 1, []]);
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
@@ -157,13 +157,13 @@ test("sketches: an epic's choice ticket merges on epic/<n> with direction.md and
   // What GitHub does with the merged PR: the child's branch joins the epic's.
   sh(k.seed, "fetch", "-q", "origin");
   sh(k.seed, "checkout", "-q", "-B", "epic7", "origin/epic/7");
-  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "merge", "-q", "--no-ff", "-m", "merge the choice", "origin/cook/1-github");
+  sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "merge", "-q", "--no-ff", "-m", "merge the choice", "origin/cook/1");
   sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/epic/7");
   assert.deepEqual(sh(k.seed, "ls-tree", "--name-only", "-r", "HEAD", "docs/captures/7").trim().split("\n"), ["docs/captures/7/direction.md", "docs/captures/7/direction.png"]);
   // A sibling's cook starts from the epic's branch: both files are in its worktree.
   k.fake.add("A sibling", ["fire"], "Epic: #7");
   await turnsUntil(() => k.cooks().length === 3, k.kitchen.turn, 20);
-  const sibling = join(k.root, "wt", "2-github");
+  const sibling = join(k.root, "wt", "2");
   assert.ok(existsSync(join(sibling, "docs/captures/7/direction.md")) && existsSync(join(sibling, "docs/captures/7/direction.png")));
   assert.ok(!existsSync(join(sibling, "docs/captures/7/sketches")));
 });

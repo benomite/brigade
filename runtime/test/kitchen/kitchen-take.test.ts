@@ -181,7 +181,7 @@ test("an in-pass ticket with a green, conflict-free PR gets its pass while a coo
   writeFileSync(slow, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
   const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, {
     places: () => 2,
-    launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "cook" && basename(cwd) === `${second}-github` ? slow : agent, args: [], input, cwd, env, secrets: {} }),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "cook" && basename(cwd) === `${second}` ? slow : agent, args: [], input, cwd, env, secrets: {} }),
   });
   await turnsUntil(() => lines.includes(`#${first} in review (PR #100)`) || fake.issues.get(first)?.closed === true, kitchen.turn);
   assert.ok(lines.includes(`#${second} taken`), lines.join("\n"));

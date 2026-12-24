@@ -2,7 +2,7 @@
 // next cook writes one complete report instead of its correction alone. Only the pull request headed by the ticket's own
 // branch in this repository, opened by a trusted author or the kitchen itself, is read; secrets masked, markers made inert.
 import { inert } from "../../chef-approval.ts";
-import { branchOf } from "./github.ts";
+import { branchOf, issueOfBranch } from "./github.ts";
 import { TRUSTED } from "../../shared/trust.ts";
 import { type Gh } from "../../kitchen/github.ts";
 
@@ -13,7 +13,7 @@ type RawPr = { body: string | null; author_association: string; user: { login: s
 export async function previousReport({ gh, repo, mask, log }: Context, issue: number, pr: number): Promise<string> {
   try {
     const raw = JSON.parse(await gh(["api", `repos/${repo}/pulls/${pr}`])) as RawPr;
-    if (raw.head.ref !== branchOf(issue) || raw.head.repo?.full_name.toLowerCase() !== repo.toLowerCase()) {
+    if (issueOfBranch(raw.head.ref) !== String(issue) || raw.head.repo?.full_name.toLowerCase() !== repo.toLowerCase()) {
       return (log(`#${issue} its previous report is not given: PR #${pr} is not headed by ${branchOf(issue)} in ${repo}`), "");
     }
     // The kitchen's own account may not be a writer of the repository (a bot): its pull requests are trusted all the same.

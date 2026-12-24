@@ -66,12 +66,12 @@ function kitchenOf(pass: string) {
   writeFileSync(join(seed, "feature.txt"), "work");
   sh(seed, "add", "feature.txt");
   sh(seed, "-c", "user.email=c@k", "-c", "user.name=cook", "commit", "-qm", "#1 — work");
-  sh(seed, "push", "-q", "origin", "HEAD:cook/1-github");
+  sh(seed, "push", "-q", "origin", "HEAD:cook/1");
   const agent = join(root, "lost-agent.sh");
   writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\ncat '${pass.replaceAll("\\", "/")}'\n`, { mode: 0o755 });
   const fake = fakeGh();
   const issue = fake.add("Do it", ["fire", "in-pass"]);
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, body: "Closes #1\nDone." });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, body: "Closes #1\nDone." });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const kitchen = openKitchen({
@@ -108,7 +108,7 @@ test("a pass with one command refused for another reason: its VERDICT: merge is 
 function kitchenOfCook(stream: string) {
   const { root, clone } = origin();
   const agent = join(root, "lost-cook.sh");
-  writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\ngit checkout -q -b cook/1-github 2>/dev/null\necho work > feature.txt\ngit add feature.txt\ngit -c user.email=c@k -c user.name=cook commit -qm "#1 — work"\necho draft >> draft.txt\ncat '${stream.replaceAll("\\", "/")}'\n`, { mode: 0o755 });
+  writeFileSync(agent, `#!/bin/sh\ncat >/dev/null\ngit checkout -q -b cook/1 2>/dev/null\necho work > feature.txt\ngit add feature.txt\ngit -c user.email=c@k -c user.name=cook commit -qm "#1 — work"\necho draft >> draft.txt\ncat '${stream.replaceAll("\\", "/")}'\n`, { mode: 0o755 });
   const fake = fakeGh();
   const issue = fake.add("Do it", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
@@ -125,7 +125,7 @@ function kitchenOfCook(stream: string) {
   return { fake, ticket: fake.issues.get(issue) as NonNullable<ReturnType<typeof fake.issues.get>>, lines, kitchen, cooks };
 }
 
-const SESSION = JSON.stringify({ type: "system", subtype: "init", cwd: "/wt/1-github", session_id: "0b5e5510-6132-4a1e-9c3f-5c00c0c0c0c0" });
+const SESSION = JSON.stringify({ type: "system", subtype: "init", cwd: "/wt/1", session_id: "0b5e5510-6132-4a1e-9c3f-5c00c0c0c0c0" });
 const LOST_COOK = [bash("t1", "npm test"), result("t1", SWAP, true), bash("t2", "git commit"), result("t2", SWAP, true), JSON.stringify({ type: "result", result: "STUCK: Bash is unusable on my station" })];
 
 test("a cook that could run no command starts again in place, on its folder as it left it and its own conversation, the ticket says it once, and the third in a row parks it for the supervisor (#5563, #6132)", async () => {

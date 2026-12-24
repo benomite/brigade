@@ -5,7 +5,6 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "./read-json.ts";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
-import { branchOf } from "./code-host/github/github.ts";
 import { type Gestures } from "./kitchen/github.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
 import type { Git } from "./kitchen/kitchen.ts";
@@ -21,9 +20,9 @@ const COOK_FIXES = /\[(?:remote )?rejected\]|hook declined|non-fast-forward|stal
 // `pushed`: `head` is on the remote, only the pull request is left. `toCook`: a cook was sent to change the failure.
 // `sketches`: a round of sketches (spec 8.6): no pull request, a request to the chef and `parked:chef` instead.
 export type KeptDelivery = { issue: number; head: string; base: string; report: string; attempts: number; error: string; pushed: boolean; toCook: boolean; parked: boolean; sketches?: { question: string; images: string } };
-type Context = { dir: string; clone: string; git: Git; act: Gestures; mask: (raw: string) => string; log: (line: string) => void; toCook: (issue: Issue, reason: string) => Promise<void>; comments: (issue: number) => Promise<string[]> };
+type Context = { branchFor: (issue: number) => string; dir: string; clone: string; git: Git; act: Gestures; mask: (raw: string) => string; log: (line: string) => void; toCook: (issue: Issue, reason: string) => Promise<void>; comments: (issue: number) => Promise<string[]> };
 
-export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, comments }: Context) {
+export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toCook, comments }: Context) {
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
   const save = (kept: KeptDelivery) => writeFileSync(file(kept.issue), JSON.stringify(kept));
@@ -45,11 +44,11 @@ export function keptDeliveries({ dir, clone, git, act, mask, log, toCook, commen
   async function publish(kept: KeptDelivery, issue: Issue) {
     let pushed = kept.pushed;
     try {
-      if (!pushed) await git(clone, ["push", "--quiet", "--force-with-lease", "origin", `${kept.head}:refs/heads/${branchOf(issue.number)}`]);
+      if (!pushed) await git(clone, ["push", "--quiet", "--force-with-lease", "origin", `${kept.head}:refs/heads/${branchFor(issue.number)}`]);
       pushed = true;
       if (kept.sketches !== undefined) return await askSketches(kept, kept.sketches, issue);
       const short = kept.report.length < MIN_REPORT;
-      const unreached = await act.openPr(issue.number, kept.base, issue.title, short ? "" : kept.report);
+      const unreached = await act.openPr(issue.number, kept.base, issue.title, short ? "" : kept.report, branchFor(issue.number));
       // A report that does not reach the description is said on the ticket, never left as a silent `Closes #N`.
       const lost = short ? `delivered without a report (${kept.report.length} characters): the PR description stays as it is` : unreached;
       if (lost !== "") {

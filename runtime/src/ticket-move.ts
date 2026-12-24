@@ -1,10 +1,11 @@
 // Tickets in progress move from worktrees of the clone to ticket repositories (design "Moving tickets in progress").
-// Each `<worktrees>/<n>-github` whose `.git` is still a file is taken one last time through the sandboxed path: the kitchen
+// Each `<worktrees>/<n>` (or the older `<n>` + `LEGACY_SUFFIX`) whose `.git` is still a file is taken one last time through the sandboxed path: the kitchen
 // copies the worktree's HEAD and index into a repository of its own in the folder (files only, no git), then the sandboxed
 // runner commits and the fetch reads the folder through the sandboxed `upload-pack` into the kitchen-only reference. The
 // kitchen's own git never runs in the folder. The folder is moved aside, and unregistered from the clone; the ticket's next
 // prepare makes its repository from the fetched commit. A ticket that cannot be moved is parked with its reason and keeps its
 // folder. Kitchen-only worktrees (`epic-<n>`) are never looked at.
+import { LEGACY_SUFFIX } from "./code-host/host.ts";
 import { lstatSync, mkdirSync, readdirSync, readFileSync, realpathSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { attempt, readText } from "./read-json.ts";
@@ -79,7 +80,7 @@ export async function moveTicketsToRepositories(options: MoveTickets): Promise<n
   const { worktrees, clone, git, sandbox, log } = options, quiet = options.quiet ?? quietFolder();
   const moved: number[] = [];
   for (const name of namesIn(worktrees)) {
-    const found = /^(\d+)-github$/.exec(name);
+    const found = new RegExp(`^(\\d+)(?:${LEGACY_SUFFIX})?$`).exec(name);
     const folder = join(worktrees, name);
     if (found === null || !isWorktree(folder)) continue;
     const n = Number(found[1]);
@@ -118,5 +119,5 @@ export async function moveAtStart(options: Omit<MoveTickets, "parked" | "park">,
     ...options,
     parked: async (n) => issues.find((one) => one.number === n)?.labels.includes("parked") === true,
     park: async (n, reason) => { await act.labels(n, ["parked"], ["taken", "in-pass"]); await act.comment(n, `Parked for the supervisor: ${mask(reason)}`); },
-  }).then(() => !namesIn(options.worktrees).some((name) => /^\d+-github$/.test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
+  }).then(() => !namesIn(options.worktrees).some((name) => new RegExp(`^\\d+(?:${LEGACY_SUFFIX})?$`).test(name) && isWorktree(join(options.worktrees, name))), (error: Error) => (options.log(`the tickets in worktrees could not be moved — ${error.message}`), false));
 }

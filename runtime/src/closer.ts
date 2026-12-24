@@ -4,6 +4,7 @@
 // opens no duplicate. `reason()` says in one line why none is opened (logged by the kitchen, published by `en-service`). Settings, in
 // `projet.json` on the base: `closer.calibration` (without one, no pass) and `closer.maxRemovedLines` (500).
 import { inert } from "./chef-approval.ts";
+import { cookedIssueOfBranch } from "./code-host/github/github.ts";
 import { candidates, propose, type Candidate } from "./closing/candidates.ts";
 import { readMerges, readTexts } from "./closing/reading.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -49,7 +50,7 @@ async function readIssues(act: Pick<Gestures, "latest">): Promise<{ issues: Tick
 // and the tickets that carry no `try:N` label.
 async function readTimes(act: Pick<Gestures, "mergedPrs">, base: string, issues: Ticket[]): Promise<string[]> {
   const prs = (await act.mergedPrs(base))
-    .flatMap((pr) => { const ticket = /^cook\/(\d+)-github$/.exec(pr.branch)?.[1]; return pr.merged === null || ticket === undefined ? [] : [{ ticket: Number(ticket), hours: (Date.parse(pr.merged) - Date.parse(pr.opened)) / 3_600_000 }]; });
+    .flatMap((pr) => { const ticket = cookedIssueOfBranch(pr.branch); return pr.merged === null || ticket === undefined ? [] : [{ ticket: Number(ticket), hours: (Date.parse(pr.merged) - Date.parse(pr.opened)) / 3_600_000 }]; });
   if (prs.length === 0) return ["No merged ticket to measure."];
   const hours = prs.map(({ hours }) => hours).sort((a, b) => a - b);
   const at = (share: number) => (hours[Math.min(hours.length - 1, Math.floor(share * hours.length))] as number).toFixed(1);

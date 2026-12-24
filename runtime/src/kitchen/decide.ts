@@ -25,6 +25,7 @@ export type PullRequest = {
   checks: Checks;
   failing: string[]; // The failing checks by name, when `checks` is "failure".
   conflicting: boolean;
+  branch?: string; // Its head branch, when the code host says it (a ticket delivered before #6342 is on `cook/<n>-github`).
   head?: string; redAt?: number; // Its head commit: a new head gets its own ten minutes to start a CI (no-ci.ts); and when its red CI ended.
   suite?: boolean; // Pending only because a GitHub Actions check suite reads unfinished (not a commit status, not a check run): stuck-ci.ts may read the runs instead.
 };

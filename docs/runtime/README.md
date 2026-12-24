@@ -42,7 +42,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
 | `kitchen/kitchen.ts` — disk | Under 500 MB free on the state volume no agent starts, and the station says "disk full" once (#6144) |
 | `station-disk.ts` | A take that hits a full disk (ENOSPC, or git failing to write a ref lock) reclaims space (worktrees of closed tickets, `git gc`) and retries once; it counts no try and parks nothing, and a disk that stays full raises one `STATION ALARM` line (#6143) |
-| `worktree-sweep.ts` | Every ten minutes, removes the folders of closed tickets and the files beside them (`<n>-github.tools.json`, `<n>-github.ci`, `review-<n>-github.commit`), then prunes the clone's worktree list if it removed one (#4658, #6145) |
+| `worktree-sweep.ts` | Every ten minutes, removes the folders of closed tickets and the files beside them (`<n>.tools.json`, `<n>.ci`, `review-<n>.commit`; the older names, ending in the code host's name, are swept too), then prunes the clone's worktree list if it removed one (#4658, #6145) |
 | `lock/station-id.ts` | The station's own random ID (`stationId`), which its projects' lock will name (#5148). It lives in `<BRIGADE_STATION_DIR>/kitchen/station-id.json` (`{"format":1,"id":"<32 hex>","machine":"<64 hex>"\|null}`, mode `0600`), created once and whole, so a restart or two first starts at once keep one ID. `machine` is a SHA-256 of what identifies the computer (Linux: `/etc/machine-id`; macOS: `IOPlatformUUID`; Windows: none), never sent anywhere nor logged: a station folder copied to another computer gets a new ID, and the old file is kept as `station-id.copied-<time>.json`, with one log line. A computer that cannot be identified, on either side, keeps the ID. An unreadable or invalid file (broken JSON, an invalid ID, a link, a folder) is an error, never replaced by a new ID. The kitchen reads it when it starts: a problem is logged once, and every project is still served. `lock/` is a risk zone |
 | `lock/lock.ts` | A project's lock (#5149): `readLock` reads `refs/brigade/station` on GitHub with `git ls-remote`, `moveLock` moves it with a lease on the exact commit read, and `markOf` gives the commit that names a holder. See "One station per project" |
 | `lock/project-lock.ts` | What a station knows of one project's lock (`projectLock`): taken if it has never existed, `held`, `elsewhere`, `stopped` or `unknown`, logged when it changes (#5149) |
@@ -153,7 +153,7 @@ watcher is started, and git never works inside a submodule. Every `git` call of 
 The design review reads only the head the pass judged (`reviews.head`), then checks its captures and sketches
 in the clone, at the head fetched from the ticket's repository (#5090).
 
-**The pass's repository (`review-repo.ts`, #5219).** Each review gets a fresh repository `<worktrees>/review-<n>-github`, made with `ticket-repo.ts` at exactly the commit `origin/<branch>` names, never in the cook's folder, whatever it holds. It borrows the clone's objects. The pass runs there with `depot: "lecture"`: in the Linux enclosure (`cloison.ts`) of the clone it sees only `.git/objects`, read-only, and its repository read-only; on macOS the launch has no writable folder. The commit judged is kept in `<folder>.commit`, since the kitchen's git never runs in the folder; both go when the review ends (`reviews.close`, #6145). The base folder the project's proofs are drawn in, `<worktrees>/base-github`, belongs to no ticket: it stays for the next delivery on that base and is made again when the base moves (#6259). The kitchen's merge of the base before a red CI is read again (`prepare(..., forReview)`) runs in `<worktrees>/base-<n>-github`, a detached worktree of the clone where no agent runs.
+**The pass's repository (`review-repo.ts`, #5219).** Each review gets a fresh repository `<worktrees>/review-<n>`, made with `ticket-repo.ts` at exactly the commit `origin/<branch>` names, never in the cook's folder, whatever it holds. It borrows the clone's objects. The pass runs there with `depot: "lecture"`: in the Linux enclosure (`cloison.ts`) of the clone it sees only `.git/objects`, read-only, and its repository read-only; on macOS the launch has no writable folder. The commit judged is kept in `<folder>.commit`, since the kitchen's git never runs in the folder; both go when the review ends (`reviews.close`, #6145). The base folder the project's proofs are drawn in, `<worktrees>/base-github`, belongs to no ticket: it stays for the next delivery on that base and is made again when the base moves (#6259). The kitchen's merge of the base before a red CI is read again (`prepare(..., forReview)`) runs in `<worktrees>/base-<n>-github`, a detached worktree of the clone where no agent runs.
 
 Every git command of the kitchen has a time limit (#5100): 2 minutes, and 10 for one that waits on the remote (`fetch`,
 `push`, `pull`, `ls-remote`, `clone`). `BRIGADE_GIT_LIMIT_SECONDS` sets the first, for tests; the second stays five times
@@ -181,7 +181,7 @@ cook gets the ticket, then `agents/kitchen/cook-again.md` and the current descri
 data to read, never a command. Those instructions ask for one complete report for the whole delivery, criterion by
 criterion: keep the earlier proofs that are still true, redo those the correction makes out of date, say which ones were
 kept, and never claim to have redone one that was not. A first delivery's cook gets `agents/kitchen/cook.md` and its
-ticket only, as before. Only the ticket's own pull request is read (headed by `cook/<n>-github` in the project's
+ticket only, as before. Only the ticket's own pull request is read (headed by `cook/<n>` in the project's
 repository) and only when a writer of the repository or the kitchen's own account opened it; its secrets are masked
 and its Brigade markers made inert, as in the report the kitchen writes. A description that is not given, or cannot be
 read, is said in the kitchen's log, and the cook works as on a first delivery. A report that is empty or too short
@@ -552,7 +552,7 @@ sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/com
 ```
 
 `<project>` is the project's name in `/var/lib/brigade/kitchen/projects`, `<ticket>` the ticket whose delivery is replayed (its branch
-`cook/<ticket>-github`, or the `<branch>` given, `epic/<n>` for an epic). Run as root, it runs itself again under `systemd-run` with
+`cook/<ticket>`, or the `<branch>` given, `epic/<n>` for an epic). Run as root, it runs itself again under `systemd-run` with
 what `systemctl cat brigade-station.service` gives the service (its user, environment, network rules, `/tmp` and folders), so it draws
 in the very conditions of the pass; run as any other user it runs as it is, on the station `BRIGADE_STATION_DIR` names (a cook of
 Brigade replays a proof on a station of its own this way, as `runtime/test/design/proof-replay.test.ts` does). It takes the tool of
@@ -562,7 +562,7 @@ delivery with the station's own proof chain (`bac-a-sable/proof-run.ts`: the enc
 removed after, and prints one line a side:
 
 ```
-The proof of cook/42-github on main, replayed on this station as the pass makes it:
+The proof of cook/42 on main, replayed on this station as the pass makes it:
 - base 1a2b3c4d5e6f: 110 screens
 - delivery 9f8e7d6c5b4a: failed at its setup step: preparing the folder failed: the project's worktree setup exited with 1 [...]: ...
 ```

@@ -15,9 +15,9 @@ async function kitchenWith(hang: (args: string[]) => boolean) {
   const numbers = [fake.add("Delivery 1", ["fire", "in-pass"]), fake.add("Delivery 2", ["fire", "in-pass"]), fake.add("Delivery 3", ["fire", "in-pass"])];
   const epic = fake.add("An epic", ["fire", "in-pass", "epic"]);
   sh(seed, "checkout", "-q", "-b", "work");
-  for (const n of numbers) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`); }
+  for (const n of numbers) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`); }
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${epic} — epic`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
-  fake.prs.push(...numbers.map((n, i) => ({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS" as const, merged: false, base: "main" })), { number: 110, head: `epic/${epic}`, checks: "SUCCESS" as const, merged: false, base: "main" });
+  fake.prs.push(...numbers.map((n, i) => ({ number: 100 + i, head: `cook/${n}`, checks: "SUCCESS" as const, merged: false, base: "main" })), { number: 110, head: `epic/${epic}`, checks: "SUCCESS" as const, merged: false, base: "main" });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const gh: Gh = (args, input) => (hang(args) ? new Promise<string>(() => {}) : fake.gh(args, input));
   const passes: string[] = [], lines: string[] = [];

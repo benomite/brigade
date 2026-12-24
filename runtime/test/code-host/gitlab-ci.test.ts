@@ -23,7 +23,7 @@ async function fake(world: { pipelines: Pipeline[]; jobs?: Record<number, Array<
     const trace = /^GET \/jobs\/(\d+)\/trace$/.exec(key); if (trace) { if (trace[1] === "99") return json({ message: "404 Not Found" }, 404); res.writeHead(200, { "content-type": "text/plain" }); return res.end(TRACE); }
     if (key.startsWith("POST /pipelines/")) return json({ id: 1 });
     if (key === "GET /merge_requests/7") return json({ sha: "a".repeat(40) });
-    if (key === "GET /repository/commits/cook%2F1-github" || key === "GET /repository/commits/epic%2F1") return json({ id: "a".repeat(40) });
+    if (key === "GET /repository/commits/cook%2F1" || key === "GET /repository/commits/epic%2F1") return json({ id: "a".repeat(40) });
     if (key === "GET /repository/commits") return json([{ id: world.head ?? "b".repeat(40), committed_date: "2026-02-02T00:00:00Z" }]);
     if (key === "GET /repository/files/.gitlab-ci.yml") return world.ci === false ? json({ message: "404 File Not Found" }, 404) : json({ file_name: ".gitlab-ci.yml" });
     return json({ message: `404 ${key}` }, 404);
@@ -54,7 +54,7 @@ test("failure: the failed jobs (not one allowed to fail) and each one's whole tr
     assert.equal(log?.name, "test");
     assert.match(log?.log ?? "", /✖ the duration guard: 3000 ms, limit 2000 ms\n {2}- test\/a\.ts/);
     assert.doesNotMatch(log?.log ?? "", /\x1b|section_start/);
-    assert.deepEqual((await ci.failedLogs("cook/1-github")).map((one) => one.name), ["test"]);
+    assert.deepEqual((await ci.failedLogs("cook/1")).map((one) => one.name), ["test"]);
     // A red verdict carries when its last red pipeline ended (#6139).
     assert.deepEqual(checksOf([pipe(5, "failed")], ["test"]), { checks: "failure", failing: ["test"], redAt: Date.parse("2026-01-01T00:00:00Z") });
     assert.deepEqual(checksOf([pipe(5, "failed")]), { checks: "failure", failing: ["pipeline #5"], redAt: Date.parse("2026-01-01T00:00:00Z") });

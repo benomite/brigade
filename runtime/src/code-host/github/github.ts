@@ -9,8 +9,10 @@ import type { Gh } from "../../kitchen/github.ts";
 import type { CodeHost, Run } from "../host.ts";
 import { epicBody, ticketRef, type TicketsAt } from "../gitlab/gitlab.ts";
 
-export const branchOf = (issue: number) => `cook/${issue}-github`;
-export const issueOfBranch = (branch: string) => /^cook\/(\d+)-github$/.exec(branch)?.[1] ?? /^epic\/(\d+)$/.exec(branch)?.[1];
+// A ticket's branch names no code host. Branches made before #6342 ended in `-github`: still the ticket's, while a pull request is open on one.
+export const branchOf = (issue: number) => `cook/${issue}`;
+export const cookedIssueOfBranch = (branch: string) => /^cook\/(\d+)(?:-github)?$/.exec(branch)?.[1];
+export const issueOfBranch = (branch: string) => cookedIssueOfBranch(branch) ?? /^epic\/(\d+)$/.exec(branch)?.[1];
 
 // The open pull requests with their checks: the part of the turn's GraphQL query that is the code host's.
 export const OPEN_PRS_QUERY = `pullRequests(states: OPEN, first: 100) { nodes { number headRefName headRefOid mergeable commits(last: 1) { nodes { commit { checkSuites(first: 20) { nodes { status app { slug } } } statusCheckRollup { state contexts(first: 60) { nodes { __typename ... on CheckRun { name conclusion status completedAt } ... on StatusContext { context state createdAt } } } } } } } } }`;
@@ -41,7 +43,7 @@ export function checksOf(rollup: { state: string; contexts: { nodes: Context[] }
 // The pull requests of the kitchen's branches, with the verdict of their checks.
 export const deliveriesOf = (raws: RawPr[]): PullRequest[] => raws.flatMap((raw) => {
   const issue = issueOfBranch(raw.headRefName);
-  return issue === undefined ? [] : [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
+  return issue === undefined ? [] : [{ number: raw.number, issue: Number(issue), conflicting: raw.mergeable === "CONFLICTING", branch: raw.headRefName, head: raw.headRefOid, ...checksOf(raw.commits.nodes[0]?.commit.statusCheckRollup ?? null, raw.commits.nodes[0]?.commit.checkSuites?.nodes) }];
 });
 
 // What the supervisor sees of the base branch: the last completed run of each workflow, whatever its name and trigger, and its last merge. A read that fails says why.
@@ -77,20 +79,20 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
     createBranch: async (name, from) => {
       await gh(["api", "-X", "POST", `repos/${repo}/git/refs`, "-f", `ref=refs/heads/${name}`, "-f", `sha=${(await api<{ object: { sha: string } }>(`git/ref/heads/${from}`)).object.sha}`]).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
     },
-    openPr: async (issue, base, title, report = "") => {
+    openPr: async (issue, base, title, report = "", branch = branchOf(issue)) => {
       const text = inert(report.trim());
       // A cook that says its delivery is partial (a line `Part of #N`) does not close its ticket.
       const link = new RegExp(`^Part of #${issue}\\s*$`, "m").test(text) ? "Part of" : "Closes";
       const body = `${link} ${ticketRef(issue, ticketsAt)}${text === "" ? "" : `\n\n${text}`}\n`;
       let edited = false;
-      await gh(["pr", "create", ...r, "--head", branchOf(issue), "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
+      await gh(["pr", "create", ...r, "--head", branch, "--base", base, "--title", `#${issue} — ${title}`, "--body-file", "-"], body).catch(async (error: Error) => {
         if (!/already exists/.test(error.message)) throw error;
         if (text === "") return;
-        await gh(["pr", "edit", branchOf(issue), ...r, "--body-file", "-"], body);
+        await gh(["pr", "edit", branch, ...r, "--body-file", "-"], body);
         edited = true;
       });
       if (!edited) return "";
-      const now = await gh(["pr", "view", branchOf(issue), ...r, "--json", "body"]).then((out) => (JSON.parse(out) as { body: string }).body, () => null);
+      const now = await gh(["pr", "view", branch, ...r, "--json", "body"]).then((out) => (JSON.parse(out) as { body: string }).body, () => null);
       return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
     },
     openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(epicBody(epic, body, ticketsAt))),

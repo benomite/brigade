@@ -3,6 +3,7 @@
 // left, reading its head) goes through the sandboxed runner, and its work comes out by `ticket-fetch.ts`, into the clone.
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { LEGACY_SUFFIX } from "./code-host/host.ts";
 import { ticketRef, fetchTicket, type UploadPack } from "./ticket-fetch.ts";
 import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "./ticket-repo.ts";
 import { startEmptyBase } from "./empty-repository.ts";
@@ -21,12 +22,17 @@ export type Delivery = { kind: "read"; ahead: number; head: string; left: boolea
 type Context = { clone: string; worktrees: string; git: Git; sandbox: TicketSandbox; log: (line: string) => void; quiet?: Quiet; base?: string };
 
 export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quietFolder(), base = "main" }: Context) {
-  const folderOf = (n: number) => join(worktrees, `${n}-github`);
+  // A ticket's folder is `<n>`; one a station made before #6342 (`<n>` and the legacy suffix) becomes it, with its work, the first time it is used (an old worktree of the clone, whose `.git` is a file, is left to `ticket-move.ts`).
+  const folderOf = (n: number) => {
+    const folder = join(worktrees, `${n}`), old = join(worktrees, `${n}${LEGACY_SUFFIX}`);
+    if (!existsSync(folder) && lstatSync(join(old, ".git"), { throwIfNoEntry: false })?.isDirectory() === true) try { renameSync(old, folder); } catch { return old; }
+    return folder;
+  };
   const sha = (ref: string) => git(clone, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]).then((out) => out.trim(), unlessTimedOut(() => ""));
   // The sandbox has no account: what it commits is signed as the kitchen's git would sign it.
   const configured = (key: string, fallback: string) => git(clone, ["config", key]).then((out) => out.trim() || fallback, unlessTimedOut(() => fallback));
-  // What a cook's folder left aside (`broken-<n>-github`: a ticket folder by name, so closing the ticket removes it).
-  const asideOf = (n: number) => join(worktrees, `broken-${n}-github`);
+  // What a cook's folder left aside (`broken-<n>`: a ticket folder by name, so closing the ticket removes it).
+  const asideOf = (n: number) => join(worktrees, `broken-${n}`);
   // A ticket repository git cannot read is never repaired in place: it is moved aside and made again by `prepare`.
   const unreadable = async (folder: string): Promise<boolean> => {
     if (!existsSync(folder) || readdirSync(folder).length === 0) return false;
@@ -122,7 +128,7 @@ export function ticketCooks({ clone, worktrees, git, sandbox, log, quiet = quiet
     },
     // The ticket is over: its folder goes, and what the clone fetched of it.
     remove: async (n: number): Promise<void> => {
-      for (const folder of [folderOf(n), asideOf(n)]) rmSync(folder, { recursive: true, force: true });
+      for (const folder of [folderOf(n), asideOf(n), join(worktrees, `${n}${LEGACY_SUFFIX}`), join(worktrees, `broken-${n}${LEGACY_SUFFIX}`)]) rmSync(folder, { recursive: true, force: true });
       await git(clone, ["update-ref", "-d", ticketRef(n)]).catch(unlessTimedOut(() => ""));
     },
   };

@@ -2,6 +2,7 @@
 // kitchen's work (#4658, #6145). A ticket open, unreadable or in the kitchen keeps its own.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { LEGACY_SUFFIX } from "./code-host/host.ts";
 import type { Gestures } from "./kitchen/github.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { listRuns } from "./kitchen/runs.ts";
@@ -10,8 +11,9 @@ import { attempt } from "./read-json.ts";
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000;
 type Context = { act: Pick<Gestures, "state">; git: Git; clone: string; worktrees: string; runs: string; now: () => number; log: (line: string) => void };
 
-// `<n>-github` or `<gesture>-<n>-github` (`gates-`, `review-`, `base-`…) and the files beside it, never an outside PR's (`…-pr-<n>-github`).
-const TICKET = /^(?![a-z-]*-pr-\d)(?:[a-z][a-z-]*-)?(\d+)-github(?:\.tools\.json|\.commit|\.ci)?$/;
+// `<n>` or `<gesture>-<n>` (`gates-`, `review-`…) and the files beside it, never an outside PR's (`…-pr-<n>`); a station's older folders
+// end in the legacy suffix (before #6342): they are the ticket's all the same.
+const TICKET = new RegExp(`^(?![a-z-]*-pr-\\d)(?:[a-z][a-z-]*-)?(\\d+)(?:${LEGACY_SUFFIX})?(?:\\.tools\\.json|\\.commit|\\.ci)?$`);
 export const ticketOfWorktree = (name: string): number | null => Number(TICKET.exec(name)?.[1]) || null;
 
 export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: Context) {

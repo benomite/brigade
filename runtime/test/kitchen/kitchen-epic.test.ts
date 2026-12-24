@@ -314,7 +314,7 @@ test("a split child's tickets are children of its epic, cooked and merged on epi
     assert.deepEqual(ticket.labels.filter((label) => label !== "fire"), ["prio:2"]);
     assert.ok(ticket.closed, lines.join("\n"));
     assert.equal(ticket.comments.at(-1), `Merged into epic/${epic}: ships with #${epic}.`);
-    const pr = fake.prs.find((p) => p.head === `cook/${ticket.number}-github`);
+    const pr = fake.prs.find((p) => p.head === `cook/${ticket.number}`);
     assert.deepEqual([pr?.base, pr?.merged], [`epic/${epic}`, true]);
   }
   const split = fake.issues.get(child) as FakeIssue;
@@ -493,7 +493,7 @@ test("a nested epic split before #4967 keeps its branch: its child is merged on 
   const lines: string[] = [];
   const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   await turnsUntil(() => fake.prs.some((pr) => pr.head === `epic/${nested}`), kitchen.turn, 20);
-  assert.deepEqual(fake.prs.map((pr) => [pr.head, pr.base, pr.merged]), [[`cook/${child}-github`, `epic/${nested}`, true], [`epic/${nested}`, "main", false]], lines.join("\n"));
+  assert.deepEqual(fake.prs.map((pr) => [pr.head, pr.base, pr.merged]), [[`cook/${child}`, `epic/${nested}`, true], [`epic/${nested}`, "main", false]], lines.join("\n"));
   assert.match(fake.prs[1]?.body ?? "", new RegExp(`## Children\n\n- #${child} — Child of the nested epic$`));
   assert.equal(heads()[0], topHead, "the parent epic's branch does not move");
   assert.ok(sh(bare, "ls-tree", "--name-only", `refs/heads/epic/${nested}`).includes("nested.txt"));
@@ -513,7 +513,7 @@ test("the worktree of a ticket closed without a merge is removed, the one of an 
   const open = fake.add("Still open", ["parked"]);
   (fake.issues.get(closed) as FakeIssue).closed = true;
   const worktrees = join(root, "wt");
-  for (const n of [closed, open]) sh(clone, "worktree", "add", "-q", "-b", `cook/${n}-github`, join(worktrees, `${n}-github`), "origin/main");
+  for (const n of [closed, open]) sh(clone, "worktree", "add", "-q", "-b", `cook/${n}`, join(worktrees, `${n}`), "origin/main");
   const env = { ...process.env };
   const lines: string[] = [];
   const kitchen = openKitchen({
@@ -522,9 +522,9 @@ test("the worktree of a ticket closed without a merge is removed, the one of an 
     places: () => 0, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   await kitchen.turn();
-  assert.equal(existsSync(join(worktrees, `${closed}-github`)), false, lines.join("\n"));
-  assert.equal(existsSync(join(worktrees, `${open}-github`)), true);
-  assert.equal(sh(clone, "worktree", "list", "--porcelain").includes(`${closed}-github`), false);
+  assert.equal(existsSync(join(worktrees, `${closed}`)), false, lines.join("\n"));
+  assert.equal(existsSync(join(worktrees, `${open}`)), true);
+  assert.equal(sh(clone, "worktree", "list", "--porcelain").split("\n").some((line) => line.endsWith(`/wt/${closed}`)), false);
 });
 
 // A cook that proves its ticket is already done commits nothing and ends on `DONE:`; the pass answers `verdict`.

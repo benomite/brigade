@@ -36,7 +36,7 @@ export function redAgainstBase({ act, state, base, now, baseFor, mergeIn }: Cont
     }
     if (theirs.length === 0 && wait?.said) {
       // The base is green: the ticket takes it in and its CI runs again, no try counted. A conflict is left to its own turn.
-      const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchOf(issue.number);
+      const branch = issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : pr.branch ?? branchOf(issue.number);
       await mergeIn(issue.number, target, branch);
       return keep(), null;
     }

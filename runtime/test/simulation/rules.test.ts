@@ -14,7 +14,7 @@ import { failLog } from "./world.ts";
 const dir = mkdtempSync(join(tmpdir(), "rules-"));
 const ended = (name: string) => { const file = join(dir, name); writeFileSync(file, "ended"); return file; };
 const launch = (kind: Launch["kind"], issue: number, over: Partial<Launch> = {}): Launch => ({ id: 1, kind, issue, act: "good-plain", name: `${kind}-${issue}`, exit: join(dir, "never"), gate: null, ...over });
-const pr = (issue: number, over: Record<string, unknown> = {}) => ({ number: 100, head: `cook/${issue}-github`, checks: "SUCCESS" as const, merged: false, base: "main", ...over });
+const pr = (issue: number, over: Record<string, unknown> = {}) => ({ number: 100, head: `cook/${issue}`, checks: "SUCCESS" as const, merged: false, base: "main", ...over });
 function world(...labels: string[][]) {
   const fake = fakeGh();
   const facts = newFacts(fake, "");

@@ -18,7 +18,7 @@ const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, .
 
 function setup() {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ticket-git-")));
-  const clone = join(root, "clone"), wt = join(root, "wt"), dir = join(wt, "1-github"), sibling = join(wt, "2-github");
+  const clone = join(root, "clone"), wt = join(root, "wt"), dir = join(wt, "1"), sibling = join(wt, "2");
   sh(root, "init", "-q", "-b", "main", clone);
   writeFileSync(join(clone, "a.txt"), "a\n");
   sh(clone, "add", "-A"); sh(clone, "commit", "-qm", "init");

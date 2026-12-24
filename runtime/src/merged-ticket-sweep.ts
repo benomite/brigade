@@ -1,5 +1,6 @@
 // A ticket whose pull request was merged (by the chef, by GitHub's own button, by a merge the kitchen did not see end) stays open with `in-pass` or `taken`
 // when nothing closed it: no `Closes #N` reached the merge commit, or the merge went into an epic's branch. The kitchen closes it, whatever the merge says.
+import { cookedIssueOfBranch } from "./code-host/github/github.ts";
 import { epicBranch } from "./epics.ts";
 import type { Issue, PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/github.ts";
@@ -13,7 +14,7 @@ export function mergedTicketSweep({ act, base, log }: { act: Pick<Gestures, "mer
     const targets = [...new Set(waiting.map((one) => (one.epic === undefined ? base : epicBranch(one.epic))))];
     const merged = new Map<number, { number: number; at: string }>();
     for (const target of targets) for (const pr of await act.mergedPrs(target)) {
-      const ticket = /^cook\/(\d+)-github$/.exec(pr.branch)?.[1];
+      const ticket = cookedIssueOfBranch(pr.branch);
       if (pr.merged === null || ticket === undefined) continue;
       // The latest merged PR of a ticket decides: an earlier `Part of #N` delivery must not hide the final one.
       const key = Number(ticket) * 2 + (target === base ? 0 : 1), known = merged.get(key);

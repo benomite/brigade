@@ -5,7 +5,7 @@ import { descriptionOf, deliveriesOf, gitlabCodeHost, openDeliveries, previousRe
 import type { Gl, GlCall } from "../src/kitchen/gitlab.ts";
 
 type Mr = Record<string, unknown>;
-const mr = (over: Mr): Mr => ({ iid: 1, title: "t", state: "opened", description: "", source_branch: "cook/5-github", target_branch: "main", sha: "abc", merged_at: null, created_at: "2026-01-01", source_project_id: 9, target_project_id: 9, author: { username: "dev" }, ...over });
+const mr = (over: Mr): Mr => ({ iid: 1, title: "t", state: "opened", description: "", source_branch: "cook/5", target_branch: "main", sha: "abc", merged_at: null, created_at: "2026-01-01", source_project_id: 9, target_project_id: 9, author: { username: "dev" }, ...over });
 
 // A fake GitLab: `routes` answer "METHOD /path" (the project's path decoded, the query kept); every call is recorded.
 function fake(routes: Record<string, (call: GlCall) => unknown>) {
@@ -28,7 +28,7 @@ test("a delivery is opened with the report under Closes #N, and Part of #N when 
   const { gl } = fake({ "POST /merge_requests": (call) => { sent = call.body as Mr; return mr({}); } });
   const host = gitlabCodeHost(gl, "o/r");
   assert.equal(await host.openPr(5, "main", "Title", "Did it"), "");
-  assert.deepEqual([sent.source_branch, sent.target_branch, sent.title, sent.description, sent.remove_source_branch], ["cook/5-github", "main", "#5 — Title", "Closes #5\n\nDid it\n", true]);
+  assert.deepEqual([sent.source_branch, sent.target_branch, sent.title, sent.description, sent.remove_source_branch], ["cook/5", "main", "#5 — Title", "Closes #5\n\nDid it\n", true]);
   await host.openPr(5, "main", "Title", "Part of #5\nrest");
   assert.match(String(sent.description), /^Part of #5\n/);
 });
@@ -113,10 +113,10 @@ test("whether a delivery is merged is its state", async () => {
 });
 
 test("closing says why, closes the merge request and deletes its branch (one already gone is no failure)", async () => {
-  const { gl, seen } = fake({ "GET /merge_requests/4": () => mr({ source_branch: "cook/5-github" }), "POST /merge_requests/4/notes": () => ({}), "PUT /merge_requests/4": () => ({}), "DELETE /repository/branches/cook/5-github": () => null });
+  const { gl, seen } = fake({ "GET /merge_requests/4": () => mr({ source_branch: "cook/5" }), "POST /merge_requests/4/notes": () => ({}), "PUT /merge_requests/4": () => ({}), "DELETE /repository/branches/cook/5": () => null });
   assert.equal(await gitlabCodeHost(gl, "o/r").closePr(4, "superseded"), "");
-  assert.deepEqual(seen.map((one) => one.split(" ").slice(0, 3).join(" ")), ["GET /merge_requests/4", "POST /merge_requests/4/notes {\"body\":\"superseded\"}", "PUT /merge_requests/4 {\"state_event\":\"close\"}", "DELETE /repository/branches/cook/5-github"]);
-  const gone = fake({ "GET /merge_requests/4": () => mr({}), "POST /merge_requests/4/notes": () => ({}), "PUT /merge_requests/4": () => ({}), "DELETE /repository/branches/cook/5-github": () => { throw new Error("gitlab DELETE: 404 Branch Not Found"); } });
+  assert.deepEqual(seen.map((one) => one.split(" ").slice(0, 3).join(" ")), ["GET /merge_requests/4", "POST /merge_requests/4/notes {\"body\":\"superseded\"}", "PUT /merge_requests/4 {\"state_event\":\"close\"}", "DELETE /repository/branches/cook/5"]);
+  const gone = fake({ "GET /merge_requests/4": () => mr({}), "POST /merge_requests/4/notes": () => ({}), "PUT /merge_requests/4": () => ({}), "DELETE /repository/branches/cook/5": () => { throw new Error("gitlab DELETE: 404 Branch Not Found"); } });
   assert.equal(await gitlabCodeHost(gone.gl, "o/r").closePr(4, "x"), "");
 });
 
@@ -132,15 +132,15 @@ test("the size is the lines added and removed over every page of the diff", asyn
 });
 
 test("the merged history of a branch: its merged and closed merge requests, with opening and merge times", async () => {
-  const { gl } = fake({ "GET /merge_requests": (call) => (call.query?.state === "merged" ? [mr({ iid: 2, merged_at: "2026-01-02" })] : [mr({ iid: 3, source_branch: "cook/6-github" })]) });
-  assert.deepEqual(await gitlabCodeHost(gl, "o/r").mergedPrs("main"), [{ number: 2, opened: "2026-01-01", merged: "2026-01-02", branch: "cook/5-github" }, { number: 3, opened: "2026-01-01", merged: null, branch: "cook/6-github" }]);
+  const { gl } = fake({ "GET /merge_requests": (call) => (call.query?.state === "merged" ? [mr({ iid: 2, merged_at: "2026-01-02" })] : [mr({ iid: 3, source_branch: "cook/6" })]) });
+  assert.deepEqual(await gitlabCodeHost(gl, "o/r").mergedPrs("main"), [{ number: 2, opened: "2026-01-01", merged: "2026-01-02", branch: "cook/5" }, { number: 3, opened: "2026-01-01", merged: null, branch: "cook/6" }]);
 });
 
 test("the open deliveries are those of the kitchen's branches in this project, with whether they conflict", async () => {
   const { gl } = fake({ "GET /pipelines": () => [], "GET /merge_requests": () => [mr({ iid: 1, has_conflicts: true }), mr({ iid: 2, source_branch: "epic/7", has_conflicts: false, sha: "def" }), mr({ iid: 3, source_branch: "feature" }), mr({ iid: 4, source_project_id: 8 })] });
   assert.deepEqual(await openDeliveries(gl, "o/r"), [
-    { number: 1, issue: 5, conflicting: true, head: "abc", checks: "none", failing: [] },
-    { number: 2, issue: 7, conflicting: false, head: "def", checks: "none", failing: [] },
+    { number: 1, issue: 5, conflicting: true, branch: "cook/5", head: "abc", checks: "none", failing: [] },
+    { number: 2, issue: 7, conflicting: false, branch: "epic/7", head: "def", checks: "none", failing: [] },
   ]);
   assert.deepEqual(deliveriesOf([]), []);
 });
@@ -150,7 +150,7 @@ test("the deliveries text names the merge requests of writers only; a read that 
     "GET /members/all": () => [{ username: "dev", access_level: 30 }, { username: "guest", access_level: 10 }],
     "GET /merge_requests": () => [mr({ iid: 1, updated_at: "T" }), mr({ iid: 2, author: { username: "guest" } }), mr({ iid: 3, state: "merged", merged_at: "M", source_branch: "other", target_branch: "x" }), mr({ iid: 4, source_branch: "other", target_branch: "y" })],
   });
-  assert.equal(await pullsText(gl, "o/r", ["cook/5-github", "x"]), "!1 cook/5-github → main : open, updated at T — t\n!3 other → x : merged at M — t");
+  assert.equal(await pullsText(gl, "o/r", ["cook/5", "x"]), "!1 cook/5 → main : open, updated at T — t\n!3 other → x : merged at M — t");
   assert.equal(await pullsText(fake({ "GET /members/all": () => [] }).gl, "o/r", null), "could not be read: gitlab GET /merge_requests: 404 not routed");
 });
 
@@ -160,7 +160,7 @@ test("the previous report is the description of the ticket's own merge request, 
   const ask = (m: Mr, issue = 5) => previousReport({ ...fake({ ...members, "GET /merge_requests/4": () => m }), repo: "o/r", mask: (raw) => raw, log: (one) => logs.push(one) }, issue, 4);
   assert.equal(await ask(mr({ description: "Closes #5\n\nThe report" })), "````\nThe report\n````");
   assert.equal(await ask(mr({ description: "Part of https://github.com/o/t/issues/5\n\nThe report" })), "````\nThe report\n````");
-  assert.equal(await ask(mr({ description: "x", source_branch: "cook/9-github" })), "");
+  assert.equal(await ask(mr({ description: "x", source_branch: "cook/9" })), "");
   assert.equal(await ask(mr({ description: "x", author: { username: "stranger" } })), "");
   assert.equal(await ask(mr({ description: "x", source_project_id: 8 })), "");
   assert.equal(logs.length, 3);

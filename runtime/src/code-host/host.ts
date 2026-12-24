@@ -1,9 +1,11 @@
 // The code host: where git lives (a delivery is a pull or merge request); only `code-host/` knows the provider (`github.ts`; `docs/seams.md`).
+// What the kitchen's branches and folders ended in before #6342 (the code host's name): a station updated from then still holds some, and recognises them.
+export const LEGACY_SUFFIX = "-github";
 export type Run = { id: number; name: string; event: string; status: string; conclusion: string | null };
 import type { Failure, Result } from "./github/ci.ts";
 export type CodeHost = {
   createBranch(name: string, from: string): Promise<void>; // one that exists is left as it is
-  openPr(ticket: number, base: string, title: string, report?: string): Promise<string>; // returns what it could not do, "" when the delivery holds the report
+  openPr(ticket: number, base: string, title: string, report?: string, branch?: string): Promise<string>; // returns what it could not do, "" when the delivery holds the report
   openEpicPr(epic: number, base: string, title: string, body: string): Promise<string>;
   link(delivery: number): Promise<string>; // where a person reads the delivery (its URL; "" when the provider gives none)
   prBody(delivery: number): Promise<string>; setPrBody(delivery: number, body: string): Promise<void>;
