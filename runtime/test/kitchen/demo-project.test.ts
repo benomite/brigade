@@ -47,7 +47,11 @@ test("no file of the demonstration project names Brigade's own package manager, 
 test("the proof tool follows the contract of a proof tool: run in a folder with a bare environment, it exits 0 and writes only no-display.txt in .brigade-proof", { skip: process.platform === "win32" && "a POSIX shell script" }, () => {
   const folder = mkdtempSync(join(tmpdir(), "demo-proof-"));
   execFileSync("cp", ["-R", `${DEMO}/.`, folder]);
-  execFileSync("sh", ["tools/proof.sh", "--gallery", ".brigade-proof"], { cwd: folder, env: { PATH: process.env.PATH ?? "", LANG: "C.UTF-8", HOME: folder, TMPDIR: folder, BRIGADE_WORKTREE: folder } });
+  // A `make` that only reports a pass: the real build is the next test's, and a cold compile here would outlast the 2 s guard.
+  const bin = join(folder, "fake-bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "make"), "#!/bin/sh\necho 'ok test_clamp'\n", { mode: 0o755 });
+  execFileSync("sh", ["tools/proof.sh", "--gallery", ".brigade-proof"], { cwd: folder, env: { PATH: `${bin}:${process.env.PATH ?? ""}`, LANG: "C.UTF-8", HOME: folder, TMPDIR: folder, BRIGADE_WORKTREE: folder } });
   assert.deepEqual(readdirSync(join(folder, ".brigade-proof")), ["no-display.txt"]);
   assert.match(readFileSync(join(folder, ".brigade-proof", "no-display.txt"), "utf8"), /^a library draws no screen/);
 });
