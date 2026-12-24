@@ -3,7 +3,7 @@
 import { cookedIssueOfBranch } from "./code-host/github/github.ts";
 import { epicBranch } from "./epics.ts";
 import type { Issue, PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import { LABELS } from "./shared/labels.ts";
 
 export function mergedTicketSweep({ act, base, log }: { act: Pick<Gestures, "mergedPrs" | "prBody" | "link" | "close" | "labels">; base: string; log: (line: string) => void }) {

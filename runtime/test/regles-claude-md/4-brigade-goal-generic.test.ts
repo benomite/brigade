@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { applyAgentActions, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
-import type { Gestures } from "../../src/kitchen/github.ts";
+import type { Gestures } from "../../src/kitchen/gestures.ts";
 
 const RACINE = join(import.meta.dirname, "../../..");
 const claude = readFileSync(join(RACINE, "CLAUDE.md"), "utf8").replace(/\r\n/g, "\n");

@@ -34,9 +34,9 @@ function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)]));
 }
 
-// What the providers' registries name (`kitchen/github.ts` for the two services, `engine/index.ts` for the engines): an adapter `<service>/<provider>/x.ts` is reached once a project can declare its provider, even if no project uses it yet (#5812).
+// What the providers' registries name (`code-host/registry.ts` for the two services, `engine/index.ts` for the engines): an adapter `<service>/<provider>/x.ts` is reached once a project can declare its provider, even if no project uses it yet (#5812).
 function racinesDesAdaptateurs(): string[] {
-  return ["kitchen/github.ts", "engine/index.ts"].flatMap((registre) => {
+  return ["code-host/registry.ts", "engine/index.ts"].flatMap((registre) => {
     const file = join(SRC, registre);
     return [...readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)["'](\.\.?\/(?:\.\.\/)?[\w-]*\/?[\w-]+\/[\w.-]+\.ts)["']/g)].map((m) => resolve(dirname(file), m[1] as string)).filter((target) => /\/(ticket-store|code-host|engine)\/[\w-]+\/[\w.-]+\.ts$/.test(target.replaceAll("\\", "/")));
   });

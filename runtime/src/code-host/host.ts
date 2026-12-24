@@ -7,6 +7,7 @@ export type CodeHost = {
   createBranch(name: string, from: string): Promise<void>; // one that exists is left as it is
   openPr(ticket: number, base: string, title: string, report?: string, branch?: string): Promise<string>; // returns what it could not do, "" when the delivery holds the report
   openEpicPr(epic: number, base: string, title: string, body: string): Promise<string>;
+  issueLink(issue: number): string; commitLink(sha: string): string; branchLink(name: string): string; // where a person reads an issue (of this project's tickets), a commit, a branch
   link(delivery: number): Promise<string>; // where a person reads the delivery (its URL; "" when the provider gives none)
   prBody(delivery: number): Promise<string>; setPrBody(delivery: number, body: string): Promise<void>;
   merge(delivery: number, head: string): Promise<string>; isMerged(delivery: number): Promise<boolean>; // merge is refused if the branch is no longer at `head`
@@ -22,3 +23,7 @@ export type CodeHost = {
   result(branch: string, sha: string): Promise<Result>; hasRun(branch: string, sha: string): Promise<boolean>; whatFailed(failures: Failure[], mask: (raw: string) => string): Promise<string>; // the verdict of a commit of a branch, whether any run started for it, what failed
   failedLogs(delivery: number | string): Promise<Array<{ name: string; steps?: string; log: string }>>; // every failed job, its steps and its whole log; a branch name stands for its head, whose result must be complete
 };
+// What the files outside this folder take of the adapters, by one door (the provider's name stays here).
+export { branchOf, issueOfBranch } from "./github/github.ts";
+export { bringBaseIn } from "./github/branch.ts";
+export type { Failure, Result } from "./github/ci.ts";

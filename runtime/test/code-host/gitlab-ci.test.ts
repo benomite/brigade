@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
 import { checksOf, baseFacts, gitlabCi, hasRun, resultOf, whatFailed } from "../../src/code-host/gitlab/checks.ts";
-import { gitlabApi } from "../../src/kitchen/gitlab.ts";
+import { gitlabApi } from "../../src/code-host/gitlab/api.ts";
 
 type Pipeline = { id: number; status: string; source: string; ref: string; sha: string; updated_at?: string };
 const P = "/api/v4/projects/g%2Fp";

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
 import { test } from "node:test";
-import { gitlabApi, GITLAB_API } from "../../src/kitchen/gitlab.ts";
+import { gitlabApi, GITLAB_API } from "../../src/code-host/gitlab/api.ts";
 
 async function serve(handle: (url: URL, headers: Record<string, string | string[] | undefined>, method: string) => { status?: number; headers?: Record<string, string>; body: unknown }) {
   const seen: string[] = [];

@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { closedTicketPrs } from "../src/closed-ticket-prs.ts";
 import type { PullRequest } from "../src/kitchen/decide.ts";
-import { gestures } from "../src/kitchen/github.ts";
+import { gestures } from "../src/code-host/registry.ts";
 
 const pr = (number: number, issue: number): PullRequest => ({ number, issue, checks: "none", failing: [], conflicting: false, head: "abc" });
 

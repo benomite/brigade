@@ -5,7 +5,7 @@ import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readJson } from "./read-json.ts";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
-import { type Gestures } from "./kitchen/github.ts";
+import { type Gestures } from "./kitchen/gestures.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { SKETCHES_OPENING, sketchesState } from "./shared/design/decisions.ts";

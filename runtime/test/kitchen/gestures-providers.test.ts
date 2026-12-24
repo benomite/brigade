@@ -2,8 +2,8 @@
 // (the declaration is read each turn), and a project that declares nothing is GitHub's on both.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ADAPTERS, gestures, type Adapters, type Provider } from "../../src/kitchen/github.ts";
-import { gitlabApi } from "../../src/kitchen/gitlab.ts";
+import { ADAPTERS, gestures, type Adapters, type Provider } from "../../src/code-host/registry.ts";
+import { gitlabApi } from "../../src/code-host/gitlab/api.ts";
 import { CODE_HOSTS, GITHUB, readProviders, TICKET_STORES } from "../../src/shared/providers.ts";
 
 test("a project that declares nothing is GitHub's for both services, and its gestures reach each", async () => {

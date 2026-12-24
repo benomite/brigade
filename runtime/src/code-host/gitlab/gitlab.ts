@@ -1,8 +1,9 @@
-// The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `kitchen/gitlab.ts` (the words are in `host.ts`).
+// The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `code-host/gitlab/api.ts` (the words are in `host.ts`).
 // The CI half (pipelines, jobs, logs) is `checks.ts`.
 import { inert } from "../../chef-approval.ts";
 import type { PullRequest } from "../../kitchen/decide.ts";
-import type { Gl } from "../../kitchen/gitlab.ts";
+import { linksOf } from "../links.ts";
+import type { Gl } from "./api.ts";
 import type { CodeHost } from "../host.ts";
 import { branchOf, issueOfBranch } from "../github/github.ts";
 import { baseFacts, checksOf, gitlabCi, hasRun, resultOf, whatFailed } from "./checks.ts";
@@ -77,6 +78,7 @@ export async function previousReport({ gl, repo, mask, log }: { gl: Gl; repo: st
 }
 
 export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): CodeHost {
+  const links = linksOf("gitlab", repo);
   const mrPath = (mr: number, rest = "") => gl.project(repo, `/merge_requests/${mr}${rest}`);
   const get = async (mr: number) => (await gl.call({ path: mrPath(mr) })) as Mr;
   const open = async (head: string) => ((await gl.call({ path: gl.project(repo, "/merge_requests"), query: { source_branch: head, state: "opened" } })) as Mr[])[0];
@@ -103,6 +105,7 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
     },
     openEpicPr: async (epic, base, title, body) => (await create(`epic/${epic}`, base, `#${epic} — ${title}`, inert(epicBody(epic, body, ticketsAt)))).web_url ?? "",
     link: async (mr) => (await get(mr)).web_url ?? "",
+    issueLink: (issue) => (ticketsAt === undefined ? links.issue(issue) : `${ticketsAt.replace(/\/*$/, "/")}${issue}`), commitLink: links.commit, branchLink: links.branch,
     prBody: async (mr) => (await get(mr)).description ?? "",
     setPrBody: async (mr, body) => { await gl.call({ method: "PUT", path: mrPath(mr), body: { description: body } }); },
     // `sha`: GitLab refuses (409) a merge request whose source branch is no longer at it; the refusal throws, as `gh pr merge --match-head-commit` does.

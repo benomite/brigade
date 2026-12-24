@@ -4,7 +4,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { stuckCiWatch, STUCK_MS, NO_RUN_MS } from "../src/stuck-ci.ts";
-import { gestures } from "../src/kitchen/github.ts";
+import { gestures } from "../src/code-host/registry.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 
 const issue = (labels: string[]): Issue => ({ number: 7, title: "epic", labels, trusted: true, dependsOn: [] });
@@ -182,5 +182,5 @@ test("the parking comment says GitHub created no run when the head has none (#54
   const { said, clock, run } = setup([]);
   const state = { issues: [issue(["epic", "in-pass"])], prs: [pr("none"), { ...pr("success"), number: 71, issue: 8, head: "fff" }] };
   for (const t of [0, STUCK_MS, 2 * STUCK_MS]) { clock.t = t; await run(state); }
-  assert.match(said[0] as string, /GitHub created no workflow run for this commit/);
+  assert.match(said[0] as string, /the code host created no run for this commit/);
 });

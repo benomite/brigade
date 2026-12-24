@@ -8,13 +8,13 @@ import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git, type KitchenOptions } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "./plain-kitchen.ts";
-import { gestures } from "../../src/kitchen/github.ts";
+import { gestures } from "../../src/code-host/registry.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "./fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import type { ProofRun } from "../../src/design/proof.ts";
 

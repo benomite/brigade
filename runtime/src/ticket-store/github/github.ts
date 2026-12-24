@@ -4,7 +4,7 @@ import { inert } from "../../chef-approval.ts";
 import { deliveriesOf, OPEN_PRS_QUERY, type RawPr } from "../../code-host/github/github.ts";
 import { toolsOf } from "../../ticket-tools.ts";
 import { zonesOf } from "../../epic-places.ts";
-import type { Gh } from "../../kitchen/github.ts";
+import type { Gh } from "../../code-host/github/gh.ts";
 import type { Issue, PullRequest } from "../../kitchen/decide.ts";
 import { isClosing } from "../../shared/closing.ts";
 import { dependenciesOf } from "../../shared/dependencies.ts";

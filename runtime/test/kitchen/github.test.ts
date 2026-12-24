@@ -1,4 +1,4 @@
-import { isTemporary } from "../../src/github-temporary.ts";
+import { isTemporary } from "../../src/host-temporary.ts";
 import assert from "node:assert/strict";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -7,7 +7,7 @@ import { blobLog, whatFailed } from "../../src/code-host/github/ci.ts";
 import { checksOf, issueOfBranch } from "../../src/code-host/github/github.ts";
 import { dependsOn } from "../../src/shared/dependencies.ts";
 import { githubCodeHost } from "../../src/code-host/github/github.ts";
-import { ghCli, gestures, mainFacts, type Gh } from "../../src/kitchen/github.ts";
+import { mainFacts } from "../../src/kitchen/gestures.ts"; import { gestures } from "../../src/code-host/registry.ts"; import { ghCli, type Gh } from "../../src/code-host/github/gh.ts";
 import { readState, ticketText } from "../../src/ticket-store/github/github.ts";
 import { decide } from "../../src/kitchen/decide.ts";
 import { repertoireTemporaire } from "../outils.ts";

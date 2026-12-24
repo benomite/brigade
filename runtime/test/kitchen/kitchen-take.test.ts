@@ -8,7 +8,7 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 // A kitchen on a clone of the fake origin: `agent` launched for every kind with `env`, two places, no supervisor,

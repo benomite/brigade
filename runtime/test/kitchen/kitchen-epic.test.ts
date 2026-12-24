@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { riskKitchen, gate, epicKitchen, SOUND } from "../support/kitchen-scenes.ts";
 
@@ -465,7 +465,7 @@ test("a temporary error on a gesture before a split that stops is kept through t
   assert.equal(other, 2);
   await turnsUntil(done, kitchen.turn, 40);
   assert.deepEqual(children().filter((one) => one.number !== other).map((one) => one.title), ["Part one", "Part two"], lines.join("\n"));
-  assert.equal(lines.some((line) => line.includes("#2 GitHub answered with a temporary error, retried later")), true, lines.join("\n"));
+  assert.equal(lines.some((line) => line.includes("#2 the code host answered with a temporary error, retried later")), true, lines.join("\n"));
   assert.equal((fake.issues.get(other) as FakeIssue).labels.includes("parked:chef"), false, lines.join("\n"));
   assert.equal(lines.filter((line) => line.startsWith("manager called")).length, 1);
   assert.equal((fake.issues.get(ticket) as FakeIssue).labels.includes("epic"), true);

@@ -1,7 +1,7 @@
 // A cook's pull request whose ticket is closed has nothing left to merge (closed by hand, or its fix landed through another PR), yet it
 // stays open and keeps 'PRs are waiting and nothing was merged' alive. The kitchen closes it and deletes its branch.
 import type { PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 export function closedTicketPrs({ act, log }: { act: Pick<Gestures, "state" | "closePr">; log: (line: string) => void }) {
   return async function closeOrphans(openTickets: Set<number>, prs: PullRequest[], busy: Set<number> = new Set()) {

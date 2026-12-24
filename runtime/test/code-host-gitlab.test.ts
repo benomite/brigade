@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { descriptionOf, deliveriesOf, gitlabCodeHost, openDeliveries, previousReport, pullsText } from "../src/code-host/gitlab/gitlab.ts";
-import type { Gl, GlCall } from "../src/kitchen/gitlab.ts";
+import type { Gl, GlCall } from "../src/code-host/gitlab/api.ts";
 
 type Mr = Record<string, unknown>;
 const mr = (over: Mr): Mr => ({ iid: 1, title: "t", state: "opened", description: "", source_branch: "cook/5", target_branch: "main", sha: "abc", merged_at: null, created_at: "2026-01-01", source_project_id: 9, target_project_id: 9, author: { username: "dev" }, ...over });

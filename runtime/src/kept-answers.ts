@@ -1,6 +1,6 @@
 // A cook's or the pass's answer that a temporary GitHub error stopped partway is kept with its run and applied again at the
 // next turn. Every gesture done is written in the run's `gestures.json` as it lands, and the replay skips it: no comment,
-// try, pull request or merge is made twice. A comment or a closing GitHub did but answered with an error is found among
+// try, pull request or merge is made twice. A comment or a closing the host did but answered with an error is found among
 // the ticket's comments, a merge by its pull request's state (a merge stands for its pull request, so the replay reaches
 // what came after it). After TEMPORARY_LIMIT turns in a row, the ticket is parked for the supervisor, never for the chef,
 // and counts no try: the answer stays kept, holds its ticket without holding a place, and is applied again once unparked.
@@ -9,9 +9,9 @@ import { join } from "node:path";
 import { readJson } from "./read-json.ts";
 import { inert } from "./chef-approval.ts";
 import { isParked, LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import type { Run } from "./kitchen/runs.ts";
-import { isTemporary, TEMPORARY_LIMIT } from "./github-temporary.ts";
+import { isTemporary, TEMPORARY_LIMIT } from "./host-temporary.ts";
 
 // `tried`: gestures a temporary error stopped, that GitHub may have done anyway. `said`: the parking comment is posted.
 type Journal = { done: Array<{ key: string; result?: unknown }>; tried: string[]; errors: number; parked: boolean; said?: boolean };
@@ -60,7 +60,7 @@ export function keptAnswers(context: { act: Gestures; log: (line: string) => voi
     if (journal.parked) Object.assign(journal, { parked: false, said: false, errors: 0 });
     now = { run, journal, used: new Map() };
     try {
-      // A ticket closed by a closing GitHub answered with an error may miss only its comment: closing it again posts it.
+      // A ticket closed by a closing the host answered with an error may miss only its comment: closing it again posts it.
       const closings = issue === undefined ? journal.tried.filter((key) => key.startsWith('["close",') && !journal.done.some((one) => one.key === key)) : [];
       for (const key of closings) await act.close(...(JSON.parse(key) as [string, number, string, string]).slice(1) as [number, string, string]);
       await answer();
@@ -69,13 +69,13 @@ export function keptAnswers(context: { act: Gestures; log: (line: string) => voi
       if (!isTemporary(error) || run.issue === null) throw error;
       const n = run.issue, message = (error as Error).message;
       journal.errors += 1;
-      context.log(`#${n} GitHub answered with a temporary error while the kitchen applied its ${run.kind}'s answer: kept, applied again later (${journal.errors}/${TEMPORARY_LIMIT}) — ${message}`);
+      context.log(`#${n} the code host answered with a temporary error while the kitchen applied its ${run.kind}'s answer: kept, applied again later (${journal.errors}/${TEMPORARY_LIMIT}) — ${message}`);
       if (journal.errors < TEMPORARY_LIMIT) return false;
       now = null;
       // The reason first, then the label: a ticket parked by the kitchen always says why.
-      if (journal.said !== true) await real.comment(n, `Parked for the supervisor: GitHub answered with a temporary error ${journal.errors} times in a row while the kitchen applied its ${run.kind}'s answer. The answer is kept: once unparked, the kitchen applies it again, with no agent and no try. Last error: ${message}`).then(() => (journal.said = true), () => {});
+      if (journal.said !== true) await real.comment(n, `Parked for the supervisor: The code host answered with a temporary error ${journal.errors} times in a row while the kitchen applied its ${run.kind}'s answer. The answer is kept: once unparked, the kitchen applies it again, with no agent and no try. Last error: ${message}`).then(() => (journal.said = true), () => {});
       if (journal.said === true) await real.labels(n, [LABELS.parked]).then(() => Object.assign(journal, { parked: true, errors: 0 }), () => {});
-      if (journal.parked) context.log(`#${n} parked for the supervisor — GitHub's temporary error, its ${run.kind}'s answer kept: ${message}`);
+      if (journal.parked) context.log(`#${n} parked for the supervisor — the code host's temporary error, its ${run.kind}'s answer kept: ${message}`);
       return false;
     } finally {
       now = null;

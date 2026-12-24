@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { TEMPORARY_LIMIT } from "../../src/github-temporary.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import { TEMPORARY_LIMIT } from "../../src/host-temporary.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
 
@@ -156,7 +156,7 @@ test("an error that lasts parks the ticket for the supervisor with no try, keeps
   assert.deepEqual([ticket.labels, other.labels, a.runs()], [["fire", "taken"], ["fire"], ["cook-1"]], a.lines.join("\n"));
   await kitchen.turn();
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:")), ["parked"], a.lines.join("\n"));
-  assert.match(ticket.comments.at(-1) ?? "", new RegExp(`^Parked for the supervisor: GitHub answered with a temporary error ${TEMPORARY_LIMIT} times in a row while the kitchen applied its cook's answer\\. The answer is kept: .*HTTP 502`));
+  assert.match(ticket.comments.at(-1) ?? "", new RegExp(`^Parked for the supervisor: The code host answered with a temporary error ${TEMPORARY_LIMIT} times in a row while the kitchen applied its cook's answer\\. The answer is kept: .*HTTP 502`));
   // Parked, it holds no place: the other ticket goes on, its own ticket is neither requeued nor taken.
   assert.deepEqual([a.runs(), other.labels, ticket.labels.includes("taken")], [["cook-1"], ["fire", "taken"], true], a.lines.join("\n"));
   for (let i = 0; i < 2; i++) await kitchen.turn();

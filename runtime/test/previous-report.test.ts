@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { previousReport } from "../src/code-host/github/previous-report.ts";
 import { prompts } from "../src/kitchen/agents.ts";
 import { masqueDesSecrets } from "../src/masque.ts";
-import type { Gh } from "../src/kitchen/github.ts";
+import type { Gh } from "../src/code-host/github/gh.ts";
 
 type Pr = { body: string; author_association?: string; login?: string; ref?: string; repo?: string };
 function read(pr: Pr | Error, kitchen = "kitchen-bot") {
