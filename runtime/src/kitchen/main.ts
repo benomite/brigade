@@ -26,6 +26,8 @@ import { ticketSandbox } from "../bac-a-sable/ticket-sandbox.ts";
 import { proofRun } from "../bac-a-sable/proof-run.ts";
 import { projectTurns } from "../project-turns.ts";
 import { projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/projects.ts";
+import { deniedOn } from "../code-host/denied.ts";
+import { GITHUB } from "../shared/providers.ts";
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
@@ -47,7 +49,7 @@ function kitchenOf(project: KitchenProject) {
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: Regle[] = REGLES_DE_BASE;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf });
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: sondesDeLaMachine(claudeBin), portsFile, portOf, denied: () => deniedOn((watched.settings()?.providers ?? GITHUB).codeHost) });
   if ("refused" in launcher) return launcher;
   return {
     // Taken if it has never existed and reported, but not enforced yet: every turn runs, whatever it says.

@@ -7,8 +7,9 @@ import { missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts
 export { SAFEGUARDS, missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts";
 
 export type Role = "cook" | "pass" | "manager" | "supervisor" | "closer" | "second" | "conversation";
-// What an agent may never run, whatever the engine, in Brigade's words (the adapter renders its own syntax).
-export const DENIED_COMMANDS: readonly string[] = ["gh pr merge", "git push"];
+// What an agent may never run, whatever the engine and the code host, in Brigade's words (the adapter renders its own syntax); the code
+// host's own merge commands come from its adapter (`code-host/denied.ts`) through `denied`.
+export const DENIED_COMMANDS: readonly string[] = ["git push"];
 
 // What the kitchen hands the engine to start one agent.
 export type StartRequest = {
@@ -31,7 +32,7 @@ export type StartRequest = {
   privateTemp?: string;
   // An earlier conversation to continue, forked.
   resume?: string;
-  // Default: `DENIED_COMMANDS`.
+  // The code host's merge commands and `DENIED_COMMANDS`; default: `DENIED_COMMANDS`.
   denied?: readonly string[];
 };
 
