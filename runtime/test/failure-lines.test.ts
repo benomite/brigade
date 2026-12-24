@@ -90,3 +90,11 @@ test("a red `gates` job on a Godot project reaches the cook with its steps, the 
   assert.match(lines[2] ?? "", /\[Failed\]:  \[1\] expected 3 to equal 5/);
   assert.equal(lines.at(-1)?.replace(/^\S+ /, ""), "Failures: 1");
 });
+
+test("a Godot engine `ERROR:` that scrolled out of the tail reaches the cook with its location (#6325)", () => {
+  const error = ["ERROR: Failed to load script \"res://test/unit/test_a.gd\" with error \"Parse error\".", "   at: load (modules/gdscript/gdscript.cpp:2900)"];
+  const log = ["Godot Engine v4.3", ...error, ...passed(80), "Failures: 1"];
+  const lines = failureLines(log, 10).split("\n");
+  assert.deepEqual(lines.slice(0, 3), [...error, "…"]);
+  assert.equal(lines.at(-1), "Failures: 1");
+});
