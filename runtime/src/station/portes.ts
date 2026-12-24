@@ -6,13 +6,14 @@
 // Chaque porte écoute sur un port de la boucle locale que personne ne choisit : elle reprend celui qu'elle avait, ou en prend
 // un libre. Ces ports sont écrits dans un fichier (`BRIGADE_STATION_PORTES`), que la station relit pour donner à chaque projet
 // le sien. La bascule y écrit, avant le premier démarrage, ceux de l'ancienne installation : un cook en vol retrouve sa porte.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
 import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
 import { projectsOfTheKitchen } from "../shared/projects.ts";
 import { STATION_RULES } from "../reseau.ts";
 import { InvalidConfig } from "../invalid-config.ts";
+import { readJson } from "../read-json.ts";
 import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";
 
 export const VARIABLE_PORTES = "BRIGADE_STATION_PORTES";
@@ -32,8 +33,7 @@ export function configPortes(env: Record<string, string | undefined>): string | 
 
 // Les ports écrits. Absent ou illisible, aucun : une porte qui n'a pas dit son port n'est pas ouverte.
 export function lirePortes(fichier: string): Portes {
-  let lu: unknown;
-  try { lu = JSON.parse(readFileSync(fichier, "utf8")); } catch { return AUCUNE; }
+  const lu = readJson<unknown>(fichier, null);
   if (typeof lu !== "object" || lu === null) return AUCUNE;
   const { station, projets } = lu as { station?: unknown; projets?: unknown };
   const lus: Record<string, number> = {};

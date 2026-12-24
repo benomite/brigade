@@ -79,7 +79,7 @@ on Brigade's own repository, once; the pass's own one is reopened when its failu
 | `closePr(pr, reason)`, `restartPr(pr)` | A delivery closed with its reason and its branch deleted; closed and reopened to start its checks again | Close, reopen, delete the branch | a note, `state_event=close`, `DELETE /repository/branches/:branch`; `restartPr` is `POST /merge_requests/:iid/pipelines` (closing and reopening does not start the checks again) |
 | `prSize(pr)`, `mergedPrs(base)` | The lines a delivery adds and removes; the deliveries merged on a branch with their opening and merge times | Line counts and merge history | the `+` / `-` lines of `GET /merge_requests/:iid/diffs`; `GET /merge_requests?state=merged` and `closed` on `target_branch` |
 | `runs(commit)`, `cancelRun(run)`, `rerunFailed(run)`, `failedJobs(commit)` | The runs of a commit's checks, cancelling one, running the failed jobs again, which jobs failed | A CI run list per commit, cancel and rerun | pipelines: see "What GitLab supplies for the CI half" below |
-| `failedLogs(pr \| branch, max?, lines?)` | The last lines of each failing job: the cook has no token to read them | A failing job's log tail, or its annotations | a job's trace: see the same table |
+| `failedLogs(pr \| branch)` | Every failing job, its steps and its whole log, which the kitchen writes beside the cook's folder (`ci-logs.ts`): the cook has no token to read them | A failing job's whole log, or its annotations | a job's trace: see the same table |
 
 What is not a gesture of the interface but belongs to the folder (functions of the adapter that the kitchen calls with `gh` and the repository):
 the open deliveries with their checks (`deliveriesOf`, `checksOf`: one verdict `success`, `failure`, `pending`, `none` and whether a
@@ -95,9 +95,9 @@ GitLab's `gitlab/gitlab.ts` supplies `deliveriesOf`/`openDeliveries` (the open m
 | `runs(commit)` | `GET /pipelines?sha=`: each pipeline is a run (`name` its name or `pipeline #id`, `event` its source; `running` and `canceling` are `in_progress`, the other unfinished ones `queued`; `failed` is `failure`, `canceled` `cancelled`, `manual` counts as `success`) |
 | `cancelRun(run)`, `rerunFailed(run)` | `POST /pipelines/:id/cancel`, `POST /pipelines/:id/retry` (retries the failed jobs, in the same pipeline); a cancel that fails is no error |
 | `failedJobs(commit)` | `GET /pipelines/:id/jobs?scope[]=failed` of each failed pipeline; a job with `allow_failure` is no failure |
-| `failedLogs(delivery \| branch, max?, lines?)` | the commit is the merge request's `sha`, or the branch's head; `GET /jobs/:id/trace` (plain text), cleaned of colours and section markers, then the failures it holds and its last lines; a branch's pipelines must all be over; a trace that cannot be read says so |
+| `failedLogs(delivery \| branch)` | the commit is the merge request's `sha`, or the branch's head; every failed job's `GET /jobs/:id/trace` (plain text), whole, cleaned of colours and section markers; a branch's pipelines must all be over; a trace that cannot be read says so |
 | `checksOf` | `success`, `failure` (`failed` or `canceled`, with the failing jobs' names), `pending` (a pipeline created, pending, running… and the suite flag), `none` (no pipeline, or only `skipped` ones: a project without `.gitlab-ci.yml`) |
-| `ci.ts`: `resultOf`, `hasRun`, `whatFailed` | `GET /pipelines?ref=&sha=`: green, red with its failed jobs, or waiting (none yet, or one running); `whatFailed` tells each job with its trace's tail |
+| `ci.ts`: `resultOf`, `hasRun`, `whatFailed` | `GET /pipelines?ref=&sha=`: green, red with its failed jobs, or waiting (none yet, or one running); `whatFailed` tells each job with its trace's last lines |
 | `head-runs.ts`, `baseFacts` | the last finished pipeline of each source on the base, the last commit (`/repository/commits`) and its pipelines; a commit with none is explained by `.gitlab-ci.yml` missing on the base (`/repository/files/.gitlab-ci.yml`, a 404) |
 
 ## The app (`app/src/ticket-store/`, `app/src/code-host/`)

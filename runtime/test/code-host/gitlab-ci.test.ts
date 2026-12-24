@@ -1,4 +1,4 @@
-// GitLab's CI half of the code host against a fake GitLab API: the pipelines of a commit as runs, the verdict, the failed jobs and their trace tails, cancel, retry, an epic branch's result and the base's last pipelines.
+// GitLab's CI half of the code host against a fake GitLab API: the pipelines of a commit as runs, the verdict, the failed jobs and their whole traces, cancel, retry, an epic branch's result and the base's last pipelines.
 import assert from "node:assert/strict";
 import { createServer } from "node:http";
 import type { AddressInfo } from "node:net";
@@ -43,7 +43,7 @@ test("success: the pipelines of a commit are runs, and the verdict is success", 
   } finally { world.close(); }
 });
 
-test("failure: the failed jobs (not one allowed to fail) and the tail of each trace, without colours or section markers", async () => {
+test("failure: the failed jobs (not one allowed to fail) and each one's whole trace, without colours or section markers", async () => {
   const sha = "a".repeat(40), jobs = { 5: [{ id: 11, name: "test" }, { id: 12, name: "lint", allow_failure: true }] };
   const world = await fake({ pipelines: [pipe(5, "failed")], jobs });
   try {
@@ -67,7 +67,7 @@ test("a trace that cannot be read says so instead of failing the others", async 
     const logs = await gitlabCi(world.gl, "g/p").failedLogs(7);
     assert.match(logs[0]?.log ?? "", /^\(log unreadable: gitlab GET .*404/);
     assert.match(logs[1]?.log ?? "", /duration guard/);
-    assert.equal((await gitlabCi(world.gl, "g/p").failedLogs(7, 1)).length, 1);
+    assert.equal(logs.length, 2, "every failed job is read");
   } finally { world.close(); }
 });
 

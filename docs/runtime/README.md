@@ -42,7 +42,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | `red-against-base.ts` | A red CI read against its base's: the tests only the ticket fails, or a wait for the base with no try counted (#4924) |
 | `kitchen/kitchen.ts` — disk | Under 500 MB free on the state volume no agent starts, and the station says "disk full" once (#6144) |
 | `station-disk.ts` | A take that hits a full disk (ENOSPC, or git failing to write a ref lock) reclaims space (worktrees of closed tickets, `git gc`) and retries once; it counts no try and parks nothing, and a disk that stays full raises one `STATION ALARM` line (#6143) |
-| `worktree-sweep.ts` | Every ten minutes, removes the folders of closed tickets and the files beside them (`<n>-github.tools.json`, `review-<n>-github.commit`), then prunes the clone's worktree list if it removed one (#4658, #6145) |
+| `worktree-sweep.ts` | Every ten minutes, removes the folders of closed tickets and the files beside them (`<n>-github.tools.json`, `<n>-github.ci`, `review-<n>-github.commit`), then prunes the clone's worktree list if it removed one (#4658, #6145) |
 | `lock/station-id.ts` | The station's own random ID (`stationId`), which its projects' lock will name (#5148). It lives in `<BRIGADE_STATION_DIR>/kitchen/station-id.json` (`{"format":1,"id":"<32 hex>","machine":"<64 hex>"\|null}`, mode `0600`), created once and whole, so a restart or two first starts at once keep one ID. `machine` is a SHA-256 of what identifies the computer (Linux: `/etc/machine-id`; macOS: `IOPlatformUUID`; Windows: none), never sent anywhere nor logged: a station folder copied to another computer gets a new ID, and the old file is kept as `station-id.copied-<time>.json`, with one log line. A computer that cannot be identified, on either side, keeps the ID. An unreadable or invalid file (broken JSON, an invalid ID, a link, a folder) is an error, never replaced by a new ID. The kitchen reads it when it starts: a problem is logged once, and every project is still served. `lock/` is a risk zone |
 | `lock/lock.ts` | A project's lock (#5149): `readLock` reads `refs/brigade/station` on GitHub with `git ls-remote`, `moveLock` moves it with a lease on the exact commit read, and `markOf` gives the commit that names a holder. See "One station per project" |
 | `lock/project-lock.ts` | What a station knows of one project's lock (`projectLock`): taken if it has never existed, `held`, `elsewhere`, `stopped` or `unknown`, logged when it changes (#5149) |
@@ -195,6 +195,13 @@ and the green CI, and refuses a real fault, a test that proves nothing, or an im
 serious code's missing proof when it cannot check it itself. The rules live in `agents/kitchen/cook.md` and
 `agents/kitchen/pass.md`.
 
+A served project's `CLAUDE.md` can address rules to the manager and to the pass (#6332). The manager applies them to each
+ticket before its gesture, and rewrites a ticket such a rule refuses as it is in one gesture (`open` with `replaces` and a
+`reason`): the kitchen opens the rewrite, and only then closes the ticket, the reason naming the rule and the new ticket's
+number. A malformed or refused `open` leaves the ticket open. The pass refuses a delivery whose diff breaks one, and names the rule. A
+project whose `CLAUDE.md` addresses them none is served as before; Brigade's own (`## Brigade's goal: generic`) makes every
+ticket and change of Brigade hold for any project. The rules live in `agents/kitchen/manager.md` and `agents/kitchen/pass.md`.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
 that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
@@ -250,7 +257,7 @@ there and the comment already posted are found again, never made twice. The pare
 all its children exist; the replaced ticket's rewiring and closing likewise. A nested epic split before #4967 keeps its
 `epic/<ticket>` branch: its children are merged on it and its own pull request goes to `main`, as before.
 
-**One epic at a time, plus one `prio:0` epic** (#5020). The kitchen takes new tickets from two epics at most: one
+**One epic at a time, plus one `prio:0` epic** (#5020), per file zone (#6333, below). The kitchen takes new tickets from two epics at most: one
 ordinary epic and one `prio:0` epic (the epic's own `prio:<n>`). An epic holds its group's place from its split until it
 is closed or parked, even while its open children all wait or none is open (#5167): the place never moves before an epic
 is finished. When several are open (as when this rule came in), the place goes first to the one whose final pull request
@@ -275,7 +282,15 @@ not yet split only when its group holds no place, and then first, before the tic
 asked again each turn. An epic whose only work left is its final pull request at the pass (`in-pass`, no open child)
 keeps its place, yet no cook works on it: the manager is then called on the group's top epic not yet split, and splits it,
 its children waiting for the epic at the pass; one epic is split ahead at most, and one sent back with a child is cooked
-again and holds its place (#6327). Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
+again and holds its place (#6327). **Epics that write other folders cook side by side** (#6333): an epic's
+`Zones: scenes/world, shaders` line (its body) names the folders its tickets write (`.`, the whole repository); two
+zones cross when one is the other or a folder inside it. The places go, in the order above, to each epic whose zones
+cross none of those of the epics of its group already placed, and a child of another epic waits for the placed epic it
+crosses. An epic with no `Zones:` line crosses every other, as before. The manager is called on an epic not yet split
+once no cooked epic of its group crosses its zones; one with no `Zones:` line is called once beside cooked epics whose
+zones are all known. Its `split` gives `zones`, from the file zones the project declares in its `CLAUDE.md`
+(`agents/kitchen/manager.md`), and the kitchen appends them to the epic's body (`Zones: …`) when it has none; a split
+without them that must wait is written `Zones: .`, so it is not called again before its place is free. Its prompt tells it to calibrate a ticket one cook can do rather than split it: an epic not
 split that the manager calibrates loses its `epic` label (`runtime/src/kitchen/agents.ts`), and a cook takes it like any ticket. Same state, same places: a restarted kitchen gives them to
 the same epics. The rule lives in `runtime/src/epic-places.ts`, read by `decide.ts` and by the waiting log
 (`runtime/src/waiting-log.ts`). On its side, the manager keeps a bug one ticket, even with several criteria: it splits a
@@ -348,7 +363,7 @@ the comment (#4924). The ticket that repairs that base never waits for it: the r
 `repair-main` ticket on `main`, goes back to a cook with its failing tests and counts a try, then parks after the last as any
 ticket; one already waiting when the station is updated goes back at its next turn (#5174).
 
-The supervisor's facts about `main` carry, for each red run, its failing jobs and the tail of their logs, masked (#5542; `mainFacts`): the kitchen holds the GitHub token, a cook and the supervisor do not, so a `repair-main` ticket copies them into its body.
+The supervisor's facts about `main` carry, for each red run, its failing jobs and the last lines of their logs, masked (#5542; `mainFacts`): the kitchen holds the GitHub token, a cook and the supervisor do not, so a `repair-main` ticket copies them into its body.
 
 A ticket's cost is kept on the ticket (#4046; `runtime/src/run-cost.ts`): when a cook or a pass ends, the kitchen adds the tokens of
 its stream (the `usage` of each `result`: input, output and cache writes, not cache reads) to the ticket's `spent:<n>` label (`spent:340k`,
@@ -370,15 +385,22 @@ costs no new try and goes to no new cook: its result is the old one, so the kitc
 once (`gh run rerun <run> --failed`) and says so on the ticket (`Delivered again with the same commit <sha>, …`). Green,
 the pull request goes to the pass as usual. Red again (a turn that still reads the jobs it ran again waits for their new
 attempt), or if they cannot run again, the ticket is parked `parked` for the supervisor, never `parked:chef`, with the
-cause and the failing lines in its comment (`Parked for the supervisor: commit <sha> was delivered again unchanged after
+cause and the failed jobs in its comment (`Parked for the supervisor: commit <sha> was delivered again unchanged after
 its CI failed, and …`); unparked and delivered once more unchanged, its jobs run again once more. A new commit counts its
 own try, as before.
 
-The lines a cook is given from a failed job are its last 40 lines, and before them every failure the tail leaves out,
-with its lines: a `✖` line (a failing test, or a rule judged once the tests have passed, like the duration guard of
-#2129, with its slow test and its limit), a `not ok`, a gates `FAIL`, a `##[error]` (`runtime/src/failure-lines.ts`). A
-job whose log cannot be read is told by its failure annotations, read whole as a log, never by its warnings. A line over
-300 characters keeps its start and its end. The repair ticket of a red epic branch names each failure the same way.
+A cook sent back for a red CI gets every failed job's whole log, whatever the project's language, test tool or code host
+(#6330; `runtime/src/ci-logs.ts`): the kitchen never chooses lines by what they say. When it takes a ticket whose pull request
+is red (or a child of an epic whose branch is red), it writes one file per failed job beside the cook's folder,
+`<worktree>.ci/<job>.log`: the job's steps and conclusions first, then its whole log (on GitHub `gh run view --job <id> --log`,
+each step under a `== <step> ==` line; on GitLab the job's trace, cleaned of colours and section markers), masked. The cook's
+prompt names each file (`# La CI rouge de ton ticket`); its enclosure gives them read-only (the bwrap partition binds them, the
+macOS sandbox grants `Read` on each), and only to a cook. A log over 4,000,000 characters keeps its start and its end, with a
+line between them that says how many lines and characters were cut; the prompt states the limit. A job whose log cannot be read
+is told by its failure annotations, whole, never by its warnings. The ticket's comment names the failed jobs and their steps, no
+log line. The earlier try's files are removed at each take, and the folder goes with the ticket once it is closed. The repair
+ticket of a red epic branch, and the supervisor's facts about `main`, carry each failed job's last lines (30 on GitHub, of the
+failing step; 15 on GitLab), none chosen for what it says.
 
 A red `epic/<n>` branch (#4923; `runtime/src/epic-ci.ts`, its reads `runtime/src/code-host/github/ci.ts`): the kitchen reads the latest run of each workflow on the
 branch's head commit (`tests.yml` also plays on a `push` to `epic/**`, so the branch has a full result). Once every run

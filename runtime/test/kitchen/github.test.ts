@@ -128,8 +128,8 @@ test("a failed job whose log can't be read is reported from its check-run annota
   assert.deepEqual(await gestures(gh, "o/r").failedLogs(7), [{ name: "tests", log: "test/garde.ts:96: guard failed" }]);
 });
 
-test("a red `gates` job alone is read: its steps and the last 150 lines of its log reach the cook (#6284)", async () => {
-  const log = Array.from({ length: 200 }, (_, i) => `gates\tTest\tline ${i + 1}`).join("\n");
+test("a red `gates` job alone is read: its steps and its whole log reach the cook (#6284, #6330)", async () => {
+  const log = Array.from({ length: 100 }, (_, i) => `gates\tTest\tline ${i + 1}`).join("\n");
   const gh = async (args: string[]) => {
     const path = args.join(" ");
     if (path.includes("/pulls/7")) return JSON.stringify({ head: { sha: "abc" } });
@@ -141,9 +141,8 @@ test("a red `gates` job alone is read: its steps and the last 150 lines of its l
   const [job, ...more] = await gestures(gh, "o/r").failedLogs(7);
   assert.equal(more.length, 0);
   assert.equal(job?.name, "gates");
-  assert.match(job?.log ?? "", /^steps: Checkout success; Test failure\n/);
-  assert.match(job?.log ?? "", /line 200$/);
-  assert.match(job?.log ?? "", /line 51\n/);
+  assert.equal(job?.steps, "Checkout success; Test failure");
+  assert.equal(job?.log, ["== Test ==", ...Array.from({ length: 100 }, (_, i) => `line ${i + 1}`)].join("\n"));
 });
 
 const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });
@@ -208,6 +207,13 @@ test("readState gives each issue the time of its last comment, none without one 
   const answer = { data: { repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(1, [{ body: "a", createdAt: "2026-12-21T17:00:00Z" }, { body: "b", createdAt: "2026-12-21T17:20:00Z" }]), node(2, [])] }, pullRequests: { nodes: [] }, refs: { nodes: [] } } } };
   const state = await readState(async () => JSON.stringify(answer), "o/r");
   assert.deepEqual(state.issues.map((one) => one.saidAt), [Date.parse("2026-12-21T17:20:00Z"), undefined]);
+});
+
+test("readState reads the folders an epic writes from its `Zones:` line, `.` being the whole repository; none without the line (#6333)", async () => {
+  const node = (number: number, body: string) => ({ number, title: "t", body, authorAssociation: "OWNER", labels: { nodes: [{ name: "epic" }] }, comments: { totalCount: 0, nodes: [] } });
+  const answer = { data: { repository: { issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(135, "The post office square.\n\nZones: `scenes/world/`, shaders/ ./assets"), node(136, "zones: ."), node(137, "Touches scenes/world.")] }, pullRequests: { nodes: [] }, refs: { nodes: [] } } } };
+  const state = await readState(async () => JSON.stringify(answer), "o/r");
+  assert.deepEqual(state.issues.map((one) => one.zones), [["scenes/world", "shaders", "assets"], ["."], undefined]);
 });
 
 const ALERT = "publier-app: v1.4.0 was not published, a build failed";
@@ -717,18 +723,6 @@ test("the tail is the failing step's output of a reusable workflow's job, whose 
   assert.match(out, /docker: pull access denied/);
   assert.match(out, /exit code 125/);
   assert.doesNotMatch(out, /Secret source|orphan/);
-});
-
-test("a failing Playwright test's tail gives its whole error annotation once: Expected/Received and the failing source line (#5575)", async () => {
-  const note = (n: number, title: string, line: number) => `##[error]  ${n}) [chromium] › e2e/a.spec.ts:${line}:5 › ${title} ───%0A%0A    Error: expect(locator).toHaveCount(expected) failed%0A%0A    Locator: getByRole('row')%0A    Expected: 3%0A    Received: 2%0A%0A      > ${line} |   await expect(rows).toHaveCount(3);%0A        at e2e/a.spec.ts:${line}:30`;
-  const log = ["##[group]Run npx playwright test", note(1, "first", 12), note(1, "first", 12), note(2, "second", 40), "##[error]Process completed with exit code 1.", "Post job cleanup."].map((line) => `2026-12-10T10:00:00.0000000Z ${line}`).join("\n");
-  const fetcher = async (url: string) => url.includes("api.github.com") ? reply(302, { location: "https://blob.example/log" }) : reply(200, {}, log);
-  const out = await whatFailed(blobGh, "o/r", job, (raw) => raw, fetcher);
-  assert.equal(out.split("1) [chromium]").length, 2);
-  assert.match(out, /Expected: 3/);
-  assert.match(out, /Received: 2/);
-  assert.match(out, /at e2e\/a\.spec\.ts:12:30/);
-  assert.match(out, /at e2e\/a\.spec\.ts:40:30/);
 });
 
 test("main's facts carry the failing jobs, steps and log tail of a workflow's latest completed run even when its run on the head commit is in progress (#5630)", async () => {
