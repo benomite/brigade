@@ -40,7 +40,7 @@ export const codex: Engine = {
     // The denied commands live in a `.rules` file of a private `CODEX_HOME`: without a private root there is nowhere to put them.
     if (request.privateTemp === undefined) throw new Error("Codex needs a private temporary root for its denied commands");
     const wrapped = request.sandbox(binary, argumentsCodex(request.calibration, request.write, request.resume), request.cwd, request.write);
-    return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: withCredential(base, request.environment, request.privateTemp, request.denied ?? DENIED_COMMANDS), secrets: {} };
+    return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: withCredential(base, request.environment, request.privateTemp, [...DENIED_COMMANDS, ...(request.denied ?? [])]), secrets: {} };
   },
   // The last message of each turn (a turn ends with `turn.completed`; one cut short still gives its last message).
   readAnswers(stream) {
