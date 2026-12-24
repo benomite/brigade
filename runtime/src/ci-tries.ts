@@ -5,7 +5,7 @@
 import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
 import type { Issue, PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
 
 // `jobs`: the failed jobs run again, so a turn that still reads them knows the new attempt has not shown yet.

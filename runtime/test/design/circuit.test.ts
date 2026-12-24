@@ -17,7 +17,7 @@ import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { proofTools } from "../support/kitchen-scenes.ts";
 import { readRequest, type DesignAnswer } from "../../src/shared/design/review-file.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import { listRuns, type Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 

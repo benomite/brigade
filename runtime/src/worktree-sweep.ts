@@ -2,7 +2,7 @@
 // kitchen's work (#4658, #6145). A ticket open, unreadable or in the kitchen keeps its own.
 import { readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { listRuns } from "./kitchen/runs.ts";
 import { attempt } from "./read-json.ts";

@@ -5,7 +5,8 @@ import { previousReport } from "./previous-report.ts";
 import { pullsText } from "./remote-state.ts";
 import { baseWorkflows, latestCommitRuns, readHead, workflowOf, type BranchRun, type LocalFiles } from "./head-runs.ts";
 import type { Checks, PullRequest } from "../../kitchen/decide.ts";
-import type { Gh } from "../../kitchen/github.ts";
+import { linksOf } from "../links.ts";
+import type { Gh } from "./gh.ts";
 import type { CodeHost, Run } from "../host.ts";
 import { epicBody, ticketRef, type TicketsAt } from "../gitlab/gitlab.ts";
 
@@ -66,7 +67,7 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
 }
 
 export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): CodeHost {
-  const r = ["-R", repo];
+  const r = ["-R", repo], links = linksOf("github", repo);
   const api = async <T>(path: string): Promise<T> => JSON.parse(await gh(["api", `repos/${repo}/${path}`])) as T;
   const FAILED_RUN = new Set(["failure", "timed_out", "cancelled", "startup_failure", "action_required"]);
   return {
@@ -94,7 +95,8 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
       return now?.includes(text) === true ? "" : "the description of the pull request does not contain the report after `gh pr edit`";
     },
     openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(epicBody(epic, body, ticketsAt))),
-    link: async (pr) => `https://github.com/${repo}/pull/${pr}`,
+    link: async (pr) => links.delivery(pr),
+    issueLink: (issue) => (ticketsAt === undefined ? links.issue(issue) : `${ticketsAt.replace(/\/*$/, "/")}${issue}`), commitLink: links.commit, branchLink: links.branch,
     prBody: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     setPrBody: async (pr, body) => { await gh(["pr", "edit", String(pr), ...r, "--body-file", "-"], body); },
     merge: (pr, head) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch", "--match-head-commit", head]), isMerged: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "state"])) as { state: string }).state === "MERGED",

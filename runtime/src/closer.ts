@@ -6,7 +6,7 @@
 import { inert } from "./chef-approval.ts";
 import { candidates, propose, type Candidate } from "./closing/candidates.ts";
 import { readMerges, readTexts } from "./closing/reading.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import type { Ticket } from "./ticket-store/store.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings as readTheCloserSettings } from "./shared/closer-settings.ts";
 import { isClosing } from "./shared/closing.ts";

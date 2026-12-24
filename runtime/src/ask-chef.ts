@@ -1,7 +1,8 @@
 // The supervisor's way to ask the chef: a TODO card carrying the question, never a comment that says it was "reported"; `parked` goes with it (#5579).
 import { LABELS } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import { OTHER_REQUEST } from "./shared/design/decisions.ts";
+import { brigadeLinks } from "./code-host/links.ts";
 import { BRIGADE_REPO } from "./ticket-store/github/kitchen-defect.ts";
 
 export async function askChef(act: Gestures, n: number, says: string, question: string) {
@@ -23,8 +24,8 @@ const isBlock = (body = "") => /^(?:The kitchen's \w+: )?Parked for the chef: [^
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
 export async function askChefBlocked(act: Gestures, n: number, says: string, block: Block, brigade = BRIGADE_REPO) {
-  const fix = typeof block.fix === "number" ? `; its fix waits for its merge: https://github.com/${brigade}/pull/${block.fix}` : "";
-  const defect = typeof block.defect === "number" ? `\nKitchen defect: https://github.com/${brigade}/issues/${block.defect}${fix}` : "";
+  const fix = typeof block.fix === "number" ? `; its fix waits for its merge: ${brigadeLinks(brigade).delivery(block.fix)}` : "";
+  const defect = typeof block.defect === "number" ? `\nKitchen defect: ${brigadeLinks(brigade).issue(block.defect)}${fix}` : "";
   await askChef(act, n, says, `${CANNOT}${flat(block.cause)}\nWho can act: ${flat(block.who)}\nWhat to do: ${flat(block.gesture)}${defect}\nAn answer in words cannot lift it: no cook takes it again before the cause is gone; then the supervisor puts it back on the rail.`);
 }
 
