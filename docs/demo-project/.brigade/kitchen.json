@@ -1,0 +1,7 @@
+{
+  "ticketStore": "gitlab",
+  "codeHost": "gitlab",
+  "reviews": [
+    { "paths": ["src/", "test/", "Makefile"], "proof": "report", "judge": "pass" }
+  ]
+}
