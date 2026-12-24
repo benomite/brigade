@@ -50,7 +50,7 @@ test("the manager's prompt keeps a bug one ticket, even with several criteria, a
 
 test("the manager's prompt says a lone ticket split while an epic of its group is unfinished waits, and to calibrate one a single cook can do (#5167, 1)", () => {
   const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
-  assert.match(prompt, /Tant qu'une épique du même groupe n'est ni fermée ni garée, un ticket seul que tu découpes ne devient pas une épique/);
+  assert.match(prompt, /Tant qu'une épique du même groupe n'est ni fermée ni garée \(ni seulement à la passe avec sa PR finale, sans enfant ouvert\), un ticket seul que tu découpes ne devient pas une épique/);
   assert.match(prompt, /si un seul cook peut le faire, calibre-le comme un seul ticket/);
   assert.match(prompt, /Découper l'enfant d'une épique reste toujours possible/);
 });
@@ -294,6 +294,22 @@ test("an epic waiting only for the chef, and an epic whose open children depend 
   ]);
   await applyAgentActions([{ split: 5797, tickets: [{ title: "a", body: "A" }, { title: "b", body: "B" }] }], { act, issues, log: () => {}, who: "manager" });
   assert.deepEqual(done.slice(0, 2), ["branch epic/5797", "open #101 a [fire,prio:2] Epic: #5797"]);
+});
+
+test("an epic set aside while another was cooked is split once that epic is only at the pass, with no child left; a second waits for it (#6327)", async () => {
+  const { act, done } = splitKitchen();
+  const issues = new Map([
+    [57, lone(57, ["epic", "prio:1", "in-pass"], { split: true, children: [58] })],
+    [133, lone(133, ["epic", "prio:1"])], [135, lone(135, ["epic", "prio:1"])],
+  ]);
+  const two = [{ title: "a", body: "A" }, { title: "b", body: "B" }];
+  await applyAgentActions([{ split: 133, tickets: two }, { split: 135, tickets: two }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done, ["branch epic/133", "open #101 a [fire,prio:1] Epic: #133", "open #102 b [fire,prio:1] Epic: #133", "labels #133 +epic -fire", "comment #133: The kitchen's manager: split into #101, #102.", ...waitsFor(135, 133)]);
+  // With a child open again, #57 is cooked: an epic is set aside for it.
+  const busy = splitKitchen();
+  issues.set(58, lone(58, ["fire", "prio:1"], { epic: 57 })).delete(133);
+  await applyAgentActions([{ split: 135, tickets: two }], { act: busy.act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(busy.done, waitsFor(135, 57));
 });
 
 test("while an epic of its group is unfinished, a lone ticket waits; a split already started finishes, a child is split inside its epic, and a parked epic takes no place (#5167, 1, 3)", async () => {

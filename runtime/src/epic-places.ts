@@ -29,8 +29,11 @@ function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic) && !stuck(epic)).sort((a, b) => rank(a) - rank(b));
   return { holding, epics, forChef, open, started };
 }
-// An epic of the group other than `except` that holds its place (not waiting only for the chef, not blocked by it): while there is one, no lone ticket of the group becomes an epic (split.ts).
-export const epicOfGroup = (issues: readonly Issue[], group: number, except: number) => holdingEpics(issues, []).holding.find((one) => one.number !== except && groupOf(one) === group);
+// An epic of the group that holds its place and is cooked (not waiting only for the chef, not blocked by it): while there is one, no lone ticket of the group becomes
+// an epic (split.ts), and the manager is asked to split no epic of it (decide.ts). One whose only work left is its final pull request at the pass is cooked by nobody:
+// the next epic is split, its children waiting for the place.
+export const epicOfGroup = (issues: readonly Issue[], group: number) =>
+  holdingEpics(issues, []).holding.find((one) => groupOf(one) === group && (!has(one, LABELS.inPass) || issues.some((child) => child.epic === one.number)));
 export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const { holding, epics, forChef, open, started } = holdingEpics(issues, prs);
   const holder = [0, 1].map((group) => holding.find((epic) => groupOf(epic) === group));
