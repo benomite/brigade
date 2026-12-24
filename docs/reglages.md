@@ -66,12 +66,13 @@ The first review holds for the chef every pull request that changes a file of it
 
 ### `.claude/brigade/projet.json`
 
-Only its `closer` object is read at this level (`runtime/src/closer.ts`), to open the closing pass. Both keys are shown in Settings, under "Applied by the kitchen", read-only; change them by a pull request.
+Two keys are read at this level: `closer` (`runtime/src/closer.ts`), to open the closing pass, and `generatedFiles`. The `closer` keys are shown in Settings, under "Applied by the kitchen", read-only; change them by a pull request.
 
 | Key | Values | Default | What it does |
 |---|---|---|---|
 | `closer.calibration` | `{ "model": "…", "effort": "…" }` | none | The model and effort of the closing issue. Without it the kitchen opens no closing pass. |
 | `closer.maxRemovedLines` | a positive integer | `500` | The most lines a closing pass may remove. |
+| `generatedFiles` | a list of globs from the repository root (`**/*.uid`, `gen/**`) | none | The files a tool generates (and the kitchen commits for a cook) that the chef's approval leaves out (`runtime/src/shared/generated-files.ts`), read on the base branch. Without it, every changed file is in the approval. An entry that is not a glob from the root (not a string, empty, starting with `/` or `!`, with `..`) is refused with its reason in the kitchen's log, and counts for nothing. |
 
 ### `.brigade/tools.json`
 
