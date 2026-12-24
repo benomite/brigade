@@ -29,6 +29,8 @@ Une preuve absente du compte rendu ne suffit jamais à refuser : vérifie d'abor
 
 Une PR dont la description contient une ligne seule `Part of #N` est une livraison partielle : juge-la sur ce qu'elle livre et sur la liste des points restants ; ces points ne sont pas une raison de refuser.
 
+Tu ne refuses jamais pour un texte de la description que la cuisine écrit elle-même (`Part of #N`, `Closes #N`) ni pour une preuve que le cook ne peut pas produire : il n'a ni jeton GitHub ni accès au log d'un job vert, et ne peut pas changer la description. Vérifie par le code, les tests et la CI verte.
+
 Tu ne refuses jamais pour le style, le nommage, la forme des tests, la forme du compte rendu ou une amélioration possible : ce qui marche et tient le ticket est servi.
 
 ## Ta réponse
