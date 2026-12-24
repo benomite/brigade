@@ -30,27 +30,27 @@ test("over a whole ticket cycle, the kitchen's git runs in the clone only, never
   const cooks = ticketCooks({ clone, worktrees, git, sandbox, log: () => {} });
 
   // Prepare, cook, end.
-  const folder = await cooks.prepare(1, "cook/1-github", "main");
+  const folder = await cooks.prepare(1, "cook/1", "main");
   writeFileSync(join(folder, "work.txt"), "w\n");
   await sh(folder, "add", "-A"); await sh(folder, "commit", "-qm", "work");
   writeFileSync(join(folder, "left.txt"), "l\n");
-  const delivery = await cooks.finish(1, "cook/1-github", "main");
+  const delivery = await cooks.finish(1, "cook/1", "main");
   assert.equal(delivery.kind, "read");
   // Delivery: the head the clone has, and the branch pushed.
   const head = await cooks.headOf(folder);
-  await git(clone, ["push", "--quiet", "origin", `${head}:refs/heads/cook/1-github`]);
+  await git(clone, ["push", "--quiet", "origin", `${head}:refs/heads/cook/1`]);
   assert.equal((await plainGit(clone, ["rev-parse", ticketRef(1)])).trim(), head);
   // Pass: a repository of its own for the review, and the kitchen's folder for the base.
   const reviews = reviewRepos({ git, clone, worktrees, headOf: cooks.headOf });
-  const review = await reviews.open(1, "cook/1-github");
+  const review = await reviews.open(1, "cook/1");
   assert.equal(await reviews.head(review), head);
   reviews.close(review);
   // Repair: the base moved, the ticket takes it in and is pushed from the clone.
   await sh(root, "clone", "-q", origin, seed);
   writeFileSync(join(seed, "base.txt"), "b\n");
   await sh(seed, "add", "-A"); await sh(seed, "commit", "-qm", "base moved"); await sh(seed, "push", "-q", "origin", "HEAD:main");
-  await cooks.mergeIn(1, "main", "cook/1-github");
-  assert.match(await plainGit(clone, ["ls-tree", "--name-only", "refs/remotes/origin/cook/1-github"]).catch(() => ""), /^a\.txt\n/);
+  await cooks.mergeIn(1, "main", "cook/1");
+  assert.match(await plainGit(clone, ["ls-tree", "--name-only", "refs/remotes/origin/cook/1"]).catch(() => ""), /^a\.txt\n/);
   await cooks.remove(1);
 
   assert.ok(seen.length > 10, "the cycle ran git");

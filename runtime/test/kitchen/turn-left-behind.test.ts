@@ -14,8 +14,8 @@ test("in-pass tickets with green PRs idle for hours get their passes while an ea
   fake.options.origin = join(root, "origin.git");
   const numbers = [1, 2, 3].map((n) => fake.add(`Delivery ${n}`, ["fire", "in-pass"]));
   sh(seed, "checkout", "-q", "-b", "work");
-  for (const n of numbers) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`); }
-  fake.prs.push(...numbers.map((n, i) => ({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS" as const, merged: false, base: "main" })));
+  for (const n of numbers) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`); }
+  fake.prs.push(...numbers.map((n, i) => ({ number: 100 + i, head: `cook/${n}`, checks: "SUCCESS" as const, merged: false, base: "main" })));
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   // The first read of the queue blocks until `wake`; every later call goes through.
   let wake = () => {}, entered = () => {}, blocked = false;

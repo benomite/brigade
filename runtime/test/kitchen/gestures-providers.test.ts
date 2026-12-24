@@ -51,7 +51,7 @@ test("a declaration picks the adapter of each service on its own: GitLab/GitHub,
 });
 
 test("a project whose tickets are on GitLab starts with the real adapters: its queue reads GitLab's issues and, from GitHub, the deliveries and the epic branches", async () => {
-  const gh = async (args: string[]) => (args.includes("graphql") ? JSON.stringify({ data: { repository: { refs: { nodes: [{ name: "7" }, { name: "x" }] }, pullRequests: { nodes: [{ number: 9, headRefName: "cook/3-github", headRefOid: "abc", mergeable: "MERGEABLE", commits: { nodes: [] } }] } } } }) : "");
+  const gh = async (args: string[]) => (args.includes("graphql") ? JSON.stringify({ data: { repository: { refs: { nodes: [{ name: "7" }, { name: "x" }] }, pullRequests: { nodes: [{ number: 9, headRefName: "cook/3", headRefOid: "abc", mergeable: "MERGEABLE", commits: { nodes: [] } }] } } } }) : "");
   const paths: string[] = [];
   const fetchGl = gitlabApi({ GITLAB_TOKEN: "t" }, { fetch: (async (url: string) => {
     const path = new URL(url).pathname.replace("/api/v4", "");
@@ -73,7 +73,7 @@ function gitlabThatKnows(paths: string[]) {
   return gitlabApi({ GITLAB_TOKEN: "t" }, { fetch: (async (url: string) => {
     const path = new URL(url).pathname.replace("/api/v4", "");
     paths.push(path);
-    const mr = { iid: 3, title: "t", state: "opened", description: "", source_branch: "cook/8-github", target_branch: "main", sha: "abc", source_project_id: 1, target_project_id: 1, merged_at: null, created_at: "", web_url: "https://gitlab.com/o/r/-/merge_requests/3" };
+    const mr = { iid: 3, title: "t", state: "opened", description: "", source_branch: "cook/8", target_branch: "main", sha: "abc", source_project_id: 1, target_project_id: 1, merged_at: null, created_at: "", web_url: "https://gitlab.com/o/r/-/merge_requests/3" };
     const body = path === "/user" ? { id: 1, username: "kitchen" }
       : path.endsWith("/members/all") ? [{ id: 1, username: "kitchen", access_level: 40 }]
       : path.endsWith("/issues") ? [{ iid: 8, title: "t", description: "", state: "opened", created_at: "", labels: [], author: { id: 1, username: "kitchen" } }]
@@ -114,7 +114,7 @@ test("a project whose tickets are on GitHub and code on GitLab: the tickets go t
 test("the reader of a GitLab code host gives its epic branches and its open deliveries", async () => {
   const fetchGl = gitlabApi({ GITLAB_TOKEN: "t" }, { fetch: (async (url: string) => {
     const path = new URL(url).pathname;
-    const body = path.endsWith("/repository/branches") ? [{ name: "epic/12" }, { name: "epic/x" }] : [{ iid: 3, title: "t", state: "opened", description: "", source_branch: "cook/8-github", target_branch: "main", sha: "abc", source_project_id: 1, target_project_id: 1, merged_at: null, created_at: "" }];
+    const body = path.endsWith("/repository/branches") ? [{ name: "epic/12" }, { name: "epic/x" }] : [{ iid: 3, title: "t", state: "opened", description: "", source_branch: "cook/8", target_branch: "main", sha: "abc", source_project_id: 1, target_project_id: 1, merged_at: null, created_at: "" }];
     return new Response(JSON.stringify(body), { status: 200 });
   }) as never });
   const { hostReader } = await import("../../src/code-host/reader.ts");

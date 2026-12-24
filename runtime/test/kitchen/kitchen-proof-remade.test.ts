@@ -23,20 +23,20 @@ const mergedAt = (k: { fake: ReturnType<typeof fakeGh> }) => k.fake.prs[0]?.merg
 // A commit on the delivery's branch, as the chef would see it change after answering.
 function moveBranch(k: { seed: string }, files: Record<string, string | Buffer>) {
   sh(k.seed, "fetch", "-q", "origin");
-  sh(k.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+  sh(k.seed, "checkout", "-q", "-B", "moved", "origin/cook/1");
   for (const [name, content] of Object.entries(files)) {
     mkdirSync(join(k.seed, name, ".."), { recursive: true });
     writeFileSync(join(k.seed, name), content);
   }
   sh(k.seed, "add", "-A");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
-  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
 }
 
 function switchedTool(mode: { now: "old" | "draws" | "base-fails" | "no-display" }) {
   const runs: string[] = [];
   const proof: ProofRun = async (folder) => {
-    const out = join(folder, ".brigade-proof"), base = basename(folder).startsWith("base-");
+    const out = join(folder, ".brigade-proof"), base = basename(folder) === "base";
     runs.push(`${mode.now}:${base ? "base" : "head"}`);
     mkdirSync(out, { recursive: true });
     if (mode.now === "old") return writeFileSync(join(out, "no-display.txt"), "the proof tool failed on the base: it exited with 1: Godot not found"), null;

@@ -28,16 +28,16 @@ function setup() {
   const second = sh(clone, "rev-parse", "HEAD");
   const calls: string[] = [];
   const kitchen: Git = (cwd, args, input) => (calls.push(cwd), plain(cwd, args));
-  const folder = join(root, "wt", "7-github");
+  const folder = join(root, "wt", "7");
   mkdirSync(folder, { recursive: true });
   return { root, clone, first, second, calls, kitchen, folder };
 }
 
 test("a new ticket repository has the branch at the commit and borrows the clone's objects", async () => {
   const s = setup();
-  const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "cook/7-github", s.first, { branch: "main", commit: s.first });
+  const repo = await createTicketRepo(s.kitchen, runner, s.clone, s.folder, "cook/7", s.first, { branch: "main", commit: s.first });
   assert.equal(sh(s.folder, "rev-parse", "HEAD"), s.first);
-  assert.equal(sh(s.folder, "branch", "--show-current"), "cook/7-github");
+  assert.equal(sh(s.folder, "branch", "--show-current"), "cook/7");
   assert.equal(readFileSync(join(s.folder, "a.txt"), "utf8"), "one\n");
   const alternates = readFileSync(join(s.folder, ".git", "objects", "info", "alternates"), "utf8").trim();
   assert.equal(alternates, join(s.clone, ".git", "objects"));

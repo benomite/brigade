@@ -15,7 +15,7 @@ function read(pr: Pr | Error, kitchen = "kitchen-bot") {
     if (args[1] === "user") return `${kitchen}\n`;
     assert.deepEqual(args, ["api", "repos/o/r/pulls/100"]);
     if (pr instanceof Error) throw pr;
-    return JSON.stringify({ body: pr.body, author_association: pr.author_association ?? "OWNER", user: { login: pr.login ?? "chef" }, head: { ref: pr.ref ?? "cook/1-github", repo: { full_name: pr.repo ?? "o/r" } } });
+    return JSON.stringify({ body: pr.body, author_association: pr.author_association ?? "OWNER", user: { login: pr.login ?? "chef" }, head: { ref: pr.ref ?? "cook/1", repo: { full_name: pr.repo ?? "o/r" } } });
   };
   const mask = masqueDesSecrets({ GH_TOKEN: "ghp_secretvalue1234" });
   return previousReport({ gh, repo: "o/r", mask, log: (line) => lines.push(line) }, 1, 100).then((text) => ({ text, lines }));
@@ -31,10 +31,10 @@ test("a description that holds no report gives no previous report (#4920)", asyn
 });
 
 test("only the ticket's own pull request, headed by its branch in this repository, is read (#4920, 5)", async () => {
-  for (const pr of [{ body: "Closes #1\n\nfrom a fork", repo: "someone/r" }, { body: "Closes #2\n\nanother ticket", ref: "cook/2-github" }]) {
+  for (const pr of [{ body: "Closes #1\n\nfrom a fork", repo: "someone/r" }, { body: "Closes #2\n\nanother ticket", ref: "cook/2" }]) {
     const { text, lines } = await read(pr);
     assert.equal(text, "");
-    assert.match(lines.join("\n"), /^#1 its previous report is not given: PR #100 is not headed by cook\/1-github in o\/r$/);
+    assert.match(lines.join("\n"), /^#1 its previous report is not given: PR #100 is not headed by cook\/1 in o\/r$/);
   }
 });
 

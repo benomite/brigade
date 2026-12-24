@@ -16,7 +16,7 @@ const d = (pr: number, ticket: number | null, hours: number, title = `t${pr}`): 
 const run = (ds: Delivery[], reverts: { sha: string; revertedSha: string }[] = []) => holdsOf(ds, reverts, (sha) => ds.find((x) => x.sha === sha) ?? null, PERIOD);
 
 test("a merge commit and a squash commit give the ticket and the PR", () => {
-  assert.deepEqual(parseDelivery("s", 1, "Merge pull request #12 from o/cook/9-github", "\n#9 — Title here\n"), { sha: "s", at: 1, title: "#9 — Title here", ticket: 9, pr: 12 });
+  assert.deepEqual(parseDelivery("s", 1, "Merge pull request #12 from o/cook/9", "\n#9 — Title here\n"), { sha: "s", at: 1, title: "#9 — Title here", ticket: 9, pr: 12 });
   assert.deepEqual(parseDelivery("s", 1, "#9 — Squashed (#13)", ""), { sha: "s", at: 1, title: "#9 — Squashed (#13)", ticket: 9, pr: 13 });
 });
 

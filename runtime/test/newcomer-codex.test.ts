@@ -90,7 +90,7 @@ test("on a machine with no `claude`, a ticket is cooked by Codex, judged by the 
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"], lines.join("\n"));
   sh(clone, "fetch", "-q", "origin");
-  assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"));
+  assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1").includes("feature.txt"));
   assert.equal(fake.prs[0]?.merged, true);
   // Both the cook and the pass were Codex turns.
   assert.ok(readFileSync(join(m.bin, "turns"), "utf8").trim().split("\n").length >= 2);

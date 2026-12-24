@@ -30,11 +30,11 @@ test("every green in-pass ticket gets a pass or a place in the proof queue withi
     writeFileSync(join(k.seed, "feature.txt"), `work ${n}`);
     sh(k.seed, "add", "feature.txt");
     sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", `#${n} — work`);
-    sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+    sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`);
     sh(k.seed, "reset", "-q", "--hard", "HEAD~1");
-    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS", merged: false, base: "main" });
+    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}`, checks: "SUCCESS", merged: false, base: "main" });
   }
-  if (k.fake.prs.length < numbers.length) k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  if (k.fake.prs.length < numbers.length) k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   for (let i = 0; i < 6; i++) await k.kitchen.turn();
   const waiting = (n: number) => k.lines.some((line) => line.startsWith(`#${n} review held back`) || line.startsWith(`#${n} in review`));
   assert.deepEqual(numbers.filter((n) => !waiting(n)), [], `every ticket's proof is made or waits its turn: ${k.lines.join("\n")}`);
@@ -47,14 +47,14 @@ test("green in-pass tickets whose proofs wait in the queue for over half an hour
   let at = 1_000_000;
   const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise(() => {}) });
   const numbers = [1, ...[2, 3].map((i) => k.fake.add(`Draw thing ${i}`, ["fire", "in-pass"]))];
-  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   for (const [i, n] of numbers.entries()) {
     writeFileSync(join(k.seed, "feature.txt"), `work ${n}`);
     sh(k.seed, "add", "feature.txt");
     sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", `#${n} — work`);
-    sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+    sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`);
     sh(k.seed, "reset", "-q", "--hard", "HEAD~1");
-    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS", merged: false, base: "main" });
+    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}`, checks: "SUCCESS", merged: false, base: "main" });
   }
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
   assert.equal(k.passes(), 0, "the proofs are still queued");
@@ -66,11 +66,11 @@ test("green in-pass tickets whose proofs wait in the queue for over half an hour
 test("a ticket whose proof is queued is held for the whole half hour, not launched at its next turn: the pass waits 30 minutes, not one turn (#6293)", async () => {
   let at = 1_000_000;
   const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise<string | null>(() => {}) });
-  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   writeFileSync(join(k.seed, "feature.txt"), "work 1");
   sh(k.seed, "add", "feature.txt");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — work");
-  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   for (let i = 0; i < 2; i++) await k.kitchen.turn();
   at += 10 * 60_000;
   for (let i = 0; i < 2; i++) await k.kitchen.turn();
@@ -83,11 +83,11 @@ test("a ticket whose proof is queued is held for the whole half hour, not launch
 test("a kitchen that restarts every 20 minutes (each merge updates it) still launches a pass whose proof waits over half an hour in all: the wait survives the restart (#6311, regression of #6293)", async () => {
   let at = 1_000_000;
   const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise<string | null>(() => {}) });
-  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   writeFileSync(join(k.seed, "feature.txt"), "work 1");
   sh(k.seed, "add", "feature.txt");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — work");
-  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   let kitchen = k.restart();
   for (let i = 0; i < 2; i++) await kitchen.turn();
   at += 20 * 60_000;
@@ -103,11 +103,11 @@ test("a kitchen that restarts every 20 minutes (each merge updates it) still lau
 test("a ticket that leaves in-pass without a pass loses its wait: back in the pass, it waits its half hour anew (#6311)", async () => {
   let at = 1_000_000;
   const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise<string | null>(() => {}) });
-  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   writeFileSync(join(k.seed, "feature.txt"), "work 1");
   sh(k.seed, "add", "feature.txt");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — work");
-  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(k.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   for (let i = 0; i < 2; i++) await k.kitchen.turn();
   k.ticket.labels = ["fire"];
   at += 20 * 60_000;

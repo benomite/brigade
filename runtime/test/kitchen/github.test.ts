@@ -107,7 +107,7 @@ test("readState tells a split epic and the children it names, and lists the epic
   assert.deepEqual(state.epicBranches, [7]);
   assert.equal(state.prs[0]?.issue, 7);
   assert.equal(issueOfBranch("epic/12"), "12");
-  assert.equal(issueOfBranch("cook/12-github"), "12");
+  assert.equal(issueOfBranch("cook/12"), "12");
 });
 
 test("a failed job whose log can't be read is reported from its check-run annotations; cancelled jobs and gates are left out (#4724)", async () => {
@@ -253,7 +253,7 @@ test("a cook reads the publication alert's body; an outside author's stays withh
 test("readState reads who the kitchen is, each issue's author and comment count, and each PR's head, in its one query (#4981)", async () => {
   const answer = { data: { viewer: { login: "kitchen" }, repository: {
     issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [{ number: 4980, title: "t", body: "", author: { login: "kitchen" }, authorAssociation: "OWNER", labels: { nodes: [] }, comments: { totalCount: 0, nodes: [] } }] },
-    pullRequests: { nodes: [{ number: 4956, headRefName: "cook/4907-github", headRefOid: "abc123", mergeable: "MERGEABLE", commits: { nodes: [] } }] },
+    pullRequests: { nodes: [{ number: 4956, headRefName: "cook/4907", headRefOid: "abc123", mergeable: "MERGEABLE", commits: { nodes: [] } }] },
     refs: { nodes: [] },
   } } };
   const calls: string[][] = [];
@@ -440,7 +440,7 @@ test("an epic's PR on a mixed project names its ticket by full URL, and the prev
   await host.openEpicPr(7, "main", "t", "Closes #7\n\n## Children\n\n- #8 — x");
   assert.ok(bodies[0]?.startsWith("Closes https://gitlab.com/t/tickets/-/issues/7\n"), String(bodies[0]));
   assert.doesNotMatch(bodies[0] ?? "", /Closes #\d/);
-  const gh = async (args: string[]) => args[0] === "api" && args[1] === "user" ? "kitchen" : JSON.stringify({ head: { ref: "cook/7-github", repo: { full_name: "o/r" } }, author_association: "MEMBER", body: "Closes https://gitlab.com/t/tickets/-/issues/7\n\nthe report" });
+  const gh = async (args: string[]) => args[0] === "api" && args[1] === "user" ? "kitchen" : JSON.stringify({ head: { ref: "cook/7", repo: { full_name: "o/r" } }, author_association: "MEMBER", body: "Closes https://gitlab.com/t/tickets/-/issues/7\n\nthe report" });
   assert.match(String(await githubCodeHost(gh, "o/r", "https://gitlab.com/t/tickets/-/issues/").previousReport?.(7, 3, (t) => t, () => {})), /^````\nthe report\n````$/);
 });
 

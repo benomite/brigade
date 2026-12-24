@@ -15,13 +15,13 @@ const PLAIN = ["git", "upload-pack"];
 
 function setup() {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "ticket-fetch-")));
-  const clone = join(root, "clone"), ticket = join(root, "wt", "7-github");
+  const clone = join(root, "clone"), ticket = join(root, "wt", "7");
   sh(root, "init", "-q", "-b", "main", clone);
   writeFileSync(join(clone, "a.txt"), "a\n");
   sh(clone, "add", "-A"); sh(clone, "commit", "-qm", "init");
   // The ticket repository is a foreign one that has the clone's history.
   sh(root, "clone", "-q", clone, ticket);
-  sh(ticket, "switch", "-q", "-c", "cook/7-github");
+  sh(ticket, "switch", "-q", "-c", "cook/7");
   const calls: { cwd: string; args: string[] }[] = [];
   const real = gitCli(env, clone);
   const git: Git = (cwd, args, input, bytes) => { calls.push({ cwd, args }); return real(cwd, args, input, bytes); };
@@ -34,7 +34,7 @@ test("committed work in a ticket repository arrives under the kitchen-only refer
   writeFileSync(join(t.ticket, "b.txt"), "b\n");
   sh(t.ticket, "add", "-A"); sh(t.ticket, "commit", "-qm", "work");
   const commit = sh(t.ticket, "rev-parse", "HEAD");
-  assert.equal(await fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7-github", 7), commit);
+  assert.equal(await fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7", 7), commit);
   assert.equal(sh(t.clone, "rev-parse", ticketRef(7)), commit);
   assert.equal(sh(t.clone, "show", `${commit}:b.txt`), "b");
   // Nothing else moved: the clone's branch is where it was.
@@ -48,8 +48,8 @@ test("a ticket repository with a malformed object is refused, and the clone is u
   const tree = sh(t.ticket, "rev-parse", "HEAD^{tree}");
   // A commit with no author: git writes it only when told not to check.
   const bad = execFileSync("git", ["-C", t.ticket, "hash-object", "-t", "commit", "-w", "--literally", "--stdin"], { env, input: `tree ${tree}\n\nno author\n`, encoding: "utf8" }).trim();
-  sh(t.ticket, "update-ref", "refs/heads/cook/7-github", bad);
-  await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7-github", 7));
+  sh(t.ticket, "update-ref", "refs/heads/cook/7", bad);
+  await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7", 7));
   assert.equal(t.refs(), before);
   assert.throws(() => sh(t.clone, "cat-file", "-e", bad));
 });
@@ -64,7 +64,7 @@ test("a ticket repository with a corrupt object is refused, and the clone is unc
   const file = join(t.ticket, ".git", "objects", blob.slice(0, 2), blob.slice(2));
   execFileSync("chmod", ["u+w", file]);
   writeFileSync(file, "garbage");
-  await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7-github", 7));
+  await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7", 7));
   assert.equal(t.refs(), before);
   assert.throws(() => sh(t.clone, "cat-file", "-e", blob));
 });
@@ -86,7 +86,7 @@ test("other references, hooks and uploadpack settings of the ticket repository c
   for (const hook of ["post-checkout", "post-merge", "reference-transaction", "pre-auto-gc", "post-update"]) writeFileSync(join(t.ticket, ".git", "hooks", hook), `#!/bin/sh\ntouch '${witness}'\n`, { mode: 0o755 });
   for (const [key, value] of [["uploadpack.packObjectsHook", program], ["uploadpack.hideRefs", "refs/heads/other"], ["uploadpack.allowAnySHA1InWant", "true"], ["core.fsmonitor", program], ["core.hooksPath", join(t.ticket, ".git", "hooks")]] as const) sh(t.ticket, "config", key, value);
   const before = t.refs();
-  const got = await fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7-github", 7);
+  const got = await fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7", 7);
   const after = t.refs();
   const added = after.split("\n").filter((line) => !before.split("\n").includes(line));
   assert.deepEqual(added.map((line) => line.split(" ")[0]), [ticketRef(7)]);
@@ -98,7 +98,7 @@ test("the kitchen's git runs in the clone only, never with a ticket folder as cw
   const t = setup();
   writeFileSync(join(t.ticket, "b.txt"), "b\n");
   sh(t.ticket, "add", "-A"); sh(t.ticket, "commit", "-qm", "work");
-  await fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7-github", 7);
+  await fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7", 7);
   assert.ok(t.calls.length >= 2);
   for (const { cwd, args } of t.calls) {
     assert.equal(cwd, t.clone);
@@ -113,7 +113,7 @@ test("the upload-pack side is the one given, and it is the one that gets the tic
   const log = join(t.root, "log");
   const runner = join(t.root, "runner.sh");
   writeFileSync(runner, `#!/bin/sh\necho "$PWD|$*" >> '${log}'\nexec git upload-pack "$@"\n`, { mode: 0o755 });
-  await fetchTicket(t.git, [runner], t.clone, t.ticket, "cook/7-github", 7);
+  await fetchTicket(t.git, [runner], t.clone, t.ticket, "cook/7", 7);
   // Git for Windows' sh writes the path as /c/... with doubled backslashes: only its letters and digits are compared.
   const bare = (path: string) => path.replace(/[^A-Za-z0-9]/g, "");
   assert.ok(bare(readFileSync(log, "utf8").split("|")[1] ?? "").includes(bare(t.ticket).slice(process.platform === "win32" ? 1 : 0)));
@@ -122,8 +122,8 @@ test("the upload-pack side is the one given, and it is the one that gets the tic
 test("a branch or number the kitchen does not take is refused before git starts", async () => {
   const t = setup();
   for (const branch of ["--upload-pack=x", "a..b", "a b", "x.lock", ""]) await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, branch, 7));
-  await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7-github", 0));
-  await assert.rejects(fetchTicket(t.git, [], t.clone, t.ticket, "cook/7-github", 7));
+  await assert.rejects(fetchTicket(t.git, PLAIN, t.clone, t.ticket, "cook/7", 0));
+  await assert.rejects(fetchTicket(t.git, [], t.clone, t.ticket, "cook/7", 7));
   assert.equal(t.calls.length, 0);
 });
 

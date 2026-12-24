@@ -82,8 +82,8 @@ export async function riskKitchen(body = "", stopAt?: (args: string[]) => boolea
   assert.match(ticket.comments.at(-1) ?? "", /^The pass approves PR #100, but it touches a risk zone/);
   // Its last line is the one request: the judge, the PR, the fingerprint of the change the chef is shown, the PR's own diff on its risk files (#4878),
   // and the commit the pass judged: the branch's tip (#5198).
-  const judged = sh(clone, "rev-parse", "origin/cook/1-github").trim();
-  assert.ok(ticket.comments.at(-1)?.endsWith(`\n\n<!-- brigade:review-request judge=chef pr=100 head=${judged} images=none change=${changeOn(clone, "cook/1-github", ["feature.txt"])} -->`), ticket.comments.at(-1) ?? "");
+  const judged = sh(clone, "rev-parse", "origin/cook/1").trim();
+  assert.ok(ticket.comments.at(-1)?.endsWith(`\n\n<!-- brigade:review-request judge=chef pr=100 head=${judged} images=none change=${changeOn(clone, "cook/1", ["feature.txt"])} -->`), ticket.comments.at(-1) ?? "");
   assert.ok(ticket.labels.includes("approved"));
   // The chef answers merge on the TODO card: the app posts the answer and lifts parked:chef (app/src/board-actions/answer-github.ts).
   ticket.comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");

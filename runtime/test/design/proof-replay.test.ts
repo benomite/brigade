@@ -29,7 +29,7 @@ function station() {
   git(work, "add", "-A");
   git(work, "commit", "-qm", "base");
   for (const [n, file, text] of [[7, "app/screens.txt", "home\nlist\n"], [8, "app/screens.txt", "home\nbroken\n"], [9, "README.md", "words\n"]] as const) {
-    git(work, "checkout", "-qb", `cook/${n}-github`, "main");
+    git(work, "checkout", "-qb", `cook/${n}`, "main");
     writeFileSync(join(work, file), text);
     git(work, "add", "-A");
     git(work, "commit", "-qm", `#${n}`);
@@ -49,9 +49,9 @@ test("one command replays a delivery's proof on the station that serves its proj
   const { code, out, err } = await s.replay("sample", "7");
   assert.equal(code, 0, err);
   assert.deepEqual(out.trim().split("\n"), [
-    "The proof of cook/7-github on main, replayed on this station as the pass makes it:",
+    "The proof of cook/7 on main, replayed on this station as the pass makes it:",
     `- base ${s.commit("origin/main")}: 1 screen`,
-    `- delivery ${s.commit("origin/cook/7-github")}: 2 screens`,
+    `- delivery ${s.commit("origin/cook/7")}: 2 screens`,
   ]);
   assert.equal(existsSync(join(s.root, "sample", ".brigade-worktrees", "sample", "replay")), false, "its folders, never the pass's, are removed after");
   assert.equal(s.git(s.clone, "worktree", "list").split("\n").length, 1, "and the clone keeps no worktree of it");
@@ -63,14 +63,14 @@ test("a side that fails is said with the step it broke at and the tool's words, 
   const broken = await s.replay("sample", "8");
   assert.equal(broken.code, 1);
   assert.match(broken.out, new RegExp(`^- base ${s.commit("origin/main")}: 1 screen$`, "m"));
-  assert.match(broken.out, new RegExp(`^- delivery ${s.commit("origin/cook/8-github")}: failed at its tool step: it exited with 1: the tool broke on purpose$`, "m"));
+  assert.match(broken.out, new RegExp(`^- delivery ${s.commit("origin/cook/8")}: failed at its tool step: it exited with 1: the tool broke on purpose$`, "m"));
 });
 
 test("a delivery no review's proof covers, or a call without a ticket, is said, and nothing is drawn (#6274)", { skip: process.platform === "win32" && "the stand-in enclosure is a shell script" }, async (t) => {
   const s = station();
   t.after(() => rmSync(s.root, { recursive: true, force: true }));
   const uncovered = await s.replay("sample", "9");
-  assert.deepEqual([uncovered.code, uncovered.out.trim().split("\n").at(-1)], [1, "- the replay failed: no review whose proof names a tool covers what cook/9-github changes on main"]);
+  assert.deepEqual([uncovered.code, uncovered.out.trim().split("\n").at(-1)], [1, "- the replay failed: no review whose proof names a tool covers what cook/9 changes on main"]);
   const wrong = await s.replay("sample");
   assert.deepEqual([wrong.code, /^usage: proof-replay\.ts <project> <ticket>/.test(wrong.err)], [2, true]);
 });

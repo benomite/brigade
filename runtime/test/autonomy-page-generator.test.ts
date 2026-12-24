@@ -15,7 +15,7 @@ const NOW = new Date("2026-11-27T04:17:00.000Z");
 const REPO = "benomite/brigade";
 const MEMBER = "MEMBER";
 
-const pr = (number: number, ticket: number | null, merged: string | null, updated = merged ?? "2026-11-26T00:00:00Z") => ({ number, title: `#${ticket} — t`, head: { ref: ticket === null ? "docs-typo" : `cook/${ticket}-github` }, body: "", merged_at: merged, updated_at: updated, html_url: `https://github.com/${REPO}/pull/${number}` });
+const pr = (number: number, ticket: number | null, merged: string | null, updated = merged ?? "2026-11-26T00:00:00Z") => ({ number, title: `#${ticket} — t`, head: { ref: ticket === null ? "docs-typo" : `cook/${ticket}` }, body: "", merged_at: merged, updated_at: updated, html_url: `https://github.com/${REPO}/pull/${number}` });
 // Closed pull requests, most recently updated first: three tickets served in the period, one PR with no ticket, one
 // closed unmerged, and one merged before the period, which ends the paging.
 const PULLS = [pr(104, 13, "2026-11-22T00:00:00Z"), pr(103, null, "2026-11-21T12:00:00Z"), pr(102, 12, "2026-11-21T04:00:00Z"), pr(105, 14, null, "2026-11-21T01:00:00Z"), pr(101, 11, "2026-11-20T10:00:00Z"), pr(90, 9, "2026-10-01T00:00:00Z")];

@@ -172,16 +172,16 @@ test("a ticket's branch being cooked is not changed; it takes the epic's branch 
   const k = kitchen();
   sh(k.work, "fetch", "-q", "origin");
   const wt = join(k.root, "cook-9");
-  sh(k.work, "worktree", "add", "-q", "-B", "cook/9-github", wt, "origin/epic/7");
+  sh(k.work, "worktree", "add", "-q", "-B", "cook/9", wt, "origin/epic/7");
   writeFileSync(join(wt, "ticket"), "work");
   sh(wt, "add", "ticket");
   sh(wt, "commit", "-qm", "cook work");
-  sh(k.work, "push", "-q", "origin", "cook/9-github");
+  sh(k.work, "push", "-q", "origin", "cook/9");
   const head = sh(wt, "rev-parse", "HEAD");
   k.mainMoves();
   await k.turn([epicIssue(), { number: 9, title: "child", labels: ["fire", "taken"], trusted: true, dependsOn: [], epic: 7 }]);
   assert.equal(sh(wt, "rev-parse", "HEAD"), head, "the worktree of the cook");
-  assert.equal(k.sha("refs/heads/cook/9-github"), head, "its pushed branch");
+  assert.equal(k.sha("refs/heads/cook/9"), head, "its pushed branch");
   assert.equal(sh(wt, "status", "--porcelain"), "");
   // The usual step (`prepare`): the epic's branch is merged into the ticket's.
   sh(wt, "fetch", "-q", "origin");

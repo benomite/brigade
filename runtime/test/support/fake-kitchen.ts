@@ -188,7 +188,7 @@ export function fakeGh() {
       pr.merged = true;
       pr.mergedHead = flag("--match-head-commit");
       // GitHub closes `Closes #N` only on the default branch: a child merged into an epic branch stays open.
-      if (pr.base === "main") (issues.get(Number(/^(?:cook\/(\d+)-github|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
+      if (pr.base === "main") (issues.get(Number(/^(?:cook\/(\d+)|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
       return "";
     }
     if (args[0] === "label") return "";

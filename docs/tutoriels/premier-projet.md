@@ -41,7 +41,7 @@ Before your own ticket, a repository must be set up for brigade: its bindings an
 
 ## 5. Watch the cook work
 
-The card moves to **Cooking** (label `taken`). The **Agents** tab shows the cook at work. The cook works in its own worktree, on a branch `cook/<n>-github`; the kitchen pushes it and opens a pull request.
+The card moves to **Cooking** (label `taken`). The **Agents** tab shows the cook at work. The cook works in its own worktree, on a branch `cook/<n>`; the kitchen pushes it and opens a pull request.
 
 **You see**: the card go from **Cooking** to **Pass** once the pull request is open.
 
