@@ -5,8 +5,8 @@ import { closeDelivered } from "../../src/delivery-closing.ts";
 import { githubCodeHost } from "../../src/code-host/github/github.ts";
 import { gitlabCodeHost } from "../../src/code-host/gitlab/gitlab.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
-import { gitlabApi } from "../../src/kitchen/gitlab.ts";
-import type { Provider } from "../../src/kitchen/github.ts";
+import { gitlabApi } from "../../src/code-host/gitlab/api.ts";
+import type { Provider } from "../../src/code-host/registry.ts";
 
 const issue = (extra: Partial<Issue> = {}) => ({ number: 7, labels: [], ...extra }) as Issue;
 const fake = (body: string, link = "https://code.example/o/r/pull/9") => {

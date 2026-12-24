@@ -14,7 +14,7 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { answeredBlock } from "../../src/ask-chef.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
-import { mainFacts, type Gestures, type Gh } from "../../src/kitchen/github.ts";
+import { mainFacts, type Gestures } from "../../src/kitchen/gestures.ts"; import { type Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import { ENV_GIT } from "../outils.ts";

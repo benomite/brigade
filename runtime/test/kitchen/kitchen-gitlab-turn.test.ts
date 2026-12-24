@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
-import { gitlabApi } from "../../src/kitchen/gitlab.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import { gitlabApi } from "../../src/code-host/gitlab/api.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { gestures, type Declared } from "../../src/kitchen/github.ts";
+import { gestures, type Declared } from "../../src/code-host/registry.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh } from "../support/fake-kitchen.ts";
 

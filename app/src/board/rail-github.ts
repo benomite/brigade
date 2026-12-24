@@ -3,7 +3,7 @@
 import type { CallGitHub } from "../account/board/client.ts";
 
 // Le ticket qu'une PR livre : sa branche de cook `cook/<n>-…`, sinon le `Closes #n` de son corps — ce que la nouvelle
-// cuisine écrit en ouvrant sa PR (runtime/src/kitchen/github.ts, `branchOf`, `openPr`). Null s'il n'en nomme aucun.
+// cuisine écrit en ouvrant sa PR (runtime/src/code-host/github/github.ts, `branchOf`, `openPr`). Null s'il n'en nomme aucun.
 export function ticketOfThePR(head: string, body: string): number | null {
   const branch = /^cook\/(\d+)(?:-|$)/.exec(head)?.[1];
   const closes = /\b(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)/i.exec(body)?.[1];

@@ -6,8 +6,8 @@ import { readJson } from "./read-json.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch } from "./epics.ts";
 import { LABELS, SILENCE_MS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import { branchOf } from "./code-host/github/github.ts";
-import { type Gestures } from "./kitchen/github.ts";
+import { branchOf } from "./code-host/host.ts";
+import { type Gestures } from "./kitchen/gestures.ts";
 export const RED_BASE_MAX_MS = 30 * 60_000; // past this, a ticket waiting for a red base is parked for the supervisor
 type Wait = { since?: number; said: string; red?: number };
 type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void> };

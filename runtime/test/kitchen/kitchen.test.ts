@@ -11,7 +11,7 @@ import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { riskKitchen, changeOn } from "../support/kitchen-scenes.ts";
 

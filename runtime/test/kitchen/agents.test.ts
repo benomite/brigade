@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { applyAgentActions, lastActivity, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
 import { closeFinishedEpics } from "../../src/epics.ts";
 import { dependenciesOf, dependsOn } from "../../src/shared/dependencies.ts";
-import { gestures, type Gestures } from "../../src/kitchen/github.ts";
+import { type Gestures } from "../../src/kitchen/gestures.ts"; import { gestures } from "../../src/code-host/registry.ts";
 import { decide, free, type Issue } from "../../src/kitchen/decide.ts";
 
 test("the supervisor's open gesture carries its labels, minus the locked ones (#4600)", async () => {
