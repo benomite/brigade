@@ -12,8 +12,20 @@ import { TRUSTED, trustedIssue } from "../../shared/trust.ts";
 import type { HostReader } from "../../code-host/reader.ts";
 import type { TicketStore } from "../store.ts";
 
-const query = (host: boolean) => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body createdAt } } } } ${host ? "" : `refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } } ${OPEN_PRS_QUERY}`} } }`;
+const query = (host: boolean) => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body createdAt } } } } ${host ? "" : `refs(refPrefix: "refs/heads/epic/", first: 100) { pageInfo { hasNextPage endCursor } nodes { name } } ${OPEN_PRS_QUERY}`} } }`;
 type RawIssue = { number: number; title: string; body: string; author?: { login: string; __typename?: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string; createdAt?: string }> } };
+
+// Every `epic/<n>` branch, not the first hundred: a child of an epic whose branch is not listed is cooked from the base branch (#6361).
+type Refs = { pageInfo?: { hasNextPage: boolean; endCursor: string }; nodes?: Array<{ name: string }> } | undefined;
+async function epicBranchesOf(gh: Gh, owner: string | undefined, name: string | undefined, first: Refs): Promise<number[]> {
+  const found: number[] = [];
+  for (let page = first; ; ) {
+    found.push(...(page?.nodes ?? []).map((ref) => Number(ref.name)).filter(Number.isInteger));
+    if (!page?.pageInfo?.hasNextPage) return found;
+    const next = JSON.parse(await gh(["api", "graphql", "-f", "query=query($owner: String!, $name: String!, $cursor: String) { repository(owner: $owner, name: $name) { refs(refPrefix: \"refs/heads/epic/\", first: 100, after: $cursor) { pageInfo { hasNextPage endCursor } nodes { name } } } }", "-F", `owner=${owner}`, "-F", `name=${name}`, "-F", `cursor=${page.pageInfo.endCursor}`])).data.repository.refs as Refs;
+    page = next;
+  }
+}
 
 // `host`: the open deliveries and the epic branches are another code host's to say (GitLab), not this repository's.
 export async function readState(gh: Gh, repo: string, host?: HostReader): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
@@ -25,7 +37,7 @@ export async function readState(gh: Gh, repo: string, host?: HostReader): Promis
     if (cursor !== null) args.push("-F", `cursor=${cursor}`);
     const { repository: data, viewer: you } = JSON.parse(await gh(args)).data;
     viewer ??= you?.login;
-    if (cursor === null) epicBranches = host !== undefined ? (await host()).epicBranches : ((data.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger);
+    if (cursor === null) epicBranches = host !== undefined ? (await host()).epicBranches : await epicBranchesOf(gh, owner, name, data.refs);
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
       // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older).
@@ -106,6 +118,6 @@ export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): Tick
 // The open deliveries and the epic branches alone: what a ticket store elsewhere needs of a GitHub code host to build its queue.
 export async function readHost(gh: Gh, repo: string): Promise<{ prs: PullRequest[]; epicBranches: number[] }> {
   const [owner, name] = repo.split("/");
-  const { repository } = JSON.parse(await gh(["api", "graphql", "-f", `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/epic/", first: 100) { nodes { name } } ${OPEN_PRS_QUERY} } }`, "-F", `owner=${owner}`, "-F", `name=${name}`])).data;
-  return { prs: deliveriesOf(repository.pullRequests.nodes as RawPr[]), epicBranches: ((repository.refs?.nodes ?? []) as Array<{ name: string }>).map((ref) => Number(ref.name)).filter(Number.isInteger) };
+  const { repository } = JSON.parse(await gh(["api", "graphql", "-f", `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/epic/", first: 100) { pageInfo { hasNextPage endCursor } nodes { name } } ${OPEN_PRS_QUERY} } }`, "-F", `owner=${owner}`, "-F", `name=${name}`])).data;
+  return { prs: deliveriesOf(repository.pullRequests.nodes as RawPr[]), epicBranches: await epicBranchesOf(gh, owner, name, repository.refs) };
 }
