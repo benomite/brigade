@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/chef-approval.ts";
 import { OPENING, requestBody, reviewState, reviewWords, standingReview, type Said } from "../src/shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
+import { readGeneratedFiles } from "../src/shared/generated-files.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
 
@@ -67,7 +68,7 @@ test("only an answer from the judge counts: the chef's is any trusted author's, 
   assert.equal(state([said("kitchen", request(100)), said("anyone-trusted", "merge")], 100, CHANGE), "approved");
 });
 
-function repository() {
+function repository(projet?: unknown) {
   const root = mkdtempSync(join(tmpdir(), "chef-approval-"));
   const sh = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, env: ENV_GIT, stdio: "pipe" }).toString().trim();
   const bare = join(root, "origin.git");
@@ -83,7 +84,7 @@ function repository() {
     sh(clone, "commit", "-qm", message);
     return sh(clone, "rev-parse", "HEAD");
   };
-  commit({ "README": "hi", "risk/a.ts": "a\n" }, "seed");
+  commit({ "README": "hi", "risk/a.ts": "a\n", ...(projet === undefined ? {} : { ".claude/brigade/projet.json": JSON.stringify(projet) }) }, "seed");
   sh(clone, "push", "-q", "origin", "HEAD:main");
   return { clone, sh, commit, git: gitCli(ENV_GIT, clone) };
 }
@@ -125,11 +126,11 @@ test("the change is the fingerprint of the PR's own diff on its risk zones, or o
 });
 
 test("the change ignores generated files and the lines the base moved around it, and says which files changed since (#6120, 1, 2)", async () => {
-  const { clone, sh, commit, git } = repository();
+  const { clone, sh, commit, git } = repository({ generatedFiles: ["*.uid"] });
   sh(clone, "checkout", "-q", "-b", "work");
   const first = commit({ "risk/a.ts": "a\nb\n", "scene.tscn": "x" }, "work");
   const asked = await changeOf(git, clone, "main", first, null);
-  // A file a tool generated (a Godot `.uid`) are no part of the change.
+  // A file the project declares generated is no part of the change.
   const generated = commit({ "scene.tscn.uid": "uid://abc\n" }, "work left uncommitted by the cook");
   assert.equal((await changeOf(git, clone, "main", generated, null)).change, asked.change);
   assert.deepEqual((await changeOf(git, clone, "main", generated, null)).files, ["risk/a.ts", "scene.tscn"]);
@@ -222,7 +223,7 @@ test("a request with no fingerprint, posted before #4878, never approves: the ch
 });
 
 test("the chef's approval holds after the base is merged in and a tool's file is committed, and is asked again, naming the file, when the delivery's own content changes (#6120, 1, 2)", async () => {
-  const { clone, sh, commit, git } = repository();
+  const { clone, sh, commit, git } = repository({ generatedFiles: ["*.uid"] });
   sh(clone, "checkout", "-q", "-b", "work");
   const first = commit({ "risk/a.ts": "a\nb\n" }, "work");
   const comments: Array<{ body: string }> = [];
@@ -234,7 +235,7 @@ test("the chef's approval holds after the base is merged in and a tool's file is
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, first);
   comments.push({ body: "merge" });
-  // The base moves next to the delivery's lines and is merged in, then the kitchen commits a Godot `.uid` the cook left: still approved.
+  // The base moves next to the delivery's lines and is merged in, then the kitchen commits a declared generated file the cook left: still approved.
   sh(clone, "checkout", "-q", "main");
   commit({ "risk/a.ts": "main line\na\n" }, "main moves");
   sh(clone, "push", "-q", "origin", "HEAD:main");
@@ -369,4 +370,20 @@ test("a request to a named judge: another person's `merge` merges nothing and th
   assert.deepEqual(merged, []);
   assert.deepEqual(labels.at(-1), ["", "approved"]);
   assert.match(comments.at(-1)?.body ?? "", /^The kitchen: the chef asked for a change\. A cook gets its words\./);
+});
+
+test("generated files: a project that declares none has every changed file in the change; a pattern leaves its files out; a malformed entry is refused with its reason", async () => {
+  const none = repository();
+  none.sh(none.clone, "checkout", "-q", "-b", "work");
+  const head = none.commit({ "risk/a.ts": "b\n", "scene.tscn.uid": "uid://abc\n" }, "work");
+  assert.deepEqual((await changeOf(none.git, none.clone, "main", head, null)).files, ["risk/a.ts", "scene.tscn.uid"]);
+  const declared = repository({ generatedFiles: ["*.uid", "gen/**", "/abs", "../up", 3, ""] });
+  declared.sh(declared.clone, "checkout", "-q", "-b", "work");
+  const other = declared.commit({ "risk/a.ts": "b\n", "a/scene.tscn.uid": "x", "gen/x/y.txt": "y", "keep/gen.txt": "z" }, "work");
+  assert.deepEqual((await changeOf(declared.git, declared.clone, "main", other, null)).files, ["keep/gen.txt", "risk/a.ts"]);
+  const read = readGeneratedFiles(JSON.stringify({ generatedFiles: ["*.uid", "/abs", "../up", 3, "", "!x"] }));
+  assert.deepEqual(read.patterns, ["*.uid"]);
+  assert.equal(read.refused.length, 5);
+  assert.match(read.refused[0]?.reason ?? "", /relative to the repository/);
+  assert.match(readGeneratedFiles('{"generatedFiles":"*.uid"}').refused[0]?.reason ?? "", /list of strings/);
 });
