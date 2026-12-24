@@ -20,7 +20,7 @@ export const claude: Engine = {
   start(binary: string, request: StartRequest) {
     // No BRIGADE_ variable and no key reach the agent; its credential is read from its file at each launch.
     const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp, TMPDIR: request.privateTemp }), ...request.relay };
-    const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, request.denied ?? DENIED_COMMANDS), request.cwd, request.write, request.brigade);
+    const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, [...DENIED_COMMANDS, ...(request.denied ?? [])]), request.cwd, request.write, request.brigade);
     return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: environnementClaude(base, request.environment), secrets: {} };
   },
   readAnswers: (stream) => events(stream).flatMap((event) => (event.type === "result" && typeof event.result === "string" ? [event.result] : [])),
