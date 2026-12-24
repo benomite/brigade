@@ -4,7 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
 import { LABELS } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
 

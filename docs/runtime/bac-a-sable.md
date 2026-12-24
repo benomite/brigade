@@ -46,6 +46,27 @@ The kitchen's base list stays closed on purpose (`runtime/src/reseau.ts`): a new
 declaration, never the station's default. `runtime/test/reseau.test.ts` checks that these two lines are valid and open
 those two hosts only.
 
+## The commands an agent may run (`.claude/brigade/bac-a-sable.json`)
+
+An agent runs exactly the commands its project declares, and Brigade knows none in advance: no language, package
+manager, interpreter or engine is built in. Declare, on the base branch, in `verification`, every command your gates
+and your proof tool need, each as its leading words (arguments after them are free):
+
+    {"verification": ["make test", "./bin/proof"]}
+
+How it is judged, word by word, before each command:
+
+- The command must start with a declared entry (`make test --jobs 4` passes, `make clean` does not). A chain with `;`
+  passes only if every link does. Reads (`ls`, `cat`, `head`, `tail`, `wc`, `pwd`) and `mkdir -p <folder of the worktree>`
+  always pass.
+- Refused whatever is declared: `&`, `|`, `$`, backticks, redirections, quotes, a `..` or an absolute or `~` path in a word,
+  and a leading assignment of `PATH`, `HOME`, `SHELL`, `IFS`, `ENV`, `BASH_ENV`, `LD_*` or `DYLD_*` (the general list: nothing in it belongs to a language).
+- A malformed entry (empty, not a string, with a forbidden character or a path out of the worktree, a leading
+  assignment) refuses the whole declaration, and the message names the entry. An unknown key is refused too.
+
+Brigade's own file lists its package scripts (`pnpm test`, `pnpm typecheck`…), the `.claude/brigade/gates.sh` gates and
+the `scripts/capture-ecran/outil.sh` proof tool.
+
 ## When the machine has no sandbox
 
 The kitchen does not guess. On macOS, when the detection fails, and on any other system without `bwrap`

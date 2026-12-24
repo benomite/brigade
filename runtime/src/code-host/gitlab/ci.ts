@@ -1,5 +1,5 @@
 // GitLab's CI as the code host reads it: a run is a pipeline, a job is a pipeline job; the pipelines of a commit, the result of an epic branch, and a failed job's trace (`ci.ts` is GitHub's).
-import type { Gl } from "../../kitchen/gitlab.ts";
+import type { Gl } from "./api.ts";
 import { lastLines, type Failure, type Result } from "../github/ci.ts";
 import type { Run } from "../host.ts";
 

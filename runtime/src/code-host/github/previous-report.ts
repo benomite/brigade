@@ -4,7 +4,7 @@
 import { inert } from "../../chef-approval.ts";
 import { branchOf } from "./github.ts";
 import { TRUSTED } from "../../shared/trust.ts";
-import { type Gh } from "../../kitchen/github.ts";
+import { type Gh } from "./gh.ts";
 
 type Context = { gh: Gh; repo: string; mask: (raw: string) => string; log: (line: string) => void };
 type RawPr = { body: string | null; author_association: string; user: { login: string } | null; head: { ref: string; repo: { full_name: string } | null } };

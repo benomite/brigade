@@ -2,7 +2,7 @@
 // release). One request asks the judge, with its proof; only the judge's own answer approves, only for the change shown, and only the kitchen merges.
 // This file is a risk zone of `.brigade/kitchen.json`: a change to it waits for the chef's merge.
 import { LABELS, unjudged, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";

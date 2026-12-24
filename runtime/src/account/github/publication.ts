@@ -8,7 +8,7 @@ import { readFileSync } from "node:fs";
 import { availableParallelism, hostname, release, type } from "node:os";
 import { join } from "node:path";
 import { writeSecret } from "../../droits.ts";
-import type { Gh } from "../../kitchen/github.ts";
+import type { Gh } from "../../code-host/github/gh.ts";
 
 export const STATION_FILE = "brigade-station.json";
 const PAIRING_FILE = "brigade-appairage.json";

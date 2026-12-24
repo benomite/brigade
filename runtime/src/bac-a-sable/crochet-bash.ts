@@ -23,6 +23,6 @@ process.stdin.on("end", () => {
   if (typeof commande !== "string") return;
   const sortie = (decision: object) => process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...decision } }));
   if (estUneVerification(commande, declarees)) sortie({ permissionDecision: "allow", permissionDecisionReason: "commande de vérification du projet" });
-  else if (viseUneVerification(commande)) sortie({ permissionDecision: "deny", permissionDecisionReason: CONSIGNE_DE_REFUS, additionalContext: CONSIGNE_DE_REFUS });
+  else if (viseUneVerification(commande, declarees)) sortie({ permissionDecision: "deny", permissionDecisionReason: CONSIGNE_DE_REFUS, additionalContext: CONSIGNE_DE_REFUS });
   else sortie({ additionalContext: CONSIGNE_DE_REFUS });
 });

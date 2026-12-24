@@ -6,7 +6,7 @@ import { readJson, readText } from "./read-json.ts";
 import { LABELS } from "./kitchen/decide.ts";
 import { parseActions } from "./final-answer.ts";
 import { parseAgentActions, type Applied } from "./kitchen/agents.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import type { SplitStopped } from "./split.ts";
 
 const SPLIT_TRIES = 5; // turns a stopped split is replayed before its ticket is parked

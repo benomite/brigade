@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { cookPlans, cookText } from "../src/cook-plan.ts";
 import { PLAN_HEAD, planComment, planIn } from "../src/shared/cook-plan.ts";
-import { gestures, type Gh } from "../src/kitchen/github.ts";
+import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
 import type { Kind, Run } from "../src/kitchen/runs.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "./support/fake-kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";

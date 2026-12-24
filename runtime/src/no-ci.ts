@@ -5,7 +5,7 @@
 // Everything is read from the turn's state: this module makes no GitHub call, but to open or close the alert.
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 export const NO_CI_GRACE_MS = 10 * 60_000, RECENT_CI_MS = 24 * 60 * 60_000;
 export const NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
