@@ -31,7 +31,7 @@ test("GitHub, a Godot project tested by GUT: the failing test, deep in the log, 
   const said = await ciLogFiles(gestures(gh, "o/r"), (raw) => raw)(wt, { number: 6319, checks: "failure" });
   const [file, ...more] = ciLogPaths(wt);
   assert.equal(more.length, 0);
-  assert.equal(file, join(ciLogsDir(wt), "gates.log"));
+  assert.equal(file, join(ciLogsDir(wt), "1-gates.log"));
   assert.ok(said.includes(`\`${file}\` — le job gates`), said);
   const text = readFileSync(file as string, "utf8");
   assert.match(text, /^steps: Set up job success; Run GUT failure\n== Set up job ==\n/);
@@ -58,9 +58,9 @@ test("GitLab, a C library tested by CTest: the failing test is in the file the c
     const gl = gitlabApi({ GITLAB_TOKEN: "t" }, { base: `http://127.0.0.1:${(server.address() as AddressInfo).port}/api/v4` });
     const wt = worktree();
     const said = await ciLogFiles(gitlabCi(gl, "g/c"), (raw) => raw)(wt, { number: 7, checks: "failure" });
-    assert.deepEqual(ciLogPaths(wt), ["ctest-linux-2.log", "ctest-linux.log"].map((name) => join(ciLogsDir(wt), name)));
+    assert.deepEqual(ciLogPaths(wt), ["1-ctest-linux.log", "2-ctest-linux.log"].map((name) => join(ciLogsDir(wt), name)));
     for (const file of ciLogPaths(wt)) assert.ok(said.includes(file), said);
-    const text = readFileSync(join(ciLogsDir(wt), "ctest-linux.log"), "utf8");
+    const text = readFileSync(join(ciLogsDir(wt), "1-ctest-linux.log"), "utf8");
     assert.match(text, /Test {2}#3: test_parser \.+\*\*\*Failed {4}0\.02 sec\ntest_parser\.c:42: expected 7, got 9\n/);
     assert.match(text, /The following tests FAILED:\n\t {2}3 - test_parser \(Failed\)\n/);
     assert.doesNotMatch(text, /\x1b|section_start/);
@@ -82,7 +82,7 @@ test("a log over the size limit keeps its start and its end, and says what was c
   const huge = `first line\n${"x".repeat(99)}\n`.repeat(LOG_LIMIT / 50) + "last line";
   const wt = worktree();
   const said2 = await ciLogFiles({ failedLogs: async () => [{ name: "tests", log: huge }] }, (raw) => raw)(wt, { number: 1, checks: "failure" });
-  const text = readFileSync(join(ciLogsDir(wt), "tests.log"), "utf8");
+  const text = readFileSync(join(ciLogsDir(wt), "1-tests.log"), "utf8");
   assert.ok(text.length <= LOG_LIMIT + 200, String(text.length));
   assert.match(text, /^first line\n/);
   assert.match(text, /\nlast line\n$/);
@@ -95,16 +95,17 @@ test("the files are the ticket's red CI only: a green delivery leaves none, an o
   const act = { failedLogs: async (delivery: number | string) => (asked.push(delivery), [{ name: "tests", steps: "Run failure", log: "token ghp_secret rejected" }]) };
   const files = ciLogFiles(act, (raw) => raw.replaceAll("ghp_secret", "[secret]"));
   assert.match(await files(wt, { number: 9, checks: "failure" }), /^La CI de ta PR #9 est rouge/);
-  assert.equal(readFileSync(join(ciLogsDir(wt), "tests.log"), "utf8"), "steps: Run failure\ntoken [secret] rejected\n");
+  assert.equal(readFileSync(join(ciLogsDir(wt), "1-tests.log"), "utf8"), "steps: Run failure\ntoken [secret] rejected\n");
   assert.equal(await files(wt, { number: 9, checks: "success" }), "");
   assert.equal(existsSync(ciLogsDir(wt)), false, "an older try's logs are removed");
   assert.match(await files(wt, undefined, 4), /^La CI de la branche epic\/4 est rouge/);
   assert.deepEqual(asked, [9, "epic/4"]);
   assert.deepEqual(readdirSync(join(wt, "..")).sort(), ["1-github", "1-github.ci"], "beside the folder, never in it");
-  // A branch whose result is not over says nothing; a red delivery whose logs cannot be read says why.
+  // A branch whose result is not over gives no file, nor logs that cannot be read (the send-back comment says why).
   const unread = ciLogFiles({ failedLogs: async () => { throw new Error("the result of epic/4 is missing or unfinished"); } }, (raw) => raw);
   assert.equal(await unread(wt, undefined, 4), "");
-  assert.match(await unread(wt, { number: 9, checks: "failure" }), /n'a pas pu lire ses journaux : the result/);
+  assert.equal(await unread(wt, { number: 9, checks: "failure" }), "");
+  assert.equal(existsSync(ciLogsDir(wt)), false);
 });
 
 // #5083's job: its log refused (Forbidden), its annotations as GitHub gave them on 1 December 2026.

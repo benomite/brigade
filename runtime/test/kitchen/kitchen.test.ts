@@ -517,7 +517,7 @@ test("a red delivery goes back to a cook that finds each failed job's whole log 
   await turnsUntil(() => existsSync(input), kitchen.turn);
   const comment = fake.issues.get(issue)?.comments.find((one) => one.startsWith("Sent back")) ?? "";
   assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests\n[^]*\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
-  const prompt = readFileSync(input, "utf8"), file = join(root, "wt", "1-github.ci", "tests.log");
+  const prompt = readFileSync(input, "utf8"), file = join(root, "wt", "1-github.ci", "1-tests.log");
   assert.match(prompt, /# La CI rouge de ton ticket\n\nLa CI de ta PR #100 est rouge\./);
   assert.ok(prompt.includes(`- \`${file}\` — le job tests, 101 lignes`), prompt);
   const text = readFileSync(file, "utf8");

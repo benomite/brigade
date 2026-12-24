@@ -1,4 +1,3 @@
-import { lastLines } from "../../ci-logs.ts";
 import type { Gh } from "../../kitchen/github.ts";
 export type Step = { name: string; conclusion: string | null; status?: string };
 export type Failure = { run: string; job: number; name: string; steps?: Step[]; startedAt?: string | null };
@@ -20,6 +19,10 @@ export async function resultOf(gh: Gh, repo: string, branch: string, sha: string
 
 // Whether any workflow has a run for the commit `sha` of a branch: none means nothing ever started one.
 export const hasRun = async (gh: Gh, repo: string, branch: string, sha: string): Promise<boolean> => (JSON.parse(await gh(["api", `repos/${repo}/actions/runs?branch=${branch}&head_sha=${sha}&per_page=1`])) as { workflow_runs: Run[] }).workflow_runs.length > 0;
+
+// The last `n` lines of a log, for a ticket's body (it has a size limit): no line is chosen for what it says.
+export const lastLines = (lines: readonly string[], n: number): string[] =>
+  [...(lines.length > n ? [`… (${lines.length - n} earlier lines)`] : []), ...lines.slice(-n)].map((line) => (line.length > 300 ? `${line.slice(0, 150)}…${line.slice(-149)}` : line));
 
 // What a failing job says, for a ticket's body: its steps with their conclusions, then the last lines of its failing step's log.
 // A log that cannot be had says why (the HTTP status, the job never started) and gives the job's annotations and check-run output.
