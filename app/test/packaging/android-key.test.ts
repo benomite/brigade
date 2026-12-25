@@ -3,8 +3,8 @@
 // d'une clé jetable, et le job `android` de publier-app ne publie que l'APK signé d'elle.
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { homedir, tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { CLE_DE_RELEASE, verifierCleDeRelease } from "../../packaging/android.ts";
@@ -133,7 +133,11 @@ test("un keytool qui ne lance aucun Java compte pour absent ; un JDK installé h
   assert.equal(trouverKeytool(fake([])), undefined);
 });
 
-test("sans JDK utilisable, la commande refuse avant de rien créer, en disant comment en installer un", { skip: WITHOUT_POSIX }, (t) => {
+// Le script cherche aussi dans les dossiers du système : sur une machine qui a un vrai JDK, il le trouve (c'est le but), et ce test n'a rien à refuser.
+const realJdk = (): boolean =>
+  trouverKeytool({ env: process.env, home: homedir(), lancer: (c, a) => spawnSync(c, a, { encoding: "utf8" }), existe: existsSync, lister: (d) => { try { return readdirSync(d); } catch { return []; } } }) !== undefined;
+
+test("sans JDK utilisable, la commande refuse avant de rien créer, en disant comment en installer un", { skip: WITHOUT_POSIX || realJdk() }, (t) => {
   const here = folder(t);
   const bin = join(here, "bin");
   mkdirSync(bin);

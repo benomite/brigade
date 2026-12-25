@@ -92,8 +92,8 @@ function principal(): void {
   const magasin = join(garder, "brigade-release.p12");
   const motDePasse = join(garder, "password.txt");
 
-  const keytool = trouverKeytool(machine());
-  if (keytool === undefined)
+  const keytool =
+    trouverKeytool(machine()) ??
     refuser("no working `keytool` (it comes with a JDK; a `keytool` that only says no Java is found does not count) and no installed JDK was found — install a JDK 21 (macOS: `brew install openjdk@21`; Debian/Ubuntu: `apt install openjdk-21-jdk`; Windows: `winget install EclipseAdoptium.Temurin.21.JDK`), or set JAVA_HOME to one. Nothing was created");
   if (keytool.commande !== "keytool") console.log(`brigade: the \`keytool\` on the PATH does not run; using the JDK found at ${keytool.commande}`);
   const secrets = lancer("gh", ["secret", "list", ...depot]);
