@@ -16,6 +16,8 @@ const rig = ({ projets = [] as Row[], phone = undefined as unknown, home = undef
   const blockOfProjects = setBlockOfProjects(documentOfFakes, projectsOfTheHome as never) as unknown as Fake;
   const heldOnes = new Map<string, never>();
   const { setHome, accountOfTodo } = holdTheHome(documentOfFakes, {
+    brigade: {} as never,
+    draftsOfLooks: new Map(),
     homeSeen: () => home as never,
     configuration: () => ({ projets }) as never,
     heldOnes,

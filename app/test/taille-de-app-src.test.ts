@@ -1,5 +1,5 @@
 // gates: compte app/src/
-// app/src stays under 45,400 lines of code (#4804, #5899; raised from 41,990 for GitLab, #5929, to 44,700 for the code-host file write, #6011, to 44,800 for the files a card asks for, #6012, to 45,000 for the answer field's files, #6013, to 45,200 for the merge of Codex with main, #6044, to 45,250 for the merge of main into the reviews epic, #6066, and to 45,400 for the share of reviews that reach the chef with images, #6276, and to 45,400 for the engine settings view moved from the runtime, #6358): every file under it that is code is counted like the kitchen's code (#4777, #5821),
+// app/src stays under 46,050 lines of code (#4804, #5899; raised from 41,990 for GitLab, #5929, to 44,700 for the code-host file write, #6011, to 44,800 for the files a card asks for, #6012, to 45,000 for the answer field's files, #6013, to 45,200 for the merge of Codex with main, #6044, to 45,250 for the merge of main into the reviews epic, #6066, and to 45,400 for the share of reviews that reach the chef with images, #6276, and to 45,400 for the engine settings view moved from the runtime, #6358, and to 46,050 for the cards to look at, #6377): every file under it that is code is counted like the kitchen's code (#4777, #5821),
 // after automatic formatting, without comments or blank lines (test/helpers/code-lines.ts): packing lines or adding comments changes
 // nothing, so the ceiling is met by deleting code. Prose (.md, .txt) and binary assets (fonts, images) are not counted.
 // The test formats the code with prettier, a dev dependency of the app.
@@ -11,7 +11,7 @@ import { test } from "node:test";
 import { codeLines, codeLinesOf, isCounted } from "./helpers/code-lines.ts";
 
 const SRC = resolve(import.meta.dirname, "../src");
-const LIMIT = 45_400;
+const LIMIT = 46_050;
 
 // Fails above the limit, printing the total and the biggest files.
 async function checkSize(dir: string, limit: number): Promise<void> {
@@ -22,7 +22,7 @@ async function checkSize(dir: string, limit: number): Promise<void> {
   assert.ok(total <= limit, `app/src is ${total} code lines, above ${limit}; the biggest files:\n${biggest.join("\n")}`);
 }
 
-test("app/src stays under 45,400 lines of code, comments, blank lines, prose and binary assets excluded (#4804, #5899; raised from 41,990 for GitLab, #5929, to 44,700 for the code-host file write, #6011, to 44,800 for the files a card asks for, #6012, to 45,000 for the answer field's files, #6013, to 45,200 for the merge of Codex with main, #6044, to 45,250 for the merge of main into the reviews epic, #6066, and to 45,400 for the share of reviews that reach the chef with images, #6276, and to 45,400 for the engine settings view moved from the runtime, #6358)", async () => {
+test("app/src stays under 46,050 lines of code, comments, blank lines, prose and binary assets excluded (#4804, #5899; raised from 41,990 for GitLab, #5929, to 44,700 for the code-host file write, #6011, to 44,800 for the files a card asks for, #6012, to 45,000 for the answer field's files, #6013, to 45,200 for the merge of Codex with main, #6044, to 45,250 for the merge of main into the reviews epic, #6066, and to 45,400 for the share of reviews that reach the chef with images, #6276, and to 45,400 for the engine settings view moved from the runtime, #6358, and to 46,050 for the cards to look at, #6377)", async () => {
   await checkSize(SRC, LIMIT);
 });
 

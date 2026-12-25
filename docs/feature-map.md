@@ -102,6 +102,14 @@ A question or a merge for the chef: choose, write, send; what was sent and where
 - Screens: `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
 - Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`
 
+## To look at
+
+A screen change the pass merged on its proof, which the chef looks at afterwards: the ticket, the merged PR, the screens before and after, `Dismiss`, or a remark that files a new ticket. It blocks nothing and is not counted as waiting.
+
+- Reach: the `To look at` list next to a project's TODO, and under the questions on Home.
+- Screens: `to-look-at`
+- Tests: `app/test/board/look-todo.test.ts`, `app/test/vue/look.test.ts`
+
 ## Design review
 
 Approve a change that touches the screens: before and after side by side, `Approve and merge` or `Send back`.

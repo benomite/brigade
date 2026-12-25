@@ -135,6 +135,10 @@ export type Bridge = {
   // A design request's images and questions, and the chef's answer: one comment, never a merge (design-review/).
   readDesign(project: string, ticket: number): Promise<import("../design-review/read-review.ts").DesignSeen | { refused: string }>;
   answerDesign(project: string, ticket: number, answer: import("../../../runtime/src/shared/design/review-file.ts").DesignAnswer): Promise<import("../design-review/answer-design.ts").DesignSent>;
+  // A card to look at: dismissed, or answered with a remark that files a new ticket.
+  readLook(project: string, ticket: number): Promise<import("../design-review/read-review.ts").DesignSeen | { refused: string }>;
+  dismissLook(project: string, ticket: number): Promise<import("../../../runtime/src/shared/to-look-at.ts").LookSent>;
+  remarkOnLook(project: string, ticket: number, remark: string): Promise<import("../../../runtime/src/shared/to-look-at.ts").LookSent>;
   // Un lien de la ligne d'un projet en lecture seule (vue/read-only/) : comment obtenir l'écriture sur son dépôt, ou le forker — ouvert pour le seul dépôt que la dernière lecture dit en lecture seule (read-only.ts).
   ouvrirLectureSeule?(project: string, page: import("../read-only.ts").PageOfTheReadOnly): Promise<boolean>;
   // Le projet dont l'espace est affiché : sa box est lue, elle seule — `status`, pour le panneau. `demande` revient sur chaque lecture qui y répond.

@@ -13,6 +13,7 @@ import { withDesigns } from "./card-facts.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";
 import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
+import { readToLookAtKept } from "./look-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 const { human: LABEL_HUMAN } = LABELS;
 const KIND_HUMAN = "human-task";
@@ -140,7 +141,10 @@ export async function withWhatAwaitingTheChef(readOne: ReadOfBoardOfRepository, 
   if (!readOne.lu) return readOne;
   const wait = await readWhatAwaitingTheChef({ depot: readOne.depot, appeler: call, maintenant: () => new Date(readOne.luLe), ...(provider === undefined ? {} : { provider }), ...(readOne.parqueesPourLeChef === undefined ? {} : { parqueesPourLeChef: readOne.parqueesPourLeChef }) });
   if (!wait.lue) return { lu: false, depot: readOne.depot, luLe: readOne.luLe, raison: wait.raison, ...(wait.horsLigne === undefined ? {} : { horsLigne: true as const }) };
-  if (share === undefined) return withTheWaitOfChef(readOne, wait);
+  // What the pass merged on its proof and the chef looks at afterwards (`look:chef`): listed apart, never a waiting ticket, never counted.
+  const look = await readToLookAtKept({ depot: readOne.depot, appeler: call, now: Date.parse(readOne.luLe), ...(provider === undefined ? {} : { provider }) });
+  const withLook = (read: BoardRead): BoardRead => (look === undefined || look.length === 0 ? read : { ...read, faits: { ...read.faits, toLookAt: look } });
+  if (share === undefined) return withLook(withTheWaitOfChef(readOne, wait));
   const { siennes: itsOwn, autres: others } = await share(wait.attentes);
-  return withTheWaitOfChef(readOne, { ...wait, attentes: itsOwn, autres: others });
+  return withLook(withTheWaitOfChef(readOne, { ...wait, attentes: itsOwn, autres: others }));
 }
