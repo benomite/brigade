@@ -31,6 +31,7 @@ brigade: app built — app/packaging/construit/Brigade-0.20261019.151600+g76f93f
 |---|---|
 | `--version <v>` | `0.<AAAAMMJJ>.<HHMMSS>+g<commit>` : la date (UTC) et l'empreinte du commit construit, comme le paquet de la station |
 | `--sortie <dossier>` | `app/packaging/construit/` |
+| `--release` | un APK de debug ; avec elle, `./gradlew assembleRelease`, signé de la clé de release (« La clé de release » plus bas), et un refus (code 2) si elle manque |
 | `--electron <zip ou Electron.app>` | l'Electron darwin-arm64 de la version que déclare l'app, téléchargé sur GitHub et vérifié contre les empreintes de son paquet npm (le cache d'Electron le garde) |
 | `--node <binaire>` | le `node` officiel darwin-arm64 de nodejs.org, dans la version du `node` qui lance la commande, vérifié contre son `SHASUMS256.txt` |
 
@@ -62,7 +63,8 @@ sur `main` qui change l'app**, une release `app-v<version>`. Personne ne pose de
 3. Les jobs `mac` (runner `macos-15-intel`, qui construit le .dmg arm64 : les runners `macos-15` arm64 ne venaient plus, #6243 ; `macos-14` est retiré depuis le 2 novembre 2026, #2013), `windows` (runner Windows) et, sur le chemin non signé seulement,
    `android` (runner Linux) construisent, chacun avec la commande de son poste et cette version :
    `npm --prefix app run dist -- --version <v>`, `node app/packaging/windows.ts --version <v>` et
-   `node app/packaging/android.ts --version <v>`. Ce sont les mêmes jobs des deux chemins : seules
+   `node app/packaging/android.ts --release --version <v>` (l'APK signé de la clé de release, « La clé de
+   release » plus bas). Ce sont les mêmes jobs des deux chemins : seules
    leurs étapes « Signature (Mac) » et « Signature (Windows) » ne jouent que sur le chemin signé.
 4. Le job `publier`, une fois les constructions faites, crée le tag et la release `app-v<v>` sur le
    commit du merge, aux noms que lit l'app installée (`app/src/update/flux.ts`), tous à la
@@ -98,7 +100,7 @@ sur `main` qui change l'app**, une release `app-v<version>`. Personne ne pose de
 | Quand | les six secrets sont posés | aucun n'est posé |
 | Mac | `Brigade-<v>-mac-arm64.dmg`, signé Developer ID, notarisé, agrafé, et `latest-mac.yml` | `Brigade-<v>-mac-arm64.dmg`, signé ad hoc, et `latest-mac.yml` (#2431) |
 | Windows | `Brigade-<v>-windows-x64-setup.exe`, signé, et `latest.yml` | `Brigade-<v>-windows-x64-setup.exe`, non signé, et `latest.yml` |
-| Android | rien | `Brigade-<v>-android.apk`, signé de la clé de debug |
+| Android | rien | `Brigade-<v>-android.apk`, signé de la clé de release, la même à chaque release |
 | Linux | `brigade-<v>-linux-x64.AppImage`, non signée, attachée ensuite par `app-release-linux` | la même |
 | Mise à jour des apps installées | oui, par `latest-mac.yml` et `latest.yml` | sur un Mac, oui, par `latest-mac.yml` ; sous Windows aussi, par `latest.yml` (#4058) |
 
@@ -242,7 +244,8 @@ elles manquent (`npm ci --ignore-scripts --prefix app`, sans le binaire d'Electr
 | `--sortie <dossier>` | `app/packaging/construit/` |
 
 Codes de sortie : 0 construit, 1 la construction a échoué (la sortie de `npm`, de `cap` ou de Gradle
-dit pourquoi), 2 refus — option invalide ou prérequis manquant, rien n'est écrit.
+dit pourquoi), 2 refus — option invalide, prérequis manquant ou, avec `--release`, clé de release
+absente : rien n'est écrit.
 
 ### Ce que fait la commande
 
@@ -253,7 +256,7 @@ dit pourquoi), 2 refus — option invalide ou prérequis manquant, rien n'est é
    que dans l'app ; l'entrée que Capacitor réclame à sa racine (`app/android/web/index.html`) ; et
    `android/pont.js`, le pont d'attente.
 4. `cap sync android` : `www/` est copié dans le projet Gradle, avec la configuration de Capacitor.
-5. `./gradlew assembleDebug` dans `app/android/natif/`, puis l'APK est copié dans `--sortie`.
+5. `./gradlew assembleDebug` (`assembleRelease` avec `--release`) dans `app/android/natif/`, puis l'APK est copié dans `--sortie`.
 
 Rien n'y est pris « au plus récent » — à une même version du dépôt, les mêmes outils :
 
@@ -265,9 +268,10 @@ Rien n'y est pris « au plus récent » — à une même version du dépôt, les
 | SDK visé, compilé, minimal | 36, 36, 24 (Android 7) | `app/android/natif/variables.gradle`, avec les versions d'AndroidX |
 | WebView minimale | 89 (les `importmap` de la vue) | `app/android/capacitor.config.json` |
 
-L'APK est **de debug** : signé par la clé de debug du SDK (`~/.android/debug.keystore`, créée par
-Gradle au premier besoin), il s'installe tel quel, mais pas sur un store, et deux machines le signent
-de deux clés différentes. Sa `versionCode` suit celle de `build.gradle` (voir « Une mise à jour qui garde les données »).
+Sans `--release`, l'APK est **de debug** : signé par la clé de debug du SDK (`~/.android/debug.keystore`,
+créée par Gradle au premier besoin), il s'installe tel quel, mais pas sur un store, et deux machines le
+signent de deux clés différentes — Android ne l'installe pas par-dessus un autre. Il n'est jamais publié :
+la release est construite avec `--release`. Sa `versionCode` suit celle de `build.gradle` (voir « Une mise à jour qui garde les données »).
 
 ## Une mise à jour qui garde les données
 
@@ -279,7 +283,7 @@ même identifiant d'app, même clé de signature, `versionCode` plus haute. Le d
 - la `versionCode` de `build.gradle` monte d'au moins un à chaque release ;
 - une release (`./gradlew assembleRelease`) est signée par `signingConfigs.release`, qui lit la clé de
   l'environnement — `BRIGADE_KEYSTORE_FILE`, `BRIGADE_KEYSTORE_PASSWORD`, `BRIGADE_KEY_ALIAS`,
-  `BRIGADE_KEY_PASSWORD`, posées par la CI depuis ses secrets — et refuse de se construire sans elles.
+  `BRIGADE_KEY_PASSWORD`, posées par la CI depuis ses secrets (« La clé de release ») — et refuse de se construire sans elles.
   Aucune clé ni mot de passe n'est versionné ;
 - le manifeste demande `android.permission.REQUEST_INSTALL_PACKAGES` et déclare un `FileProvider`
   (`${applicationId}.fileprovider`, chemins de `file_paths.xml`, dont `updates/` du cache) pour ouvrir
@@ -293,6 +297,35 @@ node app/packaging/android-stable.ts --previous-version-code <n>   # échoue si 
 Il sort 1, en disant ce qui a bougé, si l'identifiant ou la configuration de signature change, si la
 `versionCode` n'augmente pas, si la permission ou le fournisseur manque, ou si une clé est versionnée.
 Les tests : `app/test/packaging/android-stable.test.ts`.
+
+## La clé de release
+
+Chaque APK publié est signé de **la même clé**, gardée dans deux secrets de la CI, jamais dans le dépôt :
+`ANDROID_KEYSTORE` (le magasin PKCS12, en base64) et `ANDROID_KEYSTORE_PASSWORD` (son mot de passe, qui
+est aussi celui de la clé, d'alias `brigade`). Le job `android` de `publier-app` les décode et les passe à
+`node app/packaging/android.ts --release`.
+
+La créer et la poser est un geste, une fois, pour le propriétaire du dépôt — un JDK (`keytool`) et `gh`,
+connecté en admin du dépôt :
+
+```sh
+node app/packaging/android-key.ts --repo benomite/brigade
+```
+
+Il crée la clé (RSA 4096, valable 27 ans), pose les deux secrets, et en garde une copie, avec son mot de
+passe, dans `~/.brigade/android-release-key/` (ou `--garder <dossier>`) : gardez-la à l'abri, hors de
+tout dépôt — elle seule refait les secrets s'ils se perdent. Il refuse, sans rien créer, si le dépôt a
+déjà `ANDROID_KEYSTORE` : une autre clé obligerait chaque téléphone à désinstaller l'app encore une fois.
+
+Sans ces secrets, rien n'est signé d'une clé jetable : le job `android` échoue, son annotation et
+`android.ts` disent que la clé manque et quelle commande la crée, et l'app n'est pas publiée
+(`alerter` ouvre son issue).
+
+**Une dernière désinstallation.** Les APK publiés avant cette clé étaient signés d'une clé de debug,
+une autre à chaque runner : Android refuse d'installer la première release signée de la clé stable
+par-dessus. Pour elle seule, désinstallez l'app, installez la nouvelle, et connectez-vous à GitHub une
+dernière fois. Aucune release ne le demande après elle : chacune s'installe par-dessus la précédente,
+connexion à GitHub et projets gardés.
 
 ## Ce que porte `app/android/`
 
