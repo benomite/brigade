@@ -185,7 +185,7 @@ export function openKitchen(options: KitchenOptions) {
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).then(() => true, unlessTemporary(async (error) => (await toCook(`the merge failed: ${error.message}`, false), false))) }, issue, pr.number, judged);
   }
   // The chef's approval (chef-approval.ts): risk zones are judged at the epic's PR, never at its children's.
-  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchFor(issue.number), zones: baseFor(issue) !== base ? [] : decided(settings()).zones, chefRelease: decided(settings()).release, judges: decided(settings()).judges, design: baseFor(issue) === base && decided(settings()).design ? settings() : null, comments: (n) => act.comments(n), merge, log, imageLink: (sha, path) => `https://github.com/${repo}/blob/${sha}/${path}?raw=true` });
+  const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchFor(issue.number), zones: baseFor(issue) !== base ? [] : decided(settings()).zones, chefRelease: decided(settings()).release, judges: decided(settings()).judges, design: baseFor(issue) === base && decided(settings()).design ? settings() : null, comments: (n) => act.comments(n), merge, log, imageLink: act.imageLink });
   async function merge(issue: Issue, pr: number, head: string) {
     await act.merge(pr, head);
     const notClosed = unlessTemporary((error) => log(`#${issue.number} not closed — ${error.message}`));

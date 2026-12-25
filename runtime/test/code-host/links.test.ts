@@ -24,6 +24,11 @@ test("the GitHub adapter gives the links of an issue, a commit and a branch", ()
   assert.equal(host.branchLink("epic/3"), "https://github.com/o/r/tree/epic/3");
 });
 
+test("the raw-file link of an image follows the code host: a GitLab project gets a GitLab link", () => {
+  assert.equal(gitlabCodeHost(gl, "o/r").imageLink("abc123", "docs/captures/7/a.png"), "https://gitlab.com/o/r/-/raw/abc123/docs/captures/7/a.png");
+  assert.equal(githubCodeHost(async () => "", "o/r").imageLink("abc123", "docs/captures/7/a.png"), "https://github.com/o/r/blob/abc123/docs/captures/7/a.png?raw=true");
+});
+
 test("tickets elsewhere: the issue link follows where the tickets are", () => {
   assert.equal(gitlabCodeHost(gl, "o/r", "https://github.com/t/u/issues/").issueLink(7), "https://github.com/t/u/issues/7");
 });
