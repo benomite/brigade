@@ -31,6 +31,9 @@ For people who run a station on a server.
 
 - [Install a station on a server](installation-station.md) — a station on a Debian server (with
   systemd), installed once per machine. There is no separate Linux tutorial.
+- [Where Brigade runs, and what a project declares](stations-and-declarations.md) — the stations supported (macOS and Linux with
+  systemd, an assumed limit, and what is not) and the one list of what a project declares.
+- [The demonstration project](demo-project.md) — a C library built by `make` on GitLab, taken from a ticket to a merged merge request: what Brigade needs of a project that is not its own, and how to see it work on your station.
 - [Install a station](installer.md) — the walkthrough of the station installation, with its
   checks.
 - [Shared configuration and one station per project](superpowers/specs/2026-12-01-shared-config-design.md) — approved,

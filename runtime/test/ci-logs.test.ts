@@ -9,10 +9,10 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { boundedLog, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci-logs.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
-import { gestures } from "../src/kitchen/github.ts";
-import { gitlabApi } from "../src/kitchen/gitlab.ts";
+import { gestures } from "../src/code-host/registry.ts";
+import { gitlabApi } from "../src/code-host/gitlab/api.ts";
 
-const worktree = () => { const root = mkdtempSync(join(tmpdir(), "ci-logs-")), wt = join(root, "1-github"); mkdirSync(wt); return wt; };
+const worktree = () => { const root = mkdtempSync(join(tmpdir(), "ci-logs-")), wt = join(root, "1"); mkdirSync(wt); return wt; };
 const filler = (n: number, what: string) => Array.from({ length: n }, (_, i) => `${what} ${i}`);
 
 // A Godot project on GitHub: GUT's failing test sits in the middle of a long log, far from any tail.
@@ -100,7 +100,7 @@ test("the files are the ticket's red CI only: a green delivery leaves none, an o
   assert.equal(existsSync(ciLogsDir(wt)), false, "an older try's logs are removed");
   assert.match(await files(wt, undefined, 4), /^La CI de la branche epic\/4 est rouge/);
   assert.deepEqual(asked, [9, "epic/4"]);
-  assert.deepEqual(readdirSync(join(wt, "..")).sort(), ["1-github", "1-github.ci"], "beside the folder, never in it");
+  assert.deepEqual(readdirSync(join(wt, "..")).sort(), ["1", "1.ci"], "beside the folder, never in it");
   // A branch whose result is not over gives no file, nor logs that cannot be read (the send-back comment says why).
   const unread = ciLogFiles({ failedLogs: async () => { throw new Error("the result of epic/4 is missing or unfinished"); } }, (raw) => raw);
   assert.equal(await unread(wt, undefined, 4), "");

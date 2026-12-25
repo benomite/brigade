@@ -21,8 +21,8 @@ test("in `chef`, a lone ticket with a covered file gets a proof made by the pass
   assert.match(pass, /# Les captures de cette livraison[^\n]*\n\nLa cuisine a fait elle-même la preuve de docs\/captures\/1\/ avec l'outil de la review, sur la base et sur cette livraison \(1 écran/);
   assert.match(pass, /ouvre \*\*chaque\*\* image/);
   // The cook delivered no capture: the proof is a commit of the kitchen's own, `refs/brigade/proof/1`, made at the judged head.
-  const origin = join(k.root, "origin.git"), judged = sh(origin, "rev-parse", "refs/heads/cook/1-github").trim();
-  assert.equal(sh(origin, "ls-tree", "-r", "--name-only", "refs/heads/cook/1-github", "docs/captures").trim(), "");
+  const origin = join(k.root, "origin.git"), judged = sh(origin, "rev-parse", "refs/heads/cook/1").trim();
+  assert.equal(sh(origin, "ls-tree", "-r", "--name-only", "refs/heads/cook/1", "docs/captures").trim(), "");
   assert.deepEqual(sh(origin, "ls-tree", "-r", "--name-only", "refs/brigade/proof/1").trim().split("\n"), ["docs/captures/1/feature-after.png", "docs/captures/1/feature-before.png", "docs/captures/1/review.json"]);
   assert.equal(JSON.parse(sh(origin, "show", "refs/brigade/proof/1:docs/captures/1/review.json")).source, judged);
 });
@@ -130,9 +130,9 @@ test("an in-pass ticket that also carries parked:chef (the supervisor's blocked 
 test("what the pass judged is the pushed commit: a commit made in its own folder (not possible in the enclosure) moves nothing, the chef is asked about the pushed head (#4906, #5219)", async () => {
   const k = designKitchen({ design: "chef", pass: `echo sneaky >> feature.txt; git -c user.email=p@k -c user.name=pass commit -qam sneaky;` });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
-  const pushed = sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1-github").trim();
+  const pushed = sh(join(k.root, "origin.git"), "rev-parse", "refs/heads/cook/1").trim();
   assert.ok(k.ticket.comments.some((c) => c.includes(`head=${pushed} `)), k.ticket.comments.join("\n"));
-  assert.equal(existsSync(join(k.root, "wt", "review-1-github")), false, "the review folder is removed once the review ended");
+  assert.equal(existsSync(join(k.root, "wt", "review-1")), false, "the review folder is removed once the review ended");
 });
 
 test("an ordinary child of an epic is judged without captures, whatever its body says: no ticket takes an epic's captures any more (#4906, #5982)", async () => {

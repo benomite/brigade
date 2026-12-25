@@ -12,12 +12,12 @@ test("a head the clone has never fetched is read against the base: its change of
   const { clone, seed } = origin();
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const sh = (...args: string[]) => execFileSync("git", ["-C", seed, ...args], { stdio: "pipe", env }).toString().trim();
-  sh("checkout", "-q", "-b", "cook/1-github");
+  sh("checkout", "-q", "-b", "cook/1");
   mkdirSync(join(seed, ".brigade"));
   writeFileSync(join(seed, ".brigade", "kitchen.json"), '{"reviews":[]}');
   sh("add", ".brigade");
   sh("commit", "-qm", "repair");
-  sh("push", "-q", "origin", "cook/1-github");
+  sh("push", "-q", "origin", "cook/1");
   const head = sh("rev-parse", "HEAD");
   assert.equal(await changesSettings(gitCli(env, clone), clone, "main", head), true);
   assert.equal(await changesSettings(gitCli(env, clone), clone, "main", "0".repeat(40)), false);

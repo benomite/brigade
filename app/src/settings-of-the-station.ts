@@ -5,7 +5,7 @@
 // Le moteur de ses agents : `engine` et `fallbackEngine` aux valeurs de `ENGINES` du runtime (le second, autre que le premier,
 // prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
-import { dirname, posix, win32 } from "node:path";
+import { dirname, join, posix, win32 } from "node:path";
 import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 import { versionOf } from "./engine/codex.ts";
 import { isOneMac } from "./platform.ts";
@@ -13,7 +13,23 @@ import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engi
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
-export { ENGINES_SHOWN, shownSettings } from "../../runtime/src/shared/engines-shown.ts";
+export { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
+
+// The engine the kitchen says is cooking (`en-service`), and the engines as the settings offer them: `lacks` says why this
+// computer cannot cook on one (the safeguard it cannot supply), when it cannot.
+export type Cooking = { id: string; fallback: boolean; until: number | null };
+export type EngineOffered = { id: string; name: string; lacks?: string };
+export function readCooking(root: string): Cooking | undefined {
+  try {
+    const said = (JSON.parse(readFileSync(join(root, "en-service"), "utf8")) as { engine?: { id?: unknown; fallback?: unknown; until?: unknown } }).engine;
+    return typeof said?.id === "string" && typeof said.fallback === "boolean" && (said.until === null || typeof said.until === "number") ? { id: said.id, fallback: said.fallback, until: said.until } : undefined;
+  } catch { return undefined; }
+}
+export function shownSettings<T extends object>(settings: T, root: string, lacks: (id: string) => string | null = () => null): T | (T & { engines: EngineOffered[]; cooking?: Cooking }) {
+  const cooking = readCooking(root);
+  const engines = ENGINES_SHOWN.map((one) => ({ ...one, ...(lacks(one.id) === null ? {} : { lacks: lacks(one.id) as string }) }));
+  return "refus" in settings ? settings : { ...settings, engines, ...(cooking === undefined ? {} : { cooking }) };
+}
 // Why this computer cannot cook on an engine, in the words of `missingSafeguard`, or null: only Codex can lack one here (its CLI, its
 // platform, a sandbox to enter); the kitchen refuses it at each launch, so the settings neither offer it nor take it. The CLI is probed
 // once a minute at most. `enclosure`: a sandbox can be entered, which off macOS the kitchen's launch tries for real.

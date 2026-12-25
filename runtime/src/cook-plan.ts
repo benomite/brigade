@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { readJson, readText } from "./read-json.ts";
 import { inert } from "./chef-approval.ts";
 import { planComment, planIn } from "./shared/cook-plan.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import type { Run } from "./kitchen/runs.ts";
 
 type Posted = { id: number; body: string };

@@ -4,7 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { readJson, readText } from "./read-json.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 export const REFUSAL = "task output swap refused";
 export const LOST_MAX = 3;

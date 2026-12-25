@@ -15,11 +15,10 @@ import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
-// Gives the tool a screen (#6100): a virtual display (`xvfb-run`, when the station has it) and software GL on Linux; as it is on a Mac, whose session draws. It runs inside
+// Gives a tool that declares `display: true` a screen (#6100, #6346): a virtual display (`xvfb-run`, when the station has it) and software GL on Linux; as it is on a Mac, whose session draws. It runs inside
 // the proof's enclosure as `sh -c`, so it needs no file on the station (#6219: a script beside the runtime was not in the station package).
 const DISPLAY = 'if [ "$(uname)" != Darwin ] && command -v xvfb-run >/dev/null 2>&1; then export LIBGL_ALWAYS_SOFTWARE=1; exec xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp" "$@"; fi; exec "$@"';
 const SHOW = () => ["sh", "-c", DISPLAY, "sh"];
-const FILES = ["package.json", "package-lock.json"];
 // What a program of the pass sees: nothing of the station's environment but its PATH.
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
 
@@ -42,69 +41,12 @@ function exec(bin: string, args: string[], o: SpawnOptions, what: string, limit:
   });
 }
 
-// What a delivery's `package.json` and lockfile ask npm to fetch outside `https://` on one of the hosts (the first, else `undefined`): a `resolved` or a dependency spec
-// that is a URL or a path, a `link`. They are read as JSON (an escaped key counts as what it spells); a file that does not parse throws.
-function outsideHosts(texts: string[], hosts: string[]): string | undefined {
-  const asked: unknown[] = [];
-  const reach = (key: string, value: unknown) => (key === "resolved" ? [value] : key === "link" && value === true ? ["link:"] : /ependencies$/.test(key) ? Object.values(value as object).filter((spec) => typeof spec === "string") : []);
-  for (const text of texts) JSON.parse(text, (key, value) => (asked.push(...reach(key, value)), value));
-  return asked.map(String).find((one) => !hosts.some((host) => one.startsWith(`https://${host}/`)) && /[:/]/.test(one.replace(/^npm:(@[\w.-]+\/)?/, "")));
-}
-
-const depDirs = (tool: Tool) => [...new Set([dirname(tool.command.split(/\s+/)[0] ?? "."), "app"])];
-// The tool needs its own dependencies (its browser) and the app's, which a folder just made does not have. The delivery's folder is never where npm runs (it would read
-// the delivery's `.npmrc`): only its `package.json` and lockfile are copied to a fresh folder beside it, `npm ci` runs there without install scripts, with no config file
-// and no `npm_config_*`, through the gate on `port` (`proofRun`), and a lockfile that resolves outside the hosts of the project's `npm-install` tool is refused. `null`
-// when the dependencies are there, else why not.
-async function installDeps(folder: string, tool: Tool, npm: Tool | undefined, env: Env, port: number): Promise<string | null> {
-  const dir = fs.realpathSync.native(folder);
-  const todo = depDirs(tool).filter((one) => fs.existsSync(join(dir, one, "package-lock.json")) && !fs.lstatSync(join(dir, one)).isSymbolicLink() && !fs.existsSync(join(dir, one, "node_modules")));
-  if (todo.length === 0) return null;
-  if (npm === undefined) return `${todo.join(" and ")} need their dependencies and the project declares no \`npm-install\` tool whose hosts the pass may reach`;
-  const work = fs.mkdtempSync(join(dirname(dir), ".npm-"));
-  try {
-    // npm 11 refuses one file loaded as both configs: the user's is an empty file, the global one a path with none.
-    const user = join(work, "user.npmrc");
-    fs.writeFileSync(user, "");
-    for (const one of todo) {
-      const from = fs.mkdtempSync(join(work, "d-"));
-      for (const file of FILES) fs.copyFileSync(join(dir, one, file), join(from, file));
-      const bad = outsideHosts(FILES.map((file) => fs.readFileSync(join(from, file), "utf8")), npm.hosts);
-      if (bad !== undefined) return `${one} resolves \`${bad}\` outside the hosts of \`${npm.name}\``;
-      const failed = await exec(env.BRIGADE_NPM_BIN ?? "npm", [..."ci --ignore-scripts --userconfig".split(" "), user, "--globalconfig", `${user}.none`], { cwd: from, env: cleanEnv(env, from, variablesDeRelais(port)) }, "npm");
-      if (failed !== null) return `installing the dependencies of ${one} failed: ${failed}`;
-      fs.mkdirSync(join(from, "node_modules"), { recursive: true });
-      fs.renameSync(join(from, "node_modules"), join(dir, one, "node_modules"));
-    }
-    return null;
-  } catch (error) {
-    return `installing the dependencies failed: ${(error as Error).message}`;
-  } finally {
-    fs.rmSync(work, { recursive: true, force: true });
-  }
-}
-
-// The folder is prepared as a cook's worktree is, by the project's own setup (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
+// The folder is prepared as a cook's worktree is, by the project's own setup alone (an engine, packages, a build): the base's `.claude/brigade/` (merged code, put in
 // place of the delivery's own) runs `worktree-setup.sh` in the tool's enclosure (`enclose`): a write only in the folder, nothing of the station's environment, and
-// the gate on `port` only (#6116). Then, setup or none, the tool's npm dependencies the folder still lacks (`installDeps`). `null` when prepared, else why not.
-// The delivery's folder gets the base's installed dependencies when its package.json and lockfile are the base's own bytes (#6238): both sides then run on the same
-// modules, whatever the setup managed to install in each, a workspace's nested ones included (#6244). A folder that has its own node_modules, or a base that has none, is left as it is.
-// Every node_modules under `root` (a workspace's own ones too, #6244), never one inside another nor under .git.
-const modules = (root: string, at = ""): string[] => fs.readdirSync(join(root, at), { withFileTypes: true }).flatMap((one) => (!one.isDirectory() || one.name === ".git" ? [] : one.name === "node_modules" ? [join(at, one.name)] : modules(root, join(at, one.name))));
-export function shareDeps(from: string, dir: string, tool: Tool): void {
-  for (const one of depDirs(tool)) {
-    try {
-      const [mine, theirs] = [join(dir, one), join(from, one)];
-      if (!fs.existsSync(join(mine, "node_modules")) && FILES.every((file) => fs.readFileSync(join(mine, file)).equals(fs.readFileSync(join(theirs, file))))) for (const sub of modules(theirs)) fs.cpSync(join(theirs, sub), join(mine, sub), { recursive: true, verbatimSymlinks: true });
-    } catch { /* nothing to share: the install below does what it can */ }
-  }
-}
-
-async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[], port: number): Promise<string | null> {
+// the gate on `port` only (#6116). Brigade installs nothing itself: a project with no setup gets its tool run on the folder as it is. `null` when prepared, else why not.
+async function prepare(folder: string, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[], port: number): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
-  if (setup !== undefined) shareDeps(fs.realpathSync.native(setup.from), dir, tool);
-  if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return installDeps(folder, tool, npm, env, port);
-  if (npm === undefined) return "the project has a worktree setup and declares no `npm-install` tool whose hosts it may reach";
+  if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return null;
   const from = fs.realpathSync.native(setup.from);
   if (from !== dir) { fs.rmSync(join(dir, kit), { recursive: true, force: true }); fs.cpSync(join(from, kit), join(dir, kit), { recursive: true }); }
   // A setup that took minutes does not start from nothing twice for one base (#6216): only what it produced (untracked or ignored files, never the sources) is kept
@@ -115,18 +57,19 @@ async function prepare(folder: string, tool: Tool, npm: Tool | undefined, setup:
   const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, variablesDeRelais(port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
   if (failed !== null) return `preparing the folder failed: ${failed}`;
   if (cached !== undefined && !restored && from === dir) keep(dir, cached);
-  return installDeps(folder, tool, npm, env, port); // what the setup did not install (a setup skips `npm ci` in a folder with no network); a folder it did install is left alone (#6221)
+  return null;
 }
 
 // Keeps what the setup made in `dir`: its untracked and ignored files, copied beside the folder then put in place at once. A cache that cannot be kept only costs the next setup.
 function keep(dir: string, cached: string): void {
   const temp = `${cached}.${process.pid}`;
   try {
+    // A workspace's link to a folder is listed as a file and copied as the link: `recursive` is needed for cpSync to accept it.
     const list = (...flags: string[]) => execFileSync("git", ["-C", dir, "ls-files", "-z", "--others", "--exclude-standard", ...flags], { maxBuffer: 1 << 28 }).toString().split("\0").filter((file) => file !== "");
     const files = [...list(), ...list("--ignored")].filter((file) => file !== ".git" && file !== PROOF_DIR && !file.startsWith(`${PROOF_DIR}/`));
     fs.rmSync(dirname(cached), { recursive: true, force: true }); // one base at a time: the older ones are never asked for again
     fs.mkdirSync(temp, { recursive: true });
-    for (const file of files) { fs.mkdirSync(dirname(join(temp, file)), { recursive: true }); fs.cpSync(join(dir, file), join(temp, file), { verbatimSymlinks: true }); }
+    for (const file of files) { fs.mkdirSync(dirname(join(temp, file)), { recursive: true }); fs.cpSync(join(dir, file), join(temp, file), { recursive: true, verbatimSymlinks: true }); }
     fs.renameSync(temp, cached);
   } catch { fs.rmSync(temp, { recursive: true, force: true }); }
 }
@@ -141,14 +84,14 @@ function cacheOf(from: string): string | undefined {
 
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
-  const enclose = (dir: string, net: boolean, tmp?: string) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), !net, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
-  return async (folder, tool, npm, setup) => {
-    // The gate the setup and npm go through, closed once the folder is prepared: the project's own (`portOf`, the station's gates) on a station whose service reaches
-    // nothing but localhost, where a gate opened here could reach nothing (#6229); else one opened here for the hosts of the `npm-install` tool only.
-    const rules = () => (npm?.hosts ?? []).map(ruleOf).filter((rule) => typeof rule !== "string");
+  const enclose = (dir: string, net: boolean, tmp?: string, display = false) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), display, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
+  return async (folder, tool, setup) => {
+    // The gate the setup goes through, closed once the folder is prepared: the project's own (`portOf`, the station's gates) on a station whose service reaches
+    // nothing but localhost, where a gate opened here could reach nothing (#6229); else one opened here for the hosts of the proof tool only.
+    const rules = () => tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
     const own = portOf?.() ?? null, gate = own === null ? await ouvrirPorte({ port: 0, projet: tool.name, regles: rules }) : null;
     const port = own ?? gate?.port ?? 0;
-    const ready = prepare(folder, tool, npm, setup, env, enclose, port);
+    const ready = prepare(folder, setup, env, enclose, port);
     const missing = await ready.finally(() => gate?.fermer());
     if (missing !== null) return missing;
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
@@ -156,6 +99,6 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     // A private /tmp for Xvfb's lock and socket, beside the folder (never under the /tmp it covers), removed after. It is the tool's TMPDIR too: a bundled browser
     // that unpacks there finds its fonts where its own config names them, `/tmp/fonts` (#6225).
     const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
-    return exec(bin, [...enclose(dir, false, tmp).slice(1), ...SHOW(), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+    return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? SHOW() : []), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
   };
 }

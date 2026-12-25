@@ -34,10 +34,11 @@ before the cook reads them.
 | `command` | yes | A file of the repository, relative, no `..`, with fixed arguments after it. It never goes through a shell. |
 | `hosts` | yes | The hosts the tool reaches: `host`, `*.domain` or `host:port` (see [settings](reglages.md)). Nothing else is reachable. |
 | `secret` | no | The NAME of the secret the tool holds (like `ELEVENLABS_API_KEY`), never its value: a value is refused. |
+| `display` | no | `true` when the tool draws and needs a screen: only then does the sandbox give it one (see below). |
 | `capability` | no | A capability a station must have to run the tool (`navigateur-headless`…). |
 
-**A screen for the tool.** When the pass runs a review's tool, it gives it a screen: on Linux a virtual display (`xvfb-run`, which the
-station's package installs with software GL) inside the same enclosure; on a Mac the station's own session draws. Nothing names an engine: a
+**A screen for the tool.** When the pass runs a tool that declares `"display": true`, and no other, it gives it a screen: on Linux a virtual display (`xvfb-run`, which the
+station's package installs with software GL) inside the same enclosure; on a Mac the station's own session draws. Nothing names an engine, the key alone decides: a
 game (scenes, shaders), a native app, a canvas or a render all get it, the project only declares its tool. The display is no way
 out: no network, no more to read or write. A render that still cannot be made leaves the proof's fallback (the reason, no image): the chef's
 review card says so in one line, with the tool's own reason.
@@ -74,4 +75,4 @@ refusal; the cook's code never runs with a secret. `worktree-setup.sh` installs 
 
 ## Write a proof tool
 
-A review's `proof` names a tool of this file (`capture` for screens). How the pass calls it (its arguments, the base and the head, the output folder), what it writes (PNG files, `no-display.txt`; never `review.json`, which the pass writes) and the format of `.brigade/tools.json` for it are in one text, [`agents/kitchen/proof-tool.md`](../agents/kitchen/proof-tool.md). It is the text the kitchen puts in the prompt of every cook, in any project, and of the pass: this page holds no copy of it.
+A review's `proof` names a tool of this file (`capture` for screens). How the pass calls it (its arguments, the base and the head, the output folder), what it writes (PNG files, `no-display.txt`; never `review.json`, which the pass writes) and the format of `.brigade/tools.json` for it are in one text, [`agents/kitchen/proof-tool.md`](../agents/kitchen/proof-tool.md). It is the text the kitchen puts in the prompt of every cook, in any project, and of the pass: this page holds no copy of it. The project's worktree setup prepares the proof's folder, and nothing else does: Brigade installs no dependency for a proof tool.

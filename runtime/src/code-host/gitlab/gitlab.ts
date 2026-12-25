@@ -1,8 +1,9 @@
-// The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `kitchen/gitlab.ts` (the words are in `host.ts`).
+// The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `code-host/gitlab/api.ts` (the words are in `host.ts`).
 // The CI half (pipelines, jobs, logs) is `checks.ts`.
 import { inert } from "../../chef-approval.ts";
 import type { PullRequest } from "../../kitchen/decide.ts";
-import type { Gl } from "../../kitchen/gitlab.ts";
+import { linksOf } from "../links.ts";
+import type { Gl } from "./api.ts";
 import type { CodeHost } from "../host.ts";
 import { branchOf, issueOfBranch } from "../github/github.ts";
 import { baseFacts, checksOf, gitlabCi, hasRun, resultOf, whatFailed } from "./checks.ts";
@@ -28,7 +29,7 @@ const stripRef = (body: string, issue: number) => body.replace(new RegExp(`^(?:C
 export const deliveriesOf = (mrs: Mr[]): PullRequest[] => mrs.flatMap((mr) => {
   const issue = issueOfBranch(mr.source_branch);
   if (issue === undefined || mr.source_project_id !== mr.target_project_id) return [];
-  return [{ number: mr.iid, issue: Number(issue), conflicting: mr.has_conflicts === true, head: mr.sha, checks: "none" as const, failing: [] }];
+  return [{ number: mr.iid, issue: Number(issue), conflicting: mr.has_conflicts === true, branch: mr.source_branch, head: mr.sha, checks: "none" as const, failing: [] }];
 });
 // Each with the verdict of its head's pipelines (`checksOf`): a delivery without one is never judged.
 export const openDeliveries = async (gl: Gl, repo: string): Promise<PullRequest[]> => Promise.all(deliveriesOf((await gl.pages({ path: gl.project(repo, "/merge_requests"), query: { state: "opened", scope: "all" } })) as Mr[]).map(async (delivery) => {
@@ -60,7 +61,7 @@ export async function pullsText(gl: Gl, repo: string, branches: string[] | null)
 export async function previousReport({ gl, repo, mask, log }: { gl: Gl; repo: string; mask: (raw: string) => string; log: (line: string) => void }, issue: number, mr: number): Promise<string> {
   try {
     const raw = (await gl.call({ path: gl.project(repo, `/merge_requests/${mr}`) })) as Mr;
-    if (raw.source_branch !== branchOf(issue) || raw.source_project_id !== raw.target_project_id) {
+    if (issueOfBranch(raw.source_branch) !== String(issue) || raw.source_project_id !== raw.target_project_id) {
       log(`#${issue} its previous report is not given: !${mr} is not headed by ${branchOf(issue)} in ${repo}`);
       return "";
     }
@@ -77,6 +78,7 @@ export async function previousReport({ gl, repo, mask, log }: { gl: Gl; repo: st
 }
 
 export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): CodeHost {
+  const links = linksOf("gitlab", repo);
   const mrPath = (mr: number, rest = "") => gl.project(repo, `/merge_requests/${mr}${rest}`);
   const get = async (mr: number) => (await gl.call({ path: mrPath(mr) })) as Mr;
   const open = async (head: string) => ((await gl.call({ path: gl.project(repo, "/merge_requests"), query: { source_branch: head, state: "opened" } })) as Mr[])[0];
@@ -85,24 +87,25 @@ export function gitlabCodeHost(gl: Gl, repo: string, ticketsAt?: TicketsAt): Cod
     createBranch: async (name, from) => {
       await gl.call({ method: "POST", path: gl.project(repo, "/repository/branches"), query: { branch: name, ref: from } }).catch((error: Error) => { if (!/already exists/i.test(error.message)) throw error; });
     },
-    openPr: async (issue, base, title, report = "") => {
+    openPr: async (issue, base, title, report = "", branch = branchOf(issue)) => {
       const text = inert(report.trim());
       const body = descriptionOf(issue, report, ticketsAt);
       let edited = false;
-      await create(branchOf(issue), base, `#${issue} — ${title}`, body).catch(async (error: Error) => {
+      await create(branch, base, `#${issue} — ${title}`, body).catch(async (error: Error) => {
         if (!/already exists/i.test(error.message)) throw error;
         if (text === "") return;
-        const existing = await open(branchOf(issue));
+        const existing = await open(branch);
         if (existing === undefined) throw error;
         await gl.call({ method: "PUT", path: mrPath(existing.iid), body: { description: body } });
         edited = true;
       });
       if (!edited) return "";
-      const now = await open(branchOf(issue)).then((mr) => mr?.description ?? null, () => null);
+      const now = await open(branch).then((mr) => mr?.description ?? null, () => null);
       return now?.includes(text) === true ? "" : "the description of the merge request does not contain the report after the edit";
     },
     openEpicPr: async (epic, base, title, body) => (await create(`epic/${epic}`, base, `#${epic} — ${title}`, inert(epicBody(epic, body, ticketsAt)))).web_url ?? "",
     link: async (mr) => (await get(mr)).web_url ?? "",
+    issueLink: (issue) => (ticketsAt === undefined ? links.issue(issue) : `${ticketsAt.replace(/\/*$/, "/")}${issue}`), commitLink: links.commit, branchLink: links.branch,
     prBody: async (mr) => (await get(mr)).description ?? "",
     setPrBody: async (mr, body) => { await gl.call({ method: "PUT", path: mrPath(mr), body: { description: body } }); },
     // `sha`: GitLab refuses (409) a merge request whose source branch is no longer at it; the refusal throws, as `gh pr merge --match-head-commit` does.

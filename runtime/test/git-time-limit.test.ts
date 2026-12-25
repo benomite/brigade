@@ -33,12 +33,12 @@ const KITCHEN_LIMIT = "61";
 // A clone of a bare origin, with the worktree of ticket 1.
 function setup() {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "git-time-limit-")));
-  const origin = join(root, "origin.git"), clone = join(root, "clone"), wt = join(root, "wt", "1-github");
+  const origin = join(root, "origin.git"), clone = join(root, "clone"), wt = join(root, "wt", "1");
   sh(root, "init", "-q", "--bare", "-b", "main", origin);
   sh(root, "clone", "-q", origin, clone);
   writeFileSync(join(clone, "a.txt"), "a\n");
   sh(clone, "add", "-A"); sh(clone, "commit", "-qm", "init"); sh(clone, "push", "-q", "origin", "HEAD:main");
-  sh(clone, "worktree", "add", "-q", "-b", "cook/1-github", wt, "HEAD");
+  sh(clone, "worktree", "add", "-q", "-b", "cook/1", wt, "HEAD");
   return { root, origin, clone, wt, entries: join(clone, ".git", "worktrees") };
 }
 
@@ -110,7 +110,7 @@ test("a push stopped at its limit is no attempt: the delivery is kept, never par
   const tick = heldClock(c);
   let delivering = true, seen = 0;
   const stopper = (async () => { while (delivering) { if (ssh.beats() > seen) { seen = ssh.beats(); tick(100); } await pause(10); } })();
-  const kept = keptDeliveries({ dir: join(t.root, "kept"), clone: t.clone, git: gitCli({ ...env, GIT_SSH_COMMAND: ssh.program }, t.clone, { local: 1500, network: 100 }), mask: (raw) => raw, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, toCook: async () => void said.push("to cook"), comments: async () => [] });
+  const kept = keptDeliveries({ branchFor: (n) => `cook/${n}`, dir: join(t.root, "kept"), clone: t.clone, git: gitCli({ ...env, GIT_SSH_COMMAND: ssh.program }, t.clone, { local: 1500, network: 100 }), mask: (raw) => raw, log: (line) => said.push(line), act: { labels: async (...args: unknown[]) => void said.push(JSON.stringify(args)), comment: async (_n: number, body: string) => void said.push(body) } as never, toCook: async () => void said.push("to cook"), comments: async () => [] });
   const issue = { number: 1, title: "t", labels: ["taken"] } as unknown as Issue;
   for (let i = 0; i < 4; i++) await kept.deliver(issue, sh(t.wt, "rev-parse", "HEAD"), "main", "Done: a report long enough to be the description of its PR.");
   delivering = false;

@@ -306,7 +306,7 @@ describe("la cloison", { concurrency: 8 }, () => {
   test("la pass relit un dépôt à elle : du clone, ses seuls objets, et rien n'est inscriptible (#5219)", (t) => {
     const { lieux, env, racine } = machine(t);
     const cloison = configCloison(env, lieux);
-    const relu = join(racine, "wt/review-1-github");
+    const relu = join(racine, "wt/review-1");
     mkdirSync(join(relu, ".git"), { recursive: true });
     const git = join(lieux.clone, ".git");
     mkdirSync(join(git, "objects"));
@@ -335,7 +335,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     sh(lieux.clone, "init", "-q", "-b", "main");
     writeFileSync(join(lieux.clone, "a.txt"), "juge\n");
     sh(lieux.clone, "add", "-A"); sh(lieux.clone, "-c", "user.name=x", "-c", "user.email=x@x", "commit", "-qm", "i");
-    const cook = join(racine, "wt/1-github"), relu = join(racine, "wt/review-1-github");
+    const cook = join(racine, "wt/1"), relu = join(racine, "wt/review-1");
     mkdirSync(cook, { recursive: true }); mkdirSync(relu, { recursive: true });
     sh(racine, "init", "-q", "-b", "main", relu);
     mkdirSync(join(relu, ".git/objects/info"), { recursive: true });

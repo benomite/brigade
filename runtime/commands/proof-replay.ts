@@ -29,8 +29,7 @@ import { gitCli, type Git } from "../src/worktree-git.ts";
 export function stepOf(said: string): string {
   const own = /\b(dependencies|display|fonts|modules): /.exec(said)?.[1];
   if (own !== undefined) return own;
-  if (/^preparing the folder failed|has a worktree setup/.test(said)) return "setup";
-  if (/^installing the dependencies|need their dependencies|outside the hosts/.test(said)) return "dependencies";
+  if (/^preparing the folder failed/.test(said)) return "setup";
   if (/^what it wrote: /.test(said)) return "output";
   if (/display/i.test(said)) return "display";
   return /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)/.test(said) ? "modules" : "tool";
@@ -48,14 +47,14 @@ export async function replayProof(o: Replay): Promise<Side[]> {
   const { git, clone } = o, place = join(o.worktrees, "replay"), folders = reviewRepos({ git, clone, worktrees: place });
   await git(clone, ["fetch", "--quiet", "--prune", "origin"]);
   const name = coveredTool(o.settings, (await git(clone, [..."diff --name-only --no-renames -z".split(" "), `origin/${o.base}...origin/${o.branch}`])).split("\0").filter(Boolean));
-  const [tool, npm] = [name, "npm-install"].map((one) => o.declared.find((it) => it.name === one));
+  const tool = o.declared.find((it) => it.name === name);
   if (tool === undefined) throw new Error(name === null ? `no review whose proof names a tool covers what ${o.branch} changes on ${o.base}` : `the tool “${name}” is not declared on ${o.base} (.brigade/tools.json)`);
   try {
     const from = await folders.kitchenFolder(o.base), sides: Side[] = [];
     for (const side of ["base", "delivery"] as const) {
       const folder = side === "base" ? from : await folders.open(o.issue, o.branch), said = join(folder, PROOF_DIR, NO_DISPLAY);
       rmSync(join(folder, PROOF_DIR), { recursive: true, force: true });
-      const failed = await o.run(folder, tool, npm, { from, issue: o.issue }), out = failed ?? outputsOf(folder);
+      const failed = await o.run(folder, tool, { from, issue: o.issue }), out = failed ?? outputsOf(folder);
       const drawn = typeof out === "string" ? (failed ?? `what it wrote: ${out}`) : { screens: out.size, ...(existsSync(said) ? { noDisplay: readFileSync(said, "utf8").trim() || `the tool wrote ${NO_DISPLAY} with no reason` } : {}) };
       sides.push({ side, commit: (await folders.head(folder)).trim(), drawn });
     }

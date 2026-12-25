@@ -14,7 +14,7 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { answeredBlock } from "../../src/ask-chef.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
-import { mainFacts, type Gestures, type Gh } from "../../src/kitchen/github.ts";
+import { mainFacts, type Gestures } from "../../src/kitchen/gestures.ts"; import { type Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import { ENV_GIT } from "../outils.ts";
@@ -136,7 +136,7 @@ test("an answer that wrote files on the ticket's branch may have done the gestur
   const comments: string[] = [];
   const said: string[] = [];
   const act = { comments: async () => comments.map((body) => ({ author: "chef", body })), labels: async (n: number, add: string[], remove: string[] = []) => void said.push(`labels #${n} +${add.join(",")} -${remove.join(",")}`), comment: async (n: number, body: string) => void said.push(`comment #${n}: ${body.split("\n")[0]}`) } as unknown as Gestures;
-  comments.push(block, commentOfAnswer("resume", "done", { branch: "cook/1-github", commit: "abc", paths: [".claude/brigade/worktree-setup.sh"] }));
+  comments.push(block, commentOfAnswer("resume", "done", { branch: "cook/1", commit: "abc", paths: [".claude/brigade/worktree-setup.sh"] }));
   assert.equal(await answeredBlock(act, 1), false, "files written: taken");
   comments.splice(0, comments.length, "Parked for the chef: which colour?", commentOfAnswer("resume", "blue"));
   assert.equal(await answeredBlock(act, 1), false, "no block: an ordinary question's answer is taken");

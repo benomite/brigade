@@ -7,6 +7,10 @@
 import type { Exception } from "./regle.ts";
 
 export const EXCEPTIONS: Exception[] = [
+  { file: "test/ticket-adversarial.test.ts", test: "hooks: every hook the kitchen's steps could trigger runs nowhere outside the sandbox" },
+  { file: "test/ticket-adversarial.test.ts", test: "hooks: core.hooksPath at the ticket folder's own hooks, or at one in the clone, runs nothing outside" },
+  { file: "test/ticket-adversarial.test.ts", test: "hooks: core.hooksPath at the clone's hooks folder reads the clone's hooks nowhere" },
+  { file: "test/ticket-adversarial.test.ts", test: "config: core.fsmonitor set to a program of the ticket folder runs nothing outside the sandbox" },
   { file: "test/kitchen/step-left-behind.test.ts", test: "an upkeep step hung on a call is left behind at its limit: the turn still launches a pass for each green in-pass ticket and the epic's merge PR" },
   { file: "test/kitchen/step-left-behind.test.ts", test: "a review hung on a call is left behind at its limit: the other in-pass tickets get their passes in the same turn" },
   { file: "test/tools-call.test.ts", test: "a cook that changes app/ in its worktree and calls `capture` gets a capture of that change, not of the base" },
@@ -224,4 +228,5 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/simulation/simulation.test.ts", test: "the kitchen keeps its rules in the sequences of seeds 1 to 6" },
   { file: "test/kitchen/kitchen-epic.test.ts", test: "with kitchen.json unreadable no pass starts and nothing merges, while a cook still starts; the pass runs once it can be read (#4905)" },
   { file: "test/kitchen/kitchen-epic.test.ts", test: "a pass that ran when kitchen.json became unreadable does not merge: its ticket stays in-pass and is judged again (#4905)" },
+  { file: "test/kitchen/demo-project.test.ts", test: "the demonstration project's own `make test` passes, fails on the first attempt with the line the cook reads, and passes with the fix" },
 ];

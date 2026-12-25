@@ -1,8 +1,8 @@
-// The ticket store, GitLab's: issues of a project on gitlab.com, through the transport (`../kitchen/gitlab.ts`), a ticket being its project-scoped number (`iid`).
+// The ticket store, GitLab's: issues of a project on gitlab.com, through the transport (`../../code-host/gitlab/api.ts`), a ticket being its project-scoped number (`iid`).
 // Trusted: the project's owner or a member at Developer (30) and above, inherited group members included. Only their text leaves this module; every text posted has its markers made inert.
 // What the free tier lacks is replaced: no "blocked by" links (the `Depends on #N` lines are read and written), no closing reason (the `not-planned` label says it).
 import { inert } from "../../chef-approval.ts";
-import type { Gl } from "../../kitchen/gitlab.ts";
+import type { Gl } from "../../code-host/gitlab/api.ts";
 import type { HostReader } from "../../code-host/reader.ts";
 import type { Issue } from "../../kitchen/decide.ts";
 import { isClosing } from "../../shared/closing.ts";

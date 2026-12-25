@@ -3,10 +3,10 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
-import { gitlabApi } from "../../src/kitchen/gitlab.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import { gitlabApi } from "../../src/code-host/gitlab/api.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { gestures, type Declared } from "../../src/kitchen/github.ts";
+import { gestures, type Declared } from "../../src/code-host/registry.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh } from "../support/fake-kitchen.ts";
 
@@ -18,7 +18,7 @@ function gitlab(sha: string, project = "o/r") {
     { iid: 1, title: "Add a feature", description: "do it", state: "opened", created_at: "2026-01-01T00:00:00Z", labels: ["fire"], author: { id: 1, username: "kitchen" }, user_notes_count: 0 },
     { iid: 2, title: "Another", description: "done", state: "opened", created_at: "2026-01-02T00:00:00Z", labels: ["in-pass"], author: { id: 1, username: "kitchen" }, user_notes_count: 0 },
   ];
-  const mr = { iid: 5, title: "Another", state: "opened", description: "Closes #2", source_branch: "cook/2-github", target_branch: "main", sha, merged_at: null, created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z", has_conflicts: false, source_project_id: 7, target_project_id: 7, author: { username: "kitchen" } };
+  const mr = { iid: 5, title: "Another", state: "opened", description: "Closes #2", source_branch: "cook/2", target_branch: "main", sha, merged_at: null, created_at: "2026-01-02T00:00:00Z", updated_at: "2026-01-02T00:00:00Z", has_conflicts: false, source_project_id: 7, target_project_id: 7, author: { username: "kitchen" } };
   const route = (method: string, path: string, query: URLSearchParams): unknown => {
     const rest = path.replace(`/projects/${encodeURIComponent(project)}`, "");
     if (path === "/user") return { id: 1, username: "kitchen" };
@@ -51,9 +51,9 @@ function gitlab(sha: string, project = "o/r") {
 
 function turn(providers: Declared, gh: Gh, repos = { code: "o/r", tickets: "o/r" }) {
   const { root, clone, agent, seed } = origin();
-  sh(seed, "checkout", "-q", "-b", "cook/2-github");
+  sh(seed, "checkout", "-q", "-b", "cook/2");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", "work");
-  sh(seed, "push", "-q", "origin", "cook/2-github");
+  sh(seed, "push", "-q", "origin", "cook/2");
   const sha = sh(seed, "rev-parse", "HEAD").trim();
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const launched: Array<{ kind: Kind; input: string }> = [], lines: string[] = [];
@@ -82,7 +82,7 @@ test("a project on GitLab for its tickets and its code: a turn reads the queue, 
   assert.match(k.launched.find((one) => one.kind === "pass")?.input ?? "", /# #2 Another/);
   const supervisor = k.launched.find((one) => one.kind === "supervisor")?.input ?? "";
   assert.match(supervisor, /derniers pipelines de la branche/);
-  assert.match(supervisor, /!5 cook\/2-github → main/);
+  assert.match(supervisor, /!5 cook\/2 → main/);
   assert.ok(k.called.some((one) => one.path.endsWith("/merge_requests/5") || one.path.endsWith("/pipelines")), "the pipeline and the merge request are read on GitLab");
   // `gh` is left to Brigade's own defects (its repository), never the project's.
   assert.deepEqual(ghCalls.filter((line) => !line.includes("benomite/brigade") && !line.includes("repo:benomite/brigade")), [], ghCalls.join("\n"));

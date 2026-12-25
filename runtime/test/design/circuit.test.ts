@@ -17,7 +17,7 @@ import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { proofTools } from "../support/kitchen-scenes.ts";
 import { readRequest, type DesignAnswer } from "../../src/shared/design/review-file.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import { listRuns, type Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 
@@ -253,11 +253,11 @@ inSteps("circuit 4: the images change between the reading and the answer: `chang
   ["circuit 4, the images change: the branch moves on with another screen, and the pass is called again", async (c, s) => {
     // The branch moves on with another screen (the tool of the pass draws another image), the pass approves it, and the kitchen asks again.
     sh(c.seed, "fetch", "-q", "origin");
-    sh(c.seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+    sh(c.seed, "checkout", "-q", "-B", "moved", "origin/cook/1");
     writeFileSync(join(c.seed, "feature.txt"), "another screen");
     sh(c.seed, "add", "-A");
     sh(c.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "moved");
-    sh(c.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+    sh(c.seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
     // The kitchen has not noticed yet: the app's answer still fits the request the chef saw, so it is the new request that makes it stale.
     c.ticket(s.number).labels = c.ticket(s.number).labels.filter((label) => label !== "parked:chef");
     await launch("pass", 2)(c);
@@ -371,7 +371,7 @@ inSteps("circuit 5: in `auto` the same deliveries need no request and no capture
       assert.ok(!c.ticket(number).labels.includes("parked:chef"));
       assert.match(JSON.stringify(await c.see(number)), /no design request waits/);
     }
-    assert.ok(!git(c.root, "ls-tree", "-r", "--name-only", "refs/heads/cook/1-github").includes("docs/captures"));
+    assert.ok(!git(c.root, "ls-tree", "-r", "--name-only", "refs/heads/cook/1").includes("docs/captures"));
   }],
 ]);
 

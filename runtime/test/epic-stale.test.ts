@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { STALE_AFTER_MS, SYNC_EVERY_MS, syncEpicBranches, syncTitle } from "../src/epic-sync.ts";
 import type { Issue } from "../src/kitchen/decide.ts";
 import { githubCodeHost } from "../src/code-host/github/github.ts";
-import type { Gh } from "../src/kitchen/github.ts";
+import type { Gh } from "../src/code-host/github/gh.ts";
 import type { Git } from "../src/kitchen/kitchen.ts";
 
 const gitCli: Git = async (cwd, args) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-C", cwd, ...args], { stdio: "pipe" }).toString();

@@ -8,7 +8,7 @@ import { promisify } from "node:util";
 import { execFile } from "./shared/sans-invite.ts";
 import { attempt } from "./read-json.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 
 export const DISK_TITLE = "The station's disk is nearly full: takes will fail";
 export type DiskProbe = { space: () => { free: number; total: number }; biggest: () => Promise<string> };

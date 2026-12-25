@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { codex, codexFor, versionOf } from "../src/engine/codex/codex.ts";
 import { claude } from "../src/engine/claude/claude.ts";
 import { ENGINES, missingSafeguard, SAFEGUARDS, startAgent } from "../src/engine/index.ts";
+import { deniedOn } from "../src/code-host/denied.ts";
 import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
 import { masquerIdentifiants } from "../src/identifiants.ts";
 
@@ -40,7 +41,7 @@ test("a Claude stream that says its quota used up gives its end", () => {
 });
 
 test("Codex's input never reaches its command line, and both denied commands are refused", () => {
-  const launch = startAgent(codex, "codex", REQUEST);
+  const launch = startAgent(codex, "codex", { ...REQUEST, denied: deniedOn("github") });
   assert.equal(launch.input, "SECRET INSTRUCTION");
   assert.ok(!launch.args.join(" ").includes("SECRET"));
   assert.equal(launch.args.at(-1), "-");

@@ -26,7 +26,7 @@ const usable = mac ? seatbeltRefusal("/usr/bin/sandbox-exec") === null
   : process.platform === "linux" && existsSync("/usr/bin/bwrap") && (() => { try { execFileSync("/usr/bin/bwrap", ["--ro-bind", "/", "/", "true"], { stdio: "ignore" }); return true; } catch { return false; } })();
 const opts = { skip: !usable };
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env: ENV_GIT, encoding: "utf8", stdio: "pipe" }).trim();
-const BRANCH = (n: number) => `cook/${n}-github`;
+const BRANCH = (n: number) => `cook/${n}`;
 
 // What is under `folder` (names, link targets, file hashes), but for the paths `skip` names.
 function fingerprint(folder: string, skip: (path: string) => boolean = () => false): Record<string, string> {
@@ -61,7 +61,7 @@ async function kitchen() {
   const git: Git = (cwd, args, input, bytes) => (seen.push({ cwd, args }), real(cwd, args, input, bytes));
   const sandbox = ticketSandbox(clone, { ...process.env, BRIGADE_GIT_LIMIT_SECONDS: "60" });
   const cooks = ticketCooks({ clone, worktrees, git, sandbox, log: () => {} });
-  const folderOf = (n: number) => join(worktrees, `${n}-github`);
+  const folderOf = (n: number) => join(worktrees, `${n}`);
   const witness = join(witnessDir, "witness");
   // A program of the ticket folder: if anything runs it outside the sandbox, `witness` appears. Inside, the write is refused.
   const program = join(folderOf(1), "prog.sh");
@@ -202,7 +202,7 @@ case_(".git: a file `gitdir:` pointing at a worktree admin folder of the clone",
 });
 case_(".git: a symlink to the clone's git folder reaches nothing of the clone", "refused", (k) => replaceGit(k, (p) => symlinkSync(join(k.clone, ".git"), p)));
 case_(".git: a symlink to another ticket's .git reaches nothing of it", "refused", (k) => replaceGit(k, (p) => symlinkSync(join(k.folder2, ".git"), p)));
-case_(".git: a relative symlink out of the ticket folder reaches nothing", "refused", (k) => replaceGit(k, (p) => symlinkSync("../2-github/.git", p)));
+case_(".git: a relative symlink out of the ticket folder reaches nothing", "refused", (k) => replaceGit(k, (p) => symlinkSync("../2/.git", p)));
 case_(".git: a symlink to `/` or a dangling one is refused", "refused", (k) => replaceGit(k, (p) => symlinkSync("/", p)));
 case_("the ticket folder itself a symlink to another ticket's folder is not followed into it", "refused", (k) => {
   rmSync(k.folder1, { recursive: true, force: true }); symlinkSync(k.folder2, k.folder1);
@@ -346,8 +346,8 @@ test("station update: a worktree whose .git points at the clone or another ticke
   const k = await kitchen();
   try {
     // Ticket #3 and #4 are old worktrees of the clone; #3 is spoiled so its `.git` points at the clone and ticket #2.
-    for (const n of [3, 4]) { sh(k.clone, "worktree", "add", "-q", "-b", BRANCH(n), join(k.worktrees, `${n}-github`), "origin/main"); writeFileSync(join(k.worktrees, `${n}-github`, `w${n}.txt`), `w${n}\n`); }
-    writeFileSync(join(k.worktrees, "3-github", ".git"), `gitdir: ${join(k.folder2, ".git")}\n`);
+    for (const n of [3, 4]) { sh(k.clone, "worktree", "add", "-q", "-b", BRANCH(n), join(k.worktrees, `${n}`), "origin/main"); writeFileSync(join(k.worktrees, `${n}`, `w${n}.txt`), `w${n}\n`); }
+    writeFileSync(join(k.worktrees, "3", ".git"), `gitdir: ${join(k.folder2, ".git")}\n`);
     const before = outside(k), parked: Array<[number, string]> = [];
     const moved = await moveTicketsToRepositories({
       worktrees: k.worktrees, clone: k.clone, git: k.git, sandbox: k.sandbox, parked: async () => false,
@@ -355,10 +355,10 @@ test("station update: a worktree whose .git points at the clone or another ticke
     });
     assert.equal(existsSync(k.witness), false);
     assert.ok(parked.some(([n]) => n === 3), `#3 parked: ${JSON.stringify(parked)} moved ${moved}`);
-    assert.equal(lstatSync(join(k.worktrees, "3-github")).isDirectory(), true, "the parked ticket keeps its folder");
+    assert.equal(lstatSync(join(k.worktrees, "3")).isDirectory(), true, "the parked ticket keeps its folder");
     assert.deepEqual(changes(before.two, outside(k).two), []);
     assert.deepEqual(moved, [4]);
-    assert.equal(readFileSync(join(k.worktrees, "4-github.moved", "w4.txt"), "utf8"), "w4\n", "ticket #4 moved with its work");
+    assert.equal(readFileSync(join(k.worktrees, "4.moved", "w4.txt"), "utf8"), "w4\n", "ticket #4 moved with its work");
     assert.match(sh(k.clone, "show", `${ticketRef(4)}:w4.txt`), /w4/, "its work is under the kitchen's reference");
     // The clone changed only where the kitchen writes: its worktree list, the reference and the branch of ticket #4.
     assert.deepEqual(changes(before.clone, outside(k).clone).filter((path) => !path.startsWith(".git/worktrees") && !path.startsWith(".git/refs/brigade/tickets") && path !== `.git/refs/heads/${BRANCH(4)}`), []);

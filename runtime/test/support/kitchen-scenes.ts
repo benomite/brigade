@@ -8,13 +8,13 @@ import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git, type KitchenOptions } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "./plain-kitchen.ts";
-import { gestures } from "../../src/kitchen/github.ts";
+import { gestures } from "../../src/code-host/registry.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "./fake-kitchen.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import type { ProofRun } from "../../src/design/proof.ts";
 
@@ -82,8 +82,8 @@ export async function riskKitchen(body = "", stopAt?: (args: string[]) => boolea
   assert.match(ticket.comments.at(-1) ?? "", /^The pass approves PR #100, but it touches a risk zone/);
   // Its last line is the one request: the judge, the PR, the fingerprint of the change the chef is shown, the PR's own diff on its risk files (#4878),
   // and the commit the pass judged: the branch's tip (#5198).
-  const judged = sh(clone, "rev-parse", "origin/cook/1-github").trim();
-  assert.ok(ticket.comments.at(-1)?.endsWith(`\n\n<!-- brigade:review-request judge=chef pr=100 head=${judged} images=none change=${changeOn(clone, "cook/1-github", ["feature.txt"])} -->`), ticket.comments.at(-1) ?? "");
+  const judged = sh(clone, "rev-parse", "origin/cook/1").trim();
+  assert.ok(ticket.comments.at(-1)?.endsWith(`\n\n<!-- brigade:review-request judge=chef pr=100 head=${judged} images=none change=${changeOn(clone, "cook/1", ["feature.txt"])} -->`), ticket.comments.at(-1) ?? "");
   assert.ok(ticket.labels.includes("approved"));
   // The chef answers merge on the TODO card: the app posts the answer and lifts parked:chef (app/src/board-actions/answer-github.ts).
   ticket.comments.push("<!-- brigade:reponse gesture=resume -->\nmerge");

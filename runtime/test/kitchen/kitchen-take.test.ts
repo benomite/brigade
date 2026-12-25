@@ -8,7 +8,7 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 // A kitchen on a clone of the fake origin: `agent` launched for every kind with `env`, two places, no supervisor,
@@ -181,7 +181,7 @@ test("an in-pass ticket with a green, conflict-free PR gets its pass while a coo
   writeFileSync(slow, "#!/bin/sh\nsleep 30\n", { mode: 0o755 });
   const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, {
     places: () => 2,
-    launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "cook" && basename(cwd) === `${second}-github` ? slow : agent, args: [], input, cwd, env, secrets: {} }),
+    launch: (kind: Kind, cwd, _write, _calibration, input) => ({ command: kind === "cook" && basename(cwd) === `${second}` ? slow : agent, args: [], input, cwd, env, secrets: {} }),
   });
   await turnsUntil(() => lines.includes(`#${first} in review (PR #100)`) || fake.issues.get(first)?.closed === true, kitchen.turn);
   assert.ok(lines.includes(`#${second} taken`), lines.join("\n"));

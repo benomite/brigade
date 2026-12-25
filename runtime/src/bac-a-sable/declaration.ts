@@ -1,12 +1,17 @@
 // La déclaration du bac à sable d'un projet : ce que son dépôt demande en plus
 // pour ses cooks, dans `.claude/brigade/bac-a-sable.json` —
 //
-//   {"ports": [5037, 8080], "ecriture": ["~/.gradle", "build-cache"], "verification": ["./bin/engine test"]}
+//   {"ports": [5037, 8080], "ecriture": ["~/.gradle", "build-cache"], "verification": ["make test", "./bin/proof"]}
 //
 // `ports` : les ports TCP que le cook ouvre sur la boucle locale, elle seule
 // (un nombre, ou `127.0.0.1:port`, `[::1]:port`, `localhost:port`).
 // `ecriture` : des dossiers où il écrit en plus de son worktree — relatifs au
 // worktree, absolus, ou sous `~`. Les hôtes restent ceux de `reseau`.
+//
+// `verification` : les commandes que le cook peut lancer, et aucune autre —
+// celles des gates du projet et de son outil de preuve, chacune en mots
+// simples (ses mots en tête, des arguments après) ; Brigade n'en connaît
+// aucune d'avance.
 //
 // Lue à chaque lancement, sur la branche d'intégration, comme `reseau` et
 // `services-locaux`. Ici, seule la forme est jugée : une clé inconnue, un port
@@ -17,6 +22,8 @@
 // laquelle et pourquoi.
 //
 // Pur : rien n'est lu ni écrit.
+
+import { estUneVerification } from "./verification.ts";
 
 export const DECLARATION_BAC_A_SABLE = ".claude/brigade/bac-a-sable.json";
 
@@ -48,6 +55,12 @@ function ecriture(brut: unknown): string {
   return brut.trim();
 }
 
+function commande(brut: unknown): string {
+  const texte = ecriture(brut).replace(/\s+/g, " ");
+  if (!estUneVerification(texte, [texte])) throw refus(`verification ${JSON.stringify(brut)}`, "une commande s'écrit en mots simples, le programme en tête, sans `;&|$`, redirection, guillemets, `..`, chemin absolu ou en `~`, affectation en tête");
+  return texte;
+}
+
 // La déclaration d'un dépôt, d'après le contenu de son fichier. Nulle : le
 // dépôt n'en a pas — le bac à sable reste celui d'avant. Lève
 // `DeclarationRefusee` sur la première entrée hors des limites.
@@ -67,6 +80,6 @@ export function lireDeclarationBacASable(texte: string | null | undefined): Decl
   return {
     ports: [...new Set(((champs.ports ?? []) as unknown[]).map(port))],
     ecriture: [...new Set(((champs.ecriture ?? []) as unknown[]).map(ecriture))],
-    verification: ((champs.verification ?? []) as unknown[]).map(ecriture),
+    verification: [...new Set(((champs.verification ?? []) as unknown[]).map(commande))],
   };
 }

@@ -9,10 +9,10 @@
 import { writeFileSync } from "node:fs";
 import { readJson } from "./read-json.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
-import type { Gestures } from "./kitchen/github.ts";
+import type { Gestures } from "./kitchen/gestures.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
 
-export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000; // a head GitHub gave no run at all is restarted sooner (#5826)
+export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000; // a head the code host gave no run at all is restarted sooner (#5826)
 
 type Memory = Record<string, { head: string; since: number; retriggered?: number; updated?: boolean; runs?: string }>;
 const OK = new Set(["success", "skipped", "neutral"]);
@@ -30,7 +30,7 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
       const minutes = Math.round((at - entry.since) / 60_000), issue = issues.find((one) => one.number === pr.issue);
       const all = await act.runs(head);
       const runs = all.filter((run) => run.status !== "completed"), latest = [...new Map(all.sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
-      entry.runs = all.length === 0 ? "GitHub created no workflow run for this commit" : all.map((run) => `run ${run.id} (${run.name}, ${run.event}): ${run.status}${run.conclusion ? `/${run.conclusion}` : ""}`).join("; ");
+      entry.runs = all.length === 0 ? "the code host created no run for this commit" : all.map((run) => `run ${run.id} (${run.name}, ${run.event}): ${run.status}${run.conclusion ? `/${run.conclusion}` : ""}`).join("; ");
       if (all.length > 0 && runs.length === 0 && !latest.some((run) => run.conclusion === "cancelled")) {
         pr.failing = latest.filter((run) => !OK.has(run.conclusion ?? "")).map((run) => run.name), pr.checks = pr.failing.length > 0 ? "failure" : "success";
         log(`PR #${pr.number}: every run of ${head.slice(0, 7)} is over but the PR still reads ${pr.checks} — verdict from the runs: ${pr.checks} (${entry.runs})`);

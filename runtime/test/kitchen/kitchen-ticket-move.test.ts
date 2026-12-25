@@ -19,7 +19,7 @@ function station(moveTickets: boolean) {
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...ENV_GIT }, git = gitCli(env, clone), lines: string[] = [];
-  const wt = join(root, "wt", "1-github");
+  const wt = join(root, "wt", "1");
   sh(clone, "worktree", "add", "-q", "-b", branchOf(1), wt);
   writeFileSync(join(wt, "b.txt"), "committed\n");
   sh(wt, "add", "-A"); sh(wt, "-c", "user.email=c@k", "-c", "user.name=cook", "commit", "-qm", "work");

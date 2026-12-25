@@ -1,0 +1,3 @@
+{
+  "verification": ["make", "make test", "make clean", "tools/proof.sh"]
+}

@@ -7,8 +7,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { TEMPORARY_LIMIT } from "../../src/github-temporary.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import { TEMPORARY_LIMIT } from "../../src/host-temporary.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
 
@@ -45,16 +45,16 @@ function answer(setup: Setup) {
     sh(clone, "fetch", "-q", "origin");
   }
   const base = setup.epic ? "epic/3" : "main";
-  const worktree = join(root, "wt", "1-github");
-  if (setup.kind === "cook" || setup.work) sh(clone, "worktree", "add", "-q", "-B", "cook/1-github", worktree, `origin/${base}`);
+  const worktree = join(root, "wt", "1");
+  if (setup.kind === "cook" || setup.work) sh(clone, "worktree", "add", "-q", "-B", "cook/1", worktree, `origin/${base}`);
   if (setup.work) {
     writeFileSync(join(worktree, "feature.txt"), "work");
     sh(worktree, "add", "feature.txt");
     sh(worktree, "-c", "user.email=c@k", "-c", "user.name=cook", "commit", "-qm", "#1 — work");
-    if (setup.kind === "pass") sh(worktree, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+    if (setup.kind === "pass") sh(worktree, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   }
   if (setup.left) writeFileSync(join(worktree, "left.txt"), "left uncommitted");
-  if (setup.pr) fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base });
+  if (setup.pr) fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base });
   const dir = join(root, "state", "runs", `${setup.kind}-1`);
   mkdirSync(dir, { recursive: true });
   writeFileSync(join(dir, "meta.json"), JSON.stringify({ kind: setup.kind, issue: 1, pr: setup.pr ? 100 : null, started: 1, worktree: setup.kind === "cook" || setup.work ? worktree : null }));
@@ -156,7 +156,7 @@ test("an error that lasts parks the ticket for the supervisor with no try, keeps
   assert.deepEqual([ticket.labels, other.labels, a.runs()], [["fire", "taken"], ["fire"], ["cook-1"]], a.lines.join("\n"));
   await kitchen.turn();
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("parked") || label.startsWith("try:")), ["parked"], a.lines.join("\n"));
-  assert.match(ticket.comments.at(-1) ?? "", new RegExp(`^Parked for the supervisor: GitHub answered with a temporary error ${TEMPORARY_LIMIT} times in a row while the kitchen applied its cook's answer\\. The answer is kept: .*HTTP 502`));
+  assert.match(ticket.comments.at(-1) ?? "", new RegExp(`^Parked for the supervisor: The code host answered with a temporary error ${TEMPORARY_LIMIT} times in a row while the kitchen applied its cook's answer\\. The answer is kept: .*HTTP 502`));
   // Parked, it holds no place: the other ticket goes on, its own ticket is neither requeued nor taken.
   assert.deepEqual([a.runs(), other.labels, ticket.labels.includes("taken")], [["cook-1"], ["fire", "taken"], true], a.lines.join("\n"));
   for (let i = 0; i < 2; i++) await kitchen.turn();
@@ -245,15 +245,15 @@ test("a PARK: with two FILE: lines parks with the marker, the branch and both pa
   const a = answer({ labels: ["fire", "taken"], kind: "cook", result: "Which voice?\nPARK: record the intro voice\nFILE: assets/_inbox/voice-intro.ogg — the intro voice\nFILE: assets/_inbox/voice-outro.ogg — the outro voice" });
   await turnsUntil(() => finished(a), a.open().turn, 10);
   const comment = a.ticket().comments.find((body) => body.startsWith("Parked for the chef")) ?? "";
-  assert.ok(comment.includes("<!-- brigade:files branch=cook/1-github -->\n- `assets/_inbox/voice-intro.ogg` — the intro voice\n- `assets/_inbox/voice-outro.ogg` — the outro voice"), comment);
-  assert.match(sh(a.clone, "ls-remote", "origin", "refs/heads/cook/1-github"), /refs\/heads\/cook\/1-github/);
+  assert.ok(comment.includes("<!-- brigade:files branch=cook/1 -->\n- `assets/_inbox/voice-intro.ogg` — the intro voice\n- `assets/_inbox/voice-outro.ogg` — the outro voice"), comment);
+  assert.match(sh(a.clone, "ls-remote", "origin", "refs/heads/cook/1"), /refs\/heads\/cook\/1/);
 });
 
 test("a PARK: with no FILE: line still carries the branch marker and no file line (#6010)", async () => {
   const a = answer({ labels: ["fire", "taken"], kind: "cook", result: "PARK: which text do you prefer?" });
   await turnsUntil(() => finished(a), a.open().turn, 10);
   const comment = a.ticket().comments.find((body) => body.startsWith("Parked for the chef")) ?? "";
-  assert.ok(comment.endsWith("\n\n<!-- brigade:files branch=cook/1-github -->"), comment);
+  assert.ok(comment.endsWith("\n\n<!-- brigade:files branch=cook/1 -->"), comment);
 });
 
 test("a pass that refuses only for the kitchen's missing proof counts no try and sends no cook back, twice per head; a refusal for the code still does (#6169)", async () => {

@@ -13,6 +13,6 @@ const names = (description: string, name: string) => new RegExp(`(^|[^\\w-])${na
 export async function unnamedRemovedAgents(git: Git, cwd: string, base: string, head: string, description: () => Promise<string>): Promise<string[]> {
   const after = await agentsAt(git, cwd, head);
   const gone = (await agentsAt(git, cwd, base)).filter((name) => !after.includes(name));
-  return gone.length === 0 ? gone : // the description is read (one GitHub call) only when an agent is gone
+  return gone.length === 0 ? gone : // the description is read (one call to the code host) only when an agent is gone
     description().then((text) => gone.filter((name) => !names(text, name)));
 }

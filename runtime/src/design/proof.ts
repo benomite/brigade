@@ -70,9 +70,8 @@ export async function proofAgain(k: Pick<ChefKitchen, "git" | "clone" | "act" | 
   }
 }
 // Runs a tool in a folder (the base's or the delivery's): `null` when it ran, else why not. Nothing the folder holds runs outside a sandbox.
-// `npm`: the project's `npm-install` tool, whose hosts the install of the tool's dependencies may reach.
 // `setup`: the folder whose `.claude/brigade/worktree-setup.sh` prepares this one, as the station prepares a cook's worktree (the base's, never the delivery's own), and the ticket's number (#6116).
-export type ProofRun = (folder: string, tool: Tool, npm?: Tool, setup?: { from: string; issue: number }) => Promise<string | null>;
+export type ProofRun = (folder: string, tool: Tool, setup?: { from: string; issue: number }) => Promise<string | null>;
 
 // The tool of the review that covers a file of the delivery (the first of those, if several do), or `null`: the delivery has no proof.
 export function coveredTool(settings: KitchenSettings | null, files: readonly string[]): string | null {
@@ -119,10 +118,10 @@ const repairBody = (tool: string, reason: string, first: number, project?: strin
   ? `The pass cannot make the proofs of ${project ?? "a private project"}: its proof tool “${tool}” fails on the base in the folder the kitchen prepared, a failure of the kitchen's environment (its folder, its setup, its gates), not of the project's code. It was first met on its ticket ${project === null ? "" : project}#${first}. ${project === null ? "The project is private: nothing it said is written here." : `What the tool said:\n\n\`\`\`\n${visible(reason.slice(0, 1500)).replaceAll("`", "'")}\n\`\`\``}\n\nRepair the kitchen so that the tool runs on the base as the contract of a proof tool says (\`agents/kitchen/proof-tool.md\`); the project's deliveries are judged without screens until this is merged. On the station, \`commands/proof-replay.ts <project> ${first}\` replays this proof as the pass makes it and says what the base and the delivery each produced (docs/runtime/README.md, "Replaying a proof on the station").`
   : `The proof tool “${tool}” fails on the base branch, so the pass cannot make the proof of any delivery its review covers: each one is judged without screens until this is merged. It was first met on #${first}. What the tool said:\n\n\`\`\`\n${visible(reason.slice(0, 1500)).replaceAll("`", "'")}\n\`\`\`\n\nRepair the tool, or the project's setup that prepares the folders it runs in (\`.claude/brigade/worktree-setup.sh\`), so that it runs on the base as the contract of a proof tool says. Once this is merged, the pass makes the proofs again, with no other gesture.`;
 
-// A failure on the base that only the kitchen's folder makes (a module its install did not bring, its install itself) is no project's to repair: its ticket goes on Brigade's rail (#6247).
-const KITCHEN = /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)|^installing the dependencies/;
+// A failure on the base that only the kitchen's folder makes (a module its folder lacks) is no project's to repair: its ticket goes on Brigade's rail (#6247).
+const KITCHEN = /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)/;
 // A failure of the pass's own environment, not of the delivery (#6238): a module the base's folder had, or a folder that was not prepared.
-const ENVIRONMENT = /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)|^(?:preparing the folder failed|installing the dependencies|the project has a worktree setup)|need their dependencies/;
+const ENVIRONMENT = /ERR_MODULE_NOT_FOUND|Cannot find (?:module|package)|^preparing the folder failed/;
 
 export function proofMaker(deps: {
   git: Git; clone: string; base: (issue: Issue) => string; settings: () => KitchenSettings | null;
@@ -174,7 +173,7 @@ export function proofMaker(deps: {
     // A tool this kitchen cannot run says so on the ticket, once, and the pass is launched without screens: nothing is held for a proof nobody can make (#6114).
     const cannot = tools === undefined || run === undefined ? "this kitchen runs no tool." : lack && !lack.ok ? lack.message : "";
     if (cannot) await hold(cannot);
-    else if (failed.has(broken) && !told.has(broken)) await tell(failed.get(broken) as string); // told again: a GitHub error did not let it be told
+    else if (failed.has(broken) && !told.has(broken)) await tell(failed.get(broken) as string); // told again: a code host error did not let it be told
     const taken: Record<"before" | "after", Map<string, Output>> = { before: new Map(), after: new Map() };
     let unmade = cannot && `the proof tool “${name}” cannot run here: ${cannot}`; // never "no display": that comes only from the tool's own file (#6116)
     if (!cannot && failed.has(broken)) unmade = `the proof tool “${name}” failed here: ${waits()}${visible((failed.get(broken) as string).slice(0, 300))}`;
@@ -186,8 +185,8 @@ export function proofMaker(deps: {
         // A run that never ends (a child of the tool keeping its pipe open after the kill) held the review for ever: past the deadline the proof fails as a run stopped at its limit does.
         // The deadline counts from the proof's own start, never from when it was queued behind the others (#6259).
         const deadline = deps.deadlineMs ?? 2 * (LIMITS.setupSeconds + LIMITS.proofSeconds) * 1000, stopped = `the proof was stopped after ${Math.round(deadline / 1000)} s`;
-        const [tool, npm] = [name, "npm-install"].map((one) => declared.find((it) => it.name === one)), onBase = broken.replace(/:.*/, ` ${name}`);
-        const draw = async (dir: string) => (fs.rmSync(join(dir, PROOF_DIR), { recursive: true, force: true }), (await (deps.run as ProofRun)(dir, tool as Tool, npm, { from: drawn.folder, issue: n })) ?? outputsOf(dir));
+        const tool = declared.find((it) => it.name === name), onBase = broken.replace(/:.*/, ` ${name}`);
+        const draw = async (dir: string) => (fs.rmSync(join(dir, PROOF_DIR), { recursive: true, force: true }), (await (deps.run as ProofRun)(dir, tool as Tool, { from: drawn.folder, issue: n })) ?? outputsOf(dir));
         const shoot = async (): Promise<Shots> => {
           if (drawn.at !== onBase || !(drawn.before instanceof Map && drawn.before.size > 0)) drawn = { at: onBase, folder: await deps.baseFolder(issue, base), before: undefined };
           const shots: Shots = { before: (drawn.before ??= await draw(drawn.folder)), said: "" }, file = join(folder, PROOF_DIR, NO_DISPLAY);

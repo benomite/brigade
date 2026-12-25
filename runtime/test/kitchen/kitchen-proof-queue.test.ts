@@ -12,12 +12,12 @@ function pushWork(k: { seed: string }, n: number) {
   writeFileSync(join(k.seed, "feature.txt"), `work ${n}`);
   sh(k.seed, "add", "feature.txt");
   sh(k.seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", `#${n} — work`);
-  sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
+  sh(k.seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`);
 }
 // Ticket #1 in the pass with a green PR, its proof queued for ever.
 function heldInPass(now: () => number) {
   const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now, proof: () => new Promise<string | null>(() => {}) });
-  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   pushWork(k, 1);
   return k;
 }
@@ -25,7 +25,7 @@ function heldInPass(now: () => number) {
 test("a proof whose tool waits on its setup holds only reviews: the turn ends, another ticket is taken meanwhile, its proof waits its turn behind the first, never beside it, and is compared with the same render of the base (#6153, #6259)", async () => {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun, ran: number[] = [];
-  const k = designKitchen({ design: "chef", proof: async (folder, tool, npm, setup) => { ran.push(setup?.issue ?? 0); if (setup?.issue === 1) await released; return draw(folder, tool, npm, setup); } });
+  const k = designKitchen({ design: "chef", proof: async (folder, tool, setup) => { ran.push(setup?.issue ?? 0); if (setup?.issue === 1) await released; return draw(folder, tool, setup); } });
   const n = k.fake.add("Draw another thing", ["fire"]), other = k.fake.issues.get(n) as FakeIssue;
   await turnsUntil(() => k.lines.some((line) => new RegExp(`^#${n} review held back \\(PR #\\d+\\): its proof tool still runs`).test(line)), k.kitchen.turn, 10);
   assert.ok(k.lines.includes("#1 review held back (PR #100): its proof tool still runs, the other tickets go on"), k.lines.join("\n"));
@@ -39,14 +39,14 @@ test("a proof whose tool waits on its setup holds only reviews: the turn ends, a
 test("every green in-pass ticket gets a pass or a place in the proof queue within a few turns, however many proofs are already queued ahead of it (#6273)", async () => {
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun;
-  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], proof: async (folder, tool, npm, setup) => { if ((setup?.issue ?? 0) <= 2) await released; return draw(folder, tool, npm, setup); } });
+  const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], proof: async (folder, tool, setup) => { if ((setup?.issue ?? 0) <= 2) await released; return draw(folder, tool, setup); } });
   const numbers = [1, ...[2, 3, 4, 5].map((i) => k.fake.add(`Draw thing ${i}`, ["fire", "in-pass"]))];
   for (const [i, n] of numbers.entries()) {
     pushWork(k, n);
     sh(k.seed, "reset", "-q", "--hard", "HEAD~1");
-    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS", merged: false, base: "main" });
+    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}`, checks: "SUCCESS", merged: false, base: "main" });
   }
-  if (k.fake.prs.length < numbers.length) k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  if (k.fake.prs.length < numbers.length) k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   for (let i = 0; i < 6; i++) await k.kitchen.turn();
   const waiting = (n: number) => k.lines.some((line) => line.startsWith(`#${n} review held back`) || line.startsWith(`#${n} in review`));
   assert.deepEqual(numbers.filter((n) => !waiting(n)), [], `every ticket's proof is made or waits its turn: ${k.lines.join("\n")}`);
@@ -59,11 +59,11 @@ test("green in-pass tickets whose proofs wait in the queue for over half an hour
   let at = 1_000_000;
   const k = designKitchen({ design: "chef", labels: ["fire", "in-pass"], now: () => at, proof: () => new Promise(() => {}) });
   const numbers = [1, ...[2, 3].map((i) => k.fake.add(`Draw thing ${i}`, ["fire", "in-pass"]))];
-  k.fake.prs.push({ number: 100, head: "cook/1-github", checks: "SUCCESS", merged: false, base: "main" });
+  k.fake.prs.push({ number: 100, head: "cook/1", checks: "SUCCESS", merged: false, base: "main" });
   for (const [i, n] of numbers.entries()) {
     pushWork(k, n);
     sh(k.seed, "reset", "-q", "--hard", "HEAD~1");
-    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "SUCCESS", merged: false, base: "main" });
+    if (i > 0) k.fake.prs.push({ number: 100 + i, head: `cook/${n}`, checks: "SUCCESS", merged: false, base: "main" });
   }
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
   assert.equal(k.passes(), 0, "the proofs are still queued");

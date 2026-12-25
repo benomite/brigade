@@ -89,7 +89,7 @@ describe("setup du worktree sous la cloison du cook", { skip: posixOnly("runs th
   test("un .git qui pointe vers un gitdir absent (dossier d'une preuve) ne fait pas échouer le setup", (t) => {
     const { wt, nm, jouer } = projet(t);
     rmSync(join(wt, ".git"), { recursive: true, force: true });
-    writeFileSync(join(wt, ".git"), "gitdir: /nonexistent/depot/.git/worktrees/base-github\n");
+    writeFileSync(join(wt, ".git"), "gitdir: /nonexistent/depot/.git/worktrees/base\n");
     jouer();
     assert.ok(complet(nm));
   });

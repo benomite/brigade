@@ -1,0 +1,8 @@
+# The project's CI on its code host: one job, the build tool's own test target.
+stages: [test]
+
+test:
+  stage: test
+  image: gcc:14
+  script:
+    - make test

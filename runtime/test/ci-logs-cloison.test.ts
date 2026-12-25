@@ -15,7 +15,7 @@ const usable = existsSync(BWRAP) && spawnSync(BWRAP, ["--ro-bind", "/", "/", "tr
 test("a cook inside the real cloison reads its red CI's log files, read-only; a pass gets none (#6330)", { skip: !usable ? "needs a usable bwrap" : posixOnly("runs bwrap") }, (t) => {
   const dir = realpathSync(mkdtempSync(join(tmpdir(), "ci-cloison-")));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const state = join(dir, "hidden", "state"), clone = join(state, "clone"), worktrees = join(dir, "worktrees"), worktree = join(worktrees, "5-github");
+  const state = join(dir, "hidden", "state"), clone = join(state, "clone"), worktrees = join(dir, "worktrees"), worktree = join(worktrees, "5");
   mkdirSync(join(clone, ".git", "objects"), { recursive: true });
   for (const one of ["home", "tmp"]) mkdirSync(join(dir, one), { recursive: true });
   execFileSync("git", ["init", "-q", "-b", "main", worktree], { stdio: "ignore" });

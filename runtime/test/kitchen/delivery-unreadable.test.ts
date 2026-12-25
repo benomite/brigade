@@ -70,8 +70,8 @@ for (const [name, broken] of FAILING) {
     for (let i = 0; i < 3; i++) await k.kitchen.turn();
     assert.equal(k.launched(), 1);
     assert.equal(k.fake.prs.length, 0);
-    assert.equal(readFileSync(join(k.root, "wt", "1-github", "feature.txt"), "utf8").trim(), "work");
-    assert.equal(sh(join(k.root, "wt", "1-github"), "rev-parse", "--verify", "--quiet", "refs/heads/cook/1-github").trim() !== "", true);
+    assert.equal(readFileSync(join(k.root, "wt", "1", "feature.txt"), "utf8").trim(), "work");
+    assert.equal(sh(join(k.root, "wt", "1"), "rev-parse", "--verify", "--quiet", "refs/heads/cook/1").trim() !== "", true);
   });
 }
 
@@ -91,5 +91,5 @@ test("a ticket repository git cannot read is parked for the supervisor, with its
   const ticket = k.fake.issues.get(k.issue) as FakeIssue;
   assert.ok(k.lines.some((line) => line.startsWith("#1 parked for the supervisor — git cannot tell what its cook delivered")), k.lines.join("\n"));
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("try:")), []);
-  assert.ok(existsSync(join(k.root, "wt", "1-github")));
+  assert.ok(existsSync(join(k.root, "wt", "1")));
 });

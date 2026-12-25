@@ -11,7 +11,7 @@ import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { riskKitchen, changeOn } from "../support/kitchen-scenes.ts";
 
@@ -42,13 +42,13 @@ test("no call of the kitchen's own git has a ticket folder as cwd during a cook'
   });
   await turnsUntil(() => lines.includes("#1 delivered"), kitchen.turn);
   assert.ok(lines.includes("#1 delivered"), lines.join("\n"));
-  assert.equal(existsSync(join(root, "wt", "1-github", ".git")), true, "a repository of its own");
+  assert.equal(existsSync(join(root, "wt", "1", ".git")), true, "a repository of its own");
   assert.ok(calls.length > 0);
   assert.deepEqual(calls.filter((cwd) => cwd !== resolve(clone)), [], "the kitchen's git runs in the clone alone");
   assert.equal(fake.issues.get(issue)?.labels.some((label) => label.startsWith("parked")), false);
   sh(clone, "fetch", "-q", "origin");
-  assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"));
-  assert.equal(sh(clone, "rev-parse", "refs/brigade/tickets/1"), sh(clone, "rev-parse", "origin/cook/1-github"));
+  assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1").includes("feature.txt"));
+  assert.equal(sh(clone, "rev-parse", "refs/brigade/tickets/1"), sh(clone, "rev-parse", "origin/cook/1"));
 });
 
 test("a cook's end whose git is stopped at its time limit counts no try, parks nothing, and is read again once git answers: its work is delivered (#5100, 3)", async () => {
@@ -72,13 +72,13 @@ test("a cook's end whose git is stopped at its time limit counts no try, parks n
   const ticket = fake.issues.get(issue) as FakeIssue;
   assert.deepEqual(ticket.labels.filter((label) => label.startsWith("try:") || label.startsWith("parked")), [], lines.join("\n"));
   assert.deepEqual(ticket.comments.filter((body) => /sent back|parked/i.test(body)), []);
-  assert.equal(existsSync(join(root, "wt", "1-github.broken")), false);
+  assert.equal(existsSync(join(root, "wt", "1.broken")), false);
   assert.deepEqual(readdirSync(join(root, "state", "runs")), ["cook-1"]);
   stalled = false;
   await turnsUntil(() => fake.prs.length > 0, kitchen.turn);
   assert.ok(lines.includes("#1 delivered"), lines.join("\n"));
   sh(clone, "fetch", "-q", "origin");
-  assert.equal(sh(clone, "show", "origin/cook/1-github:feature.txt").trim(), "work");
+  assert.equal(sh(clone, "show", "origin/cook/1:feature.txt").trim(), "work");
   assert.equal(ticket.labels.some((label) => label.startsWith("try:")), false);
 });
 
@@ -95,7 +95,7 @@ test("work a cook left and that cannot be committed is sent back, never left out
   await turnsUntil(() => lines.some((line) => line.startsWith("#1 sent back") || line === "#1 delivered"), kitchen.turn);
   assert.ok(lines.some((line) => /^#1 sent back — .*could not be committed/.test(line)), lines.join("\n"));
   assert.equal(fake.prs.length, 0);
-  assert.equal(readFileSync(join(root, "wt", "1-github", "more.txt"), "utf8").trim(), "more");
+  assert.equal(readFileSync(join(root, "wt", "1", "more.txt"), "utf8").trim(), "more");
   assert.ok(fake.issues.get(issue)?.labels.includes("try:1"));
 });
 
@@ -113,7 +113,7 @@ test("a STUCK: whose work the kitchen cannot commit is sent back to a cook, not 
   const ticket = fake.issues.get(issue);
   assert.ok(lines.some((line) => /^#1 sent back — .*could not be committed/.test(line)), lines.join("\n"));
   assert.ok(!ticket?.labels.some((one) => one.startsWith("parked")), lines.join("\n"));
-  assert.equal(readFileSync(join(root, "wt", "1-github", "more.txt"), "utf8").trim(), "more");
+  assert.equal(readFileSync(join(root, "wt", "1", "more.txt"), "utf8").trim(), "more");
 });
 
 test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and merged", async () => {
@@ -126,7 +126,7 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
 
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
-  assert.equal(sh(clone, "fetch", "-q", "origin") === "" && sh(clone, "ls-tree", "--name-only", "origin/cook/1-github").includes("feature.txt"), true);
+  assert.equal(sh(clone, "fetch", "-q", "origin") === "" && sh(clone, "ls-tree", "--name-only", "origin/cook/1").includes("feature.txt"), true);
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
@@ -159,7 +159,7 @@ test("two reviews that never start do not stop a third one, and are tried again 
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
     launch: (kind: Kind, cwd, _write, _calibration, input) => {
-      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `review-${n}-github`)) throw new Error("not a git repository");
+      if (kind === "pass" && [first, second].some((n) => basename(cwd) === `review-${n}`)) throw new Error("not a git repository");
       return { command: agent, args: [], input, cwd, env, secrets: {} };
     },
     places: () => 3, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => clock, log: (line) => lines.push(line),
@@ -187,10 +187,10 @@ test("the pass reads, never writes, in a fresh repository at the pushed commit, 
     launch: (kind: Kind, cwd, write, _calibration, input) => {
       if (kind === "pass") {
         // The cook's folder holds more than was pushed: an unpushed commit and an uncommitted file.
-        const cook = join(root, "wt", `${issue}-github`);
+        const cook = join(root, "wt", `${issue}`);
         sh(cook, "-c", "user.email=c@c", "-c", "user.name=c", "commit", "--allow-empty", "-qm", "unpushed");
         writeFileSync(join(cook, "left.txt"), "x");
-        seen.push({ cwd, write, head: sh(cwd, "rev-parse", "HEAD").trim(), tip: sh(join(root, "origin.git"), "rev-parse", `refs/heads/cook/${issue}-github`).trim(), clean: sh(cwd, "status", "--porcelain").trim() === "" && !existsSync(join(cwd, "left.txt")) });
+        seen.push({ cwd, write, head: sh(cwd, "rev-parse", "HEAD").trim(), tip: sh(join(root, "origin.git"), "rev-parse", `refs/heads/cook/${issue}`).trim(), clean: sh(cwd, "status", "--porcelain").trim() === "" && !existsSync(join(cwd, "left.txt")) });
       }
       return { command: agent, args: [], input, cwd, env, secrets: {} };
     },
@@ -198,9 +198,9 @@ test("the pass reads, never writes, in a fresh repository at the pushed commit, 
   });
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.equal(seen.length, 1);
-  assert.equal(seen[0]?.cwd, join(root, "wt", `review-${issue}-github`));
+  assert.equal(seen[0]?.cwd, join(root, "wt", `review-${issue}`));
   assert.deepEqual([seen[0]?.write, seen[0]?.head === seen[0]?.tip, seen[0]?.clean], [false, true, true]);
-  assert.equal(existsSync(join(root, "wt", `review-${issue}-github`)), false);
+  assert.equal(existsSync(join(root, "wt", `review-${issue}`)), false);
   assert.equal(fake.prs[0]?.mergedHead, seen[0]?.tip);
 });
 
@@ -313,16 +313,16 @@ test("a branch that moved after the chef's approval is not merged: the pass judg
   const { fake, ticket, kitchen, lines, seed, clone } = await riskKitchen();
   // A file is added to a risk zone after the chef said merge.
   sh(seed, "fetch", "-q", "origin");
-  sh(seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+  sh(seed, "checkout", "-q", "-B", "moved", "origin/cook/1");
   writeFileSync(join(seed, "feature-two.txt"), "more");
   sh(seed, "add", "feature-two.txt");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "more");
-  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   await turnsUntil(() => ticket.labels.includes("parked:chef"), kitchen.turn);
   assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
   assert.deepEqual(lines, ["#1 is not the change the chef approved: the pass judges it again", "#1 in review (PR #100)"]);
   assert.equal(requests(ticket).length, 2);
-  assert.ok(requests(ticket)[1]?.endsWith(`head=${sh(clone, "rev-parse", "origin/cook/1-github").trim()} images=none change=${changeOn(clone, "cook/1-github", ["feature-two.txt", "feature.txt"])} -->`), requests(ticket)[1] ?? "");
+  assert.ok(requests(ticket)[1]?.endsWith(`head=${sh(clone, "rev-parse", "origin/cook/1").trim()} images=none change=${changeOn(clone, "cook/1", ["feature-two.txt", "feature.txt"])} -->`), requests(ticket)[1] ?? "");
   // The chef approves this change: it is merged.
   ticket.comments.push("Merge.");
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
@@ -334,11 +334,11 @@ test("a branch moved after the chef's approval with the same risk-zone change is
   const { fake, ticket, kitchen, lines, seed, judged } = await riskKitchen();
   // A file outside the risk zones is added after the chef said merge: a commit the pass never judged.
   sh(seed, "fetch", "-q", "origin");
-  sh(seed, "checkout", "-q", "-B", "moved", "origin/cook/1-github");
+  sh(seed, "checkout", "-q", "-B", "moved", "origin/cook/1");
   writeFileSync(join(seed, "notes.txt"), "more");
   sh(seed, "add", "notes.txt");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "notes");
-  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   const moved = sh(seed, "rev-parse", "HEAD").trim();
   assert.notEqual(moved, judged);
   await turnsUntil(() => ticket.closed, kitchen.turn);
@@ -442,7 +442,7 @@ esac
   const fake = fakeGh();
   fake.options.lossyEdits = lossyEdits;
   const issue = fake.add("Report it", ["fire"]);
-  fake.prs.push({ number: 100, head: `cook/${issue}-github`, checks: "SUCCESS", merged: false, body: `Closes #${issue}\n${previous}` });
+  fake.prs.push({ number: 100, head: `cook/${issue}`, checks: "SUCCESS", merged: false, body: `Closes #${issue}\n${previous}` });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
   const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { secrets: {} });
@@ -511,13 +511,13 @@ test("a red delivery goes back to a cook that finds each failed job's whole log 
   const issue = fake.add("Add a feature", ["in-pass", "fire"]);
   const log = Array.from({ length: 100 }, (_, i) => `tests\tRun tests\t2026-11-26T10:00:00Z line ${i + 1}`);
   log[49] = "tests\tRun tests\tnot ok 3 - token ghp_secretvalue1234 rejected";
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: `${log.join("\n")}\n` });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "FAILURE", merged: false, log: `${log.join("\n")}\n` });
   const lines: string[] = [];
   const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env: ENV_GIT, lines }, { secrets: { GH_TOKEN: "ghp_secretvalue1234" } });
   await turnsUntil(() => existsSync(input), kitchen.turn);
   const comment = fake.issues.get(issue)?.comments.find((one) => one.startsWith("Sent back")) ?? "";
   assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests\n[^]*\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
-  const prompt = readFileSync(input, "utf8"), file = join(root, "wt", "1-github.ci", "1-tests.log");
+  const prompt = readFileSync(input, "utf8"), file = join(root, "wt", "1.ci", "1-tests.log");
   assert.match(prompt, /# La CI rouge de ton ticket\n\nLa CI de ta PR #100 est rouge\./);
   assert.ok(prompt.includes(`- \`${file}\` — le job tests, 101 lignes`), prompt);
   const text = readFileSync(file, "utf8");
@@ -531,7 +531,7 @@ test("a delivery that conflicts and whose CI is red goes back to a cook naming i
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["in-pass"]);
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", conflicting: true, merged: false, log: "tests\tRun GUT\tnot ok 7 - test_pass_bounces\n" });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "FAILURE", conflicting: true, merged: false, log: "tests\tRun GUT\tnot ok 7 - test_pass_bounces\n" });
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(process.env, root),
     launch: () => {
@@ -549,7 +549,7 @@ test("a ticket refused for the third time is parked for the supervisor, never fo
   const root = mkdtempSync(join(tmpdir(), "kitchen-"));
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["in-pass", "try:2"]);
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: "tests\tRun tests\tnot ok\n" });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "FAILURE", merged: false, log: "tests\tRun tests\tnot ok\n" });
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone: root, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(process.env, root),
     launch: () => {

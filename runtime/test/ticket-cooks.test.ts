@@ -41,7 +41,7 @@ test("a cook's enclosure on Linux gives it its own ticket folder to write and th
   const s = station();
   const tickets = s.cooks();
   {
-    const [one, two] = [await tickets.prepare(1, "cook/1-github", "main"), await tickets.prepare(2, "cook/2-github", "main")];
+    const [one, two] = [await tickets.prepare(1, "cook/1", "main"), await tickets.prepare(2, "cook/2", "main")];
     const home = join(s.root, "home");
     mkdirSync(home);
     const cloison = configCloison({ BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(s.root, "hidden"), HOME: home, PATH: process.env.PATH }, { repertoireEtat: s.state, clone: s.clone });
@@ -71,7 +71,7 @@ test("a cook's sandbox on macOS lets it write only in its own ticket folder: not
   const [clone, worktrees] = [posix.join(root, "depot"), posix.join(root, "state", "worktrees")];
   const launcher = launcherOf({ project: "demo", env: { HOME: home, PATH: process.env.PATH }, binary: "claude", state: posix.join(root, "state"), clone, worktrees, hosts: () => [], probes: mac, portOf: () => null });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
-  const [own, other] = [posix.join(worktrees, "7-github"), posix.join(worktrees, "8-github")];
+  const [own, other] = [posix.join(worktrees, "7"), posix.join(worktrees, "8")];
   const { sandbox } = JSON.parse((args => args[args.indexOf("--settings") + 1] as string)(launcher.launch("cook", own, true, { model: "sonnet", effort: "low" }, "ticket").args)) as { sandbox: { filesystem: { allowWrite: string[] } } };
   const written = sandbox.filesystem.allowWrite;
   assert.ok(written.includes(own));
@@ -85,8 +85,8 @@ test("a cook's sandbox on macOS lets it write only in its own ticket folder: not
 
 test("a ticket repository is made once and reused: a new take takes the target in again, and what the cook left is kept (#5218)", async () => {
   const s = station(), tickets = s.cooks();
-  const folder = await tickets.prepare(3, "cook/3-github", "main");
-  assert.equal(sh(folder, "branch", "--show-current"), "cook/3-github");
+  const folder = await tickets.prepare(3, "cook/3", "main");
+  assert.equal(sh(folder, "branch", "--show-current"), "cook/3");
   writeFileSync(join(folder, "work.txt"), "w\n");
   sh(folder, "add", "-A"); sh(folder, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "work");
   // The base moves, then the same ticket is taken again.
@@ -94,7 +94,7 @@ test("a ticket repository is made once and reused: a new take takes the target i
   sh(s.root, "clone", "-q", join(s.root, "origin.git"), seed);
   writeFileSync(join(seed, "base.txt"), "b\n");
   sh(seed, "add", "-A"); sh(seed, "-c", "user.name=s", "-c", "user.email=s@s", "commit", "-qm", "base moved"); sh(seed, "push", "-q", "origin", "HEAD:main");
-  assert.equal(await tickets.prepare(3, "cook/3-github", "main"), folder);
+  assert.equal(await tickets.prepare(3, "cook/3", "main"), folder);
   assert.equal(readFileSync(join(folder, "base.txt"), "utf8"), "b\n");
   assert.equal(readFileSync(join(folder, "work.txt"), "utf8"), "w\n");
 });
@@ -111,7 +111,7 @@ test("an epic that diverged from main, with a CSS conflict, gets its merge ticke
   sh(seed, "switch", "-q", "main"); writeFileSync(join(seed, "app.css"), "a { color: green; }\n");
   sh(seed, ...as, "commit", "-qam", "main css"); sh(seed, "push", "-q", "origin", "main");
   // The merge ticket's target is the epic's branch; main is not its target.
-  const folder = await tickets.prepare(10, "cook/10-github", "epic/9");
+  const folder = await tickets.prepare(10, "cook/10", "epic/9");
   assert.equal(sh(folder, "rev-parse", "origin/main"), sh(seed, "rev-parse", "main"));
   assert.equal(sh(folder, "rev-parse", "origin/epic/9"), sh(seed, "rev-parse", "epic/9"));
   assert.equal(sh(folder, "remote"), "", "no remote to fetch or push by");
@@ -122,44 +122,44 @@ test("an epic that diverged from main, with a CSS conflict, gets its merge ticke
   assert.throws(() => sh(folder, "merge", "--no-edit", "origin/main"));
   writeFileSync(join(folder, "app.css"), "a { color: green; }\n");
   sh(folder, "add", "-A"); sh(folder, ...as, "commit", "-qm", "merge main");
-  const read = await tickets.finish(10, "cook/10-github", "epic/9");
+  const read = await tickets.finish(10, "cook/10", "epic/9");
   assert.ok(read.kind === "read" && read.ahead === 2);
   assert.equal(sh(s.clone, "show", `${ticketRef(10)}:app.css`), "a { color: green; }");
   // A later take sees main as it is then.
   writeFileSync(join(seed, "more.txt"), "m\n"); sh(seed, "add", "-A"); sh(seed, ...as, "commit", "-qm", "more"); sh(seed, "push", "-q", "origin", "main");
-  await tickets.prepare(10, "cook/10-github", "epic/9");
+  await tickets.prepare(10, "cook/10", "epic/9");
   assert.equal(sh(folder, "rev-parse", "origin/main"), sh(seed, "rev-parse", "main"));
 });
 
 test("a cook's work is committed in its folder and fetched into the clone under the kitchen's reference, whichever branch its head is on (#5218)", async () => {
   const s = station(), tickets = s.cooks();
-  const folder = await tickets.prepare(4, "cook/4-github", "main");
+  const folder = await tickets.prepare(4, "cook/4", "main");
   writeFileSync(join(folder, "committed.txt"), "c\n");
   sh(folder, "add", "-A"); sh(folder, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "committed");
   writeFileSync(join(folder, "left.txt"), "l\n");
   sh(folder, "switch", "-q", "-c", "elsewhere");
-  const read = await tickets.finish(4, "cook/4-github", "main");
+  const read = await tickets.finish(4, "cook/4", "main");
   assert.equal(read.kind, "read");
   assert.ok(read.kind === "read" && read.ahead === 2 && read.head === sh(s.clone, "rev-parse", ticketRef(4)));
   assert.equal(sh(s.clone, "show", `${ticketRef(4)}:left.txt`), "l");
   assert.equal(sh(s.clone, "show", `${ticketRef(4)}:committed.txt`), "c");
   assert.equal(sh(s.clone, "symbolic-ref", "--short", "HEAD"), "main", "the clone's own branch did not move");
   // Nothing delivered is read as such, and nothing is fetched.
-  const idle = await tickets.prepare(5, "cook/5-github", "main");
-  assert.deepEqual(await tickets.finish(5, "cook/5-github", "main"), { kind: "read", ahead: 0, head: sh(idle, "rev-parse", "HEAD"), left: false });
+  const idle = await tickets.prepare(5, "cook/5", "main");
+  assert.deepEqual(await tickets.finish(5, "cook/5", "main"), { kind: "read", ahead: 0, head: sh(idle, "rev-parse", "HEAD"), left: false });
   assert.equal(sh(s.clone, "for-each-ref", ticketRef(5)), "");
 });
 
 test("the station's own sandbox serves a ticket repository to the clone's fetch: the work arrives, and a hostile config of the folder starts nothing (#5218)", { skip: !usable }, async () => {
   const s = station(), tickets = s.cooks(ticketSandbox(s.clone, { ...process.env, BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap" }));
-  const folder = await tickets.prepare(6, "cook/6-github", "main");
+  const folder = await tickets.prepare(6, "cook/6", "main");
   const witness = join(s.root, "witness");
   writeFileSync(join(folder, "feature.txt"), "f\n");
   sh(folder, "config", "core.fsmonitor", `touch ${witness}`);
   sh(folder, "config", "uploadpack.packObjectsHook", `touch ${witness}`);
   mkdirSync(join(folder, ".git", "hooks"), { recursive: true });
   writeFileSync(join(folder, ".git", "hooks", "pre-commit"), `#!/bin/sh\ntouch ${witness}\n`, { mode: 0o755 });
-  const read = await tickets.finish(6, "cook/6-github", "main");
+  const read = await tickets.finish(6, "cook/6", "main");
   assert.equal(read.kind, "read");
   assert.equal(sh(s.clone, "show", `${ticketRef(6)}:feature.txt`), "f");
   assert.equal(existsSync(witness), false);
@@ -176,7 +176,7 @@ test("on macOS the clone's fetch reads a ticket repository through sandbox-exec 
   const s = station(), seatbelt = fakeSeatbelt(s.root);
   const sandbox = ticketSandbox(s.clone, { ...process.env, BRIGADE_SANDBOX_BIN: "/nonexistent/bwrap" }, "darwin", seatbelt);
   const tickets = s.cooks(sandbox);
-  const folder = await tickets.prepare(7, "cook/7-github", "main");
+  const folder = await tickets.prepare(7, "cook/7", "main");
   writeFileSync(join(folder, "mac.txt"), "m\n");
   const pack = sandbox.uploadPack(folder);
   assert.equal(pack[0], seatbelt);
@@ -184,7 +184,7 @@ test("on macOS the clone's fetch reads a ticket repository through sandbox-exec 
   assert.ok(pack.includes(`FOLDER=${folder}`) && pack.slice(-2).join(" ") === "git upload-pack");
   const profile = pack[pack.indexOf("-p") + 1]!;
   assert.ok(!profile.includes('(allow file-write* (subpath (param "FOLDER")))'), "read-only: no write in the folder");
-  const read = await tickets.finish(7, "cook/7-github", "main");
+  const read = await tickets.finish(7, "cook/7", "main");
   assert.equal(read.kind, "read");
   assert.equal(sh(s.clone, "show", `${ticketRef(7)}:mac.txt`), "m");
   assert.match(readFileSync(join(s.root, "seatbelt.log"), "utf8"), /upload-pack/);
@@ -204,7 +204,7 @@ const breaks: Record<string, (folder: string) => void> = {
 };
 for (const [what, damage] of Object.entries(breaks)) {
   test(`a ticket repository with ${what} is moved aside and made again, from the fetched commit, else the published one, else the target (#5220)`, async () => {
-    const s = station(), tickets = s.cooks(), branch = "cook/4-github";
+    const s = station(), tickets = s.cooks(), branch = "cook/4";
     const commit = (cwd: string, name: string) => { writeFileSync(join(cwd, name), name); sh(cwd, "add", "-A"); sh(cwd, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", name); return sh(cwd, "rev-parse", "HEAD"); };
     const folder = await tickets.prepare(4, branch, "main");
     assert.equal(tickets.aside(4), "");
@@ -213,7 +213,7 @@ for (const [what, damage] of Object.entries(breaks)) {
     const work = commit(folder, "work.txt");
     damage(folder);
     assert.equal(await tickets.prepare(4, branch, "main"), folder);
-    assert.equal(tickets.aside(4), join(s.worktrees, "broken-4-github"));
+    assert.equal(tickets.aside(4), join(s.worktrees, "broken-4"));
     assert.ok(existsSync(join(tickets.aside(4), "work.txt")), "the old folder keeps what it had");
     assert.equal(sh(folder, "rev-parse", "HEAD"), target);
     // Published: the published commit.
@@ -234,7 +234,7 @@ for (const [what, damage] of Object.entries(breaks)) {
     // The cook's next input names the old folder, and closing the ticket removes it.
     assert.ok(prompts().cook({ issue: 4, base: "main", worktree: folder, aside: tickets.aside(4), ticket: "t", pr: 0, previous: "" }).includes(tickets.aside(4)));
     await tickets.remove(4);
-    assert.equal(existsSync(join(s.worktrees, "broken-4-github")), false);
+    assert.equal(existsSync(join(s.worktrees, "broken-4")), false);
     assert.equal(existsSync(folder), false);
   });
 }
@@ -242,20 +242,20 @@ for (const [what, damage] of Object.entries(breaks)) {
 test("a cook's delivery is read although the processes under its folder cannot be listed (#5666)", async () => {
   const s = station(), lines: string[] = [];
   const tickets = ticketCooks({ clone: s.clone, worktrees: s.worktrees, git: s.git, sandbox: plainSandbox, log: (line) => lines.push(line), quiet: async (folder) => { throw new ListingFailed(`the processes under ${folder} cannot be listed`); } });
-  const folder = await tickets.prepare(8, "cook/8-github", "main").catch(() => "");
+  const folder = await tickets.prepare(8, "cook/8", "main").catch(() => "");
   assert.equal(folder, "", "prepare still waits for a quiet folder");
   const ready = ticketCooks({ clone: s.clone, worktrees: s.worktrees, git: s.git, sandbox: plainSandbox, log: () => {} });
-  const made = await ready.prepare(8, "cook/8-github", "main");
+  const made = await ready.prepare(8, "cook/8", "main");
   writeFileSync(join(made, "work.txt"), "w\n");
   sh(made, "add", "-A"); sh(made, "-c", "user.name=c", "-c", "user.email=c@c", "commit", "-qm", "work");
-  const read = await tickets.finish(8, "cook/8-github", "main");
+  const read = await tickets.finish(8, "cook/8", "main");
   assert.ok(read.kind === "read" && read.ahead === 1, JSON.stringify(read));
   assert.ok(lines.some((line) => line.includes("cannot be listed")));
 });
 
 for (const [name, folderKept] of [["its folder kept", true], ["its folder gone", false]] as const) {
   test(`a file committed on the remote ticket branch while the ticket is parked is in the resumed cook's folder, ${name} (#6010)`, async () => {
-    const s = station(), tickets = s.cooks(), as = ["-c", "user.name=c", "-c", "user.email=c@c"], branch = "cook/8-github";
+    const s = station(), tickets = s.cooks(), as = ["-c", "user.name=c", "-c", "user.email=c@c"], branch = "cook/8";
     const folder = await tickets.prepare(8, branch, "main");
     writeFileSync(join(folder, "work.txt"), "w\n");
     sh(folder, "add", "-A"); sh(folder, ...as, "commit", "-qm", "work");

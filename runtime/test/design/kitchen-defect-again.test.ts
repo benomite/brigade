@@ -47,7 +47,7 @@ test("the pass's defect on Brigade's rail: opened once; once closed, reopened wi
 function kitchenWithADefect() {
   const mode = { now: "missing" as "missing" | "draws" };
   const proof: ProofRun = async (folder) => {
-    if (mode.now === "missing" && basename(folder).startsWith("base-")) return MISSING;
+    if (mode.now === "missing" && basename(folder) === "base") return MISSING;
     const out = join(folder, ".brigade-proof"), file = join(folder, "feature.txt");
     mkdirSync(out, { recursive: true });
     writeFileSync(join(out, "feature.png"), Buffer.concat([PNG_HEADER, existsSync(file) ? readFileSync(file) : Buffer.alloc(0)]));

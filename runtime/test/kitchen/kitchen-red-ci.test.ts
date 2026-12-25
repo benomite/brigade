@@ -19,8 +19,8 @@ function redKitchen(ticketFails: string[], baseFails: string[] | null, repairs?:
   const fake = fakeGh();
   const issue = repairs === "epic" ? fake.add(repairTitle(2), ["in-pass", ...labels], "Epic: #2") : fake.add("Add a feature", ["in-pass", ...(repairs === "main" ? ["repair-main"] : []), ...labels]);
   if (repairs === "epic") fake.options.epicBranches.push(fake.add("Big thing", ["epic"]));
-  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: failLog(...ticketFails), ...(repairs === "epic" ? { base: "epic/2" } : {}) });
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
+  fake.prs.push({ number: 100, head: "cook/1", checks: "FAILURE", merged: false, log: failLog(...ticketFails), ...(repairs === "epic" ? { base: "epic/2" } : {}) });
   const runs = baseFails === null ? [] : [{ name: "tests", conclusion: baseFails.length > 0 ? "failure" : "success", status: "completed", log: failLog(...baseFails) }];
   if (repairs === "epic") fake.options.epicRuns = runs;
   else fake.options.base = runs;
@@ -197,7 +197,7 @@ test("once the base is green, a waiting ticket takes it in and its CI runs again
   // The branch moved, so its CI runs again.
   k.fake.prs[0]!.running = true;
   const origin = join(k.clone, "..", "origin.git");
-  assert.equal(sh(origin, "merge-base", "--is-ancestor", "refs/heads/main", "refs/heads/cook/1-github") === "", true);
+  assert.equal(sh(origin, "merge-base", "--is-ancestor", "refs/heads/main", "refs/heads/cook/1") === "", true);
   assert.deepEqual(k.ticket.labels, ["in-pass"]);
   assert.deepEqual([k.launched, k.sentBack()], [[], []]);
   await k.kitchen.turn();
@@ -294,10 +294,10 @@ async function replay30November(fresh: boolean) {
   sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
   fake.options.epicBranches.push(epic);
   for (const [i, n] of [a, b].entries()) {
-    sh(seed, "checkout", "-q", "-B", `cook/${n}-github`, `epic/${epic}`);
+    sh(seed, "checkout", "-q", "-B", `cook/${n}`, `epic/${epic}`);
     commit(`work ${n}`, `work-${n}.txt`);
-    sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}-github`);
-    fake.prs.push({ number: 100 + i, head: `cook/${n}-github`, checks: "FAILURE", merged: false, base: `epic/${epic}`, log: failLog("the failure that is on the branch") });
+    sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`);
+    fake.prs.push({ number: 100 + i, head: `cook/${n}`, checks: "FAILURE", merged: false, base: `epic/${epic}`, log: failLog("the failure that is on the branch") });
   }
   // The branch is red with that one failure, and main is green.
   const head = (branch: string) => sh(bare, "rev-parse", `refs/heads/${branch}`).trim();
@@ -326,7 +326,7 @@ async function replay30November(fresh: boolean) {
   fake.options.results.set(`epic/${epic}`, { sha: head(`epic/${epic}`), conclusion: "success" });
   fake.options.epicRuns = [{ name: "tests", conclusion: "success", status: "completed", log: "" }];
   await turn();
-  const tookIn = [a, b].map((n) => sh(bare, "merge-base", "--is-ancestor", `refs/heads/epic/${epic}`, `refs/heads/cook/${n}-github`) === "");
+  const tookIn = [a, b].map((n) => sh(bare, "merge-base", "--is-ancestor", `refs/heads/epic/${epic}`, `refs/heads/cook/${n}`) === "");
   // Their CI runs again on the new heads, and is green.
   for (const pr of fake.prs) pr.running = true;
   await turn();
@@ -364,9 +364,9 @@ test("a delivery whose CI is red is fixed in place: one comment says so, and the
   writeFileSync(join(seed, "feature.txt"), "earlier work");
   sh(seed, "add", "feature.txt");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "#1 — earlier work");
-  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1-github");
+  sh(seed, "push", "-q", "origin", "HEAD:refs/heads/cook/1");
   fake.options.origin = join(root, "origin.git");
-  fake.prs.push({ number: 100, head: "cook/1-github", checks: "FAILURE", merged: false, log: failLog("mine") });
+  fake.prs.push({ number: 100, head: "cook/1", checks: "FAILURE", merged: false, log: failLog("mine") });
   fake.options.base = [{ name: "tests", conclusion: "success", status: "completed", log: "" }];
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
@@ -381,7 +381,7 @@ test("a delivery whose CI is red is fixed in place: one comment says so, and the
   });
   const ticket = fake.issues.get(issue) as FakeIssue;
   await turnsUntil(() => cooks.length > 0, async () => { await kitchen.turn(); }, 20).catch((error) => { throw new Error(`${error.message}\n${lines.join("\n")}\n${ticket.labels}\n${ticket.comments.join("\n--\n")}`); });
-  assert.deepEqual([cooks[0]?.files, cooks[0]?.branch], [true, "cook/1-github"]);
+  assert.deepEqual([cooks[0]?.files, cooks[0]?.branch], [true, "cook/1"]);
   assert.match(cooks[0]?.input ?? "", /mine/);
   const said = ticket.comments.filter((comment) => /fixed in place/.test(comment));
   assert.equal(said.length, 1, ticket.comments.join("\n---\n"));

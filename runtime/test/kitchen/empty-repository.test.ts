@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
-import type { Gh } from "../../src/kitchen/github.ts";
+import type { Gh } from "../../src/code-host/github/gh.ts";
 import { takeFailedReason } from "../../src/shared/take-failed.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
@@ -31,12 +31,12 @@ test("on an empty repository, the first ticket is cooked and delivered as a pull
     places: () => 1, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   await turnsUntil(() => fake.prs.length > 0, kitchen.turn).catch((error: Error) => assert.fail(`${error.message}\n${lines.slice(0, 6).join("\n")}`));
-  assert.deepEqual(fake.prs.map((pr) => [pr.head, pr.base]), [["cook/1-github", "main"]], lines.join("\n"));
+  assert.deepEqual(fake.prs.map((pr) => [pr.head, pr.base]), [["cook/1", "main"]], lines.join("\n"));
   assert.ok(lines.includes("#1 delivered"), lines.join("\n"));
   // The base branch got one empty commit, and the cook's branch grows from it.
   assert.equal(sh(bare, "ls-tree", "-r", "--name-only", "main"), "");
-  assert.equal(sh(bare, "merge-base", "main", "cook/1-github"), sh(bare, "rev-parse", "main"));
-  assert.match(sh(bare, "ls-tree", "-r", "--name-only", "cook/1-github"), /feature\.txt/);
+  assert.equal(sh(bare, "merge-base", "main", "cook/1"), sh(bare, "rev-parse", "main"));
+  assert.match(sh(bare, "ls-tree", "-r", "--name-only", "cook/1"), /feature\.txt/);
   assert.equal(fake.issues.get(issue)?.labels.some((label) => /^try:/.test(label)), false);
   // Then as on any repository: reviewed and merged.
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn).catch(() => assert.fail([...new Set(lines)].join("\n")));
@@ -51,7 +51,7 @@ test("a repository with branches but none named as the base is never given one: 
   sh(clone, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", "seed");
   sh(clone, "push", "-q", "origin", "HEAD:master");
   const tickets = ticketCooks({ clone, worktrees: join(root, "wt"), git: gitCli(env, clone), sandbox: plainSandbox, log: () => {} });
-  await assert.rejects(tickets.prepare(1, "cook/1-github", "main"), /its base branch "main" does not exist on the repository: the project's base branch is wrong/);
+  await assert.rejects(tickets.prepare(1, "cook/1", "main"), /its base branch "main" does not exist on the repository: the project's base branch is wrong/);
   assert.equal(sh(bare, "for-each-ref", "--format=%(refname)"), "refs/heads/master\n");
 });
 
@@ -62,7 +62,7 @@ test("a take that fails never leaves its ticket in Cooking: it says why on the t
   // Every label the kitchen ever puts, so that a `taken` put then taken off within a turn is seen too.
   const added: string[] = [];
   const gh: Gh = (args, input) => (args.includes("--add-label") && added.push(args[args.indexOf("--add-label") + 1] as string), fake.gh(args, input));
-  const fatal = "Command failed: git -C /wt/1-github checkout --quiet -B cook/1-github \nfatal: empty string is not a valid pathspec. please use . instead if you meant to match all paths\n";
+  const fatal = "Command failed: git -C /wt/1 checkout --quiet -B cook/1 \nfatal: empty string is not a valid pathspec. please use . instead if you meant to match all paths\n";
   const write: Git = (cwd, args, input) => (args.includes("checkout") ? Promise.reject(new Error(fatal)) : plainGit(cwd, args, input));
   const lines: string[] = [];
   const kitchen = openKitchen({

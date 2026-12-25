@@ -6,6 +6,7 @@ import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";
 import { promisify } from "node:util";
 import { execFile } from "./shared/sans-invite.ts";
+import { LEGACY_SUFFIX } from "./code-host/host.ts";
 import { createTicketRepo } from "./ticket-repo.ts";
 import { gitLimits, strict, type Git } from "./worktree-git.ts";
 
@@ -16,9 +17,9 @@ const fresh: Git = async (cwd, args) => (await promisify(execFile)("git", ["-C",
 })).stdout;
 
 export function reviewRepos({ git, clone, worktrees, headOf }: { git: Git; clone: string; worktrees: string; headOf?: (folder: string) => Promise<string> }) {
-  const folderOf = (issue: number) => join(worktrees, `review-${issue}-github`);
+  const folderOf = (issue: number) => join(worktrees, `review-${issue}`);
   // The base folder the proofs of the project are drawn in, one for all its tickets (#6259): made again when the base moves, never removed with a review.
-  const kitchen = join(worktrees, "base-github");
+  const kitchen = join(worktrees, "base"), legacyKitchen = join(worktrees, `base${LEGACY_SUFFIX}`); // a station updated from before #6342 has the second
   const remove = (folder: string) => rmSync(folder, { recursive: true, force: true });
   // The commit a review folder was made at, kept beside it (the kitchen's git never runs in it).
   const commitFile = (folder: string) => `${folder}.commit`;
@@ -45,12 +46,12 @@ export function reviewRepos({ git, clone, worktrees, headOf }: { git: Git; clone
     },
     // Removes a review folder when the run ended in one (#6145); any other folder (a cook's) is left alone.
     close(folder: string): void {
-      const issue = /^review-(\d+)-github$/.exec(relative(worktrees, resolve(folder)))?.[1];
+      const issue = new RegExp(`^review-(\\d+)(?:${LEGACY_SUFFIX})?$`).exec(relative(worktrees, resolve(folder)))?.[1];
       if (dirname(resolve(folder)) === resolve(worktrees) && issue !== undefined) for (const one of [folder, commitFile(folder)]) remove(one);
     },
     // The kitchen's own folder on `origin/<branch>`, a detached worktree of the clone.
     async kitchenFolder(branch: string): Promise<string> {
-      remove(kitchen);
+      remove(kitchen), remove(legacyKitchen);
       await git(clone, ["worktree", "prune"]);
       await git(clone, ["worktree", "add", "--quiet", "--detach", kitchen, `refs/remotes/origin/${branch}`]);
       return kitchen;

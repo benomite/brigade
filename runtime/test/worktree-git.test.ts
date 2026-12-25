@@ -19,12 +19,12 @@ const slashes = (path: string) => path.replaceAll("\\", "/");
 
 function setup() {
   const root = realpathSync.native(mkdtempSync(join(tmpdir(), "worktree-git-")));
-  const origin = join(root, "origin.git"), clone = join(root, "clone"), wt = join(root, "wt", "1-github"), witness = join(root, "witness"), program = join(root, "program.sh");
+  const origin = join(root, "origin.git"), clone = join(root, "clone"), wt = join(root, "wt", "1"), witness = join(root, "witness"), program = join(root, "program.sh");
   sh(root, "init", "-q", "--bare", "-b", "main", origin);
   sh(root, "clone", "-q", origin, clone);
   writeFileSync(join(clone, "a.txt"), "a\n");
   sh(clone, "add", "-A"); sh(clone, "commit", "-qm", "init"); sh(clone, "push", "-q", "origin", "HEAD:main");
-  sh(clone, "worktree", "add", "-q", "-b", "cook/1-github", wt, "HEAD");
+  sh(clone, "worktree", "add", "-q", "-b", "cook/1", wt, "HEAD");
   writeFileSync(program, `#!/bin/sh\ntouch '${slashes(witness)}'\ncat\n`, { mode: 0o755 });
   // Did it start the program? Forgets the witness for the next look.
   const started = () => { const was = existsSync(witness); rmSync(witness, { force: true }); return was; };
@@ -61,9 +61,9 @@ test("a global option before the command changes nothing: a moved submodule is r
 
 test("a clone whose `.git` is elsewhere runs git in its worktrees", async () => {
   const t = setup();
-  const separate = join(t.root, "separate"), clone = join(t.root, "clone2"), wt = join(t.root, "wt", "3-github");
+  const separate = join(t.root, "separate"), clone = join(t.root, "clone2"), wt = join(t.root, "wt", "3");
   sh(t.root, "clone", "-q", "--separate-git-dir", separate, t.origin, clone);
-  sh(clone, "worktree", "add", "-q", "-b", "cook/3-github", wt, "HEAD");
+  sh(clone, "worktree", "add", "-q", "-b", "cook/3", wt, "HEAD");
   assert.equal((await gitCli(env, clone)(wt, ["rev-parse", "HEAD"])).trim(), sh(clone, "rev-parse", "HEAD"));
 });
 
