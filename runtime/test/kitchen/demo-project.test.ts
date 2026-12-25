@@ -131,7 +131,13 @@ test("the demonstration project's own `make test` passes, fails on the first att
   execFileSync("cp", ["-R", `${DEMO}/.`, folder]);
   const make = () => spawnSync("make", ["test"], { cwd: folder, encoding: "utf8" });
   // A file laid right after a build can carry the build's own timestamp (coarse clocks): date it a few seconds later, so make sees it changed, with no sleep.
-  const laid = (files: Record<string, string>) => { lay(folder, files); const later = new Date(Date.now() + 5000); for (const path of Object.keys(files)) utimesSync(join(folder, path), later, later); };
+  // The same goes for what make built: a rebuilt object can carry the archive's own timestamp, so date the build's files in the past.
+  const laid = (files: Record<string, string>) => {
+    lay(folder, files);
+    const later = new Date(Date.now() + 5000), earlier = new Date(Date.now() - 5000);
+    for (const path of Object.keys(files)) utimesSync(join(folder, path), later, later);
+    for (const name of readdirSync(join(folder, "build"))) utimesSync(join(folder, "build", name), earlier, earlier);
+  };
   const base = make();
   assert.equal(base.status, 0, base.stdout + base.stderr);
   assert.match(base.stdout, /^ok test\/test_clamp\.c$/m);
