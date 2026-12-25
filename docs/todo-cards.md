@@ -40,6 +40,16 @@ A card can ask the chef for files, and the answer carries them.
 - **The check before sending.** Nothing is sent, and the card says why, when the card is unknown or changed, an attached file has no usable name, a file asked by the card was not given, the card asks for no files and names no branch, or a file has no content (`answerRead` in `app/src/card-todo.ts`, `answerOnGithub` in `app/src/board-actions/answer-github.ts`).
 - **What the cook reads.** The files are written first; then the answer comment lists them: `Files written on <branch> (commit <sha>):` and a line per path. The cook resumes on its branch, where the files are.
 
+### A screen change already merged: « to look at » (#6377)
+
+The pass merges a screen change whose proof is made; the chef looks at it afterwards, on a card that blocks nothing. The kitchen labels the ticket `look:chef` and comments `To look at: PR #<n> merged`, with the marker `<!-- brigade:look pr=<n> images=<hash> -->` and the before and after images.
+
+- **Which tickets.** Every open or closed issue labelled `look:chef` whose latest trusted comment is such a comment (`readToLookAt`, `app/src/board/look-github.ts`, the label's listing, open and closed, read with the TODO in `app/src/board/wait-of-chef.ts` at most once in five minutes per project, and read again at once after a gesture on a card: the app's GitHub budget is the rail's). The card is in `faits.toLookAt`, apart from `attend`: it is **not** a ticket waiting for the chef, it is counted in no `TODO (N)` and no `need a human`, and it blocks nothing.
+- **What the card shows.** The ticket (number, title, link), the merged delivery (PR number, link) and the screens before and after, read from the proof the pass kept (`refs/brigade/proof/<ticket>`, the same reading as a design review, checked against the marker's `images` hash). When they cannot be read, the card says why and links the images of the comment.
+- **Dismiss** removes `look:chef` in one gesture; the card leaves the list at the next reading (`dismissLook`, `app/src/board-actions/look-github.ts`).
+- **A remark** files a new ticket on the rail (labels `product` and `fire`) whose body links the ticket and the PR and quotes the remark, then removes `look:chef` (`remarkOnLook`). The body carries a key made of the card and the words. A failed sending never files twice: after a timeout or a 5xx, and on every retry, the open tickets are read for that key before anything is filed; a ticket filed whose label was not removed is only unlabelled on the retry.
+- **Where.** The list `To look at (N)` next to the project's TODO (`app/src/vue/todo/look.js`) and under the questions on Home; the same gestures on the phone (`app/src/actions-github-phone.ts`). A project in read-only shows no button.
+
 ### What is not an answer
 
 - `ask the second` is the secondary action of every card, never an answer.

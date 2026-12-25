@@ -228,6 +228,9 @@ const agentsOfProject = holdTheAgents(document, { stations: (name) => { const pr
 // Les projets dont le chef a déplié « Awaiting others » au pied de TODO : la lecture suivante la garde dépliée.
 /** @type {Set<string>} */
 const othersUnfolded = new Set();
+// The remarks typed on the cards to look at and not yet sent, by project and ticket.
+/** @type {Map<string, string>} */
+const draftsOfLooks = new Map();
 const lineOfStationsOfProject = Object.assign(document.createElement("p"), { ariaLive: "polite" });
 // Déménager : le choix de la machine s'ouvre sous la ligne avec ce que ça coûte ; refusé, la raison se dit sous la ligne.
 const choiceOfMove = Object.assign(document.createElement("section"), { className: "demenagement", ariaLabel: "Move the kitchen", hidden: true });
@@ -1130,7 +1133,7 @@ function setRail(project) {
 }
 const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHow(/** @type {Project} */ (project), keep) });
 const railOf = holdTheRail({
-  document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL,
+  draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL,
   setTabStations: (/** @type {Project} */ project) => rail.replaceChildren(tabOfStations(project)),
   answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
   stateOfTheCard: (/** @type {Project} */ project, /** @type {number} */ ticket, /** @type {any} */ todo) => stateOfTheCard(project, ticket, todo),
@@ -1371,6 +1374,8 @@ async function openPr(project, ticket) {
 }
 const theDemo = holdTheDemo({ pont: brigade, render: () => setHome(), openAddition: () => openAddition() });
 const { setHome } = holdTheHome(document, {
+  brigade,
+  draftsOfLooks,
   demo: theDemo.see,
   restartTheKitchen: () => void brigade.relancerLaStation?.(),
   homeSeen: () => homeSeen,
