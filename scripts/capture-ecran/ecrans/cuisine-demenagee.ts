@@ -21,14 +21,17 @@ export const SUR_CE_MAC: ProjectSeen = { ...SUR_LA_BOX, suiviPar: { id: "macbook
 
 // Les données d'un écran : parade tel que `projet` le dit ; `reponses`, ce que les gestes rendent.
 export function donnees(projet: ProjectSeen, reponses: Record<string, unknown> = {}): Donnees {
+  // La carte d'une station n'existe que si la station dit servir le projet (`StationVue.projets`) : sur ce Mac, c'est lui qui le dit.
+  const stations: SeenOfStations = projet.cuitSur?.id === "macbook" ? { a: MAINTENANT, stations: [BOX, { ...MAC, projets: ["parade"], max: "connectee" }] } : STATIONS;
   const envois = cuisine(RENDUS);
   const vu: SeenOfProjects = { a: MAINTENANT, projets: [projet], locale: "macbook", recommandee: "box", avertissements: {}, machines: { box: machineProposed(BOX), macbook: machineProposed(MAC) }, calibrage: calibrationRecommended([]) };
   return {
     maintenant: MAINTENANT,
-    reponses: { demarrage: { ...demarrage(configuration(PROJETS), (nom) => nom === "parade" && projet.cuitSur?.ici === true), stations: STATIONS, projetsDesStations: vu }, espace: [SECOND], ...reponses },
+    reponses: { demarrage: { ...demarrage(configuration(PROJETS), (nom) => nom === "parade" && projet.cuitSur?.ici === true), stations, projetsDesStations: vu }, espace: [SECOND], ...reponses },
     envois: { ...envois, regarder: { ...envois.regarder, parade: [...(envois.regarder.parade ?? []), { sur: "surSortie", args: [SECOND.id, ECRAN_DU_SECOND] }] } },
   };
 }
 
 export const OUVRIR = { cliquer: '#projets > button[title^="parade — "]' };
-export const DEMENAGER = { cliquer: '#stations-du-projet button[data-geste="demenager"]' };
+export const ONGLET_STATIONS = { cliquer: "#onglets-du-projet button:nth-child(2)" };
+export const DEMENAGER = { cliquer: ".carte-de-station .gestes .action:first-child > button" };
