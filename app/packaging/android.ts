@@ -4,11 +4,14 @@
 //   node app/packaging/android.ts                     l'APK du commit construit
 //   node app/packaging/android.ts --version 1.2.0
 //   node app/packaging/android.ts --sortie <dossier>
+//   node app/packaging/android.ts --release           signé par la clé de release (BRIGADE_KEYSTORE_*)
 //
 // L'APK s'écrit dans app/packaging/construit/ (ou `--sortie`), sous le nom
-// Brigade-<version>.apk, et la commande dit son chemin. C'est un APK de debug : signé par la clé de
-// debug du SDK (~/.android/debug.keystore, posée au premier besoin), il s'installe tel quel
-// (`adb install`) ; il n'est pas fait pour un store.
+// Brigade-<version>.apk, et la commande dit son chemin. Sans `--release`, c'est un APK de debug :
+// signé par la clé de debug du SDK (~/.android/debug.keystore, posée au premier besoin), il
+// s'installe tel quel (`adb install`), mais deux machines le signent de deux clés. Avec `--release`,
+// il est signé par la clé de l'environnement, la même à chaque release (app/packaging/android-key.ts
+// la crée) : c'est celui qui se publie, et sans cette clé la commande refuse, avant tout.
 //
 // Les étapes, toutes depuis ce qui est épinglé dans le dépôt :
 //   1. les prérequis — Node, un JDK, le SDK Android et sa plateforme — vérifiés avant tout : ce qui
@@ -17,14 +20,14 @@
 //      l'app si la vue n'a pas les siennes (`npm ci --ignore-scripts --prefix app`) ;
 //   3. app/android/www/ : la vue d'app/src/vue/ telle quelle, ce qu'elle charge de node_modules
 //      (xterm), l'entrée que Capacitor réclame et le pont d'attente (app/android/web/) ;
-//   4. `cap sync android`, puis `./gradlew assembleDebug` dans app/android/natif/ — Gradle, Android
-//      Gradle Plugin et le SDK visé sont ceux qu'épingle ce projet.
+//   4. `cap sync android`, puis `./gradlew assembleDebug` (`assembleRelease` avec `--release`) dans
+//      app/android/natif/ — Gradle, Android Gradle Plugin et le SDK visé sont ceux qu'épingle ce projet.
 //
 // La version vient, sans `--version`, du commit construit, comme pour le .dmg (construire.ts) :
 // 0.<AAAAMMJJ>.<HHMMSS>+g<commit>. Elle est la `versionName` de l'APK.
 //
 // Codes de sortie : 0 construit, 1 la construction a échoué, 2 refus (option invalide, prérequis
-// manquant) — rien n'est écrit.
+// manquant, clé de release absente) — rien n'est écrit.
 import { spawnSync } from "node:child_process";
 import { copyFileSync, cpSync, existsSync, mkdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
@@ -79,6 +82,25 @@ export type Machine = {
 };
 
 export type Prerequis = { java: string; sdk: string };
+
+// Les variables qui donnent la clé de release, celles que lit signingConfigs.release
+// (natif/app/build.gradle).
+export const CLE_DE_RELEASE = ["BRIGADE_KEYSTORE_FILE", "BRIGADE_KEYSTORE_PASSWORD", "BRIGADE_KEY_ALIAS", "BRIGADE_KEY_PASSWORD"] as const;
+
+// La clé de release est là, entière : sinon un refus qui dit ce qui manque et comment la créer — jamais
+// une clé jetable, qui ferait de la release une app qu'Android n'installe pas par-dessus l'autre.
+export function verifierCleDeRelease(machine: Pick<Machine, "env" | "existe">): void {
+  const manquantes = CLE_DE_RELEASE.filter((nom) => (machine.env[nom] ?? "") === "");
+  const fichier = machine.env.BRIGADE_KEYSTORE_FILE ?? "";
+  const motif =
+    manquantes.length > 0
+      ? `${manquantes.join(", ")} ${manquantes.length > 1 ? "are" : "is"} not set`
+      : !machine.existe(fichier)
+        ? `BRIGADE_KEYSTORE_FILE is ${fichier}, which does not exist`
+        : undefined;
+  if (motif !== undefined)
+    refuser(`the release key is missing: ${motif}. A release is signed with the one stable key, never a throwaway one — in CI, the secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD give it; create them once with \`node app/packaging/android-key.ts\` (app/packaging/README.md, « La clé de release »)`);
+}
 
 // Les prérequis, tous vérifiés avant de rien écrire : ce qui manque est nommé, avec de quoi le poser.
 export function verifierPrerequis(machine: Machine, natif = NATIF, app = APP): Prerequis {
@@ -251,13 +273,15 @@ function lancer(etape: string, commande: string, args: readonly string[], cwd: s
 }
 
 async function principal(): Promise<void> {
-  let options: { version?: string; sortie?: string };
+  let options: { version?: string; sortie?: string; release?: boolean };
   try {
-    options = parseArgs({ options: { version: { type: "string" }, sortie: { type: "string" } }, strict: true }).values;
+    options = parseArgs({ options: { version: { type: "string" }, sortie: { type: "string" }, release: { type: "boolean" } }, strict: true }).values;
   } catch (erreur) {
-    return refuser(`${erreur instanceof Error ? erreur.message : String(erreur)} — usage: android.ts [--version <v>] [--sortie <folder>]`);
+    return refuser(`${erreur instanceof Error ? erreur.message : String(erreur)} — usage: android.ts [--version <v>] [--sortie <folder>] [--release]`);
   }
   const machine: Machine = { env: process.env, node: process.versions.node, executer: executerVraiment, existe: existsSync };
+  const release = options.release === true;
+  if (release) verifierCleDeRelease(machine);
   const { sdk } = verifierPrerequis(machine);
   const version = options.version ?? versionDuCommit(executerVraiment);
   if (!/^[0-9A-Za-z.+-]+$/.test(version)) refuser(`invalid version “${version}” — letters, digits, “.”, “+” and “-” only`);
@@ -272,14 +296,15 @@ async function principal(): Promise<void> {
   console.log("brigade: laying the view of app/src/vue/ in app/android/www/…");
   poserLaVue(await demarrageDuPont(), WWW, APP, version);
   lancer("syncing the Android project (cap sync android)", join(ANDROID, "node_modules", ".bin", "cap"), ["sync", "android"], ANDROID, env);
-  lancer("building the APK (gradlew assembleDebug)", "./gradlew", ["assembleDebug", "--no-daemon", "--stacktrace", `-PbrigadeVersion=${version}`], NATIF, env);
+  const [tache, type] = release ? ["assembleRelease", "release"] : ["assembleDebug", "debug"];
+  lancer(`building the APK (gradlew ${tache})`, "./gradlew", [tache, "--no-daemon", "--stacktrace", `-PbrigadeVersion=${version}`], NATIF, env);
 
-  const construit = join(NATIF, "app", "build", "outputs", "apk", "debug", "app-debug.apk");
+  const construit = join(NATIF, "app", "build", "outputs", "apk", type, `app-${type}.apk`);
   if (!existsSync(construit) || statSync(construit).size === 0) echouer(`Gradle succeeded but wrote no ${relative(process.cwd(), construit)}`);
   mkdirSync(sortie, { recursive: true });
   const apk = join(sortie, `Brigade-${version}.apk`);
   copyFileSync(construit, apk);
-  console.log(`brigade: Android app built — ${relative(process.cwd(), apk) || apk} (version ${version}, debug-signed)`);
+  console.log(`brigade: Android app built — ${relative(process.cwd(), apk) || apk} (version ${version}, ${release ? "signed with the release key" : "debug-signed"})`);
 }
 
 if (import.meta.main) {

@@ -20,7 +20,9 @@
 # .dmg est signé Developer ID, notarisé et agrafé, l'installeur Windows est signé, et la release porte
 # les deux fichiers de mise à jour. Les jobs `mac`, `windows` et `publier`
 # sont les mêmes des deux côtés ; seules leurs étapes de signature, et l'`android` du seul chemin non
-# signé, dépendent de ce choix. Les certificats et identifiants sont des secrets du dépôt, listés
+# signé, dépendent de ce choix. L'.apk, lui, est toujours signé de la même clé de release, celle des
+# secrets ANDROID_KEYSTORE et ANDROID_KEYSTORE_PASSWORD (app/packaging/android-key.ts, #6393) : sans
+# elle, le job `android` échoue en le disant, et rien n'est publié. Les certificats et identifiants sont des secrets du dépôt, listés
 # dans docs/app-signing-secrets.md.
 # Le job `verifier-secrets` les vérifie avant toute construction : s'il en manque un (mais pas tous),
 # rien n'est construit ni publié, la PR mergée reçoit un commentaire d'une phrase qui le nomme et dit
@@ -486,7 +488,8 @@ jobs:
 
   android:
     needs: [decider, detecter-secrets, verifier-secrets]
-    # Le seul .apk est non signé (clé de debug) : le chemin signé n'en construit pas.
+    # L'.apk n'est publié que par le chemin non signé (celui du Mac et de Windows) ; il est signé, lui,
+    # par la clé de release, la même à chaque release : Android l'installe par-dessus le précédent.
     if: needs.decider.outputs.changed == 'true' && needs.detecter-secrets.outputs.non_signe == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 90
@@ -502,13 +505,29 @@ jobs:
           distribution: temurin
           java-version: 21
           cache: gradle
-      - name: Construire l'APK, non signé (clé de debug)
+      - name: Construire l'APK, signé par la clé de release
         # Le SDK Android est préinstallé sur le runner (ANDROID_HOME) ; setup-java pose JAVA_HOME.
+        # Sans les secrets, `android.ts --release` refuse en disant comment créer la clé : jamais une
+        # clé jetable, qui obligerait le téléphone à désinstaller l'app.
+        env:
+          ANDROID_KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          BRIGADE_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BRIGADE_KEY_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          BRIGADE_KEY_ALIAS: brigade
         run: |
           set -euo pipefail
+          if [ -n "$ANDROID_KEYSTORE" ]; then
+            printf '%s' "$ANDROID_KEYSTORE" | base64 -d > "$RUNNER_TEMP/brigade-release.p12"
+            export BRIGADE_KEYSTORE_FILE="$RUNNER_TEMP/brigade-release.p12"
+          else
+            echo "::error::The secret ANDROID_KEYSTORE is not set: the APK is signed with the one release key, never a throwaway one. Create it once with \`node app/packaging/android-key.ts\` (app/packaging/README.md)."
+          fi
           # Un 403 de Maven Central (limite par adresse du runner, #2025) passe souvent au second essai.
           for essai in 1 2 3 4; do
-            node app/packaging/android.ts --version "${TAG#app-v}" --sortie "$RUNNER_TEMP/dist" && break
+            node app/packaging/android.ts --release --version "${TAG#app-v}" --sortie "$RUNNER_TEMP/dist" && break
+            statut=$?
+            # Un refus (code 2 : la clé manque) ne passe pas au second essai.
+            [ "$statut" -ne 2 ] || exit 2
             [ "$essai" -lt 4 ] || exit 1
             echo "::warning::The Android build failed (attempt $essai of 4), trying again."
             sleep $((30 * 2 ** (essai - 1)))
