@@ -18,7 +18,7 @@
 // Codes de sortie : 0 posée, 1 un outil a échoué, 2 refus (option invalide, outil absent, clé déjà là).
 import { spawnSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { homedir } from "node:os";
 import { join, resolve } from "node:path";
 import { parseArgs } from "node:util";
@@ -40,6 +40,46 @@ type Lance = { status: number | null; stdout: string; stderr: string; error?: Er
 const lancer = (commande: string, args: readonly string[], options: { input?: string; env?: NodeJS.ProcessEnv } = {}): Lance =>
   spawnSync(commande, args, { encoding: "utf8", input: options.input, env: options.env ?? process.env });
 
+const KEYTOOL = process.platform === "win32" ? "keytool.exe" : "keytool";
+
+// Les dossiers où un JDK s'installe d'ordinaire : ceux du système, de Homebrew, de SDKMAN, de IntelliJ…
+// Chaque racine liste des JDK (`<racine>/<jdk>/bin`, ou `<racine>/<jdk>/Contents/Home/bin` sur macOS).
+const RACINES_DE_JDK = (home: string, env: NodeJS.ProcessEnv): string[] => [
+  "/Library/Java/JavaVirtualMachines",
+  "/opt/homebrew/opt",
+  "/usr/local/opt",
+  "/usr/lib/jvm",
+  "/usr/java",
+  join(home, ".sdkman", "candidates", "java"),
+  join(home, ".jdks"),
+  join(home, ".asdf", "installs", "java"),
+  join(home, ".local", "share", "mise", "installs", "java"),
+  ...["ProgramFiles", "ProgramFiles(x86)"].flatMap((v) => (env[v] === undefined ? [] : ["Java", "Eclipse Adoptium", "Microsoft"].map((d) => join(env[v] as string, d)))),
+];
+
+export type Machine = { env: NodeJS.ProcessEnv; home: string; lancer: typeof lancer; existe: (chemin: string) => boolean; lister: (dossier: string) => string[] };
+const machine = (): Machine => ({ env: process.env, home: homedir(), lancer, existe: existsSync, lister: (d) => { try { return readdirSync(d); } catch { return []; } } });
+
+// Un `keytool` « fonctionne » s'il tourne vraiment : le stub de macOS (/usr/bin/keytool) existe, mais
+// n'a pas de Java derrière lui, et sort en erreur.
+const tourne = (m: Machine, commande: string): boolean => {
+  const lu = m.lancer(commande, ["-help"]);
+  return lu.error === undefined && lu.status === 0;
+};
+
+// Le `keytool` à lancer, et d'où il vient (pour le dire) ; `undefined` si aucun JDK n'est installé.
+export function trouverKeytool(m: Machine): { commande: string; origine: string } | undefined {
+  if (tourne(m, "keytool")) return { commande: "keytool", origine: "the PATH" };
+  const candidats: string[] = [];
+  if (m.env.JAVA_HOME) candidats.push(join(m.env.JAVA_HOME, "bin", KEYTOOL));
+  const maison = m.lancer("/usr/libexec/java_home", []);
+  if (maison.error === undefined && maison.status === 0 && maison.stdout.trim() !== "") candidats.push(join(maison.stdout.trim(), "bin", KEYTOOL));
+  for (const racine of RACINES_DE_JDK(m.home, m.env))
+    for (const jdk of m.lister(racine).sort().reverse()) candidats.push(join(racine, jdk, "bin", KEYTOOL), join(racine, jdk, "Contents", "Home", "bin", KEYTOOL), join(racine, jdk, "libexec", "openjdk.jdk", "Contents", "Home", "bin", KEYTOOL));
+  const commande = candidats.find((c) => m.existe(c) && tourne(m, c));
+  return commande === undefined ? undefined : { commande, origine: "an installed JDK" };
+}
+
 function principal(): void {
   let options: { repo?: string; garder?: string };
   try {
@@ -52,7 +92,10 @@ function principal(): void {
   const magasin = join(garder, "brigade-release.p12");
   const motDePasse = join(garder, "password.txt");
 
-  if (lancer("keytool", ["-help"]).error !== undefined) refuser("`keytool` is not found: it comes with a JDK — install a JDK 21 and put its bin/ on the PATH");
+  const keytool = trouverKeytool(machine());
+  if (keytool === undefined)
+    refuser("no working `keytool` (it comes with a JDK; a `keytool` that only says no Java is found does not count) and no installed JDK was found — install a JDK 21 (macOS: `brew install openjdk@21`; Debian/Ubuntu: `apt install openjdk-21-jdk`; Windows: `winget install EclipseAdoptium.Temurin.21.JDK`), or set JAVA_HOME to one. Nothing was created");
+  if (keytool.commande !== "keytool") console.log(`brigade: the \`keytool\` on the PATH does not run; using the JDK found at ${keytool.commande}`);
   const secrets = lancer("gh", ["secret", "list", ...depot]);
   if (secrets.error !== undefined) refuser("`gh` is not found: install the GitHub CLI and sign in (`gh auth login`)");
   if (secrets.status !== 0) refuser(`gh cannot list the repository's secrets (${secrets.stderr.trim()}) — sign in with \`gh auth login\` as an admin of the repository`);
@@ -63,7 +106,7 @@ function principal(): void {
   const mot = randomBytes(24).toString("base64url");
   mkdirSync(garder, { recursive: true, mode: 0o700 });
   const cree = lancer(
-    "keytool",
+    keytool.commande,
     ["-genkeypair", "-keystore", magasin, "-storetype", "PKCS12", "-alias", ALIAS, "-keyalg", "RSA", "-keysize", "4096", "-validity", "10000", "-dname", "CN=Brigade", "-storepass:env", "BRIGADE_MOT", "-keypass:env", "BRIGADE_MOT", "-noprompt"],
     { env: { ...process.env, BRIGADE_MOT: mot } },
   );

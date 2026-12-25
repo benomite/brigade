@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { CLE_DE_RELEASE, verifierCleDeRelease } from "../../packaging/android.ts";
-import { ALIAS, SECRET_CLE, SECRET_MOT_DE_PASSE } from "../../packaging/android-key.ts";
+import { ALIAS, SECRET_CLE, SECRET_MOT_DE_PASSE, trouverKeytool, type Machine } from "../../packaging/android-key.ts";
 import { APP, Arret } from "../../packaging/construire.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
@@ -111,4 +111,37 @@ test("le README dit la commande à lancer une fois, et la dernière désinstalla
   assert.match(section, /ANDROID_KEYSTORE/);
   assert.match(section, /dernière désinstallation/i);
   assert.match(section, /Aucune release ne le demande après elle/);
+});
+
+// Une machine factice : `keytool` sur le PATH est un stub (sort 1), un JDK de Homebrew tourne.
+const STUB = { status: 1, stdout: "", stderr: "Unable to locate a Java Runtime." };
+const fake = (installed: string[], over: Partial<Machine> = {}): Machine => ({
+  env: {},
+  home: "/h",
+  lancer: (commande) => (installed.includes(commande) ? { status: 0, stdout: "", stderr: "" } : commande === "keytool" ? STUB : { status: null, stdout: "", stderr: "", error: new Error("ENOENT") }),
+  existe: (chemin) => installed.includes(chemin),
+  lister: (dossier) => (dossier === "/opt/homebrew/opt" ? ["openjdk@21", "gh"] : []),
+  ...over,
+});
+
+test("un keytool qui ne lance aucun Java compte pour absent ; un JDK installé hors du PATH est trouvé et nommé", () => {
+  assert.deepEqual(trouverKeytool(fake(["keytool"])), { commande: "keytool", origine: "the PATH" });
+  const brew = "/opt/homebrew/opt/openjdk@21/bin/keytool";
+  assert.deepEqual(trouverKeytool(fake([brew])), { commande: brew, origine: "an installed JDK" });
+  const home = "/jvm/bin/keytool";
+  assert.equal(trouverKeytool(fake([home], { env: { JAVA_HOME: "/jvm" } }))?.commande, home);
+  assert.equal(trouverKeytool(fake([])), undefined);
+});
+
+test("sans JDK utilisable, la commande refuse avant de rien créer, en disant comment en installer un", { skip: WITHOUT_POSIX }, (t) => {
+  const here = folder(t);
+  const bin = join(here, "bin");
+  mkdirSync(bin);
+  writeFileSync(join(bin, "keytool"), "#!/bin/sh\necho 'Unable to locate a Java Runtime.' >&2\nexit 1\n");
+  chmodSync(join(bin, "keytool"), 0o755);
+  const keep = join(here, "garde");
+  const done = spawnSync(process.execPath, [KEY_TS, "--repo", "o/r", "--garder", keep], { encoding: "utf8", env: { PATH: `${bin}:/usr/bin:/bin`, HOME: here, ...CACHE_OF_COMPILATION } });
+  assert.equal(done.status, 2, done.stderr);
+  assert.match(done.stderr, /no working `keytool`.*brew install openjdk@21.*apt install openjdk-21-jdk.*Nothing was created/);
+  assert.equal(existsSync(keep), false);
 });
