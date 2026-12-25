@@ -7,7 +7,7 @@ export type CodeHost = {
   createBranch(name: string, from: string): Promise<void>; // one that exists is left as it is
   openPr(ticket: number, base: string, title: string, report?: string, branch?: string): Promise<string>; // returns what it could not do, "" when the delivery holds the report
   openEpicPr(epic: number, base: string, title: string, body: string): Promise<string>;
-  issueLink(issue: number): string; commitLink(sha: string): string; branchLink(name: string): string; // where a person reads an issue (of this project's tickets), a commit, a branch
+  issueLink(issue: number): string; commitLink(sha: string): string; branchLink(name: string): string; imageLink(sha: string, path: string): string; // where a person reads an issue (of this project's tickets), a commit, a branch, the raw file of a path at a commit (an image shown in a card)
   link(delivery: number): Promise<string>; // where a person reads the delivery (its URL; "" when the provider gives none)
   prBody(delivery: number): Promise<string>; setPrBody(delivery: number, body: string): Promise<void>;
   merge(delivery: number, head: string): Promise<string>; isMerged(delivery: number): Promise<boolean>; // merge is refused if the branch is no longer at `head`
