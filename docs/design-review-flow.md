@@ -40,3 +40,12 @@ stateDiagram-v2
   note right of chosen: a cook builds that direction, deletes the sketches folder and delivers with captures: a review follows
   note right of others: a cook draws a new round
 ```
+
+## Screens whose proof was made, judged by the chef: merged, then left to look at
+
+```mermaid
+stateDiagram-v2
+  [*] --> none
+  none --> look: the pass approves screens whose proof was made, and the kitchen merges
+  note right of look: the ticket carries the label look:chef; nothing waits for the chef, who may look when able. A risk zone, a release the chef holds, a proof not made or a named judge ask first, as above
+```

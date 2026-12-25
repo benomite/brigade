@@ -7,7 +7,7 @@ import type { Git } from "./kitchen/kitchen.ts";
 import { freeRed, openEpicChild } from "./epics.ts";
 import { checkCaptures, type Captures } from "./design/captures.ts";
 import { proofRef } from "./design/proof.ts";
-import { answerOf, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
+import { answerOf, LOOK_OPENING, lookMarker, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
 import { GENERATED_FILE, generatedOn } from "./shared/generated-files.ts";
 import { decided, NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { answerOf, REFUSED };
@@ -57,7 +57,9 @@ const priorOf = (comments: readonly Said[], pr: number): { head: string; change:
 export type Judges = { zone: (files: readonly string[]) => string; release: string; design: (files: readonly string[]) => string };
 export type ChefKitchen = {
   act: Pick<Gestures, "labels" | "comment" | "open">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean; judges?: Judges; design?: KitchenSettings | null;
-  comments: (issue: number) => Promise<Array<{ author?: string; body: string }>>; merge: (issue: Issue, pr: number, head: string) => Promise<void>; log: (line: string) => void;
+  comments: (issue: number) => Promise<Array<{ author?: string; body: string }>>; merge: (issue: Issue, pr: number, head: string) => Promise<void | boolean>; log: (line: string) => void;
+  // Where a person reads a file of the repository at a commit as an image (`null`: the host gives none).
+  imageLink?: (sha: string, path: string) => string | null;
 };
 const release = (k: ChefKitchen, issue: Issue) => issue.labels.includes(LABELS.epic) && k.chefRelease;
 // What the change fingerprint covers: the risk zones, or the whole pull request when its release is the judge's; with screens it cannot show, the paths
@@ -91,20 +93,22 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
     return k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]);
   }
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
-  if (!shown && !unseen && risky.length === 0 && !released) return k.merge(issue, pr, head);
+  if (!shown && !unseen && risky.length === 0 && !released) return void (await k.merge(issue, pr, head));
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
   const protectedFiles = zones === k.zones ? risky : (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky;
   // A repair of main never waits for the judge because its proof could not be made: its CI is the proof (#6207). A risk zone it touches is still judged.
   if (unseen && !released && issue.labels.includes("repair-main") && protectedFiles.length === 0) {
     const marker = `<!-- kitchen-repair-unseen: ${head} -->`;
     if (!(await k.comments(n)).some((one) => one.body.includes(marker))) await k.act.comment(n, `The proof of this repair of main was not made, so it is merged on its green CI without the chef: ${inert(seen.reason).replace(/\s+/g, " ").slice(0, 300)}`, `\n\n${marker}`);
-    return k.merge(issue, pr, head);
+    return void (await k.merge(issue, pr, head));
   }
+  // Screens whose proof was made, judged by the chef, with no risk zone and no release held: merged without waiting, and left as a mark to look at (#6376).
+  if (shown && !released && protectedFiles.length === 0 && judges.design(files) === "chef") return mergeThenLook(k, issue, pr, head, seen);
   const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
   const asked = await k.comments(n), { change, since } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
   const state = reviewState(asked, request), standing = standingReview(asked);
-  if (state.kind === "approved") return k.merge(issue, pr, head);
+  if (state.kind === "approved") return void (await k.merge(issue, pr, head));
   // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one. So is a request
   // whose reason for showing no screens changed (a proof made again, #6126).
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
@@ -113,6 +117,18 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since }), `\n\n${requestMarker(request)}`);
   }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
+}
+
+// The mark that a merged change shows screens to look at: a comment (the marker and the images the review card showed) and the label `look:chef`, which the app's card reads.
+async function mergeThenLook(k: ChefKitchen, issue: Issue, pr: number, head: string, seen: Extract<Captures, { kind: "review" }>): Promise<void> {
+  const n = issue.number;
+  if ((await k.merge(issue, pr, head)) === false) return;
+  const sha = (await k.git(k.clone, ["rev-parse", proofRef(n)]).catch(() => "")).trim();
+  const link = (name: string | null) => (name === null || sha === "" ? null : k.imageLink?.(sha, `docs/captures/${n}/${name}`) ?? null);
+  const shown = (label: string, name: string | null) => (link(name) === null ? "" : `![${label}](${link(name)})`);
+  const screens = seen.review.screens.map((one) => `**${inert(one.name)}** — ${inert(one.note).replace(/\s+/g, " ")}\n${[shown("before", one.before), shown("after", one.after)].filter(Boolean).join(" ")}`);
+  await k.act.comment(n, [`${LOOK_OPENING}${pr} merged: it changes ${seen.review.screens.length} screen${seen.review.screens.length === 1 ? "" : "s"}, whose captures were made and which the pass judged right. Look at them when you can; nothing waits for you.`, ...screens].join("\n\n"), `\n\n${lookMarker(pr, seen.images)}`);
+  await k.act.labels(n, [LABELS.look], []);
 }
 
 // A ticket its judge answered (`approved`, no longer `parked:chef`): true when the kitchen is done with it for this turn,

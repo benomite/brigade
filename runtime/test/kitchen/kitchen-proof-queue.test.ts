@@ -31,7 +31,7 @@ test("a proof whose tool waits on its setup holds only reviews: the turn ends, a
   assert.ok(k.lines.includes("#1 review held back (PR #100): its proof tool still runs, the other tickets go on"), k.lines.join("\n"));
   assert.deepEqual([k.passes(), ran], [0, [1]], "the other ticket was taken and delivered, its proof waits for #1's: never two at once");
   release();
-  await turnsUntil(() => k.ticket.labels.includes("parked:chef") && other.labels.includes("parked:chef"), k.kitchen.turn, 10);
+  await turnsUntil(() => k.ticket.labels.includes("look:chef") && other.labels.includes("look:chef"), k.kitchen.turn, 10);
   assert.match(k.inputs.filter((one) => one.kind === "pass")[0]?.input ?? "", /La cuisine a fait elle-même la preuve de docs\/captures\/1\/ avec l'outil de la review, sur la base et sur cette livraison \(1 écran/);
   assert.deepEqual(ran, [1, 1, n], "#1's base, then its head; the other's head alone, against that base");
 });

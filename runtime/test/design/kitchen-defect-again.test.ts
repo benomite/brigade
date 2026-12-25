@@ -77,8 +77,9 @@ test("a review that failed for a kitchen defect is made again once the defect is
   assert.deepEqual([defects().length, defect.closed, defect.comments], [1, true, []], "a fix not installed here is not reopened, and no new ticket is filed");
   mode.now = "draws";
   const before = backToThePass(), again = install();
-  await turnsUntil(() => requests().length === 3, again.turn, 5);
-  assert.match(last().images, /^[0-9a-f]{64}$/, "the card shows images");
+  await turnsUntil(() => k.fake.prs[0]?.merged === true, again.turn, 5);
+  assert.equal(requests().length, 2, "its screens made, it is merged with a look mark, not asked again");
+  assert.ok(k.ticket.labels.includes("look:chef"));
   assert.equal(backToThePass(), before + 1, k.lines.join("\n"));
   assert.deepEqual([defects().length, defect.closed], [1, true], "the fix worked: the defect stays closed");
 });
