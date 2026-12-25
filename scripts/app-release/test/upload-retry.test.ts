@@ -28,4 +28,13 @@ for (const [job, artifact] of [["mac", "app-mac"], ["windows", "app-windows"], [
     assert.equal(first.replace(/\n\s+(id|continue-on-error): .*/g, "").trim(), second.replace(/\n\s+if: .*/, "").trim(), "both uploads send the same files");
     assert.ok(stepsOf(job).some((step) => step.includes(`if: steps.${id}.outcome == 'failure'`) && /run: sleep \d+/.test(step)), "wait before sending again");
   });
+
+  test(`publier-app's ${job} job gives up an upload of ${artifact} that hangs, so the second one runs before the runner is lost (#6382)`, () => {
+    const uploads = stepsOf(job).filter((step) => step.includes("uses: actions/upload-artifact@") && step.includes(`name: ${artifact}\n`));
+    assert.equal(uploads.length, 2);
+    for (const upload of uploads) {
+      const minutes = Number(/\n\s+timeout-minutes: (\d+)\n/.exec(upload)?.[1]);
+      assert.ok(minutes > 0 && minutes <= 15, `give each upload of ${artifact} a step \`timeout-minutes:\` of 15 at most: an upload that hung 44 minutes lost the runner before the second try (#6382)`);
+    }
+  });
 }
