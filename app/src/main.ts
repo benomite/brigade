@@ -67,6 +67,7 @@ import { changeTheSetting } from "./kitchen-settings-change.ts";
 import { changeTheKnowledge, readTheKnowledgeOfProject } from "./vue/know-how/know-how-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
 import { readDesign } from "./design-review/read-review.ts";
+import { dismissLook, remarkOnLook } from "./board-actions/look-github.ts";
 import { answerDesign } from "./design-review/answer-design.ts";
 import { repositoryOfTheOrigin, readClone } from "./addition.ts";
 import { readTheAccountGitHub, holdConnectionGitHub, signInToGitHub } from "./account/connection-github.ts";
@@ -859,6 +860,26 @@ ipcMain.handle("answerDesign", async (_, name: unknown, ticket: unknown, answer:
   const aims = knownOne(name);
   if (aims === undefined || typeof ticket !== "number") return { notSent: "nothing was sent: this project or ticket is not known" };
   const sent = await answerDesign({ repository: await repositoryOfProject(aims), ticket, answer: answer as Parameters<typeof answerDesign>[0]["answer"], client: clientOfTickets(aims) });
+  if ("sent" in sent || "unknown" in sent) boards.oublier();
+  return sent;
+});
+// A card to look at: dismissed, or answered with a remark that files a new ticket (board-actions/look-github.ts).
+ipcMain.handle("readLook", async (_, name: unknown, ticket: unknown) => {
+  const aims = knownOne(name);
+  const card = aims === undefined ? undefined : facts.look(aims.nom, ticket);
+  return aims === undefined || card === undefined ? { refused: "this card is not on the last reading" } : readDesign({ repository: await repositoryOfProject(aims), ticket: card.ticket, read: clientOfTickets(aims).lire, provider: providerOf(aims.tickets), look: card });
+});
+ipcMain.handle("dismissLook", async (_, name: unknown, ticket: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined) return { notSent: "nothing was sent: this project is not known" };
+  const sent = await dismissLook({ depot: await repositoryOfProject(aims), card: facts.look(aims.nom, ticket), client: clientOfTickets(aims) });
+  if ("sent" in sent) boards.oublier();
+  return sent;
+});
+ipcMain.handle("remarkOnLook", async (_, name: unknown, ticket: unknown, remark: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined) return { notSent: "nothing was sent: this project is not known" };
+  const sent = await remarkOnLook({ depot: await repositoryOfProject(aims), card: facts.look(aims.nom, ticket), remark, client: clientOfTickets(aims) });
   if ("sent" in sent || "unknown" in sent) boards.oublier();
   return sent;
 });

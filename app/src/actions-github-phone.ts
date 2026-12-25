@@ -11,6 +11,8 @@ import { bodyRead, type CallGitHub } from "./account/board/client.ts";
 import type { BoardRead } from "./board/read.ts";
 import type { CardOfChef } from "./board/todo-github.ts";
 import { answerOnGithub } from "./board-actions/answer-github.ts";
+import type { ToLookAt } from "../../runtime/src/shared/to-look-at.ts";
+import { dismissLook, remarkOnLook } from "./board-actions/look-github.ts";
 import { readDesign } from "./design-review/read-review.ts";
 import { answerDesign } from "./design-review/answer-design.ts";
 import type { DesignAnswer } from "../../runtime/src/shared/design/review-file.ts";
@@ -42,6 +44,7 @@ export function writingByCapacitor(request: (ask: RequestNative) => Promise<Answ
 const WITHOUT_REPOSITORY = (project: string) => `nothing was sent: this phone has not read which repository ${project} is — read it again`;
 
 export function openTheActionsGitHub(options: Options) {
+  const lookOf = (project: string, ticket: number) => (options.dernier(project)?.faits.toLookAt as ToLookAt[] | undefined)?.find((card) => card.ticket === ticket);
   const client = clientOfThePriority({ jeton: options.jeton, appeler: options.appeler, envoyer: options.envoyer });
 
   return {
@@ -60,6 +63,26 @@ export function openTheActionsGitHub(options: Options) {
     async readDesign(project: string, ticket: number) {
       const repository = options.depot(project);
       return repository === undefined ? { refused: WITHOUT_REPOSITORY(project) } : readDesign({ repository, ticket, read: options.appeler });
+    },
+    // A card to look at: the same two gestures as the desktop, on the card the phone's last reading carries.
+    async readLook(project: string, ticket: number) {
+      const repository = options.depot(project);
+      const card = lookOf(project, ticket);
+      return repository === undefined ? { refused: WITHOUT_REPOSITORY(project) } : card === undefined ? { refused: "this card is not on the last reading" } : readDesign({ repository, ticket, read: options.appeler, look: card });
+    },
+    async dismissLook(project: string, ticket: number) {
+      const repository = options.depot(project);
+      if (repository === undefined) return { notSent: WITHOUT_REPOSITORY(project) };
+      const sent = await dismissLook({ depot: repository, card: lookOf(project, ticket), client });
+      if ("sent" in sent) options.ecrit?.(project);
+      return sent;
+    },
+    async remarkOnLook(project: string, ticket: number, remark: string) {
+      const repository = options.depot(project);
+      if (repository === undefined) return { notSent: WITHOUT_REPOSITORY(project) };
+      const sent = await remarkOnLook({ depot: repository, card: lookOf(project, ticket), remark, client });
+      if ("sent" in sent || "unknown" in sent) options.ecrit?.(project);
+      return sent;
     },
     async answerDesign(project: string, ticket: number, answer: DesignAnswer) {
       const repository = options.depot(project);

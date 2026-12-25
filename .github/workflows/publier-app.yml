@@ -347,8 +347,10 @@ jobs:
           grep -qx "path: $dmg" "$RUNNER_TEMP/dist/latest-mac.yml" || { echo "::error::latest-mac.yml does not name $dmg"; cat "$RUNNER_TEMP/dist/latest-mac.yml"; exit 1; }
       # Le service des artefacts de GitHub ne répond parfois pas, l'app construite et vérifiée (#6290 :
       # « Failed to CreateArtifact … Request timeout ») : l'envoi se refait une fois, une minute plus tard.
-      # Le second échec fait échouer le job.
+      # Le second échec fait échouer le job. Un envoi qui pend s'arrête au bout de dix minutes : le 25 décembre,
+      # un envoi resté 44 minutes sans réponse a perdu le runner avant tout second essai (#6382).
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         id: envoi-mac
         continue-on-error: true
         with:
@@ -363,6 +365,7 @@ jobs:
         if: steps.envoi-mac.outcome == 'failure'
         run: sleep 60
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         if: steps.envoi-mac.outcome == 'failure'
         with:
           name: app-mac
@@ -455,6 +458,7 @@ jobs:
           tr -d '\r' < "$RUNNER_TEMP/dist/latest.yml" | grep -qx "path: $installeur" || { echo "::error::latest.yml does not name $installeur"; cat "$RUNNER_TEMP/dist/latest.yml"; exit 1; }
       # L'envoi se refait une fois, une minute plus tard, si le service des artefacts ne répond pas (#6290).
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         id: envoi-windows
         continue-on-error: true
         with:
@@ -469,6 +473,7 @@ jobs:
         if: steps.envoi-windows.outcome == 'failure'
         run: sleep 60
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         if: steps.envoi-windows.outcome == 'failure'
         with:
           name: app-windows
@@ -511,6 +516,7 @@ jobs:
           test -f "$RUNNER_TEMP/dist/Brigade-${TAG#app-v}.apk"
       # L'envoi se refait une fois, une minute plus tard, si le service des artefacts ne répond pas (#6290).
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         id: envoi-android
         continue-on-error: true
         with:
@@ -523,6 +529,7 @@ jobs:
         if: steps.envoi-android.outcome == 'failure'
         run: sleep 60
       - uses: actions/upload-artifact@v4
+        timeout-minutes: 10
         if: steps.envoi-android.outcome == 'failure'
         with:
           name: app-android

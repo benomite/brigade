@@ -23,6 +23,7 @@ export function githubTickets<T>(repository: string, read: (path: string) => Pro
     comments: (ticket, since, page) => read(`${issue(ticket)}/comments?${since === undefined ? "" : `since=${new Date(since).toISOString()}&`}per_page=100${page === undefined ? "" : `&page=${page}`}`),
     allComments: (ticket) => pages(read, `${issue(ticket)}/comments`), saidSince: (since) => pages(read, `${base}/comments?since=${new Date(since).toISOString()}`),
     open: (label) => pages(read, `${base}?state=open${label === undefined ? "" : `&labels=${label}`}&sort=created&direction=asc`),
+    labelled: (label) => pages(read, `${base}?state=all&labels=${encodeURIComponent(label)}&sort=created&direction=asc`),
     closedChildren: (epic) => pages(read, search(`is:closed "Epic: #${epic}" in:body`), "items"),
     activity: (last) => Promise.all([read(`${base}/comments?sort=created&direction=desc&per_page=100`), read(`${base}/events?per_page=100`), read(`${base}?state=all&sort=updated&direction=desc&per_page=100`), read(search(`"Closing pass" in:title`, `&sort=created&order=desc&per_page=${last}`))]),
     comment: (ticket, body) => write!("POST", `${issue(ticket)}/comments`, { body }),

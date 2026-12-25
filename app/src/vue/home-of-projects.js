@@ -3,6 +3,7 @@ import { setTheListGitHub } from "./connection-github.js";
 import { tidyTheRail } from "./todo/todo.js";
 import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
 import { setAddition } from "./home/projects/ProjectsBlock.js";
+import { setTheLooks } from "./todo/look.js";
 import { notRead, readingOf, setTheHead } from "./home/home.js";
 import { NOT_STILL } from "./lexicon.js";
 import { STOPPED_ROW, kitchenStopped, setKitchenStopped, stoppedHere } from "./components/kitchen-stopped/kitchen-stopped.js";
@@ -37,6 +38,8 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  *   answerAtTheCard: (project: Project, ticket: number, answer: { question: string | null, choix: number }) => unknown,
  *   openIssue: (project: Project, ticket: number) => unknown,
  *   open: (project: Project) => unknown,
+ *   brigade: import("./bridge.d.ts").Bridge,
+ *   draftsOfLooks: Map<string, string>,
  *   openAddition: () => void,
  *   demo: (doc: Document, noProject: boolean, stopped: { why: string } | undefined) => HTMLElement | undefined,
  *   restartTheKitchen: () => void,
@@ -57,6 +60,20 @@ const chipsOfTheProject = (project) => {
   const services = servicesOf({ ticketStore: project.tickets, codeHost: project.code });
   return usesGitLab(services) ? { puces: chipsOf(services) } : {};
 };
+
+// What the pass merged and the chef looks at afterwards, one list per project read (todo/look.js): beside the questions, never counted
+// in « need a human ». A project that is read only shows none.
+/** @param {Document} document @param {EnvOfTheHome} env */
+function looksOfProjects(document, env) {
+  return env.configuration().projets.flatMap((project) => {
+    const held = env.heldOnes.get(project.nom);
+    if (held === undefined || !("tableau" in held) || held.tableau.lectureSeule !== undefined) return [];
+    const looks = setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => env.brigade.readLook(project.nom, ticket), ecarter: (ticket) => env.brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => env.brigade.remarkOnLook(project.nom, ticket, remark), brouillons: env.draftsOfLooks });
+    if (looks === undefined) return [];
+    looks.prepend(Object.assign(document.createElement("p"), { className: "a-regarder-projet", textContent: project.nom }));
+    return [looks];
+  });
+}
 
 /** @param {Document} document @param {EnvOfTheHome} env */
 export function holdTheHome(document, env) {
@@ -101,7 +118,7 @@ export function holdTheHome(document, env) {
     const demo = env.phoneSeen() === undefined ? env.demo(document, ofProjects.length === 0, stopped) : undefined;
     env.headOfTheHome.replaceChildren(
       ...(demo === undefined ? (stopped === undefined ? [] : [setKitchenStopped(document, stopped, env.restartTheKitchen)]) : [demo]),
-      ...(env.configuration().projets.length === 0 ? [] : setTheHead(document, {
+      ...(env.configuration().projets.length === 0 ? [] : [...setTheHead(document, {
         etroit: env.narrow(),
         projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
         cartes: env.theCardsOfChef(),
@@ -118,7 +135,7 @@ export function holdTheHome(document, env) {
           const project = env.configuration().projets.find((oneOf) => oneOf.nom === one.projet);
           if (project !== undefined) void env.openIssue(project, one.ticket);
         },
-      })),
+      }), ...looksOfProjects(document, env)]),
     );
     // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github.js) : la section dit ce
     // qui manque à leur liste.

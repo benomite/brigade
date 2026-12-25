@@ -111,6 +111,7 @@ export function gitlabTickets<T>(project: string, read: (path: string) => Promis
     saidSince: async () => [], // GitLab lists a project's notes ticket by ticket only
     allComments: async (ticket) => { const associate = await associating(); return commentsOf(await pages(async (path) => dataOf(await read(path)), notes(ticket)), associate, project, ticket); },
     open: (label) => listing(`state=opened${label === undefined ? "" : `&labels=${encodeURIComponent(label)}`}&order_by=created_at&sort=asc`)(),
+    labelled: (label) => listing(`state=all&labels=${encodeURIComponent(label)}&order_by=created_at&sort=asc`)(),
     closedChildren: (epic) => listing(`state=closed&in=description&search=${encodeURIComponent(`"Epic: #${epic}"`)}`)(),
     // The latest comments of the project (its events feed), the label events of its latest issues, the latest issues, and the closing-pass issues.
     activity: async (last) => {

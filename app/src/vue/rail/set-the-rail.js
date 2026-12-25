@@ -11,6 +11,7 @@ import { setTheStateLine, setTheEpicBand } from "../project/top/top.js";
 import { tidyTheRail } from "../todo/todo.js";
 import { setTheDirectionCard } from "../todo-card/direction-card.js";
 import { setTheOthers } from "../todo/others.js";
+import { setTheLooks } from "../todo/look.js";
 import { narrowBoard } from "../project/narrow/narrow.js";
 import { kitchenBoardGrid } from "../kitchen-board/kitchen-board.js";
 import { cardOfBoard } from "../card-of-board.js";
@@ -27,7 +28,7 @@ import { signOutsideLine } from "./sign-outside-line.js";
  * (`openOne`, `phoneSeen`, `gestureOfKnowHow`, `actionsOfTodo`) sont des fonctions qui les lisent à l'appel.
  */
 export function holdTheRail(env) {
-  const { document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL } = env;
+  const { draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL } = env;
   /** @type {Map<string, string>} */
   const columnsChosen = new Map();
   // Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
@@ -155,6 +156,9 @@ export function holdTheRail(env) {
     }
     const fromOtherPeople = setTheOthers(document, { autres: ofOthers, cartes: cardsList, deplie: othersUnfolded.has(project.nom), deplier: (opened) => void (opened ? othersUnfolded.add(project.nom) : othersUnfolded.delete(project.nom)) });
     if (fromOtherPeople !== undefined) aSide.push(fromOtherPeople);
+    // What the pass merged and the chef looks at afterwards: apart, never counted, never blocking. A project read only shows no gesture.
+    const toLookAt = readOnlyOf(project) === undefined ? setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => brigade.readLook(project.nom, ticket), ecarter: (ticket) => brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => brigade.remarkOnLook(project.nom, ticket, remark), brouillons: draftsOfLooks }) : undefined;
+    if (toLookAt !== undefined) aSide.push(toLookAt);
     const outsideTodo = document.createElement("div");
     outsideTodo.className = "a-cote-du-todo";
     outsideTodo.append(...aSide);
