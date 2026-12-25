@@ -56,22 +56,18 @@ test("a card the chef got without screens because the proof tool failed on the b
   // The tool is repaired once the pass judges the delivery without screens: the card reaches the chef as it did before #6116.
   await turnsUntil(() => k.passes() === 1, k.kitchen.turn);
   mode.now = "draws";
-  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
+  await turnsUntil(() => mergedAt(k), k.kitchen.turn);
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
-  assert.equal(designRequests(k.ticket).length, 2, k.ticket.comments.join("\n---\n"));
+  assert.equal(designRequests(k.ticket).length, 1, k.ticket.comments.join("\n---\n"));
   assert.match(designRequests(k.ticket)[0] as string, /no display here could render: No display to render this delivery.*the proof tool failed on the base: it exited with 1: Godot not found/);
-  assert.match(designRequests(k.ticket)[1] as string, /^The pass approves PR #100, but it changes 1 screen: it waits for the chef\./);
-  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
   const review = reviewOf(k);
   assert.deepEqual(review.screens.map((one: { before: string; after: string }) => [one.before, one.after]), [["feature-before.png", "feature-after.png"]]);
   assert.equal(review.reason, undefined);
-  assert.ok(waitsForChef(k.ticket) && !mergedAt(k), k.lines.join("\n"));
   assert.equal(k.passes(), 2, "the pass judges it again, with its screens");
   assert.deepEqual(tool.runs.filter((run) => run.startsWith("draws")), ["draws:base", "draws:head"], "made again once");
-  // Approved on the new request, it merges.
-  chefAnswers(k.ticket, "approve");
-  await turnsUntil(() => k.ticket.closed, k.kitchen.turn);
-  assert.equal(mergedAt(k), true, k.lines.join("\n"));
+  // Its proof now made, it merges without the chef and leaves a mark to look at (#6376).
+  assert.ok(k.ticket.labels.includes("look:chef") && !k.ticket.labels.includes("parked:chef"), k.lines.join("\n"));
+  assert.equal(k.ticket.comments.filter((body) => body.startsWith("To look at: PR #100 merged")).length, 1);
 });
 
 test("a card the chef got without screens in today's words (the proof was not made, the tool fails on the base) goes back to the pass once the tool works again, and comes back with its screens (#6227)", async () => {
@@ -88,9 +84,10 @@ test("a card the chef got without screens in today's words (the proof was not ma
   const origin = join(k.root, "origin.git"), tip = sh(origin, "rev-parse", "refs/heads/main").trim();
   sh(origin, "update-ref", "refs/heads/main", sh(origin, "-c", "user.name=t", "-c", "user.email=t@t", "commit-tree", `${tip}^{tree}`, "-p", tip, "-m", "repair").trim());
   mode.now = "draws";
-  await turnsUntil(() => designRequests(k.ticket).length === 3, k.kitchen.turn);
+  await turnsUntil(() => mergedAt(k), k.kitchen.turn);
   assert.deepEqual(reviewOf(k).screens.map((one: { before: string; after: string }) => [one.before, one.after]), [["feature-before.png", "feature-after.png"]]);
-  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  assert.equal(designRequests(k.ticket).length, 2, "its screens made, it is merged with a look mark, not asked again");
+  assert.ok(k.ticket.labels.includes("look:chef"));
 });
 
 test("a card whose proof still cannot be made is asked again of the chef, saying the proof was not made and why, never «no display»; its tool is repaired on the rail and it is tried once (#6126, #6127, #6166)", async () => {
@@ -137,12 +134,11 @@ test("a card the chef got without screens because the box had no display is made
   assert.equal(designRequests(k.ticket).length, 1);
   mode.now = "draws";
   const again = k.restart();
-  await turnsUntil(() => designRequests(k.ticket).length === 2, again.turn);
-  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  await turnsUntil(() => mergedAt(k), again.turn);
   assert.equal(reviewOf(k).screens.length, 1);
   for (let i = 0; i < 3; i++) await again.turn();
-  assert.equal(designRequests(k.ticket).length, 2);
-  assert.ok(waitsForChef(k.ticket) && !mergedAt(k));
+  assert.equal(designRequests(k.ticket).length, 1, "its screens made, it is merged with a look mark, not asked again");
+  assert.ok(k.ticket.labels.includes("look:chef"));
 });
 
 test("a card without screens whose branch takes a commit that changes docs/captures/<n>/ is made again once, with no gesture; a box that still cannot draw does not loop (#6250)", async () => {
@@ -156,8 +152,9 @@ test("a card without screens whose branch takes a commit that changes docs/captu
   assert.equal(k.lines.filter((line) => /^#1 goes back to the pass/.test(line)).length, 1, "tried once for that head");
   mode.now = "draws";
   moveBranch(k, { "docs/captures/1/other.txt": "x" });
-  await turnsUntil(() => designRequests(k.ticket).length === 2, k.kitchen.turn);
-  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  await turnsUntil(() => mergedAt(k), k.kitchen.turn);
+  assert.equal(designRequests(k.ticket).length, 1, "its screens made, it is merged with a look mark, not asked again");
+  assert.ok(k.ticket.labels.includes("look:chef"));
 });
 
 test("a card that says images=none with no proof ref at all (the box never drew) goes back to the pass once when the kitchen restarts on a box that draws, with no gesture (#6254)", async () => {
@@ -168,10 +165,10 @@ test("a card that says images=none with no proof ref at all (the box never drew)
   for (const repo of [join(k.root, "origin.git"), k.clone]) sh(repo, "update-ref", "-d", "refs/brigade/proof/1");
   mode.now = "draws";
   const again = k.restart();
-  await turnsUntil(() => designRequests(k.ticket).length === 2, again.turn);
-  assert.match(lastRequest(k.ticket).images, /^[0-9a-f]{64}$/, "the card shows images");
+  await turnsUntil(() => mergedAt(k), again.turn);
   for (let i = 0; i < 3; i++) await again.turn();
-  assert.equal(designRequests(k.ticket).length, 2);
+  assert.equal(designRequests(k.ticket).length, 1, "its screens made, it is merged with a look mark, not asked again");
+  assert.equal(k.ticket.comments.filter((body) => body.startsWith("To look at: PR #100 merged")).length, 1);
   assert.equal(k.lines.filter((line) => /^#1 goes back to the pass/.test(line)).length, 1, "once");
 });
 

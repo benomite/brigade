@@ -79,7 +79,8 @@ function circuit(design: "auto" | "chef", from?: Kept) {
     return answer;
   };
   const cooks: string[] = [...(from?.cooks ?? [])], launched: Kind[] = [...(from?.launched ?? [])];
-  const restart = () => openKitchen({ ...proofTools(), repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ design, screens: design === "chef" ? ["feature"] : [] }) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  // Screens judged by the chef merge as soon as their proof is made (#6376): these circuits follow a review judged by a named login, whose answers the fake GitHub signs `chef`.
+  const restart = () => openKitchen({ ...proofTools(), repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push(kind), kind === "cook" && cooks.push(input), { command: join(root, "circuit-agent.sh"), args: [], input, cwd, env, secrets: {} }), places: () => 2, settings: () => ({ reviews: reviewsOfOldKeys({ design, screens: design === "chef" ? ["feature"] : [] }).map((one) => ({ ...one, judge: one.judge === "chef" ? "Chef" : one.judge })) }), supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   const kitchen = restart();
   const ticket = (number: number) => fake.issues.get(number) as FakeIssue;
   // GitHub's REST, as the app calls it: comments with an id and a trusted author, the contents and blobs of the origin.

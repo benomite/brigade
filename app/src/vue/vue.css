@@ -450,3 +450,12 @@ main > header,
 .bloc-du-projet :is(p, table) { margin: 0; }
 [data-bloc="temps-de-la-passe"] .note { font-size: var(--taille-corps); color: var(--text-soft); }
 #choix-du-projet .choix { display: flex; flex-direction: column; gap: var(--pas-1); padding: var(--pas-3) var(--pas-4); background: var(--surface-raised); border: 1px solid var(--line-list); border-left: 3px solid var(--jaune); border-radius: var(--radius-card); }
+
+/* The cards to look at (todo/look.js): apart from the TODO, never counted. */
+.a-regarder { margin: var(--pas-4) 0; }
+.a-regarder ol { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--pas-3); }
+.carte-a-regarder { display: grid; gap: var(--pas-2); padding: var(--pas-3); border: 1px solid var(--line); border-radius: var(--rayon-bouton); background: var(--surface-card); }
+.a-regarder-images { display: flex; flex-wrap: wrap; gap: var(--pas-2); }
+.a-regarder-ecran { margin: 0; display: flex; flex-wrap: wrap; gap: var(--pas-2); }
+.a-regarder-ecran img { max-width: 100%; max-height: 16rem; }
+.a-regarder-remarque { width: 100%; box-sizing: border-box; }

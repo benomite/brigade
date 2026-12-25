@@ -111,7 +111,8 @@ test("GitHub seul, aucune box jointe : la couche de données du rail rend le kan
   // Les deux veilles ont lu le même rail : une seule lecture de GitHub — les issues ouvertes, les PR, puis ce qui attend
   // le chef, de la même liste.
   assert.equal(paths.filter((path) => path.includes("/issues?state=open")).length, 1);
-  assert.deepEqual(paths.filter((path) => /\/(events|check-runs|contents)\b|labels=/.test(path)), [], "rien du rail d'avant n'est lu");
+  // Seule la liste des cartes à regarder (`look:chef`, ouvertes ou fermées) a son propre label : une lecture de plus, tenue cinq minutes.
+  assert.deepEqual(paths.filter((path) => /\/(events|check-runs|contents)\b|labels=/.test(path)), ["/repos/acme/brigade/issues?state=all&labels=look%3Achef&sort=created&direction=asc&per_page=100&page=1"], "rien du rail d'avant n'est lu");
   assert.deepEqual([status.projet, status.demande, facts.projet, facts.demande], ["brigade", 1, "brigade", 2]);
   // L'âge du rail : l'heure de sa lecture sur GitHub.
   assert.ok(!("erreur" in facts));
