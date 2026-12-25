@@ -9,7 +9,7 @@ import { checkCaptures, type Captures } from "./design/captures.ts";
 import { proofRef } from "./design/proof.ts";
 import { answerOf, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said } from "./shared/design/decisions.ts";
 import { GENERATED_FILE, generatedOn } from "./shared/generated-files.ts";
-import { NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
+import { decided, NO_IMAGES, requestMarker, type KitchenSettings } from "./shared/design/review-file.ts";
 export { answerOf, REFUSED };
 
 // A Brigade marker (`<!-- brigade:… -->`) in a text an agent wrote is made inert: it shows, and never counts.
@@ -20,25 +20,31 @@ export const inert = (text: string): string => text.replace(/<!--(?=[\s-]*brigad
 // a tool generates, as the project declares them (`generatedFiles`), are no part of it. A clean update from the base leaves it as it is;
 // any other change to those files, or a file added to them, changes it. `prior` (the head last shown and
 // its print) settles where a line sits, which the print ignores, over the files of both heads (one put back to the base asks again): the prior head merged with the base gives, file for file, the tree of this head
-// (the print is then the prior's), or the change is another, even with the same print (a line moved, one of two identical lines removed).
-export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null, prior?: { head: string; change: string } | null): Promise<{ risky: string[]; change: string; files: string[] }> {
+// (the print is then the prior's), or the change is another, even with the same print (a line moved, one of two identical lines removed). `since`: those files that changed.
+export async function changeOf(git: Git, clone: string, base: string, head: string, zones: readonly string[] | null, prior?: { head: string; change: string } | null): Promise<{ risky: string[]; change: string; files: string[]; since: string[] }> {
   const from = (await git(clone, ["merge-base", `origin/${base}`, head])).trim();
   const { keep } = await generatedOn(git, clone, base);
   const files = keep(await git(clone, ["diff", "--name-only", "-z", "--no-renames", from, head]));
   const risky = files.filter((file) => (zones ?? []).some((zone) => file.startsWith(zone)));
-  if (files.length === 0 || (zones !== null && risky.length === 0)) return { risky, change: files.length === 0 ? "empty" : "", files };
+  if (files.length === 0 || (zones !== null && risky.length === 0)) return { risky, change: files.length === 0 ? "empty" : "", files, since: [] };
   const diff = await git(clone, ["--literal-pathspecs", "diff", "-U0", "--binary", "--no-color", "--no-ext-diff", "--no-renames", from, head, "--", ...(zones === null ? files : risky)]);
   const change = (await git(clone, ["patch-id", "--verbatim"], diff)).trim().split(/\s+/)[0] || "empty";
-  if (!prior || prior.head === head) return { risky, change, files };
+  if (!prior || prior.head === head) return { risky, change, files, since: [] };
   const approved = keep(await Promise.resolve().then(async () => git(clone, ["diff", "--name-only", "-z", "--no-renames", (await git(clone, ["merge-base", `origin/${base}`, prior.head])).trim(), prior.head])).catch(() => ""));
   const scoped = [...new Set([...(zones === null ? files : risky), ...approved.filter((file) => zones === null || zones.some((zone) => file.startsWith(zone)))])];
-  if (await sameTree(git, clone, base, prior.head, head, scoped)) return { risky, change: prior.change, files };
-  return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files };
+  const since = await changedSince(git, clone, base, prior.head, head, scoped);
+  if (since !== null && since.length === 0) return { risky, change: prior.change, files, since };
+  return { risky, change: change === prior.change ? `${change}${head.slice(0, 12)}` : change, files, since: since ?? scoped };
 }
-const sameTree = (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<boolean> =>
-  git(clone, ["merge-tree", "--write-tree", `origin/${base}`, prior])
-    .then(async (out) => (await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", out.trim().split("\n")[0] ?? "", head, "--", ...files])).split("\0").every((file) => file === ""))
-    .catch(() => false);
+// Which of `files` the prior head merged with the base does not give as this head has them, or the merge leaves in conflict. A conflict in a file
+// outside them (a test, a doc the base changed too) says nothing of them (#6372). `null`: the merge could not be made at all.
+const changedSince = async (git: Git, clone: string, base: string, prior: string, head: string, files: readonly string[]): Promise<string[] | null> => {
+  const out = await git(clone, ["merge-tree", "--write-tree", "-z", "--name-only", `origin/${base}`, prior]).catch((error: { stdout?: string }) => error.stdout ?? "");
+  const [tree = "", ...conflicts] = (out.split("\0\0")[0] ?? "").split("\0");
+  if (!/^[0-9a-f]+$/.test(tree)) return null;
+  const differ = await git(clone, ["--literal-pathspecs", "diff", "--name-only", "-z", "--no-renames", tree, head, "--", ...files]).then((names) => names.split("\0"), () => null);
+  return differ === null ? null : files.filter((file) => conflicts.includes(file) || differ.includes(file));
+};
 // The head and print of the request the judge was last shown, when there is one for this pull request.
 const priorOf = (comments: readonly Said[], pr: number): { head: string; change: string } | null => {
   const last = standingReview(comments)?.request;
@@ -54,8 +60,13 @@ export type ChefKitchen = {
   comments: (issue: number) => Promise<Array<{ author?: string; body: string }>>; merge: (issue: Issue, pr: number, head: string) => Promise<void>; log: (line: string) => void;
 };
 const release = (k: ChefKitchen, issue: Issue) => issue.labels.includes(LABELS.epic) && k.chefRelease;
-// What the change fingerprint covers: the risk zones, or the whole pull request when its release is the judge's, or when screens it cannot show are in it.
-const scope = (k: ChefKitchen, issue: Issue, seen: { kind: string } | null) => (release(k, issue) || seen?.kind === "unseen" ? null : k.zones);
+// What the change fingerprint covers: the risk zones, or the whole pull request when its release is the judge's; with screens it cannot show, the paths
+// of the reviews that show screens too (every file when one covers them all). A change elsewhere is the pass's alone (#6372).
+const scope = (k: ChefKitchen, issue: Issue, seen: { kind: string } | null) => {
+  const { screens } = decided(k.design ?? null);
+  if (release(k, issue) || (seen?.kind === "unseen" && screens.length === 0)) return null;
+  return seen?.kind === "unseen" ? [...k.zones, ...screens] : k.zones;
+};
 const bodies = (comments: readonly Said[]) => comments.map((one) => (typeof one === "string" ? one : one.body));
 // The captures of the exact head, read again from the commit (spec 8.3): `null` when the design review is off for this ticket. An epic's pull
 // request carries them when it has valid ones; with none, or bad ones, its proof is its change alone: nothing asks a cook for them.
@@ -82,7 +93,7 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
   if (!shown && !unseen && risky.length === 0 && !released) return k.merge(issue, pr, head);
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
-  const protectedFiles = zones === null ? (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky : risky;
+  const protectedFiles = zones === k.zones ? risky : (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky;
   // A repair of main never waits for the judge because its proof could not be made: its CI is the proof (#6207). A risk zone it touches is still judged.
   if (unseen && !released && issue.labels.includes("repair-main") && protectedFiles.length === 0) {
     const marker = `<!-- kitchen-repair-unseen: ${head} -->`;
@@ -90,17 +101,16 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
     return k.merge(issue, pr, head);
   }
   const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
-  const asked = await k.comments(n), { change } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
+  const asked = await k.comments(n), { change, since } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
   const state = reviewState(asked, request), standing = standingReview(asked);
   if (state.kind === "approved") return k.merge(issue, pr, head);
   // A send-back still standing here is stale: the pass approved a version after it, and the judge is asked about that one. So is a request
   // whose reason for showing no screens changed (a proof made again, #6126).
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
-    // What the delivery's own change touched since the version the judge was last asked about (the base's own files are not its change).
-    const last = standing?.request, screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
-    const moved = last?.kind === "review" && last.pr === pr && last.head ? (await k.git(k.clone, ["diff", "--name-only", "--no-renames", "-z", last.head, head])).split("\0") : [];
-    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since: files.filter((file) => moved.includes(file)) }), `\n\n${requestMarker(request)}`);
+    // `since`: the covered files the delivery's own change touched since the version the judge was last asked about, and only those (#6372).
+    const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
+    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since }), `\n\n${requestMarker(request)}`);
   }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }

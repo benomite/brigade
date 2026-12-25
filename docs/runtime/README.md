@@ -459,8 +459,11 @@ the file named in the request; a delivery that does not touch it is merged as be
   (`images` is the hash of the captures it shows, `none` when its proof is the change alone), then labels the ticket
   `parked:chef` + `approved`. `head` is the commit the pass judged (#5198); a request standing for another commit is posted
   again. `change` is `git patch-id --verbatim` of the pull request's own diff from its merge base with the base
-  branch (renames not followed, binary content included): over the files in risk zones, or the whole pull request when
-  the release is the chef's. The request comes before the labels: a kitchen stopped between the two finds its request
+  branch (renames not followed, binary content included): over the files the rule covers, the risk zones (and the paths of
+  the reviews that show screens, when no screen could be shown), or the whole pull request when the release is the chef's.
+  A version after the one shown keeps the request when the shown head merged with the base gives this head's covered
+  files: a conflict in a file no rule covers asks nothing again (#6372). A request asked again names, after `Changed since
+  the version last shown:`, the covered files that changed, and only those. The request comes before the labels: a kitchen stopped between the two finds its request
   standing at its next turn and only puts the labels, without asking the chef twice.
 - **The judge's answer.** Only the judge's own comment counts: the chef's is any trusted author's, a named human's is that
   login's alone; someone else's `merge` lifts nothing (the ticket is parked again). A request that shows images is answered by the design view's

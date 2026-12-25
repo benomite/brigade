@@ -387,3 +387,87 @@ test("generated files: a project that declares none has every changed file in th
   assert.match(read.refused[0] ?? "", /"\/abs": a glob from the repository root/);
   assert.match(readGeneratedFiles('{"generatedFiles":"/x"}').refused[0] ?? "", /"\/x": a glob/);
 });
+
+// #6153 was asked 11 times for 3 changes of its risk file: each merge of main that conflicted in a test or a doc asked the chef again (#6372).
+test("the chef is asked again only when a file the rule covers changed since the version shown, and the request names those files only; a conflict or a change elsewhere goes through the pass alone (#6372, 1, 2, 3)", async () => {
+  const { clone, sh, commit, git } = repository();
+  commit({ "docs.md": "d0\n", "risk/b.ts": "b0\n" }, "base files");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "-b", "work");
+  const comments: Array<{ body: string }> = [];
+  const merged: string[] = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
+  await mergeOrAsk(kitchen, issue, 100, commit({ "risk/a.ts": "a\nmine\n", "docs.md": "d-mine\n" }, "work"));
+  comments.push({ body: "merge" });
+  // Twice, main changes the delivery's doc line and a risk file the delivery does not touch, and the cook merges it, settling the doc's conflict by hand.
+  for (const round of [1, 2]) {
+    sh(clone, "checkout", "-q", "main");
+    commit({ "docs.md": `d-main ${round}\n`, "risk/b.ts": `b-main ${round}\n` }, `main moves ${round}`);
+    sh(clone, "push", "-q", "origin", "HEAD:main");
+    sh(clone, "checkout", "-q", "work");
+    assert.throws(() => sh(clone, "merge", "-q", "--no-edit", "origin/main"), /Command failed/, "the doc conflicts");
+    const updated = commit({ "docs.md": `d-mine and d-main ${round}\n` }, `merge main ${round}`);
+    await mergeOrAsk(kitchen, issue, 100, updated);
+    assert.equal(comments.length, 2, `merge of main ${round}: the chef is not asked again`);
+    assert.equal(merged.at(-1), updated, "the approval holds");
+  }
+  // A change outside the risk zone: the pass's alone.
+  const elsewhere = commit({ "docs.md": "again\n", "lib.ts": "x" }, "elsewhere");
+  await mergeOrAsk(kitchen, issue, 100, elsewhere);
+  assert.equal(comments.length, 2);
+  assert.equal(merged.at(-1), elsewhere);
+  // The risk file changes, beside a doc: asked again, naming the risk file alone (not the doc, nor main's risk/b.ts).
+  await mergeOrAsk(kitchen, issue, 100, commit({ "risk/a.ts": "a\nmine\nmore\n", "docs.md": "and again\n" }, "own change"));
+  assert.equal(comments.length, 3);
+  assert.match(comments[2]?.body ?? "", /: it waits for the chef\. Changed since the version last shown: risk\/a\.ts\.\n/);
+  comments.push({ body: "merge" });
+  // Main changes the risk file's own line, and the cook settles that conflict: a covered file changed, so the chef is asked, and told which.
+  sh(clone, "checkout", "-q", "main");
+  commit({ "risk/a.ts": "a\nmain's\n" }, "main changes the risk file");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "work");
+  assert.throws(() => sh(clone, "merge", "-q", "--no-edit", "origin/main"), /Command failed/, "the risk file conflicts");
+  await mergeOrAsk(kitchen, issue, 100, commit({ "risk/a.ts": "a\nmain's\nmine\nmore\n" }, "merge main into the risk file"));
+  assert.equal(comments.length, 5);
+  assert.match(comments[4]?.body ?? "", /Changed since the version last shown: risk\/a\.ts\.\n/);
+});
+
+test("with screens no display could show, the chef is asked again only when a risk file or a file of the screens' review changed, not for a change elsewhere (#6372, 1, 2)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const comments: Array<{ body: string }> = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
+    comments: async () => comments, merge: async () => assert.fail("never merged unseen"), log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };
+  await mergeOrAsk(kitchen, issue, 100, commit({ "app/vue/card.txt": "screen", "lib/x.ts": "x" }, "work"));
+  assert.equal(comments.length, 1);
+  await mergeOrAsk(kitchen, issue, 100, commit({ "lib/x.ts": "y", "notes.md": "n" }, "elsewhere"));
+  assert.equal(comments.length, 1, "a file no review covers asks nothing again");
+  await mergeOrAsk(kitchen, issue, 100, commit({ "app/vue/card.txt": "screen 2", "lib/x.ts": "z" }, "screen"));
+  assert.equal(comments.length, 2);
+  assert.match(comments[1]?.body ?? "", /Changed since the version last shown: app\/vue\/card\.txt\.\n/);
+});
+
+test("a covered file the base deleted while the delivery kept it changed is another change, though the merged tree keeps the delivery's file (#6372, 1)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const first = commit({ "risk/a.ts": "a\nmine\n" }, "work");
+  const prior = { head: first, change: (await changeOf(git, clone, "main", first, ["risk/"])).change };
+  sh(clone, "checkout", "-q", "main");
+  sh(clone, "rm", "-q", "risk/a.ts");
+  sh(clone, "commit", "-qm", "main deletes it");
+  sh(clone, "push", "-q", "origin", "HEAD:main");
+  sh(clone, "checkout", "-q", "work");
+  assert.throws(() => sh(clone, "merge", "-q", "--no-edit", "origin/main"), /Command failed/, "modify/delete");
+  const kept = commit({ "risk/a.ts": "a\nmine\n" }, "keep it");
+  const again = await changeOf(git, clone, "main", kept, ["risk/"], prior);
+  assert.notEqual(again.change, prior.change);
+  assert.deepEqual(again.since, ["risk/a.ts"]);
+});
