@@ -9,6 +9,7 @@ import { tellTheRead, setTheRead } from "../rail-read-stale.js";
 import { reasonOfTheFailure } from "../reason-of-failure.js";
 import { setTheStateLine, setTheEpicBand } from "../project/top/top.js";
 import { tidyTheRail } from "../todo/todo.js";
+import { setTheDirectionCard } from "../todo-card/direction-card.js";
 import { setTheOthers } from "../todo/others.js";
 import { narrowBoard } from "../project/narrow/narrow.js";
 import { kitchenBoardGrid } from "../kitchen-board/kitchen-board.js";
@@ -160,7 +161,9 @@ export function holdTheRail(env) {
     const underTheColumns = aSide.length === 0 ? [] : [outsideTodo];
     // The top of the project: the state line, the first question, the open epics in three groups, then the board.
     const { haut: top } = held.tableau;
-    const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? [] : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
+    const asked = held.tableau.questionDeDirection;
+    const directionCard = todo === undefined && asked !== undefined && readOnlyOf(project) === undefined ? [setTheDirectionCard(document, asked, { ask: () => void env.askDirection(project, asked.question), said: env.requestOfDirection(project) })] : [];
+    const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? directionCard : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
     if (env.openOne() !== undefined) followCard(theCards, setEntries);
     const resumption = resumptionOfKeyboard();
     const oldOne = rows.get(project.nom);

@@ -845,6 +845,30 @@ async function askAtSecond(project, ticket, write = () => brigade.demanderAuSeco
   rest();
   show();
 }
+// The long-term question card (todo-card/direction-card.js): where its « ask the second » stands, per project.
+/** @type {Map<string, { envoi: true } | { parti: string } | { refus: string }>} */
+const requestsOfDirection = new Map();
+/** @param {Project} project @param {string} question */
+async function askDirection(project, question) {
+  if (requestsOfDirection.get(project.nom) !== undefined && "envoi" in /** @type {object} */ (requestsOfDirection.get(project.nom))) return;
+  requestsOfDirection.set(project.nom, { envoi: true });
+  if (current?.nom === project.nom) setRail(project);
+  /** @type {{ envoi: true } | { parti: string } | { refus: string }} */
+  let said;
+  try {
+    const rendered = await brigade.passerLaDirectionAuSecond(project.nom, question);
+    if ("refus" in rendered) said = { refus: rendered.refus };
+    else {
+      keep(project.nom, rendered);
+      said = rendered.demandeEcrite === true ? { parti: "the long-term question is written in the second, without Enter — it is waiting for your Enter" } : { refus: `nothing was written: ${rendered.note}` };
+    }
+  } catch (error) {
+    said = { refus: `nothing was written: ${messageOf(error)}` };
+  }
+  requestsOfDirection.set(project.nom, said);
+  if (current?.nom === project.nom) setRail(project);
+  show();
+}
 /** @param {Project} project @param {number} ticket */
 async function readTitle(project, ticket) {
   const key = `${project.nom}#${ticket}`;
@@ -1142,6 +1166,8 @@ const railOf = holdTheRail({
   phoneSeen: () => phoneSeen,
   gestureOfKnowHow: () => gestureOfKnowHow,
   actionsOfTodo: () => ACTIONS_OF_TODO,
+  askDirection,
+  requestOfDirection: (/** @type {Project} */ project) => requestsOfDirection.get(project.nom),
 });
 const { setTheRail } = railOf;
 // La ligne d'une carte tenue que la lecture ne porte plus, à côté du champ du chef — retirée quand elle la porte de nouveau.
@@ -1213,6 +1239,8 @@ const todoEnv = {
   readFacts: () => readTheFacts(),
   readOnly: (/** @type {Project} */ project) => readOnlyOf(project) !== undefined,
   askAtSecond,
+  askDirection,
+  requestOfDirection: (/** @type {Project} */ project) => requestsOfDirection.get(project.nom),
   openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openIssue(project, ticket),
   openDesign: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openDesign(project, ticket, document.activeElement),
 };

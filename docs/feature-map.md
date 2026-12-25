@@ -94,6 +94,12 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
 - Tests: `app/test/card-conversation.test.ts`, `app/test/card-conversations.test.ts`
 
+## Long-term question card
+
+- What it is: the one TODO card, with no ticket, of a project whose kitchen has no work (#6386): no second session open, rail and backlog empty (ideas aside), and the product doc's `## Direction` lists no next milestone. It asks where the project goes, for whom, and what comes after the last milestone; `ask the second` writes the question in the second, without Enter. Gone when any of these stops holding; none when the doc cannot be read.
+- Reach: the top of the project view, in place of the TODO.
+- Tests: `app/test/board/direction-card.test.ts`
+
 ## TODO card
 
 A question or a merge for the chef: choose, write, send; what was sent and where it stands.
