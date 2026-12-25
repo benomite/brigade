@@ -94,19 +94,13 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
 - Tests: `app/test/card-conversation.test.ts`, `app/test/card-conversations.test.ts`
 
-## Long-term question card
-
-- What it is: the one TODO card, with no ticket, of a project whose kitchen has no work (#6386): no second session open, rail and backlog empty (ideas aside), and the product doc's `## Direction` lists no next milestone. It asks where the project goes, for whom, and what comes after the last milestone; `ask the second` writes the question in the second, without Enter. Gone when any of these stops holding; none when the doc cannot be read.
-- Reach: the top of the project view, in place of the TODO.
-- Tests: `app/test/board/direction-card.test.ts`
-
 ## TODO card
 
-A question or a merge for the chef: choose, write, send; what was sent and where it stands.
+A question or a merge for the chef: choose, write, send; what was sent and where it stands. The long-term question card is one of them (#6386): the one TODO card with no ticket, of a project whose kitchen has no work: no second session open, rail and backlog empty (ideas aside), and the product doc's `## Direction` lists no next milestone. It asks where the project goes, for whom, and what comes after the last milestone; `ask the second` writes the question in the second, without Enter. Gone when any of these stops holding; none when the doc cannot be read.
 
 - Reach: a cream card on Home or in a project's TODO column, then `Answer`.
 - Screens: `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
-- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`
+- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`
 
 ## Design review
 
