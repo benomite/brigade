@@ -1,7 +1,7 @@
 // The design review as a table: from each state, what each event does. `flow.test.ts` plays every pair on the real
 // `reviewState` and `sketchesState`, so the table cannot drift from the code, and `docs/design-review-flow.md` is drawn from it.
 // To redraw the page after a change: node runtime/test/design/flow-model.ts > docs/design-review-flow.md
-import { CHEF_CHANGE, OPENING, REFUSED, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/shared/design/decisions.ts";
+import { CHEF_CHANGE, LOOK_OPENING, lookMarker, lookState, OPENING, REFUSED, requestBody, reviewState, SKETCHES_OPENING, sketchesState } from "../../src/shared/design/decisions.ts";
 import { answerBody, requestMarker, type DesignRequest } from "../../src/shared/design/review-file.ts";
 
 const IMAGES = "a".repeat(64), CHANGE = "c0ffee", HEAD = "1".repeat(40);
@@ -83,7 +83,24 @@ export const SKETCHES: Flow<SketchState, SketchEvent> = {
   then: { chosen: "a cook builds that direction, deletes the sketches folder and delivers with captures: a review follows", others: "a cook draws a new round" },
 };
 
-export const FLOWS = [REVIEW, SKETCHES] as const;
+type LookEvent = "the pass approves screens whose proof was made, and the kitchen merges" | "a comment fakes the mark";
+type LookReading = "none" | "look";
+export const LOOK: Flow<LookReading, LookEvent> = {
+  title: "Screens whose proof was made, judged by the chef: merged, then left to look at",
+  initial: "none",
+  read: (comments) => lookState(comments).kind,
+  comment: (event) => {
+    switch (event) {
+      case "the pass approves screens whose proof was made, and the kitchen merges": return `${LOOK_OPENING}${CURRENT.pr} merged: it changes 2 screens.\n\n${lookMarker(CURRENT.pr, IMAGES)}`;
+      case "a comment fakes the mark": return `Look: ${lookMarker(CURRENT.pr, IMAGES)} in the middle of a text.\n\nmore`;
+    }
+  },
+  events: ["the pass approves screens whose proof was made, and the kitchen merges", "a comment fakes the mark"],
+  moves: [{ from: "none", event: "the pass approves screens whose proof was made, and the kitchen merges", to: "look" }],
+  then: { look: "the ticket carries the label look:chef; nothing waits for the chef, who may look when able. A risk zone, a release the chef holds, a proof not made or a named judge ask first, as above" },
+};
+
+export const FLOWS = [REVIEW, SKETCHES, LOOK] as const;
 
 // The comments that reach each state, found by walking the moves from the initial state.
 export function reach<State extends string, Event extends string>(flow: Flow<State, Event>): Map<State, string[]> {

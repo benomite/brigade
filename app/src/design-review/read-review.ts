@@ -37,7 +37,8 @@ function askedOf(body: string): string {
   return (end === -1 ? rest : rest.slice(0, end)).join("\n").trim().slice(0, LIMITS.text);
 }
 
-export async function readDesign({ repository, ticket, read, provider }: { repository: string; ticket: number; read: CallGitHub; provider?: TicketProvider }): Promise<DesignSeen | { refused: string }> {
+// `look`: a card to look at (board/look-github.ts), whose screens are read as those of a review already merged: its PR and the images hash its marker gives, from the proof the pass kept.
+export async function readDesign({ repository, ticket, read, provider, look }: { repository: string; ticket: number; read: CallGitHub; provider?: TicketProvider; look?: { pr: number; hash: string } }): Promise<DesignSeen | { refused: string }> {
   const get = async (path: string): Promise<Record<string, unknown>> => {
     const answer = await read(path);
     if (answer.status !== 200) throw new Error(`GitHub answered HTTP ${answer.status} on ${path.split("?")[0]}`);
@@ -45,7 +46,7 @@ export async function readDesign({ repository, ticket, read, provider }: { repos
   };
   try {
     if (!Number.isSafeInteger(ticket) || ticket < 1) throw new Refused("no such ticket");
-    const waiting = designWaiting(await commentsOf(read, repository, ticket, provider));
+    const waiting = look === undefined ? designWaiting(await commentsOf(read, repository, ticket, provider)) : { request: { kind: "review", pr: look.pr, head: "", images: look.hash, change: "none" } as ReviewRequest, reasons: "" };
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
     const { request, reasons } = waiting;
     // A review whose proof is the change alone shows no image: nothing is read from the repository.

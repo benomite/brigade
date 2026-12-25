@@ -98,7 +98,7 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
     },
     openEpicPr: (epic, base, title, body) => gh(["pr", "create", ...r, "--head", `epic/${epic}`, "--base", base, "--title", `#${epic} — ${title}`, "--body-file", "-"], inert(epicBody(epic, body, ticketsAt))),
     link: async (pr) => links.delivery(pr),
-    issueLink: (issue) => (ticketsAt === undefined ? links.issue(issue) : `${ticketsAt.replace(/\/*$/, "/")}${issue}`), commitLink: links.commit, branchLink: links.branch,
+    issueLink: (issue) => (ticketsAt === undefined ? links.issue(issue) : `${ticketsAt.replace(/\/*$/, "/")}${issue}`), commitLink: links.commit, branchLink: links.branch, imageLink: links.image,
     prBody: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "body"])) as { body: string }).body,
     setPrBody: async (pr, body) => { await gh(["pr", "edit", String(pr), ...r, "--body-file", "-"], body); },
     merge: (pr, head) => gh(["pr", "merge", String(pr), ...r, "--merge", "--delete-branch", "--match-head-commit", head]), isMerged: async (pr) => (JSON.parse(await gh(["pr", "view", String(pr), ...r, "--json", "state"])) as { state: string }).state === "MERGED",

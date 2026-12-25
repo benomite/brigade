@@ -13,6 +13,7 @@ import { groupEpics, stateLine, type EpicGroups, type StateLine } from "./board/
 import { withoutQuestion } from "./handover-second.ts";
 import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
+import type { ToLookAt } from "../../runtime/src/shared/to-look-at.ts";
 import type { CardOfChef, FileAsked } from "./board/todo-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
 import type { ImagesShare } from "./board/epic-groups.ts";
@@ -57,6 +58,8 @@ export type Facts = {
   // Ce qui attend un autre humain du projet que le compte connecté : hors de `attend` et de toute colonne ; TODO le replie sous
   // « Awaiting others ». Absent quand rien n'attend un autre humain.
   attendAutres?: ExpectedOfOthers[];
+  // What the pass merged on its proof and the chef looks at afterwards (board/look-github.ts): not counted, never waiting.
+  toLookAt?: ToLookAt[];
 };
 
 // Une carte de TODO : `ouvrable` (s'ouvre sur son issue), `attendu` (attend le chef), `attend` (le bloc `attend`, mot pour mot), `ligne` et `signal` (line-card.ts), `fiche` (en-tête de sa fiche, card.ts),
@@ -76,6 +79,8 @@ export type Board = {
   compteurs: { libelle: string; nombre: number }[];
   rail: Rail;
   kitchenBoard?: KitchenBoard;
+  // What the chef looks at after the pass merged it (`look:chef`): listed apart from `rail`, counted nowhere.
+  toLookAt?: ToLookAt[];
   // The top of the project: the open epics in their groups, and the state line, from the board and main's reading.
   haut?: { epics: EpicGroups; ligne: StateLine };
   // Le dépôt du projet quand le compte GitHub de l'app ne peut pas y écrire : la vue l'ouvre en lecture seule, sans geste, et une ligne
@@ -119,6 +124,9 @@ function expectedRead(readOne: Record<string, unknown>, which: string): Expected
   }
 }
 
+// The cards to look at as `faits` carries them (board/look-github.ts wrote them); one without its ticket and PR is left out.
+const lookRead = (raw: unknown): ToLookAt[] => (Array.isArray(raw) ? raw.filter((one): one is ToLookAt => typeof one?.ticket === "number" && typeof one.pr === "number" && Array.isArray(one.images)) : []);
+
 // L'entrée de TODO d'un ticket que `faits` porte : celle qui attend le compte connecté, ou un autre humain du projet.
 export const entryOf = (facts: Pick<Facts, "attend" | "attendAutres"> | undefined, ticket: unknown): Expected | undefined =>
   facts?.attend?.find((candidate) => candidate.ticket === ticket) ?? facts?.attendAutres?.find((candidate) => candidate.ticket === ticket);
@@ -152,6 +160,7 @@ export function understand(output: string): Facts | { informe: string } {
         : {
             attend: (Array.isArray(root.attend) ? root.attend : refuse("attend", "a list")).map((expected: unknown, rank) => expectedRead(object(expected, `attend[${rank}]`), `attend[${rank}]`)),
           }),
+      ...(root.toLookAt === undefined ? {} : { toLookAt: lookRead(root.toLookAt) }),
       ...(root.attendAutres === undefined
         ? {}
         : {
@@ -294,6 +303,7 @@ export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; m
       { libelle: "served 24 h", nombre: counters.livres24h },
     ],
     rail: rail(facts, awaiting),
+    ...(facts.toLookAt === undefined ? {} : { toLookAt: facts.toLookAt }),
     ...(facts.lectureSeule === undefined ? {} : { lectureSeule: facts.lectureSeule }),
     ...(facts.quotaGithub === undefined ? {} : { quotaGithub: facts.quotaGithub }),
     ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat, read?.images) } }),
@@ -350,6 +360,10 @@ export function holdFacts() {
     chef(project: unknown, ticket: unknown): CardOfChef | undefined {
       const given = factsOf(project);
       return entryOf(given, ticket)?.chef;
+    },
+    // The card to look at of a ticket, as the last reading carries it; nothing for a ticket that has none.
+    look(project: unknown, ticket: unknown): ToLookAt | undefined {
+      return factsOf(project)?.toLookAt?.find((card) => card.ticket === ticket);
     },
     pr(project: unknown, ticket: unknown): string | undefined {
       const given = factsOf(project);
