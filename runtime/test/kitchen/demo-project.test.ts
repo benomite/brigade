@@ -3,7 +3,7 @@
 // The code host is faked at its REST API (`support/fake-gitlab.ts`); the kitchen, its adapters and the project's own declarations are the real ones.
 import assert from "node:assert/strict";
 import { execFileSync, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
@@ -130,15 +130,17 @@ test("the demonstration project's own `make test` passes, fails on the first att
   const folder = mkdtempSync(join(tmpdir(), "demo-make-"));
   execFileSync("cp", ["-R", `${DEMO}/.`, folder]);
   const make = () => spawnSync("make", ["test"], { cwd: folder, encoding: "utf8" });
+  // A file laid right after a build can carry the build's own timestamp (coarse clocks): date it a few seconds later, so make sees it changed, with no sleep.
+  const laid = (files: Record<string, string>) => { lay(folder, files); const later = new Date(Date.now() + 5000); for (const path of Object.keys(files)) utimesSync(join(folder, path), later, later); };
   const base = make();
   assert.equal(base.status, 0, base.stdout + base.stderr);
   assert.match(base.stdout, /^ok test\/test_clamp\.c$/m);
-  lay(folder, FIRST_ATTEMPT);
+  laid(FIRST_ATTEMPT);
   const red = make();
   assert.notEqual(red.status, 0);
   const trace = standInCi((path) => (existsSync(join(folder, path)) ? readFileSync(join(folder, path), "utf8") : null)).trace;
   assert.ok(red.stdout.includes(trace.split("\n").find((one) => one.startsWith("FAIL ")) ?? "no stand-in line"), `${red.stdout}\nthe stand-in CI says:\n${trace}`);
-  lay(folder, FIX);
+  laid(FIX);
   const green = make();
   assert.equal(green.status, 0, green.stdout + green.stderr);
   assert.match(green.stdout, /^ok test\/test_wrap\.c$/m);
