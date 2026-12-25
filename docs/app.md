@@ -376,6 +376,15 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
 - **Hooks** the app gives it at each start: the chef's queue read from GitHub (`app/src/second/file.ts`), the command that
   parks or unparks a ticket (`app/src/second/parking.ts`), and the project's view when a message asks why things are blocked
   (`app/src/second/blockage-of-second.ts`).
+- **The direction.** The product doc declared in the project's bindings holds a `## Direction` section: where the project is
+  going, `### Next milestones` (ordered) and `### Out of scope`. The second writes it when it is missing and updates it with
+  each of the chef's answers, in the same turn. On opening, when the rail and the backlog (open issues without `idea`)
+  together hold less than about a week of work (an approximate estimate, from counting the open tickets), the second reads
+  the Direction — the one reading its reflex mode allows — and, after the queue block, proposes the next tickets drawn from
+  it (number, title, priority, one-line reason). It files them (`product` + `triage` + one `prio:`) only on the chef's yes.
+  When the Direction does not say what comes next (no next milestone, or the current one is done), it asks the chef a few
+  long-term questions at once (where the project goes, for whom, what comes after), writes each answer into the Direction
+  and turns it into proposed tickets.
 - **The panel** is docked on the right, 360 px wide, folds and resizes, each project keeping its own
   (`app/src/vue/project/panel-second/`). Changing page, opening a shell or switching project never closes it.
 - **`+ shell`** opens a persistent shell (`tmux`, or `screen`) on this computer; closing the app detaches from it and the
