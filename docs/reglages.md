@@ -38,6 +38,8 @@ One JSON object, read by `readSettings` in `runtime/src/shared/design/review-fil
 
 `reviews` must be a list of such objects; any other shape, or a `judge` that is not `"chef"`, `"pass"` or a login, makes the file unreadable. A key the kitchen does not know is ignored. The reviews are shown in the project's Settings, under the level `project`.
 
+**A review with a proof tool whose judge is `"chef"` does not wait for the chef.** When the pass approves such a delivery and its proof was made (the before and after images exist), the kitchen merges it, then posts on the ticket a comment that starts with `To look at: PR #<n> merged`, shows the before and after images, and ends with the marker `<!-- brigade:look pr=<n> images=<hash of the captures> -->`, and sets the label `look:chef`: a mark to look at, which blocks nothing. The rule holds on any project. Still waiting for their judge, as before: a delivery whose proof was not made (it is repaired first), a review with `proof: null` (a risk zone), an epic's release review (`epic: true`), a review judged by a login other than `"chef"`, and a delivery that also touches such a zone. Sketches still ask the chef before the work.
+
 **A missing file** is no review: nothing held for the chef, no captures. **A file that cannot be read** (not valid JSON, not an object, `reviews` malformed) merges nothing: the pass starts none, no approved ticket is taken and no sketches are asked, until the file is fixed. A cook still starts.
 
 Example, which is Brigade's own file in short:

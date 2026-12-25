@@ -67,6 +67,20 @@ export function requestBody(request: ReviewRequest, reasons: { screens: number |
 const UNSEEN = /^The pass approves PR #\d+, but it changes screens[^:]*: (.*?)(?:, and it touches a risk zone \(|, and this project's release is the chef's|: it waits for )/;
 export const imagesOf = (body: string): true | string | null => (requestOf(body)?.kind !== "review" ? null : requestOf(body)?.images !== NO_IMAGES || (UNSEEN.exec(body)?.[1] ?? null));
 
+// What the kitchen leaves once it merged screens whose proof was made, with no wait for the chef (#6376): a comment that starts with these words and ends with
+// this marker (the images of the card come between), and the label `look:chef`. The app's card reads both.
+export const LOOK_OPENING = "To look at: PR #";
+export const lookMarker = (pr: number, images: string): string => `<!-- brigade:look pr=${pr} images=${images} -->`;
+export type LookState = { kind: "none" } | { kind: "look"; pr: number; images: string };
+// `comments`: trusted ones only, oldest first. The latest comment that is one reads; a marker anywhere else counts for nothing.
+export function lookState(comments: readonly Said[]): LookState {
+  for (const said of [...comments].reverse()) {
+    const found = new RegExp(`^${LOOK_OPENING}(\\d+) merged[^]*\\n\\n<!-- brigade:look pr=(\\d+) images=([0-9a-f]{64}) -->\\s*$`).exec(bodyOf(said));
+    if (found !== null && found[1] === found[2]) return { kind: "look", pr: Number(found[1]), images: found[3] as string };
+  }
+  return { kind: "none" };
+}
+
 // A round of sketches (spec 8.6): the kitchen's request starts with these words, and only an answer naming the latest request's images counts.
 export const SKETCHES_OPENING = "Parked for the chef: choose a direction. ";
 export type SketchesState =
