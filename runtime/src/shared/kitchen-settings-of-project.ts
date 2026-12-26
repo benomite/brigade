@@ -26,7 +26,7 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
     const [repository, branch] = [await repositoryOf(project), branchOf(project)];
     const settings = await readTheText(file, repository, branch, SETTINGS_FILE);
     const declared = await readTheText(file, repository, branch, TOOLS_DECLARATION);
-    const { tools, problemes: problems } = declared === null ? { tools: [], problemes: [] } : readTools(declared);
+    const { tools, problemes: problems } = readTools(declared ?? '{"tools": []}');
     const legacy = readLegacyHosts((await readTheText(file, repository, branch, LEGACY_NETWORK_FILE)) ?? "");
     const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
     const read = readSettings(settings);

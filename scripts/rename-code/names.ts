@@ -977,7 +977,6 @@ export const NAMES: Record<string, string> = {
   "prives": "privatePaths",
   "probleme": "problem",
   "problemes": "problems",
-  "runtime/src/shared/tools-declaration.ts#problemes": "problemes",
   "proteges": "protectedPaths",
   "ratees": "failed",
   "recouvre": "covers",
