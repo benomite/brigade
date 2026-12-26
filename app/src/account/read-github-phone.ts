@@ -27,6 +27,7 @@ import { holdTheBudgetGitHub, readingUnderBudget, ReadsInPause } from "../budget
 import { setTheTrace } from "./phone-connected.ts";
 import { sharedList, type Content } from "../shared-list/gist.ts";
 import { GistRefusal, transportOfPhone } from "./shared-list/transport-phone.ts";
+import { openTheSecondOfPhone, type SecondOfPhone } from "./second/second-phone.ts";
 const FILE_SELECTION = "brigade-selection.json";
 function repositoriesSelected(raw: string): string[] {
   try {
@@ -50,6 +51,7 @@ export type Tell = {
   (channel: "surFaits", receivedOne: Drawable): void;
   (channel: "surAccueil", home: Home): void;
   (channel: "surTelephone", phone: PhoneGitHub): void;
+  (channel: "surSecond", project: string, second: SecondOfPhone): void;
 };
 
 export type Options = {
@@ -343,6 +345,17 @@ export function openTheReadGitHub(options: Options) {
   const withoutWriting: SendGitHub = async () => {
     throw new Error("this phone has nothing to write to GitHub with");
   };
+  // The Second screen: the conversation of a project with its second, in its channel gist (second/second-phone.ts).
+  const secondClient = clientOfThePriority({ jeton: options.jeton, appeler: call, envoyer: options.ecrire ?? withoutWriting });
+  const second = openTheSecondOfPhone({
+    appeler: (path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers)),
+    ecrire: secondClient.ecrire,
+    depot: (project) => projects.find(({ nom: name }) => name === project)?.depot || undefined,
+    pauseJusqua: () => budget.enPauseJusqua(),
+    maintenant: () => now().getTime(),
+    dire: (project, state) => tell("surSecond", project, state),
+    planifier: schedule,
+  });
   const actions = openTheActionsGitHub({
     jeton: options.jeton,
     appeler: call,
@@ -357,6 +370,7 @@ export function openTheReadGitHub(options: Options) {
     configuration,
     telephone: phone,
     gestes: actions,
+    second,
     faits(request: number): Promise<void> {
       factsRequest = request;
       return read();

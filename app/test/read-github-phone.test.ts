@@ -340,6 +340,7 @@ async function phoneOfLAPK({ monde: world = WORLD, refuser: refuse, connus: know
         native.push({ plugin, methode: method, options: JSON.parse(JSON.stringify(options)) });
         if (plugin === "Coffre" && method === "lire") return { valeur: TOKEN };
         if (plugin === "Coffre") return {};
+        if (plugin === "Pont" && method === "ouvrir") return {};
         if (plugin !== "CapacitorHttp") return assert.fail(`unexpected call: ${plugin}.${method}`);
         const { status, data, etag } = await send(String(options.url), options.headers as Record<string, string>);
         return { status, data, headers: etag === undefined ? {} : { ETag: etag } };
@@ -447,6 +448,22 @@ describe("l'app Android lit ses projets sur GitHub par son pont, aucune station 
     assert.equal(lineOfTodo(vue), undefined);
     assert.deepEqual(Object.values(columnsViews(vue)).flat(), []);
     assert.deepEqual(http().filter((url) => !url.startsWith(`${API_GITHUB}/`)), []);
+  });
+
+  test("l'écran Second (#6407) : le pont lit le canal du projet sur GitHub seul et le dit à la vue par surSecond ; un lien de réponse n'ouvre que le web", async () => {
+    const { pont: bridge, natifs: native, http } = await phoneOfLAPK({ connus: [{ nom: "parade", depot: "chef/parade" }], refuser: (path) => (path === "/repos/chef/parade" ? { status: 200, data: { id: 77, full_name: "chef/parade" } } : undefined) });
+    const received: unknown[] = [];
+    bridge.surSecond!((project: unknown, second: unknown) => received.push([project, JSON.parse(JSON.stringify(second))]));
+    await bridge.demarrage!();
+    await bridge.regarderLeSecond!("parade");
+    assert.deepEqual(received.at(-1), ["parade", { projet: "parade", lue: true, messages: [], attend: false, sansStation: true }]);
+    assert.ok(http().includes(`${API_GITHUB}/repos/chef/parade`));
+    assert.deepEqual(http().filter((url) => !url.startsWith(`${API_GITHUB}/`)), []);
+    await bridge.regarderLeSecond!(undefined);
+    assert.equal(await bridge.ouvrirLeLien!("javascript:alert(1)"), false);
+    assert.equal(await bridge.ouvrirLeLien!("file:///etc/passwd"), false);
+    assert.equal(await bridge.ouvrirLeLien!("https://github.com/chef/parade/pull/9"), true);
+    assert.deepEqual(native.filter(({ plugin }) => plugin === "Pont").map(({ methode: method, options }) => [method, options.url]), [["ouvrir", "https://github.com/chef/parade/pull/9"]]);
   });
 
   test("GitHub qui refuse la liste : « All projects » le dit en une ligne, le détail au survol — jamais un écran vide", async () => {

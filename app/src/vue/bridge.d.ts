@@ -15,6 +15,7 @@ import type { AccountGitLab, StartOfGitLab, EndOfGitLab } from "../account/conne
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../account/connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
+import type { SecondOfPhone } from "../account/second/second-phone.ts";
 export type Bridge = {
   // `poste` : le nom que l'écran donne à cet ordinateur (« this Mac », « this PC »), et s'il est un Mac — les raccourcis du terminal en dépendent.
   demarrage(): Promise<{ poste?: { nom: string; mac: boolean }; configuration: Shown; palette: typeof PALETTE; exemple: string; rubriques: readonly Heading[]; calibrage: { modeles: typeof MODELS; efforts: typeof EFFORTS }; stations?: SeenOfStations; projetsDesStations?: SeenOfProjects; accueil?: Home; miseAJour?: StateOfUpdate; telephone?: Phone }>;
@@ -74,6 +75,11 @@ export type Bridge = {
   finDuSilence?(): Promise<number | null>;
   // L'app Android seule : la liste des projets vient d'être lue sur GitHub, ou ne l'a pas été — `liste` dit laquelle. Les projets eux-mêmes arrivent par `surConfiguration`.
   surTelephone?(receive: (phone: Phone) => void): void;
+  // The phone's Second screen (#6407): the project whose screen is shown (nothing: it is left), the chef's message sent to the channel, what the channel says of a project, and a link of an answer opened in the phone's browser.
+  regarderLeSecond?(project: string | undefined): Promise<void>;
+  envoyerAuSecond?(project: string, text: string): Promise<SecondOfPhone>;
+  surSecond?(receive: (project: string, second: SecondOfPhone) => void): void;
+  ouvrirLeLien?(url: string): Promise<boolean>;
   // Le chef a touché la notification d'une carte de TODO sur le téléphone, ou cliqué une question dans le menu de la barre des menus sur un ordinateur — sa fiche s'ouvre.
   surOuvrirCarte?(receive: (project: string, ticket: number) => void): void;
   // GitHub refuse la connexion de ce téléphone : le pont efface son jeton, et la vue revient à la connexion à GitHub.
