@@ -31,7 +31,7 @@ const FAITS: Facts = {
       { number: 20, title: "Epic: Dark mode", url: issue(20), children: 2, done: 0, backlog: 0, ready: 0, cooking: 1, pass: 0, parked: 0, left: [], pr: null, forTheChef: false, isParked: false },
     ],
   },
-  attend: [{ ticket: 10, titre: "Epic: Pay by card", url: issue(10) }],
+  attend: [{ ticket: 10, titre: "Epic: Pay by card", url: issue(10), chef: { sorte: "parked-chef", texte: "Should card payment open to every customer at once, or behind a setting first?\n- [resume] Every customer at once\n- [resume] Behind a setting first" } }],
 };
 
 export const RENDUS: Record<string, Rendu> = { ...FIGEES, parade: { ...(FIGEES.parade as Rendu), facts: FAITS } };

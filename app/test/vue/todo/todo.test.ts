@@ -25,7 +25,7 @@ const FACTS: Facts = {
   lu: "2026-11-13T10:04:11.000Z",
   compteurs: { rail: 2, auTravail: 2, aLaPass: 2, attend: 5, livres24h: 0 },
   
-  attend: [20, 14, 30, 40, 60].map((number) => ({ ticket: number, titre: `Ticket ${number}`, url: issue(number) })),
+  attend: [20, 14, 30, 40, 60].map((number) => ({ ticket: number, titre: `Ticket ${number}`, url: issue(number), chef: { sorte: "product-question", texte: `Which way for ${number}?` } })),
   
 };
 const cards = (columns: readonly Column[]) => columns.map(({ nom: name, compte: account, cartes: itsOwn }) => [name, account, itsOwn.map(({ ticket: number }) => number)]);
@@ -38,7 +38,7 @@ describe("le rangement : chaque carte qui attend le chef dans la colonne de son 
   });
 
   test("une carte du chef n'est jamais perdue faute de colonne : une étape inconnue, ou un rail sans On the rail, la pose sur le rail", () => {
-    const card = (number: number, step?: string): Card => ({ ticket: number, ouvrable: false, attendu: true, attend: [], dit: [], fiche: {}, ...(step === undefined ? {} : { etape: step }) }) as unknown as Card;
+    const card = (number: number, step?: string): Card => ({ ticket: number, ouvrable: false, attendu: true, attend: [], dit: [], fiche: {}, parque: { qui: "the chef", jusqua: null, chef: true }, ...(step === undefined ? {} : { etape: step }) }) as unknown as Card;
     assert.equal(columnOf(card(1, "Backlog"), ["On the rail", "Pass"]), "On the rail");
     assert.equal(columnOf(card(1, "Pass"), ["On the rail", "Pass"]), "Pass");
     const only = tidyTheRail([{ nom: LIST_OF_CHEF, ton: "rouge", compte: "1", cartes: [card(12)], vide: "" }]);

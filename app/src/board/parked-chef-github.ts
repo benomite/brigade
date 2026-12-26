@@ -5,7 +5,7 @@
 import { filesAsked, withoutFilesMarker, type CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { readRequest, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
-import { OPENING, standingReview } from "../../../runtime/src/shared/design/decisions.ts";
+import { OPENING, asksTheChef, standingReview } from "../../../runtime/src/shared/design/decisions.ts";
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
 // Les auteurs dont un commentaire de la cuisine se croit : la cuisine écrit avec le `gh` de sa station.
@@ -14,6 +14,9 @@ const OF_TRUST = ["OWNER", "MEMBER", "COLLABORATOR"];
 const OF_THE_KITCHEN = /^\s*(?:The kitchen's \w+: )?Parked for the chef\b/;
 // Sans commentaire de la cuisine — le label posé à la main : la carte le dit, et demande quand même.
 const WITHOUT_WHY = "Parked for the chef, with no kitchen comment that says why: read the issue, then answer.";
+// Parked for the chef, but asked nothing: the kitchen's failure, said as such, and what the kitchen does next on its own.
+export const NOT_ASKED = "The kitchen failed to ask you a question here: there is nothing to answer";
+export const NOT_ASKED_NEXT = "The kitchen puts it back on the rail, or asks you the real question, on its own within 15 minutes";
 export type Comment = { id?: unknown; body?: unknown; created_at?: unknown; author_association?: unknown };
 
 // Le dernier commentaire de la cuisine qui dit pourquoi le ticket est parqué, et quand ; nul s'il n'y en a aucun.
@@ -56,6 +59,7 @@ export function parkedChefCard(comments: readonly Comment[]): CardOfChef {
     const judge = request.kind === "review" && request.judge !== undefined && request.judge !== "chef" ? request.judge : undefined;
     return { sorte: KIND_PARKED_CHEF, design: request.kind, ...(judge === undefined ? {} : { juge: judge }), texte: `${request.kind === "review" ? `Review PR #${request.pr}` : "Choose a design direction"}\n${design.reasons}` };
   }
+  if (!asksTheChef(comments.filter(isTrusted).map(({ body }) => body as string))) return { sorte: KIND_PARKED_CHEF, texte: `${NOT_ASKED}.\n${NOT_ASKED_NEXT}.`, unasked: true };
   const why = whyParked(comments)?.texte;
   const asked = why === undefined ? null : filesAsked(why);
   if (why === undefined || asked === null) return { sorte: KIND_PARKED_CHEF, texte: why ?? WITHOUT_WHY };

@@ -28,7 +28,7 @@ const FAITS_PARADE: Facts = {
       served: [carte(9, "Le relevé des mesures", 19), carte(7, "Les accès sous plafond", 8)],
     }),
   },
-  attend: [{ ticket: 12, titre: "Validation SIRET", url: issue(12) }],
+  attend: [{ ticket: 12, titre: "Validation SIRET", url: issue(12), chef: { sorte: "parked-chef", texte: "Should a SIRET typed with spaces between its digit groups be accepted?\n- [resume] Yes, ignore the spaces\n- [resume] No, digits only" } }],
 };
 
 const STATUS_PARADE = [

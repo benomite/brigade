@@ -19,6 +19,7 @@ export {
 } from "./dependencies.ts";
 export {
   answerOf, // What a chef's answer says: whether it approves, and its words.
+  asksTheChef, // Whether a ticket parked for the chef asks the chef anything, from its trusted comments.
   CHEF_CHANGE, // The kitchen's comment once it applied a chef's send-back.
   CHEF_WHY, // Why a send-back goes back to a cook, in the kitchen's words.
   imagesOf, // Whether a review request showed images, or why not.

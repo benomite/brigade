@@ -34,7 +34,7 @@ const FACTS: Facts = {
   lu: "2026-11-09T10:04:11.000Z",
   compteurs: { rail: 2, auTravail: 0, aLaPass: 0, attend: 1, livres24h: 0 },
   
-  attend: [{ ticket: 12, titre: "Validation SIRET", url: issue(12) }],
+  attend: [{ ticket: 12, titre: "Validation SIRET", url: issue(12), chef: { sorte: "product-question", texte: "Accept spaces in a SIRET?" } }],
   attendAutres: [
     { ticket: 22, titre: "Drop the importer", url: issue(22), chef: CARD("Drop the legacy importer?"), qui: ["bob"] },
     { ticket: 23, titre: "Open the beta", url: issue(23), chef: CARD("Open the beta to everyone?"), qui: ["benomite", "carol"] },
