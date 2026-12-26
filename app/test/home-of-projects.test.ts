@@ -9,14 +9,14 @@ import { KITCHEN_STOPPED, START_IT_AGAIN } from "../src/vue/components/kitchen-s
 import { holdTheDemo } from "../src/vue/demo/demo.js";
 
 type Row = { nom: string; couleurs?: { accent?: string; onglet?: string }; ici?: true; sansStation?: true; cuisineArretee?: string };
-const rig = ({ projets = [] as Row[], phone = undefined as unknown, home = undefined as unknown, demo = (() => undefined) as (doc: never, noProject: boolean, stopped: { why: string } | undefined) => unknown } = {}) => {
+const rig = ({ projets = [] as Row[], phone = undefined as unknown, home = undefined as unknown, demo = (() => undefined) as (doc: never, noProject: boolean, stopped: { why: string } | undefined) => unknown, brigade = {} as unknown } = {}) => {
   const calls: string[] = [];
   const headOfTheHome = new Fake("section");
   const projectsOfTheHome = new Fake("section");
   const blockOfProjects = setBlockOfProjects(documentOfFakes, projectsOfTheHome as never) as unknown as Fake;
   const heldOnes = new Map<string, never>();
   const { setHome, accountOfTodo } = holdTheHome(documentOfFakes, {
-    brigade: {} as never,
+    brigade: brigade as never,
     draftsOfLooks: new Map(),
     homeSeen: () => home as never,
     configuration: () => ({ projets }) as never,
@@ -129,5 +129,18 @@ describe("the TODO count of a project", () => {
   it("is nothing while its rail is not read", () => {
     const { accountOfTodo } = rig();
     assert.equal(accountOfTodo("alpha"), undefined);
+  });
+});
+
+describe("the cards to look at on the home", () => {
+  it("name their project in the summary, which stays visible while folded", () => {
+    const { setHome, headOfTheHome, heldOnes } = rig({ projets: [{ nom: "alpha" }], brigade: { readLook: async () => ({ refused: "unread" }) } });
+    const card = { ticket: 41, titre: "Recolor", url: "https://github.com/a/b/issues/41", pr: 70, prUrl: "https://github.com/a/b/pull/70", hash: "a".repeat(64), images: [] };
+    heldOnes.set("alpha", { tableau: { rail: { colonnes: [] }, compteurs: [], toLookAt: [card] } } as never);
+    setHome();
+    const summaries = [headOfTheHome, ...headOfTheHome.descendants()].filter((one) => one.balise === "summary");
+    assert.equal(summaries.length, 1);
+    assert.match(summaries[0]!.textContent, /^alpha — 1 screen change merged/);
+    assert.equal(summaries[0]!.parentElement?.children[0], summaries[0]);
   });
 });

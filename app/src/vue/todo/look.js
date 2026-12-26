@@ -10,7 +10,9 @@ import { RETRY } from "../lexicon.js";
 /** @typedef {import("../../../../runtime/src/shared/to-look-at.ts").LookSent} LookSent */
 /** @typedef {import("../../design-review/read-review.ts").DesignSeen | { refused: string }} Seen */
 
-export const TITLE = "To look at";
+/** @param {number} count */
+export const summaryOf = (count) => `${count} screen ${count === 1 ? "change" : "changes"} merged — look at ${count === 1 ? "it" : "them"} when you want; nothing waits for you`;
+export const EXPLAIN = "Already merged. Dismiss means “seen, fine”; a remark files a new ticket.";
 export const DISMISS = "Dismiss";
 export const SEND_REMARK = "Send remark";
 const NOT_SENT = "Nothing was sent. Your remark is still here.";
@@ -53,14 +55,17 @@ function screensOf(doc, card, seen) {
 
 /**
  * @param {any} doc
- * @param {{ cartes: readonly ToLookAt[], projet: string, lire: (ticket: number) => Promise<Seen>, ecarter: (ticket: number) => Promise<LookSent>, remarquer: (ticket: number, remark: string) => Promise<LookSent>, brouillons: Map<string, string> }} options
+ * @param {{ cartes: readonly ToLookAt[], projet: string, lire: (ticket: number) => Promise<Seen>, ecarter: (ticket: number) => Promise<LookSent>, remarquer: (ticket: number, remark: string) => Promise<LookSent>, brouillons: Map<string, string>, deplie?: boolean, deplier?: (opened: boolean) => void }} options
+ * `deplie` : the chef unfolded it (folded by default, and the next reading keeps it so); `deplier` : he opens or folds it.
  * `projet` : the project's name, which keys the drafts and the screens kept; `brouillons` : the remarks typed and not yet sent.
  * @returns {HTMLElement | undefined}
  */
-export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, ecarter: dismiss, remarquer: remark, brouillons: drafts }) {
+export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, ecarter: dismiss, remarquer: remark, brouillons: drafts, deplie: unfolded = false, deplier: unfold }) {
   if (cards.length === 0) return undefined;
-  const section = made(doc, "section", { className: "a-regarder" });
-  section.append(made(doc, "h3", { className: "" }, `${TITLE} (${cards.length})`));
+  const section = made(doc, "details", { className: "replie a-regarder" });
+  if (unfolded) section.open = true;
+  section.addEventListener("toggle", () => unfold?.(section.open === true));
+  section.append(made(doc, "summary", { className: "" }, summaryOf(cards.length)), made(doc, "p", { className: "a-regarder-explication" }, EXPLAIN));
   const list = made(doc, "ol", { className: "" });
   for (const card of cards) {
     const key = `${project}#${card.ticket}`;

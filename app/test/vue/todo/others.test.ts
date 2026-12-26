@@ -42,7 +42,7 @@ const FACTS: Facts = {
 };
 
 async function open({ etroit: narrow, faits: facts = FACTS }: { etroit: boolean; faits?: Facts }): Promise<Played> {
-  const vue = await playTheVue({ demarrage: startup, espace: () => [], machines: () => [] }, { ecran: new FakeScreen(narrow) });
+  const vue = await playTheVue({ demarrage: startup, espace: () => [], machines: () => [], readLook: async () => ({ refused: "not in this test" }) } as never, { ecran: new FakeScreen(narrow) });
   (vue.element("projets").children.at(1) ?? assert.fail("pas de case pour parade")).click();
   await repos();
   receive(vue, facts);
@@ -99,5 +99,28 @@ describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)",
     const only = await open({ etroit: true, faits: { ...FACTS, attend: [], compteurs: { ...FACTS.compteurs, attend: 0 } } });
     assert.equal(foldOf(todo(only))?.children[0]?.textContent, "Awaiting others (2)");
     assert.equal(withoutTodo(await open({ etroit: true, faits: { ...without, attend: [] } })), undefined);
+  });
+});
+
+describe("the cards to look at sit at the top, right under the TODO, folded (#6427)", () => {
+  const LOOK = { ticket: 41, titre: "Recolor the Home header", url: issue(41), pr: 70, prUrl: "https://github.com/chef/parade/pull/70", hash: "a".repeat(64), images: [] };
+  for (const narrow of [false, true]) {
+    test(`${narrow ? "écran étroit" : "écran large"} : one folded line, after the TODO and before the columns`, async () => {
+      const vue = await open({ etroit: narrow, faits: { ...FACTS, toLookAt: [LOOK] } });
+      const rail = vue.element("rail");
+      const look = rail.dessous("details").find(({ className }) => className.includes("a-regarder")) ?? assert.fail("no cards to look at");
+      assert.equal(opened(look), false);
+      assert.equal(look.children[0]?.textContent, "1 screen change merged — look at it when you want; nothing waits for you");
+      const [todoBlock, afterIt] = rail.children.filter((one) => one.className === "avis-du-todo" || one === look);
+      assert.equal(todoBlock?.className, "avis-du-todo");
+      assert.equal(afterIt, look, "right under the TODO");
+      const all = rail.descendants();
+      assert.ok(all.indexOf(look) < all.findIndex((one) => one.className.includes("board-card")), "above the columns");
+      assert.equal(withoutTodo(vue)?.dessous("details").includes(look) ?? false, false, "not in the block under the columns");
+    });
+  }
+  test("no card to look at, nothing shown", async () => {
+    const vue = await open({ etroit: false });
+    assert.equal(vue.element("rail").dessous("details").some(({ className }) => className.includes("a-regarder")), false);
   });
 });
