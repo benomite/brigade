@@ -6,7 +6,7 @@
 // Skin: `narrow.css`, which also holds the narrow frame (bar on top, project page).
 
 import { card, holderOption } from "../../components/card/card.js";
-import { shortTitle } from "../../kitchen-board/kitchen-board.js";
+import { columnsOf, shortTitle } from "../../kitchen-board/kitchen-board.js";
 import { block } from "../../bricks.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
@@ -25,7 +25,10 @@ const EMPTY = { backlog: "no ticket in the backlog", ready: "no ticket is ready"
 
 // The column shown when the chef has not chosen one: the first with a card a human must act on, else the first with a card.
 /** @param {KitchenBoard} board */
-export const firstColumn = (board) => (board.columns.find(({ cards }) => cards.some(({ size }) => size === "large")) ?? board.columns.find(({ cards }) => cards.length > 0) ?? board.columns[0])?.key;
+export const firstColumn = (board) => {
+  const columns = columnsOf(board);
+  return (columns.find(({ cards }) => cards.some(({ size }) => size === "large")) ?? columns.find(({ cards }) => cards.length > 0) ?? columns[0])?.key;
+};
 
 /** @param {BoardCard[]} cards */
 export const bySize = (cards) => [...cards].sort((a, b) => SIZES.indexOf(a.size ?? "small") - SIZES.indexOf(b.size ?? "small"));
@@ -35,7 +38,8 @@ export const bySize = (cards) => [...cards].sort((a, b) => SIZES.indexOf(a.size 
  * @param {Fabrique} doc @param {KitchenBoard} board @param {CardGestures} gestures
  * @param {{ selected?: string, select(key: string): void }} options
  */
-export function narrowBoard(doc, board, gestures, { selected, select }) {
+export function narrowBoard(doc, given, gestures, { selected, select }) {
+  const board = { ...given, columns: columnsOf(given) };
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
   const root = doc.createElement("div");
   root.className = "colonnes-etroites";

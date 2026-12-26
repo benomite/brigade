@@ -32,7 +32,7 @@ Archivo for the interface; JetBrains Mono only for what is copied as is (ticket 
 
 ## 3. One card, three sizes
 
-The size depends on importance, never on the column. Inside a card (the chef chose this card on 2026-12-05): the title, under it a summary (the first line of prose of the ticket; a served card says `Merged 25 min ago.`), then every fact the card has as small tags in one row. The title shows on up to three lines, and in full on hover and in the sheet. Board columns are at least 206px wide: the row scrolls sideways when the second is open, and with it folded all six fit at 1440px.
+The size depends on importance, never on the column. Inside a card (the chef chose this card on 2026-12-05): the title, under it a summary (the first line of prose of the ticket; a served card says `Merged 25 min ago.`), then every fact the card has as small tags in one row. The title shows on up to three lines, and in full on hover and in the sheet. Board columns are at least 206px wide: the row scrolls sideways when the second is open, and with it folded all six fit at 1440px. Every view shows the same six columns, in the same order, under the same names; the row shows whole columns only, starts at the first one, and names the columns it hides on each side.
 
 | Size | When | Look |
 |---|---|---|

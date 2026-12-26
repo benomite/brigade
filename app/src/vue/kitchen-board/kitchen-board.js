@@ -14,6 +14,21 @@ import { block } from "../bricks.js";
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../components/card/card.js").CardGestures} BoardGestures */
 
+// Every view of a project draws these six columns, in this order and under these names, whatever the board it receives
+// says: a column missing from it is drawn empty, a title it gives is not read. The same list as COLUMNS in board/kitchen-board.ts.
+/** @type {readonly { key: import("../../board/kitchen-board.ts").BoardColumnKey, title: string }[]} */
+const BOARD_COLUMNS = [
+  { key: "backlog", title: "Backlog" },
+  { key: "ready", title: "Ready" },
+  { key: "cooking", title: "Cooking" },
+  { key: "pass", title: "Pass" },
+  { key: "parked", title: "Parked" },
+  { key: "served", title: "Served" },
+];
+
+/** @param {KitchenBoard} board @returns {import("../../board/kitchen-board.ts").BoardColumn[]} */
+export const columnsOf = (board) => BOARD_COLUMNS.map(({ key, title }) => ({ key, title, cards: board.columns.find((one) => one.key === key)?.cards ?? [] }));
+
 /** @type {Record<string, string>} */
 const EMPTY = {
   backlog: "no ticket in the backlog",
@@ -46,7 +61,7 @@ export function kitchenBoardGrid(doc, board, gestures) {
   const grid = doc.createElement("div");
   grid.className = "colonnes kanban-de-la-cuisine";
   grid.append(
-    ...board.columns.map(({ key, title, cards }) => {
+    ...columnsOf(board).map(({ key, title, cards }) => {
       const column = doc.createElement("section");
       column.className = "colonne";
       column.dataset.colonne = title;
