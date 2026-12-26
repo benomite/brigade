@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs"
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
-import { attempt, readJson, readText, writeState } from "../read-json.ts";
+import { attempt, readJson, readState, readText, writeState } from "../read-json.ts";
 import type { ConsigneDuRelais, FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
 // `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
@@ -27,13 +27,14 @@ function alive(dir: string, name: string): boolean {
 // Read with the engine that cooked the run (its `meta.json`); a run with no record, or one of an engine no longer offered, with the default one.
 export const engineOfRun = (id: string | undefined, engines: readonly Engine[] = ENGINES): Engine => engines.find((one) => one.id === id) ?? engine;
 export const resultOf = (stream: string, id?: string, engines: readonly Engine[] = ENGINES): string => finalAnswer(engineOfRun(id, engines).readAnswers(readText(stream)));
-export function listRuns(root: string): { running: Run[]; finished: Finished[] } {
+// A run whose `meta.json` is missing or cannot be read is put away in `done/`, its broken file set aside there (#6402).
+export function listRuns(root: string, log: (line: string) => void): { running: Run[]; finished: Finished[] } {
   const running: Run[] = [], finished: Finished[] = [];
   if (!existsSync(root)) return { running, finished };
   for (const name of readdirSync(root)) {
     const dir = join(root, name);
-    const meta = readJson<RunMeta | null>(files(dir).meta, null);
-    if (meta === null) { rmSync(dir, { recursive: true, force: true }); continue; }
+    const meta = readState<RunMeta | null>(files(dir).meta, null, log);
+    if (meta === null) { forget({ name, dir, started: Date.now() } as Run); continue; }
     const run = { ...meta, name, dir };
     // Not alive and no end yet: read it again, a relay may have written it and exited since the first read. Still none: it died
     // with the machine, and ended with nothing to say.

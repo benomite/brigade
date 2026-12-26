@@ -253,7 +253,7 @@ export function openKitchen(options: KitchenOptions) {
       }
       case "supervisor": {
         writeState(lastSupervisorFile, now());
-        const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
+        const { running } = listRuns(runs, log); await refreshClone((args) => git(options.clone, args), base, log);
         startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, proofs: proving.making(), ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null), failing: steps.tell() })));
         return log("supervisor called");
       }
@@ -277,13 +277,13 @@ export function openKitchen(options: KitchenOptions) {
   let diskFull = false; // the full disk, said once
   let waitedQuota = false; // the quota wait, said once
   // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
-  const steps = failingSteps(now, log); // the steps that fail, and since when: one that fails the same way for an hour is told to the supervisor, once (#6402)
+  const steps = failingSteps(join(options.state, "failing-steps.json"), now, log); // the steps that fail, and since when: one that fails the same way for an hour is told to the supervisor, once (#6402)
   const stepLimit = options.stepLimitMs ?? 5 * 60_000, upkeep = (step: () => Promise<unknown>, what: string) => bounded(step, what, stepLimit).then(steps.ok(what), steps.failed(what)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
   const epicDeps = { act, git, clone: options.clone, worktrees: options.worktrees, base, log }; let generation = 0;
   async function turn() { const mine = ++generation, superseded = () => generation !== mine; // a turn left behind (#6213) still runs when its blocked call returns: it must apply no run and launch nothing beside the newer turn
     await upkeep(publishAllowlist, "the allowlist could not be published");
     if (!labelled) await act.ensureLabels([LABELS.ready, LABELS.taken, LABELS.inPass, LABELS.parkedChef, LABELS.parked, LABELS.approved, LABELS.epic, "try:1", "try:2"]), (labelled = true);
-    const listed = listRuns(runs); await upkeep(() => publishPlans([...listed.running, ...listed.finished]), "the cooks' plans could not be published"); // a cook's plan, on its ticket (#4052)
+    const listed = listRuns(runs, log); await upkeep(() => publishPlans([...listed.running, ...listed.finished]), "the cooks' plans could not be published"); // a cook's plan, on its ticket (#4052)
     let state = seen(await keepEpicLabels(await act.queue(), act, log));
     ({ epicBranches } = state);
     if (listed.finished.length > 0) {
@@ -311,7 +311,7 @@ export function openKitchen(options: KitchenOptions) {
       for (const start of resumed.splice(0)) await upkeep(async () => start(), "a cook could not start again in place");
       state = seen(await keepEpicLabels(await act.queue(), act, log));
     }
-    const busy = listRuns(runs).running.flatMap((run) => (run.issue === null ? [] : [run.issue]));
+    const busy = listRuns(runs, log).running.flatMap((run) => (run.issue === null ? [] : [run.issue]));
     if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy }, state.issues, act, mask);
     // A run still on disk (running, or ended with its answer kept for GitHub) holds its ticket from the merged-ticket sweep.
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
@@ -319,7 +319,7 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => kept.retry(issues), "the kept deliveries could not be retried");
     await upkeep(rerunMain, "a red main could not be run again");
     await upkeep(() => disk(state.issues), "the station's disk could not be watched"); await upkeep(() => warnNoCi(state), "the pull requests without a CI could not be watched"); await watchReviewImages(options); await upkeep(() => unstickCi(state), "a pending CI could not be started again");
-    await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
+    await upkeep(() => closeMergedTickets(state.issues, state.prs, new Set([...Object.values(listRuns(runs, log)).flat().flatMap((run) => (run.issue === null ? [] : [run.issue])), ...publishing])), "the tickets of merged pull requests could not be closed");
     await upkeep(() => closeOrphanPrs(new Set(issues.keys()), state.prs, new Set(busy)), "the pull requests of closed tickets could not be closed");
     await upkeep(async () => logWaiting(state.issues, state.prs), "the waiting tickets could not be logged");
     await upkeep(() => closeFinishedEpics(state.issues, (n) => act.comments(n), act, log, state.epicBranches), "the finished epics could not be closed");
@@ -328,7 +328,7 @@ export function openKitchen(options: KitchenOptions) {
     await upkeep(() => openFinishedEpics(state, epicDeps), "the finished epics could not be opened");
     await upkeep(() => backToThePass(state, act, log), "the epics could not go back to the pass"); await upkeep(() => failedProofsAgain({ git, clone: options.clone, act, log, comments: (n) => act.comments(n), base: baseFor, branch: (one) => branchFor(one.number), settings }, state.issues), "the proofs failed on the base could not be made again");
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
-    const going = (kind: string) => (r: Run) => r.kind === kind && !answers.held(r), live = () => Object.values(listRuns(runs)).flat();
+    const going = (kind: string) => (r: Run) => r.kind === kind && !answers.held(r), live = () => Object.values(listRuns(runs, log)).flat();
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
     const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeState(sinceFile, since); // the half hour a proof has waited is kept on disk until its pass is launched: the proof queue is in memory and every merge restarts the kitchen, each restart held the pass for another 30 minutes for ever (#6293, #6311)
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);

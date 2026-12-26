@@ -7,7 +7,7 @@ import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
-import type { Kind, Run } from "../../src/kitchen/runs.ts";
+import { listRuns, type Kind, type Run } from "../../src/kitchen/runs.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Gestures } from "../../src/kitchen/gestures.ts";
 import { readState, writeState } from "../../src/read-json.ts";
@@ -23,8 +23,8 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
 
-// Each state file a turn reads, beside the project's state folder (`disk-alert.json` is the station's, one level up).
-const EVERY_TURN = ["no-ci.json", "stuck-ci.json", "proof-since.json", "supervisor.last", "epic-sync.json", "epic-stale.json", "kept/7.json", "../disk-alert.json"];
+// Each state file the kitchen reads as it opens or at a turn, in the project's state folder (`disk-alert.json` is the station's, one level up).
+const EVERY_TURN = ["failing-steps.json", "no-ci.json", "stuck-ci.json", "proof-since.json", "supervisor.last", "epic-sync.json", "epic-stale.json", "kept/7.json", "../disk-alert.json"];
 const BROKEN = { empty: "", cut: '{"heads":{"12":{"head":"ab' };
 
 async function twoTurnsWith(content: string) {
@@ -93,6 +93,24 @@ for (const { file, read } of ON_EVENT) {
   }
 }
 
+// A run's `meta.json` is read at every turn: one that cannot be read puts its run away in `done/`, the broken file set aside
+// there with its date, said once; the kitchen goes on with no such run.
+for (const [name, content] of Object.entries(BROKEN)) {
+  test(`a run's meta.json ${name}: its run is put away in done/ with the file set aside, said once, and the runs are listed (#6402)`, () => {
+    const state = mkdtempSync(join(tmpdir(), "state-")), runs = join(state, "runs"), lines: string[] = [];
+    mkdirSync(join(runs, "cook-5"), { recursive: true });
+    writeFileSync(join(runs, "cook-5", "meta.json"), content);
+    for (let turn = 0; turn < 2; turn++) assert.deepEqual(listRuns(runs, (line) => lines.push(line)), { running: [], finished: [] });
+    assert.equal(lines.length, 1, lines.join("\n"));
+    assert.match(lines[0] as string, /^the state file cook-5\/meta\.json could not be read \(.+\): set aside as meta\.json\.broken-\d{4}-\d\d-\d\dT[\d-]+Z, its state starts afresh$/);
+    assert.deepEqual(readdirSync(runs), []);
+    const [put] = readdirSync(join(state, "done")), aside = readdirSync(join(state, "done", put as string));
+    assert.match(put as string, /^\d+-cook-5$/);
+    assert.equal(aside.length, 1);
+    assert.equal(readFileSync(join(state, "done", put as string, aside[0] as string), "utf8"), content, "what was set aside is the file as it was");
+  });
+}
+
 test("a state file that cannot even be set aside is said once, and read as missing (#6402)", { skip: process.platform === "win32" || process.getuid?.() === 0 }, (t) => {
   const dir = mkdtempSync(join(tmpdir(), "state-")), file = join(dir, "no-ci.json"), lines: string[] = [];
   writeFileSync(file, "");
@@ -113,13 +131,14 @@ test("a state file written on a full disk is left whole as it was, with nothing 
 });
 
 // Every module that keeps a state of the kitchen writes it through `writeState` and reads it through `readState`: a plain
-// write leaves half a file on a full disk, and a plain read fails on it every turn. A run's own files (runs.ts) are written
-// whole too; the relay's are read as it writes them, and a run whose `meta.json` cannot be read is dropped, as before.
-const STATE_MODULES = ["no-ci.ts", "stuck-ci.ts", "ci-tries.ts", "lost-shell.ts", "manager-retries.ts", "main-rerun.ts", "epic-sync.ts", "red-against-base.ts", "kept-deliveries.ts", "kept-answers.ts", "cook-plan.ts", "split-replay.ts", "kitchen/kitchen.ts", "kitchen/runs.ts"];
+// write leaves half a file on a full disk, and a plain read fails on it every turn. In runs.ts, only the relay's own files
+// (`relay.json`, `end.json`) are read as it writes them; a run's `meta.json` is read through readState.
+const STATE_MODULES = ["failing-steps.ts", "no-ci.ts", "stuck-ci.ts", "ci-tries.ts", "lost-shell.ts", "manager-retries.ts", "main-rerun.ts", "epic-sync.ts", "red-against-base.ts", "kept-deliveries.ts", "kept-answers.ts", "cook-plan.ts", "split-replay.ts", "kitchen/kitchen.ts", "kitchen/runs.ts"];
 test("the kitchen's state files are written whole and read through readState (#6402)", () => {
   for (const module of STATE_MODULES) {
     const source = readFileSync(join(import.meta.dirname, "../../src", module), "utf8");
     assert.doesNotMatch(source, /\bwriteFileSync\(/, `${module} writes a file with writeFileSync: write a state file with writeState (runtime/src/read-json.ts), aside then renamed`);
-    if (module !== "kitchen/runs.ts") assert.doesNotMatch(source, /JSON\.parse\(readFileSync|\breadJson\b/, `${module} reads a state file with JSON.parse or readJson: read it with readState (runtime/src/read-json.ts), which sets a broken one aside`);
+    if (module === "kitchen/runs.ts") assert.match(source, /readState<RunMeta \| null>\(files\(dir\)\.meta, null, log\)/, "runs.ts reads a run's meta.json with readState, which sets a broken one aside");
+    else assert.doesNotMatch(source, /JSON\.parse\(readFileSync|\breadJson\b/, `${module} reads a state file with JSON.parse or readJson: read it with readState (runtime/src/read-json.ts), which sets a broken one aside`);
   }
 });

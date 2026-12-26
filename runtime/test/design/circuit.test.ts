@@ -146,7 +146,7 @@ type Kept = { root: string; copy: string; issues: FakeIssue[]; prs: FakePr[]; br
 
 // No agent left running in the project: a run is files under its path, and one still running would write into the next copy.
 async function settled(root: string) {
-  for (let i = 0; i < 400 && listRuns(join(root, "state", "runs")).running.length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 5));
+  for (let i = 0; i < 400 && listRuns(join(root, "state", "runs"), () => {}).running.length > 0; i++) await new Promise((resolve) => setTimeout(resolve, 5));
 }
 // A copy of the project as it is, beside it, with what its fake GitHub and its kitchen's launches hold.
 async function keep(c: Circuit, n: number): Promise<Kept> {

@@ -4,7 +4,7 @@
 // C'est ce que la mise à jour attend pour garder une version : la station relancée sur elle a démarré, sous le pid que
 // systemd lui donne, et sert au moins les projets que la version d'avant servait. Un process qui tourne ne suffit pas.
 import { readFileSync } from "node:fs";
-import { writeWhole } from "../read-json.ts";
+import { readJson, writeWhole } from "../read-json.ts";
 import { join } from "node:path";
 import { REFUSAL_CODES, type RefusalCode } from "../projets/refusal-codes.ts";
 import type { LockState } from "../lock/project-lock.ts";
@@ -22,10 +22,8 @@ const LOCK_STATES: readonly string[] = ["held", "elsewhere", "stopped", "unknown
 
 // La version du runtime qui tourne : celle que la construction du paquet écrit dans son package.json (hors du paquet, celle du dépôt).
 export function versionDuRuntime(): string {
-  try {
-    const lu = JSON.parse(readFileSync(join(import.meta.dirname, "../../package.json"), "utf8")) as { version?: unknown };
-    return typeof lu.version === "string" && lu.version !== "" ? lu.version : "inconnue";
-  } catch { return "inconnue"; }
+  const { version } = readJson<{ version?: unknown }>(join(import.meta.dirname, "../../package.json"), {});
+  return typeof version === "string" && version !== "" ? version : "inconnue";
 }
 
 const MOTIF_MAX = 200;
