@@ -1,8 +1,7 @@
 // A pass whose shell Claude Code lost: from its first "task output swap refused", no command of it ran again. It judged
 // without running anything, so its answer is not used, even a `VERDICT: merge`: the review runs again, no try counted.
 // Three in a row park the ticket for the supervisor, never the chef. The count is kept in `lost-shell.json` in the state.
-import { writeFileSync } from "node:fs";
-import { readJson, readText } from "./read-json.ts";
+import { readText, readState, writeState } from "./read-json.ts";
 import { LABELS, type Issue } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
 
@@ -37,10 +36,10 @@ export const sessionOf = (stream: string): string | undefined => /"session_id":"
 type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
 
 export function lostShells({ file, act, log }: Deps) {
-  const read = (): Record<string, number> => readJson(file, {});
+  const read = (): Record<string, number> => readState(file, {}, log);
   const keep = (issue: number, count: number) => {
     const { [issue]: _, ...others } = read();
-    writeFileSync(file, JSON.stringify(count === 0 ? others : { ...others, [issue]: count }));
+    writeState(file, count === 0 ? others : { ...others, [issue]: count });
   };
   return {
     // The pass lost its shell: the ticket stays in the pass for another review, or is parked at the third in a row.

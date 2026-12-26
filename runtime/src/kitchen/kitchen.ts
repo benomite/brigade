@@ -1,8 +1,8 @@
 // One turn of a project's kitchen: read what the finished agents left, read
 // GitHub, decide, act. The agents judge; this file only does the few
 // gestures that stay locked in code: merge, the try count, places, risk zones.
-import { readJson, readText } from "../read-json.ts";
-import { mkdirSync, statfsSync, writeFileSync } from "node:fs";
+import { readState, writeState } from "../read-json.ts";
+import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { answeredBlock, parkForSupervisor } from "../ask-chef.ts";
@@ -30,7 +30,7 @@ import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../
 import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts"; import { ciLogFiles, ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
 import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
-import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts"; import { bounded } from "../bounded.ts";
+import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts"; import { bounded } from "../bounded.ts"; import { failingSteps } from "../failing-steps.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -69,7 +69,7 @@ export function openKitchen(options: KitchenOptions) {
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
   const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
-  const lastSupervisor = () => Number(readText(lastSupervisorFile)) || 0;
+  const lastSupervisor = () => readState(lastSupervisorFile, 0, log) || 0;
   const failing = ciLogsOf(act, mask), ciFiles = ciLogFiles(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
   // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.
   const IN_PLACE = "\n\nThe CI was red and is being fixed in place: the cook takes the same branch, its earlier commits kept, and fixes the failed jobs below, from their whole logs.";
@@ -98,7 +98,7 @@ export function openKitchen(options: KitchenOptions) {
   const sketching = sketchesDelivery({ git, clone: options.clone, baseFor, epicBranches: () => epicBranches, comments: commentsOf, sendBack, deliver: (issue, head, target, sketches) => kept.deliver(issue, head, target, "", sketches) });
   const reviews = reviewRepos({ git, clone: options.clone, worktrees: options.worktrees, headOf: tickets.headOf }); const repairsSettings = (pr: { head?: string } | undefined) => pr?.head === undefined ? Promise.resolve(false) : changesSettings(git, options.clone, base, pr.head); // the delivery that can repair an unreadable kitchen.json is judged and merged anyway (#6188)
   const proving = proofMaker({ git, clone: options.clone, base: baseFor, settings, ...(options.tools === undefined ? {} : { tools: options.tools }), ...(options.proof === undefined ? {} : { run: options.proof }), baseFolder: (_issue, branch) => reviews.kitchenFolder(branch), sendBack: (issue, reason) => sendBack(issue, reason, true), comments: commentsOf, comment: act.comment, tickets: act, brigade: brigadeRail(gh, repo) });
-  const againstBase = redAgainstBase({ act, state: options.state, base, now, baseFor, mergeIn: tickets.mergeIn });
+  const againstBase = redAgainstBase({ act, state: options.state, base, now, baseFor, mergeIn: tickets.mergeIn, log });
   let openPrs: PullRequest[] = []; const seen = <T extends { prs: PullRequest[] }>(read: T): T => ((openPrs = read.prs), read); const branchFor = (n: number) => openPrs.find((pr) => pr.issue === n)?.branch ?? branchOf(n); // a ticket's branch: its open PR's (older ones differ), else the code host's name
   async function onCookEnd(run: Finished, issue: Issue | undefined) {
     if (issue === undefined || run.issue === null || run.worktree === null) return;
@@ -252,9 +252,9 @@ export function openKitchen(options: KitchenOptions) {
         return log(`manager called on ${action.issues.map((n) => `#${n}`).join(", ")}`);
       }
       case "supervisor": {
-        writeFileSync(lastSupervisorFile, String(now()));
+        writeState(lastSupervisorFile, now());
         const { running } = listRuns(runs); await refreshClone((args) => git(options.clone, args), base, log);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, proofs: proving.making(), ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null) })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, proofs: proving.making(), ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null), failing: steps.tell() })));
         return log("supervisor called");
       }
     }
@@ -269,7 +269,7 @@ export function openKitchen(options: KitchenOptions) {
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: commentsOf, comment: act.comment, log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: commentsOf, comment: act.comment, mask, log });
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: act.comment });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
-  const sinceFile = join(options.state, "proof-since.json"); let since: Record<number, number> = readJson(sinceFile, {}), fresh = (n: number) => now() - (since[n] ?? now()) < 18e5, reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
+  const sinceFile = join(options.state, "proof-since.json"); let since: Record<number, number> = readState(sinceFile, {}, log), fresh = (n: number) => now() - (since[n] ?? now()) < 18e5, reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
@@ -277,7 +277,8 @@ export function openKitchen(options: KitchenOptions) {
   let diskFull = false; // the full disk, said once
   let waitedQuota = false; // the quota wait, said once
   // A step before the decision that fails (an epic's upkeep, a state file) is logged and the turn goes on to its decision: it never leaves the ready tickets idle (#5911).
-  const stepLimit = options.stepLimitMs ?? 5 * 60_000, upkeep = (step: () => Promise<unknown>, what: string) => bounded(step, what, stepLimit).catch((error: Error) => log(`${what} — ${error.message}`)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
+  const steps = failingSteps(now, log); // the steps that fail, and since when: one that fails the same way for an hour is told to the supervisor, once (#6402)
+  const stepLimit = options.stepLimitMs ?? 5 * 60_000, upkeep = (step: () => Promise<unknown>, what: string) => bounded(step, what, stepLimit).then(steps.ok(what), steps.failed(what)); // a step stopped at its time limit too: upkeep decides nothing, so it never keeps the takes from running (#6023)
   const epicDeps = { act, git, clone: options.clone, worktrees: options.worktrees, base, log }; let generation = 0;
   async function turn() { const mine = ++generation, superseded = () => generation !== mine; // a turn left behind (#6213) still runs when its blocked call returns: it must apply no run and launch nothing beside the newer turn
     await upkeep(publishAllowlist, "the allowlist could not be published");
@@ -294,7 +295,7 @@ export function openKitchen(options: KitchenOptions) {
         try { options.finished?.(run); } catch (error) { log(`${run.name} ended, its quota could not be read — ${(error as Error).message}`); }
         try {
           const dropped = await droppedRun(run, issue, prs.has(run.issue as number), answers.held, now()); if (dropped !== null) log(`${run.name} ${dropped}`); else if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; } // kept on a temporary GitHub error
-          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.unless(run.kind, actions), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save, proofs: proving.making() }), onTemporary, managerRetry, issues });
+          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.unless(run.kind, actions), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save, proofs: proving.making() }), onTemporary, managerRetry, issues, log });
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
           if (timedOut(error)) continue; // read again next turn: a git stopped at its limit decides nothing
@@ -329,7 +330,7 @@ export function openKitchen(options: KitchenOptions) {
     // A run that ended since the turn began holds its place until the next turn reads its outcome: none is launched over it.
     const going = (kind: string) => (r: Run) => r.kind === kind && !answers.held(r), live = () => Object.values(listRuns(runs)).flat();
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
-    const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeFileSync(sinceFile, JSON.stringify(since)); // the half hour a proof has waited is kept on disk until its pass is launched: the proof queue is in memory and every merge restarts the kitchen, each restart held the pass for another 30 minutes for ever (#6293, #6311)
+    const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeState(sinceFile, since); // the half hour a proof has waited is kept on disk until its pass is launched: the proof queue is in memory and every merge restarts the kitchen, each restart held the pass for another 30 minutes for ever (#6293, #6311)
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
     const context = {
       places: options.places(),

@@ -3,7 +3,8 @@
 //
 // C'est ce que la mise à jour attend pour garder une version : la station relancée sur elle a démarré, sous le pid que
 // systemd lui donne, et sert au moins les projets que la version d'avant servait. Un process qui tourne ne suffit pas.
-import { readFileSync, renameSync, writeFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
+import { writeWhole } from "../read-json.ts";
 import { join } from "node:path";
 import { REFUSAL_CODES, type RefusalCode } from "../projets/refusal-codes.ts";
 import type { LockState } from "../lock/project-lock.ts";
@@ -69,8 +70,7 @@ export function annoncerEnService(
     const texte = `${JSON.stringify({ version, pid, depuis, servis: [...servis].sort(), refuses, ...(Object.keys(causes).length === 0 ? {} : { causes }), ...(Object.keys(locks).length === 0 ? {} : { locks }), ...(Object.keys(closers).length === 0 ? {} : { closers }), ...(engine === undefined ? {} : { engine }) } satisfies EnService)}\n`;
     if (texte === ecrit) return;
     try {
-      writeFileSync(`${fichier}.${pid}`, texte);
-      renameSync(`${fichier}.${pid}`, fichier);
+      writeWhole(fichier, texte);
       ecrit = texte;
       ditEchec = false;
     } catch (erreur) {

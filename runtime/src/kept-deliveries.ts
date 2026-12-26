@@ -1,9 +1,9 @@
 // A delivery the kitchen could not publish (its push or its pull request failed) is kept on disk and never cooked again:
 // at each turn, and after a restart, the kitchen retries only the step that failed. Only a failure a cook can change goes
 // back to a cook; three failures in a row on the same commit park the ticket for the supervisor.
-import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { readJson } from "./read-json.ts";
+import { readState, writeState } from "./read-json.ts";
 import { isParked, LABELS, type Issue } from "./kitchen/decide.ts";
 import { type Gestures } from "./kitchen/gestures.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
@@ -25,8 +25,8 @@ type Context = { branchFor: (issue: number) => string; dir: string; clone: strin
 export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toCook, comments }: Context) {
   mkdirSync(dir, { recursive: true });
   const file = (issue: number) => join(dir, `${issue}.json`);
-  const save = (kept: KeptDelivery) => writeFileSync(file(kept.issue), JSON.stringify(kept));
-  const read = (issue: number) => readJson<KeptDelivery | null>(file(issue), null);
+  const save = (kept: KeptDelivery) => writeState(file(kept.issue), kept);
+  const read = (issue: number) => readState<KeptDelivery | null>(file(issue), null, log);
   // Delivered during this turn's cook ends: not retried in the same turn.
   const justTried = new Set<number>();
   const all = () => readdirSync(dir).flatMap((name) => (/^\d+\.json$/.test(name) ? [read(Number(name.slice(0, -5)))] : [])).filter((kept) => kept !== null);

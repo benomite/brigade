@@ -1,12 +1,12 @@
 // The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
 // the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
 import { spawn } from "../shared/sans-invite.ts";
-import { existsSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "../final-answer.ts";
-import { attempt, readJson, readText } from "../read-json.ts";
-import { ecrireAtomique, type ConsigneDuRelais, type FinDuRelais } from "../relais.ts";
+import { attempt, readJson, readText, writeState } from "../read-json.ts";
+import type { ConsigneDuRelais, FinDuRelais } from "../relais.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
 // `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
@@ -60,13 +60,13 @@ export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: L
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
   const full: RunMeta = { ...meta, started: Date.now(), ...(launch.engine === undefined ? {} : { engine: launch.engine }) };
-  writeFileSync(files(dir).meta, JSON.stringify(full));
+  writeState(files(dir).meta, full);
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
   const { stream: flux, pid, end: fin, relay: relayFile } = files(dir);
   const order: ConsigneDuRelais = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
   relay.stdin?.end(`${JSON.stringify(order)}\n`);
-  ecrireAtomique(relayFile, JSON.stringify({ pid: relay.pid, run: name }));
+  writeState(relayFile, { pid: relay.pid, run: name });
   relay.unref();
   return { ...full, name, dir };
 }
