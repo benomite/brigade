@@ -452,7 +452,9 @@ main > header,
 #choix-du-projet .choix { display: flex; flex-direction: column; gap: var(--pas-1); padding: var(--pas-3) var(--pas-4); background: var(--surface-raised); border: 1px solid var(--line-list); border-left: 3px solid var(--jaune); border-radius: var(--radius-card); }
 
 /* The cards to look at (todo/look.js): apart from the TODO, never counted. */
-.a-regarder { margin: var(--pas-4) 0; }
+.a-regarder { margin: var(--pas-2) var(--pas-4); }
+.a-regarder > summary { cursor: pointer; color: var(--text-soft); }
+.a-regarder-explication { color: var(--text-soft); }
 .a-regarder ol { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--pas-3); }
 .carte-a-regarder { display: grid; gap: var(--pas-2); padding: var(--pas-3); border: 1px solid var(--line); border-radius: var(--rayon-bouton); background: var(--surface-card); }
 .a-regarder-images { display: flex; flex-wrap: wrap; gap: var(--pas-2); }

@@ -63,14 +63,19 @@ const chipsOfTheProject = (project) => {
 
 // What the pass merged and the chef looks at afterwards, one list per project read (todo/look.js): beside the questions, never counted
 // in « need a human ». A project that is read only shows none.
+/** The projects whose cards to look at the chef unfolded here. @type {Set<string>} */
+const looksUnfolded = new Set();
+
 /** @param {Document} document @param {EnvOfTheHome} env */
 function looksOfProjects(document, env) {
   return env.configuration().projets.flatMap((project) => {
     const held = env.heldOnes.get(project.nom);
     if (held === undefined || !("tableau" in held) || held.tableau.lectureSeule !== undefined) return [];
-    const looks = setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => env.brigade.readLook(project.nom, ticket), ecarter: (ticket) => env.brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => env.brigade.remarkOnLook(project.nom, ticket, remark), brouillons: env.draftsOfLooks });
+    const looks = setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => env.brigade.readLook(project.nom, ticket), ecarter: (ticket) => env.brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => env.brigade.remarkOnLook(project.nom, ticket, remark), brouillons: env.draftsOfLooks, deplie: looksUnfolded.has(project.nom), deplier: (opened) => void (opened ? looksUnfolded.add(project.nom) : looksUnfolded.delete(project.nom)) });
     if (looks === undefined) return [];
-    looks.prepend(Object.assign(document.createElement("p"), { className: "a-regarder-projet", textContent: project.nom }));
+    // The name goes in the <summary>, which stays visible folded: the home shows one such line per project.
+    const [summary] = looks.querySelectorAll("summary");
+    if (summary !== undefined) summary.textContent = `${project.nom} — ${summary.textContent}`;
     return [looks];
   });
 }
