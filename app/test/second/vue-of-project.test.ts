@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Board } from "../../src/facts.ts";
-import { blockage } from "../../src/second/blockage-of-second.ts";
+import { blockage } from "../../../runtime/src/shared/second/blockage-of-second.ts";
 import { dropTheVue } from "../../src/second/vue-of-project.ts";
 
 const card = { ticket: 221, etat: "queued", titre: "Espace: sync the board", ligne: "ready, waits for a place in the kitchen", ouvrable: true, attendu: false, attend: [], fiche: {}, dit: [] };

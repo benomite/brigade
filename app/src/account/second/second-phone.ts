@@ -2,8 +2,8 @@
 // (docs/runtime/conversation-channel.md) with the phone's own GitHub access, never through a station. This module holds what the
 // screen shows for each project (`SecondOfPhone`), reads the gist at the channel's rates (once a minute; every 15 seconds while an
 // answer is awaited; never during the quota pause) and posts the chef's message. It tells the view by `dire`.
-import { conversationChannel, AWAITING_EVERY_MS, AWAITING_FOR_MS, READ_EVERY_MS } from "../../second/channel/conversation-channel.ts";
-import { Refused, type Conversation } from "../../second/channel/conversation.ts";
+import { conversationChannel, AWAITING_EVERY_MS, AWAITING_FOR_MS, READ_EVERY_MS } from "../../../../runtime/src/shared/conversation-channel.ts";
+import { Refused, type Conversation } from "../../../../runtime/src/shared/conversation.ts";
 import type { MessageOfSecond, SecondOfPhone } from "../../../../runtime/src/shared/second-of-phone.ts";
 import { available } from "../../station-freshness.ts";
 import { object, type CallGitHub } from "../board/client.ts";

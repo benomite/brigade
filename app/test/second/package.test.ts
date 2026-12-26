@@ -1,19 +1,21 @@
 // Le rôle du second part avec l'app installée : le .dmg du Mac, l'installeur de Windows et l'AppImage Linux portent `src/` entier,
-// donc `src/second/role.md`, là où le lancement du second le cherche (second/lancement.ts). L'app n'est pas une
+// donc `runtime/src/shared/second/role.md`, là où le lancement du second le cherche (runtime/src/shared/second/launch.ts). L'app n'est pas une
 // archive asar : `claude` lit ce fichier comme n'importe quel autre.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test, type TestContext } from "node:test";
-import { APP, assembler as assembleForMac } from "../../packaging/construire.ts";
+import { RUNTIME, assembler as assembleForMac } from "../../packaging/construire.ts";
+import { RUNTIME_OF_PACKAGE } from "../../src/locations.ts";
 import { assembler as assembleForLinux } from "../../packaging/linux.ts";
 import { assembler as assembleForWindows } from "../../packaging/windows.ts";
-import { ROLE_OF_SECOND } from "../../src/second/launch.ts";
+import { ROLE_OF_SECOND } from "../../../runtime/src/shared/second/launch.ts";
 import { PACKAGES } from "../helpers/posix.ts";
 
-// Où le rôle se range dans l'app : sous `src/`, comme dans le dépôt.
-const IN_THE_APP = relative(APP, ROLE_OF_SECOND);
+// Où le rôle se range dans le paquet : avec le runtime, `runtime/src/shared/second/role.md`, comme dans le dépôt — la seule source du rôle,
+// que l'app lit par ses imports de `runtime/src/shared/second/`.
+const IN_THE_PACKAGE = join(RUNTIME_OF_PACKAGE, relative(RUNTIME, ROLE_OF_SECOND));
 
 function folder(t: TestContext): string {
   const created = mkdtempSync(join(tmpdir(), "brigade-paquet-second-"));
@@ -38,8 +40,8 @@ const PLIST = `<?xml version="1.0" encoding="UTF-8"?>
 </plist>
 `;
 
-test("le rôle est sous app/src/second/, que les deux paquets portent", () => {
-  assert.equal(IN_THE_APP, join("src", "second", "role.md"));
+test("le rôle est sous runtime/src/shared/second/, que les trois paquets portent avec le runtime", () => {
+  assert.equal(IN_THE_PACKAGE, join(RUNTIME_OF_PACKAGE, "src", "shared", "second", "role.md"));
 });
 
 test("Brigade.app porte le rôle du second, tel qu'il est dans le dépôt", { skip: PACKAGES }, (t) => {
@@ -53,7 +55,7 @@ test("Brigade.app porte le rôle du second, tel qu'il est dans le dépôt", { sk
 
   const pkg = assembleForMac({ version: "1.0.0", electron: join(root, "Electron.app"), node: join(root, "node") }, join(root, "volume"));
 
-  assert.equal(readFileSync(join(pkg, "Contents", "Resources", "app", IN_THE_APP), "utf8"), readFileSync(ROLE_OF_SECOND, "utf8"));
+  assert.equal(readFileSync(join(pkg, "Contents", "Resources", IN_THE_PACKAGE), "utf8"), readFileSync(ROLE_OF_SECOND, "utf8"));
 });
 
 test("l'app installée par l'installeur de Windows porte le rôle du second, tel qu'il est dans le dépôt", (t) => {
@@ -64,7 +66,7 @@ test("l'app installée par l'installeur de Windows porte le rôle du second, tel
 
   const installedOne = assembleForWindows({ version: "1.0.0", electron: join(root, "electron"), node: join(root, "node.exe") }, join(root, "Brigade"));
 
-  assert.equal(readFileSync(join(installedOne, "resources", "app", IN_THE_APP), "utf8"), readFileSync(ROLE_OF_SECOND, "utf8"));
+  assert.equal(readFileSync(join(installedOne, "resources", IN_THE_PACKAGE), "utf8"), readFileSync(ROLE_OF_SECOND, "utf8"));
 });
 
 test("l'AppImage Linux porte le rôle du second, tel qu'il est dans le dépôt", (t) => {
@@ -85,5 +87,5 @@ test("l'AppImage Linux porte le rôle du second, tel qu'il est dans le dépôt",
     join(root, "Brigade.AppDir"),
   );
 
-  assert.equal(readFileSync(join(appdir, "resources", "app", IN_THE_APP), "utf8"), readFileSync(ROLE_OF_SECOND, "utf8"));
+  assert.equal(readFileSync(join(appdir, "resources", IN_THE_PACKAGE), "utf8"), readFileSync(ROLE_OF_SECOND, "utf8"));
 });

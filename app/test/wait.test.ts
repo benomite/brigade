@@ -10,7 +10,7 @@ import { rail, type Facts } from "../src/facts.ts";
 import type { ClientOfThePriority } from "../src/priority.ts";
 import type { Terminal } from "../src/terminals.ts";
 import { park } from "../src/vue/wait/wait-github.ts";
-import { inputRead, type Input } from "../src/vue/wait/input.ts";
+import { inputRead, type Input } from "../../runtime/src/shared/second/parking-words.ts";
 import { type Fake, type Played } from "./helpers/false-vue.ts";
 
 // Le jour du poste, fixé : la relance se borne d'après lui.

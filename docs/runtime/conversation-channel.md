@@ -7,8 +7,10 @@ it would be public on a public repository.)
 
 Code: the format is `app/src/second/channel/conversation.ts` (pure, no `node:` module, so the phone can bundle it); the logic
 over a transport the caller injects (list, read with an ETag, create, update) is
-`app/src/second/channel/conversation-channel.ts`. Nothing names a project: it is told by the numeric ID of its repository,
-whatever the code host. Tests: `app/test/second/conversation-channel.test.ts`.
+`runtime/src/shared/conversation-channel.ts`. Nothing names a project: it is told by the numeric ID of its repository,
+whatever the code host. Tests: `runtime/test/conversation-channel.test.ts`. What the station does with it: [`the-station-second.md`](the-station-second.md); its transport is `runtime/src/shared/account/gist-transport.ts`, the one `gh` transport of the computer (the shared list too) and the station.
+
+`current()` reads the conversation as it is written now, never from the cache (a write empties the cache): the answering station tells its second what it reads there.
 
 ## The gist and its files
 

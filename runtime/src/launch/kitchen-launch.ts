@@ -34,20 +34,22 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   return {
     // A run ended: its stream may say its engine ran out of quota.
     finished: (run) => place.switch?.observe(run.engine, readText(join(run.dir, "stream.jsonl"))),
-    launch: (kind, cwd, write, calibration, input, brigade, resume) => {
+    launch: (kind, cwd, write, calibration, input, brigade, resume, second) => {
       // The station's engine, or its fallback while the quota is used up; with none to run on, nothing starts.
       const chosen = place.switch?.choose() ?? { engine: (place.engines ?? ENGINES)[0] as Engine, fallback: false, until: null };
       if ("waitUntil" in chosen) throw new Error(`no agent launched: the engine's quota is used up until ${new Date(chosen.waitUntil).toISOString()} and no fallback engine is set`);
       const engine = stationed(chosen.engine);
       const missing = missingSafeguard(engine);
       if (missing !== null) throw new Error(`no agent launched: ${missing}`);
-      // No BRIGADE_ variable and no GitHub or GitLab token reach an agent: it reads its ticket from its input.
-      const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...environment } = place.env;
+      // No BRIGADE_ variable and no GitHub or GitLab token reach an agent: it reads its ticket from its input. The one exception is the
+      // second, who files the chef's directions as tickets with the station's own access to the code host (docs/runtime/the-station-second.md).
+      const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...withoutTokens } = place.env;
+      const environment = kind === "second" ? place.env : withoutTokens;
       const port = place.portOf();
       // On a station with gates, an agent never leaves without its project's.
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
-      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : proxyVariables(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }) }), engine: engine.id };
+      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : proxyVariables(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }), ...(second === undefined ? {} : { second }) }), engine: engine.id };
     },
   };
 }

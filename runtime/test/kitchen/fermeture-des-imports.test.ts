@@ -47,8 +47,10 @@ function closureOf(entry: string): Set<string> {
   const todo = [entry];
   while (todo.length) {
     const file = todo.pop() as string;
-    if (seen.has(file) || !file.endsWith(".ts")) continue;
+    if (seen.has(file)) continue;
     seen.add(file);
+    // A file the code names by `new URL("./x.md", import.meta.url)` (the second's role) is loaded, and holds no import.
+    if (!file.endsWith(".ts")) continue;
     const text = readFileSync(file, "utf8");
     for (const m of text.matchAll(/(?:from|import|new URL)\s*\(?\s*["'](\.[^"']+)["']|["']([\w.-]+\.ts)["']/g)) {
       const target = resolve(dirname(file), (m[1] ?? m[2]) as string);

@@ -37,9 +37,13 @@ export {
   projectTurns,
 } from "./project-turns.ts";
 export {
+  forget,
   listRuns,
+  sessionOf,
+  startRun,
   type Launch,
 } from "./runs.ts";
+
 export {
   secretsOf,
 } from "./secrets.ts";

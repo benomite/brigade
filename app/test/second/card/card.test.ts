@@ -5,8 +5,8 @@ import { execFileSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { hooksOfParking } from "../../../src/second/hook-of-parking.ts";
-import { ROLE_OF_SECOND, settingsOfSecond } from "../../../src/second/launch.ts";
+import { hooksOfParking } from "../../../../runtime/src/shared/second/hook-of-parking.ts";
+import { ROLE_OF_SECOND, settingsOfSecond } from "../../../../runtime/src/shared/second/launch.ts";
 import { argumentsOfCard, argumentsOfSecond } from "../../../src/engine/claude.ts";
 import { hooksOfCard, ROLE_OF_CARD } from "../../../src/second/card/launch.ts";
 import { verdictOfCall, type Card } from "../../../src/second/card/guard.ts";
@@ -204,7 +204,7 @@ describe("le crochet de garde de la carte", () => {
 });
 
 describe("les arguments de lancement du second d'une carte", () => {
-  const parking = hooksOfParking({ node: "/usr/bin/node", cible: { nom: "mirrorlab", depot: CARD.depot } });
+  const parking = hooksOfParking({ node: "/usr/bin/node", script: join(import.meta.dirname, "../../../src/second/parking.ts"), cible: { nom: "mirrorlab", depot: CARD.depot } });
   const args = argumentsOfCard({ node: "/usr/bin/node", depot: CARD.depot, numero: CARD.numero, reprise: false, others: [parking] });
 
   test("portent le rôle de la carte, le crochet de garde, le numéro et le dépôt", () => {

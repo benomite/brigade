@@ -6,7 +6,8 @@ import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "./final-answer.ts";
 import type { RelayInstruction, RelayEnd } from "../relay/index.ts";
-export type Kind = "cook" | "pass" | "manager" | "supervisor";
+export { sessionOf } from "./lost-shell.ts";
+export type Kind = "cook" | "pass" | "manager" | "supervisor" | "second";
 // `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
 export type Run = RunMeta & { name: string; dir: string };

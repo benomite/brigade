@@ -2,7 +2,7 @@
 // l'onglet Second le déclarent (launch.ts, `--settings`) : `node file.ts <nom> <depot> <gh>`, à l'ouverture de la
 // session, à sa reprise et après chaque compaction. Ce module ne lit rien : il est chargé par terminals.ts, que le
 // lancement de l'app charge avant toute dépendance (catch-up.ts) — seul Node s'y importe.
-import { join, sep } from "node:path";
+import { sep } from "node:path";
 import type { Hooks } from "./launch.ts";
 export const EVENT = "SessionStart";
 // Les trois façons dont une session commence : neuve, reprise, ou après une compaction.
@@ -20,7 +20,8 @@ export const cite1 = (word: string, separator: string) => `'${(separator === "\\
 // Le crochet `SessionStart` qui joue `words` (le premier, `node`) à l'ouverture, à la reprise et après chaque compaction.
 export const sessionStartHook = (words: string[], separator: string | undefined, timeout: number): Hooks => ({ [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.map((word) => cite1(word, separator ?? sep)).join(" "), timeout }] }] });
 
-// Le crochet des réglages du second : `node file.ts <nom> <depot> <gh>`.
-export function hooksOfTheFile(options: { node: string; gh: string; cible: Target; script?: string; separateur?: string }): Hooks {
-  return sessionStartHook([options.node, options.script ?? join(import.meta.dirname, "file.ts"), options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
+// Le crochet des réglages du second : `node <script> <nom> <depot> <gh>` — le script est celui de l'app (second/file.ts) ou de la station
+// (runtime/src/second/station-file.ts) : le rôle et les crochets sont ici, ce qui lit la file dépend de ce qui porte le second.
+export function hooksOfTheFile(options: { node: string; gh: string; cible: Target; script: string; separateur?: string }): Hooks {
+  return sessionStartHook([options.node, options.script, options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
 }

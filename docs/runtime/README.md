@@ -15,6 +15,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | [`adversarial-tests.md`](adversarial-tests.md) | Each hostile ticket repository case and the test that covers it, for the security review |
 | [`simulation.md`](simulation.md) | The kitchen against thousands of random sequences of events: the worlds, the rules it must always keep, the faults put back as proof, how to search |
 | [`conversation-channel.md`](conversation-channel.md) | The second's conversation with the chef: one secret gist per project that the station, the computer and the phone all read; its files, states, claim rule and reading rule |
+| [`the-station-second.md`](the-station-second.md) | What the station does with the second: reads the channel, claims a message, runs a turn in its own copy with the second's role and hooks, writes the answer or `failed` |
 
 ## The services
 
@@ -45,6 +46,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `mise-a-jour/` | The station's update (`main.ts`), and the kitchen saying it is in service |
 | `connexion-max/` | The installer's Max connection of the station's account (`connecter-cli.ts`) |
 | `account/` | What a station publishes of itself on its account |
+| `second/` | The station's second: it answers the chef from the project's conversation channel when the computer is off (`second-of-project.ts`; see [`the-station-second.md`](the-station-second.md)) |
 | `shared/` | What every service uses and the app reads alike: launching with no prompt, the kitchen's git, state files, projects, labels, trust, the design review's files |
 
 `runtime/test/services/services.test.ts` fails, naming the file, when a file sits loose at the root, a service has no
@@ -59,6 +61,8 @@ gates, the update, the hooks) never imports the kitchen's services: its program 
 | `kitchen/main.ts` | The entry point: reads `<BRIGADE_STATION_DIR>/kitchen/projects` at every turn and runs one turn per project; each project takes its turns on its own |
 | `kitchen/project-turns.ts` | Each project's turns run on their own (#6153): at each round every project whose last turn has ended starts a new one at once, so a slow turn (a proof waiting on its setup, a long GitHub read) never delays another project's. A project whose turn still runs is skipped. When a round starts another project's turn meanwhile, the late one logs `turn still running since <time>` and each turn that starts logs `turn taken at its usual pace, while <project> (since <time>) is still in a turn`, so the station's journal shows their pace; a lone project's long turn logs nothing more. A turn still running after 30 minutes (`TURN_LIMIT_MS`) is stuck on a call that never answers: it logs `turn running since <time> never ended: left behind, the project takes a new turn`, and the project takes a new one, so its in-pass tickets get their pass (#6213). Those 30 minutes count from the station's last return from a sleep or a lost network at the earliest (`supervision/station-pause.ts`, #6278) |
 | `supervision/station-pause.ts` | A computer whose station sleeps or loses its network pauses instead of failing (#6278). A sleep is a round of the kitchen more than 2 minutes (`SLEPT_MS`) later than its pace: it logs `the station slept from <time> to <time>: that time counts toward no limit, and what failed meanwhile is made again`. A lost network is the station's resolver no longer finding `github.com` once it has found it (a station that never could, behind its gate, is never paused for it): the kitchen logs `the station has no network: its kitchen pauses, and nothing counts until it is back`, takes no turn of any project until it is back, then logs `the network is back, lost since <time>: the kitchen takes its turns again, and what failed meanwhile is made again`. A limit counts from the last return from such a pause at the earliest (`afterAwake`, `awakeSince`): a step of the turn (`kitchen/bounded.ts`), a turn (`TURN_LIMIT_MS`), a proof's deadline and the age of a pass's answer (`kitchen/stale-pass.ts`). What failed across one counts no try, parks nothing and files nothing: a take (`supervision/take-failure.ts`, within the last 10 minutes, its slowest step) is tried again at the next turn; a cook or a pass whose run ended in failure is dropped (`<run> ended in failure while the station slept or had no network: dropped, no try counted, its ticket is taken again` or `judged again`), its ticket taken or judged again; a proof's side that failed opens no repair ticket and no kitchen defect, tells nothing and sends nothing back, and the proof is made again |
+| `second/station-second.ts` | The station's second (#6405): each turn of a project, claims a waiting message of the chef in the project's conversation channel and runs one turn of the second in its own copy; see [`the-station-second.md`](the-station-second.md) |
+| `second/station-file.ts`, `second/station-parking.ts` | The station's second's hooks, through its settings (`SessionStart`): the chef's queue and the parking command; they read the rail through the ticket store, so they are not among the entry points that load none of the kitchen |
 | `kitchen/kitchen.ts` | One turn of a project: reads what finished agents left, reads GitHub, decides, acts (merge, try count, places, risk zones) |
 | `kitchen/decide.ts` | The whole policy as one pure function: from GitHub's state and the running agents, the gestures of the turn |
 | `code-host/registry.ts` | The `gh` transport, and the kitchen's gestures: the ticket store and the code host side by side |
@@ -235,6 +239,14 @@ ticket before its gesture, and rewrites a ticket such a rule refuses as it is in
 number. A malformed or refused `open` leaves the ticket open. The pass refuses a delivery whose diff breaks one, and names the rule. A
 project whose `CLAUDE.md` addresses them none is served as before; Brigade's own (`## Brigade's goal: generic`) makes every
 ticket and change of Brigade hold for any project. The rules live in `agents/kitchen/manager.md` and `agents/kitchen/pass.md`.
+
+The kitchen writes code that is its own documentation, on every project (#6449): no comments (a needed comment means a
+missing name, type or split), never commented-out code, names that say what things do, a use similar to an existing one
+reuses it, and dead or outdated code is deleted. The rule is one text, `agents/kitchen/self-documenting-code.md`, told as
+it is to every cook and to the pass, in any project, language and code host. The pass sends back a delivery that adds a
+comment, commented-out code, an unreached export or a second implementation of an existing use, naming the place; the
+closing issue asks its cook to delete the outdated code it meets as well as the dead. A project whose written conventions
+(its `CLAUDE.md`, its project sheet) say otherwise keeps them: the kitchen follows the project.
 
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
@@ -556,7 +568,7 @@ the file named in the request; a delivery that does not touch it is merged as be
 
 ## The closer
 
-Once a project has `MERGES_PER_PASS` = 20 merges on its base since its last closing issue, none is open and none was opened in the last 24 hours, the kitchen opens one closing issue (`runtime/src/closing/closer.ts`, at the end of each turn and at most every ten minutes, on every project the station serves). The issue is an ordinary ticket (label `fire`, `model:` and `effort:` from `closer.calibration`): the manager, a cook and the pass take it like any other. Its body (mark `<!-- brigade:fermeture sha=… -->`, title `Closing pass on \`<base>\`: …`) gives the drift (lines added against removed over the last 20, 50 and 100 merges), the ticket times and first-try rate, the candidates (dead exports, duplicated passages, from `runtime/src/closing/`) with their files, and the criteria: its diff removes more lines than it adds, and no more than `closer.maxRemovedLines` (500 by default) lines.
+Once a project has `MERGES_PER_PASS` = 20 merges on its base since its last closing issue, none is open and none was opened in the last 24 hours, the kitchen opens one closing issue (`runtime/src/closing/closer.ts`, at the end of each turn and at most every ten minutes, on every project the station serves). The issue is an ordinary ticket (label `fire`, `model:` and `effort:` from `closer.calibration`): the manager, a cook and the pass take it like any other. Its body (mark `<!-- brigade:fermeture sha=… -->`, title `Closing pass on \`<base>\`: …`) gives the drift (lines added against removed over the last 20, 50 and 100 merges), the ticket times and first-try rate, the candidates (dead exports, duplicated passages, from `runtime/src/closing/`) with their files, what to do with the outdated code met in those files (deleted, as the kitchen's way of coding says), and the criteria: its diff removes more lines than it adds, and no more than `closer.maxRemovedLines` (500 by default) lines.
 
 The previous closing issue is read back from GitHub by the mark in its body or by its title (the rule of `isClosing` in `app/src/team-of-the-box.ts`; only trusted authors count), so a restart or a second station opens no duplicate; two stations that open one together keep the oldest. The settings are those of `.claude/brigade/projet.json` on the base ([`reglages.md`](../reglages.md)).
 

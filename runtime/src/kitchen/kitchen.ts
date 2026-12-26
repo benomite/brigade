@@ -1,7 +1,7 @@
 // One turn of a project's kitchen: read what the finished agents left, read
 // GitHub, decide, act. The agents judge; this file only does the few
 // gestures that stay locked in code: merge, the try count, places, risk zones.
-import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED } from "../shared/index.ts";
+import { type SecondTurn, readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED } from "../shared/index.ts";
 import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
@@ -31,7 +31,7 @@ export type KitchenOptions = {
   gl?: Parameters<typeof gestures>[3]; // the GitLab transport (the kitchen's own token by default)
   sandbox: TicketSandbox; // the agents' sandbox, in which every git step of a ticket's own repository runs
   // Builds the launch of one agent: `claude` with its calibration, wrapped in the sandbox.
-  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string) => Launch; // resume: a conversation to continue, forked
+  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string, second?: SecondTurn) => Launch; // resume: a conversation to continue, forked; second: the role and hooks of the second's turn
   finished?: (run: Finished) => void; // each run that ended, before its outcome is applied: the engine reads its stream for a used-up quota
   freeMb?: () => number; // free MB of the state volume (the disk's own by default): under 500 no agent starts, whatever it would write
   quotaWait?: () => number | null; // when the engine's quota ends while no engine can start an agent, else null: no agent is launched, no try is counted

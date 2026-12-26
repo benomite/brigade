@@ -19,7 +19,7 @@ export const SETTING_SOURCES: string[] = [];
 // There is no default calibration: whoever launches supplies the model and the effort. `--disallowedTools` comes last, it
 // swallows everything after it. The instruction goes in the cook's input, never on its command line (Linux caps one
 // argument at 128 KiB: `E2BIG`).
-export function argumentsClaude(calibration: { model: string; effort: string }, session?: string, denied: readonly string[] = DENIED_COMMANDS): string[] {
+export function argumentsClaude(calibration: { model: string; effort: string }, session?: string, denied: readonly string[] = DENIED_COMMANDS, second?: { role: string; settings: object }): string[] {
   return [
     "-p", "--output-format", "stream-json", "--verbose", "--model", calibration.model, "--effort", calibration.effort,
     // Nobody is there to answer a permission request.
@@ -31,6 +31,8 @@ export function argumentsClaude(calibration: { model: string; effort: string }, 
     "--disable-slash-commands",
     "--strict-mcp-config",
     ...(session === undefined ? [] : ["--resume", session, "--fork-session"]),
+    // The second's role is read from its file, and its hooks are given on the line: nothing is written in the project's `.claude/`.
+    ...(second === undefined ? [] : ["--append-system-prompt-file", second.role, "--settings", JSON.stringify(second.settings)]),
     "--disallowedTools",
     ...forbidden(denied),
   ];

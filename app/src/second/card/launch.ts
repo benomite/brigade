@@ -2,8 +2,8 @@
 // de garde (guard.ts) et ce qui lui dit sa carte — son numéro et son dépôt. Rien n'est lancé ici : les arguments
 // sont ceux du moteur (engine/claude.ts).
 import { join, sep } from "node:path";
-import { cite1 } from "../hook-of-the-file.ts";
-import type { Hooks } from "../launch.ts";
+import { cite1 } from "../../../../runtime/src/shared/second/hook-of-the-file.ts";
+import type { Hooks } from "../../../../runtime/src/shared/second/launch.ts";
 export const ROLE_OF_CARD = join(import.meta.dirname, "role.md");
 const DELAY_OF_HOOK_S = 10;
 

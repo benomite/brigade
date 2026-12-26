@@ -5,7 +5,7 @@ import { describe, test } from "node:test";
 import { SAYS, settingsFile } from "../src/input.ts";
 import { openTerminals, type Launch, type Terminal } from "../src/terminals.ts";
 import { HERE } from "../src/platform.ts";
-import { ROLE_OF_SECOND } from "../src/second/launch.ts";
+import { ROLE_OF_SECOND } from "../../runtime/src/shared/second/launch.ts";
 import { START_OF_SETUP, setupInWords } from "../src/setup/setup.ts";
 
 const THREAD_RESUMED = "thread resumed: `claude --continue`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs with the second's role in its system prompt";
