@@ -39,6 +39,7 @@ import { holdTheColumns } from "./columns-emptied.ts";
 import { clientGitHub, byFetch } from "./account/board/client.ts";
 import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
 import { providerOf } from "./ticket-store/provider.ts";
+import { withTheDirectionQuestion, messageToSecond } from "./board/direction-card.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/cards-assigned/cards-assigned.ts";
@@ -260,7 +261,7 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
   const repository = await repositoryOfProject(project);
   nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
   const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
-  const withQuota = withTheQuota(readOne, quota);
+  const withQuota = withTheQuota(readOne.lu ? await withTheDirectionQuestion(readOne, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => readOne) : readOne, quota);
   return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
 };
 // Main est vert ? (main-green-github.ts) : lu seulement pour le projet ouvert, celui que la vue regarde seul.
@@ -588,6 +589,13 @@ ipcMain.handle("passerAuSecond", (_, name: unknown, ticket: unknown, question: u
   if (aims === undefined) return { refus: gone(name).refus };
   const read = async (number: number) => discussionOfGitHub(settingsGh(), await repositoryOfProject(aims), number);
   return passAtSecond((message) => terminals.inscrire(aims, message, noteOfTheHandover), read, aims, ticket, question);
+});
+// The long-term question card (board/direction-card.ts): its question is written in the second, without Enter.
+ipcMain.handle("passerLaDirectionAuSecond", (_, name: unknown, question: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined) return { refus: gone(name).refus };
+  if (typeof question !== "string" || question.trim() === "") return { refus: "nothing was written: the card has no question" };
+  return terminals.inscrire(aims, messageToSecond(question), noteOfTheHandover);
 });
 // Le titre d'une issue hors rail : lu par le `gh` du poste, à l'adresse que la box a rendue pour ce ticket, jamais une adresse de la vue.
 ipcMain.handle("lireTitre", (_, name: unknown, ticket: unknown) => {

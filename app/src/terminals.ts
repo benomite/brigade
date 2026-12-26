@@ -416,6 +416,11 @@ export function openTerminals(options: {
       return of(project.nom).map(shows);
     },
 
+    // Un second de ce projet tourne-t-il ? (la carte de la question de direction, board/direction-card.ts)
+    secondOuvert(project: string): boolean {
+      return of(project).some((held) => held.genre === "second" && held.pty !== undefined);
+    },
+
     // Tous les terminaux ouverts, pour une vue qui se recharge : chacun y retrouve son onglet et ce qu'il avait écrit. Rien n'est lancé : un second qui tourne est rattaché tel quel ; un second qui ne tourne plus a une note et de quoi le reprendre ; un second qui ne part pas (`empeche`) garde la sienne, et son « try again ».
     ouverts(): Open[] {
       return [...heldOnes.values()].map((held) => {
