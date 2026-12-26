@@ -171,7 +171,7 @@ export function stationSecond(options: Options) {
       let state = read();
       const channel = await options.channel();
       if (state.current !== undefined) {
-        const { running, finished } = listRuns(runs);
+        const { running, finished } = listRuns(runs, options.log);
         const run = [...running, ...finished].find((one) => one.kind === "second");
         if (run !== undefined && "result" in run) return conclude(channel, state, run as Finished);
         const current = state.current;
