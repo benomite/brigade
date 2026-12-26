@@ -1,5 +1,5 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
-import { basename, dirname, join } from "node:path";
+import { basename, dirname } from "node:path";
 
 // What `run` returns, or the fallback when it throws.
 export const attempt = <T>(run: () => T, fallback: T): T => {
@@ -37,7 +37,7 @@ export function readState<T>(file: string, fallback: T, log: (line: string) => v
     const aside = `${file}.broken-${new Date().toISOString().replace(/[:.]/g, "-")}`;
     const moved = attempt(() => (renameSync(file, aside), true), false);
     if (!moved && unmoved.size === unmoved.add(file).size) return fallback;
-    log(`the state file ${join(basename(dirname(file)), basename(file))} could not be read (${(error as Error).message}): ${moved ? `set aside as ${basename(aside)}` : "it could not be set aside"}, its state starts afresh`);
+    log(`the state file ${basename(dirname(file))}/${basename(file)} could not be read (${(error as Error).message}): ${moved ? `set aside as ${basename(aside)}` : "it could not be set aside"}, its state starts afresh`);
     return fallback;
   }
 }
