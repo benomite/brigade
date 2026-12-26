@@ -3,37 +3,13 @@
 // screen shows for each project (`SecondOfPhone`), reads the gist at the channel's rates (once a minute; every 15 seconds while an
 // answer is awaited; never during the quota pause) and posts the chef's message. It tells the view by `dire`.
 import { conversationChannel, AWAITING_EVERY_MS, AWAITING_FOR_MS, READ_EVERY_MS } from "../../../../runtime/src/shared/conversation-channel.ts";
-import { Refused, type Conversation, type Where } from "../../../../runtime/src/shared/conversation.ts";
+import { Refused, type Conversation } from "../../../../runtime/src/shared/conversation.ts";
+import type { MessageOfSecond, SecondOfPhone } from "../../../../runtime/src/shared/second-of-phone.ts";
 import { available } from "../../station-freshness.ts";
 import { object, type CallGitHub } from "../board/client.ts";
 import { transportOfPhoneChannel, type Write } from "./transport-phone.ts";
 
 const FILE_STATION = "brigade-station.json";
-
-export type MessageOfSecond = {
-  id: string;
-  de: "chef" | "second";
-  ou: Where;
-  at: string;
-  texte: string;
-  // A chef message: waiting for an answer, answered, or failed with the station's reason. Absent for the second's.
-  etat?: "waiting" | "answered" | "failed";
-  raison?: string;
-};
-// What the screen of one project shows. `lue`: a reading came back. `lecture`: why the last reading failed. `envoi`: a send that did
-// not go through, with the text kept. `pause`: the quota pause, until when (ISO). `sansStation`: the stations were read and none that serves
-// the project is running.
-export type SecondOfPhone = {
-  projet: string;
-  lue: boolean;
-  messages: MessageOfSecond[];
-  attend: boolean;
-  enEnvoi?: string;
-  envoi?: { texte: string; raison: string };
-  lecture?: string;
-  pause?: string;
-  sansStation?: boolean;
-};
 
 export type Options = {
   appeler: CallGitHub;

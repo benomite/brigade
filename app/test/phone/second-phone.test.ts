@@ -5,7 +5,8 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { API_GITHUB, type AnswerGitHub } from "../../src/account/board/client.ts";
-import { openTheSecondOfPhone, type SecondOfPhone } from "../../src/account/second/second-phone.ts";
+import { openTheSecondOfPhone } from "../../src/account/second/second-phone.ts";
+import type { SecondOfPhone } from "../../../runtime/src/shared/second-of-phone.ts";
 import { addMessage, markAnswered, markFailed, newId, serializeMain } from "../../../runtime/src/shared/conversation.ts";
 
 const START = Date.parse("2026-12-26T09:00:00.000Z");

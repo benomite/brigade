@@ -8,7 +8,7 @@ import { EXAMPLE } from "../../src/config.ts";
 import { PALETTE } from "../../src/colors.ts";
 import { HEADINGS } from "../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
-import type { MessageOfSecond, SecondOfPhone } from "../../src/account/second/second-phone.ts";
+import type { MessageOfSecond, SecondOfPhone } from "../../../runtime/src/shared/second-of-phone.ts";
 import { SENTENCES } from "../../src/vue/second-phone/second-phone.js";
 import { Fake, FakeScreen, FakeStorage, type Played, playTheVue, repos } from "../helpers/false-vue.ts";
 

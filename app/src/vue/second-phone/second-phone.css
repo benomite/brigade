@@ -23,8 +23,8 @@
 #second-telephone .pause { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pas-3); padding: var(--pas-2) var(--pas-3); border: 1px solid var(--rouge); border-radius: var(--rayon-bouton); color: var(--rouge-clair); }
 #second-telephone .sans-station,
 #second-telephone .pause { border-color: var(--line); color: var(--text-soft); }
-#second-telephone .erreur-fil button { flex-shrink: 0; white-space: nowrap; min-height: 44px; }
+#second-telephone .erreur-fil button { flex-shrink: 0; white-space: nowrap; }
 #second-telephone .pied-fil { display: flex; gap: var(--pas-2); align-items: flex-end; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
 #second-telephone .champ-second { flex: 1; min-width: 0; min-height: 44px; resize: none; border: 0; background: transparent; color: var(--text); font: inherit; }
 #second-telephone .champ-second:focus { outline: none; }
-#second-telephone .envoyer { flex-shrink: 0; white-space: nowrap; min-width: 44px; min-height: 44px; }
+#second-telephone .envoyer { flex-shrink: 0; white-space: nowrap; }

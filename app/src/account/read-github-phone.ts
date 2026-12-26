@@ -27,7 +27,8 @@ import { holdTheBudgetGitHub, readingUnderBudget, ReadsInPause } from "../budget
 import { setTheTrace } from "./phone-connected.ts";
 import { sharedList, type Content } from "../shared-list/gist.ts";
 import { GistRefusal, transportOfPhone } from "./shared-list/transport-phone.ts";
-import { openTheSecondOfPhone, type SecondOfPhone } from "./second/second-phone.ts";
+import { openTheSecondOfPhone } from "./second/second-phone.ts";
+import type { SecondOfPhone } from "../../../runtime/src/shared/second-of-phone.ts";
 const FILE_SELECTION = "brigade-selection.json";
 function repositoriesSelected(raw: string): string[] {
   try {

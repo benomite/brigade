@@ -10,8 +10,8 @@ import { RETRY } from "../lexicon.js";
 import { renderMarkdown } from "./markdown.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
-/** @typedef {import("../../account/second/second-phone.ts").SecondOfPhone} State */
-/** @typedef {import("../../account/second/second-phone.ts").MessageOfSecond} Message */
+/** @typedef {import("../../../../runtime/src/shared/second-of-phone.ts").SecondOfPhone} State */
+/** @typedef {import("../../../../runtime/src/shared/second-of-phone.ts").MessageOfSecond} Message */
 /** @typedef {{ projet: string, etat: State | undefined, champ: any, brouillon: string, surBrouillon: (text: string) => void, envoyer: (text: string) => void, relire: () => void, ouvrirLien: (url: string) => void }} Model */
 
 export const KEY_OF_DRAFTS = "brigade.brouillons-du-second";

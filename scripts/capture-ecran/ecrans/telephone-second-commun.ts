@@ -1,6 +1,6 @@
 // L'écran Second d'un projet sur le téléphone (#6407) : la conversation avec son second, lue dans le gist du canal du projet.
 // Le téléphone connecté, « parade » ouverte, son onglet Second ; ce que le canal dit arrive par `surSecond`, après `regarderLeSecond`.
-import type { SecondOfPhone } from "../../../app/src/account/second/second-phone.ts";
+import type { SecondOfPhone } from "../../../runtime/src/shared/second-of-phone.ts";
 import { configuration, cuisine, type Ecran, MAINTENANT } from "./commun.ts";
 import { PROJETS, RENDUS } from "./cuisine-figee.ts";
 import { demarrageDuTelephone, HAUTEUR, LARGEUR } from "./telephone-commun.ts";

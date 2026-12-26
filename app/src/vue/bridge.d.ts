@@ -15,7 +15,7 @@ import type { AccountGitLab, StartOfGitLab, EndOfGitLab } from "../account/conne
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../account/connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
-import type { SecondOfPhone } from "../account/second/second-phone.ts";
+import type { SecondOfPhone } from "../../../runtime/src/shared/second-of-phone.ts";
 export type Bridge = {
   // `poste` : le nom que l'écran donne à cet ordinateur (« this Mac », « this PC »), et s'il est un Mac — les raccourcis du terminal en dépendent.
   demarrage(): Promise<{ poste?: { nom: string; mac: boolean }; configuration: Shown; palette: typeof PALETTE; exemple: string; rubriques: readonly Heading[]; calibrage: { modeles: typeof MODELS; efforts: typeof EFFORTS }; stations?: SeenOfStations; projetsDesStations?: SeenOfProjects; accueil?: Home; miseAJour?: StateOfUpdate; telephone?: Phone }>;
