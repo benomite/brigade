@@ -3,13 +3,13 @@ import { join, relative, resolve, isAbsolute } from "node:path";
 import { spawn, ruleOf, TOOLS_DECLARATION, type Tool } from "../shared/index.ts";
 import { secretsMask } from "../relay/index.ts";
 import { openDoor } from "../station/index.ts";
-import { proxyVariables } from "../bac-a-sable/index.ts";
+import { proxyVariables } from "../sandbox/index.ts";
 
 export type Written = { path: string; data: string };
 export type ToolResult = { ok: boolean; exit: number | null; output: string; error?: string; files: string[]; written?: Written[]; skipped?: string[] };
 
 const MAX_ARGS = 64, MAX_ARG = 4096, MAX_OUTPUT = 1 << 20, MAX_FILE = 5 << 20, MAX_TOTAL = 20 << 20, MAX_FILES = 200, DEFAULT_TIMEOUT_MS = 10 * 60_000;
-const refuse = (error: string): ToolResult => ({ ok: false, exit: null, output: "", error, files: [] });
+const refuses = (error: string): ToolResult => ({ ok: false, exit: null, output: "", error, files: [] });
 
 export function readSecrets(text: string): Record<string, string> {
   const secrets: Record<string, string> = {};
@@ -46,13 +46,13 @@ export type CallOptions = {
 export async function callTool(options: CallOptions): Promise<ToolResult> {
   const { tools, name, args, root } = options;
   const tool = tools.find((one) => one.name === name);
-  if (tool === undefined) return refuse(`tool “${String(name).slice(0, 80)}” is not declared in \`${TOOLS_DECLARATION}\` on the base branch${tools.length > 0 ? ` (declared: ${tools.map((one) => one.name).join(", ")})` : " (no tool is declared)"}`);
-  if (!Array.isArray(args) || args.length > MAX_ARGS || args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG || arg.includes("\0"))) return refuse(`the arguments of tool “${tool.name}” must be a list of at most ${MAX_ARGS} texts`);
-  if (tool.secret === undefined) return refuse(`tool “${tool.name}” holds no secret: the kitchen does not run it, \`ask.ts\` runs \`${tool.command}\` in your sandbox, on your worktree`);
+  if (tool === undefined) return refuses(`tool “${String(name).slice(0, 80)}” is not declared in \`${TOOLS_DECLARATION}\` on the base branch${tools.length > 0 ? ` (declared: ${tools.map((one) => one.name).join(", ")})` : " (no tool is declared)"}`);
+  if (!Array.isArray(args) || args.length > MAX_ARGS || args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG || arg.includes("\0"))) return refuses(`the arguments of tool “${tool.name}” must be a list of at most ${MAX_ARGS} texts`);
+  if (tool.secret === undefined) return refuses(`tool “${tool.name}” holds no secret: the kitchen does not run it, \`ask.ts\` runs \`${tool.command}\` in your sandbox, on your worktree`);
   const secrets: Record<string, string> = { [tool.secret]: options.secrets[tool.secret] ?? "" };
-  if (secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
+  if (secrets[tool.secret] === "") return refuses(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
   const argv = argvOf(tool, root);
-  if (typeof argv === "string") return refuse(argv);
+  if (typeof argv === "string") return refuses(argv);
 
   const masked = secretsMask(secrets);
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");

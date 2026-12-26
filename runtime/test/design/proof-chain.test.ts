@@ -10,7 +10,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import type { proofRun } from "../../src/launch/proof-run.ts";
-import type { ouvrirPorte } from "../../src/station/porte.ts";
+import type { openDoor } from "../../src/station/door.ts";
 import type { reviewRepos } from "../../src/repositories/review-repo.ts";
 import type { stepOf } from "../../commands/proof-replay.ts";
 
@@ -32,8 +32,8 @@ async function stationPackage(root: string) {
   execFileSync("dpkg-deb", ["-x", join(root, "deb", readdirSync(join(root, "deb"))[0] as string), join(root, "station")]);
   const load = (file: string) => import(pathToFileURL(join(root, "station", "usr", "lib", "brigade-station", "runtime", file)).href);
   // The step a failure belongs to, as the station's replay of a proof says it (commands/proof-replay.ts, #6274).
-  const [run, repos, gates, replay] = await Promise.all([load("src/launch/proof-run.ts"), load("src/repositories/review-repo.ts"), load("src/station/porte.ts"), load("commands/proof-replay.ts")]);
-  return { proofRun: run.proofRun as typeof proofRun, reviewRepos: repos.reviewRepos as typeof reviewRepos, ouvrirPorte: gates.ouvrirPorte as typeof ouvrirPorte, stepOf: replay.stepOf as typeof stepOf };
+  const [run, repos, gates, replay] = await Promise.all([load("src/launch/proof-run.ts"), load("src/repositories/review-repo.ts"), load("src/station/door.ts"), load("commands/proof-replay.ts")]);
+  return { proofRun: run.proofRun as typeof proofRun, reviewRepos: repos.reviewRepos as typeof reviewRepos, ouvrirPorte: gates.ouvrirPorte as typeof openDoor, stepOf: replay.stepOf as typeof stepOf };
 }
 
 // The sample project on its origin, its base on `main` and a delivery on `cook/7` that changes the label the screen shows, and the kitchen's clone of it.

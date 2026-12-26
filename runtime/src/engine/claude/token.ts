@@ -2,32 +2,32 @@ import { readFileSync } from "node:fs";
 import { format } from "node:util";
 import { maskCredentials, holdToken } from "../../relay/index.ts";
 
-export const FICHIER_DU_JETON = "BRIGADE_CLAUDE_TOKEN_FILE";
-export const VARIABLE_DU_JETON = "CLAUDE_CODE_OAUTH_TOKEN";
-export const fichierDeCreation = (jeton: string) => `${jeton}.cree`;
+export const TOKEN_FILE_VARIABLE = "BRIGADE_CLAUDE_TOKEN_FILE";
+export const TOKEN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN";
+export const creationFileOf = (token: string) => `${token}.cree`;
 
-function lire(fichier: string): string | null {
+function read(file: string): string | null {
   try {
-    const jeton = readFileSync(fichier, "utf8").trim() || null;
-    if (jeton !== null) holdToken(jeton);
-    return jeton;
+    const token = readFileSync(file, "utf8").trim() || null;
+    if (token !== null) holdToken(token);
+    return token;
   } catch {
     return null;
   }
 }
 
-export function environnementClaude(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>): NodeJS.ProcessEnv {
-  const { [VARIABLE_DU_JETON]: ecarte, ...sans } = base;
+export function claudeEnvironment(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>): NodeJS.ProcessEnv {
+  const { [TOKEN_VARIABLE]: ecarte, ...without } = base;
   holdToken(ecarte);
-  holdToken(env[VARIABLE_DU_JETON]);
-  const fichier = env[FICHIER_DU_JETON];
-  const jeton = fichier ? lire(fichier) : null;
-  return jeton === null ? sans : { ...sans, [VARIABLE_DU_JETON]: jeton };
+  holdToken(env[TOKEN_VARIABLE]);
+  const file = env[TOKEN_FILE_VARIABLE];
+  const token = file ? read(file) : null;
+  return token === null ? without : { ...without, [TOKEN_VARIABLE]: token };
 }
 
-export function masquerLaConsole(sortie: Pick<Console, "log" | "info" | "warn" | "error"> = console): void {
-  for (const methode of ["log", "info", "warn", "error"] as const) {
-    const ecrire = sortie[methode].bind(sortie);
-    sortie[methode] = (...valeurs: unknown[]) => ecrire("%s", maskCredentials(format(...valeurs)).texte);
+export function maskConsole(output: Pick<Console, "log" | "info" | "warn" | "error"> = console): void {
+  for (const method of ["log", "info", "warn", "error"] as const) {
+    const write = output[method].bind(output);
+    output[method] = (...values: unknown[]) => write("%s", maskCredentials(format(...values)).texte);
   }
 }

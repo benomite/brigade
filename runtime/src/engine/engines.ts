@@ -8,7 +8,7 @@ export { engineSwitch, engineSettings, type EngineSwitch, type EngineState } fro
 export const ENGINES: readonly Engine[] = [claude, claudeApiKey, codex];
 export const engine: Engine = claude;
 export const engineBinary = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
-export { masquerLaConsole as maskConsole } from "./claude/token.ts";
+export { maskConsole as maskConsole } from "./claude/token.ts";
 
 export const engineOf = (chosen: Engine, station: { binary: string; platform: NodeJS.Platform; enclosure: boolean; version?: () => string | null }): Engine =>
   chosen.id === "codex" ? codexFor({ version: (station.version ?? (() => versionOf(station.binary)))(), platform: station.platform, enclosure: station.enclosure }) : chosen;

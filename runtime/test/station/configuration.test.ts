@@ -4,13 +4,13 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { lireConfiguration, lireFichierDeConfiguration } from "../../src/station/configuration.ts";
+import { readConfiguration, readConfigurationFile } from "../../src/station/configuration.ts";
 import { repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 
 const rienNeReste = temporaireDuFichier();
 
 test("une ligne par projet : son nom, son dépôt, sa branche, puis ses réglages ; les commentaires et les lignes vides ne comptent pas", () => {
-  const { projets, problemes } = lireConfiguration(
+  const { projets, problemes } = readConfiguration(
     [
       "# projet  dépôt              branche  réglages",
       "brigade   acme/brigade   v2",
@@ -32,7 +32,7 @@ test("une ligne par projet : son nom, son dépôt, sa branche, puis ses réglage
 });
 
 test("une ligne illisible n'est que la sienne : elle est dite, numéro et motif, et les autres projets restent", () => {
-  const { projets, problemes } = lireConfiguration(
+  const { projets, problemes } = readConfiguration(
     [
       "brigade acme/brigade v2",
       "seul",
@@ -57,13 +57,13 @@ test("une ligne illisible n'est que la sienne : elle est dite, numéro et motif,
 });
 
 test("une ligne qui porte encore le plafond de calibrage, devenu une décision du chef, n'est pas refusée : le projet est servi, et son runtime le dit ignoré", () => {
-  const { projets, problemes } = lireConfiguration("brigade acme/brigade v2 BRIGADE_CEILING_MODEL=sonnet BRIGADE_CEILING_EFFORT=medium");
+  const { projets, problemes } = readConfiguration("brigade acme/brigade v2 BRIGADE_CEILING_MODEL=sonnet BRIGADE_CEILING_EFFORT=medium");
   assert.deepEqual(problemes, []);
   assert.deepEqual(projets.map((projet) => projet.nom), ["brigade"]);
 });
 
 test("une ligne qui ne nomme pas de branche : le dépôt du projet la déclare", () => {
-  const { projets, problemes } = lireConfiguration(["shop acme/shop", "espace acme/espace BRIGADE_SECRETS_FILE=/srv/secrets/espace.env"].join("\n"));
+  const { projets, problemes } = readConfiguration(["shop acme/shop", "espace acme/espace BRIGADE_SECRETS_FILE=/srv/secrets/espace.env"].join("\n"));
   assert.deepEqual(problemes, []);
   assert.deepEqual(projets, [
     { nom: "shop", depot: "acme/shop", base: null, reglages: {}, ligne: "shop acme/shop" },
@@ -73,7 +73,7 @@ test("une ligne qui ne nomme pas de branche : le dépôt du projet la déclare",
 
 test("le dépôt, la branche et le nom ne se règlent que par leurs champs", () => {
   for (const cle of ["BRIGADE_PROJECT", "BRIGADE_GITHUB_REPO", "BRIGADE_BASE_BRANCH", "BRIGADE_STATION_DIR", "BRIGADE_WORKTREES_DIR"]) {
-    const { projets, problemes } = lireConfiguration(`brigade acme/brigade v2 ${cle}=autre`);
+    const { projets, problemes } = readConfiguration(`brigade acme/brigade v2 ${cle}=autre`);
     assert.deepEqual(projets, []);
     assert.match(problemes[0] ?? "", new RegExp(`${cle} ne se règle pas sur la ligne`));
   }
@@ -81,13 +81,13 @@ test("le dépôt, la branche et le nom ne se règlent que par leurs champs", () 
 
 test("sans fichier de configuration, la station ne sert aucun projet, sans rien en dire ; illisible, elle le dit", (t) => {
   const racine = repertoireTemporaire(t);
-  assert.deepEqual(lireFichierDeConfiguration(join(racine, "projets")), { projets: [], problemes: [] });
+  assert.deepEqual(readConfigurationFile(join(racine, "projets")), { projets: [], problemes: [] });
   mkdirSync(join(racine, "repertoire"));
-  const illisible = lireFichierDeConfiguration(join(racine, "repertoire"));
+  const illisible = readConfigurationFile(join(racine, "repertoire"));
   assert.deepEqual(illisible.projets, []);
   assert.match(illisible.problemes[0] ?? "", /^configuration illisible/);
   writeFileSync(join(racine, "projets"), "brigade acme/brigade v2\n");
-  assert.deepEqual(lireFichierDeConfiguration(join(racine, "projets")).projets.map((projet) => projet.nom), ["brigade"]);
+  assert.deepEqual(readConfigurationFile(join(racine, "projets")).projets.map((projet) => projet.nom), ["brigade"]);
 });
 
 test("configuration.test.ts ne laisse rien dans le répertoire temporaire", rienNeReste);

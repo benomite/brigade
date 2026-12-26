@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { closerOf } from "../src/closing/closer.ts";
 import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
-import { annoncerEnService, lireEnService } from "../src/mise-a-jour/en-service.ts";
+import { announceInService, readInService } from "../src/update/in-service.ts";
 import { gitCli } from "../src/shared/worktree-git.ts";
 import { ENV_GIT, repertoireTemporaire } from "./outils.ts";
 import { origin, sh } from "./support/fake-kitchen.ts";
@@ -132,7 +132,7 @@ test("the previous closing issue is found by its mark or by its title alone, and
 
 test("the station publishes why a project's closer opens nothing, beside what it already publishes", (t) => {
   const root = repertoireTemporaire(t);
-  const stop = annoncerEnService(root, () => ({ servis: ["brigade"], refuses: {}, closers: { brigade: "19 of 20 merges since the last closing issue #1" } }), { version: "1.0.0", pid: 1, intervalleMs: 60_000 });
+  const stop = announceInService(root, () => ({ servis: ["brigade"], refuses: {}, closers: { brigade: "19 of 20 merges since the last closing issue #1" } }), { version: "1.0.0", pid: 1, intervalleMs: 60_000 });
   t.after(stop);
-  assert.deepEqual(lireEnService(root)?.closers, { brigade: "19 of 20 merges since the last closing issue #1" });
+  assert.deepEqual(readInService(root)?.closers, { brigade: "19 of 20 merges since the last closing issue #1" });
 });

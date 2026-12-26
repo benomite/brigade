@@ -43,19 +43,19 @@ function toolOf(entry: unknown, seen: Set<string>): Tool | string {
   };
 }
 
-export function readTools(texte: string): { tools: Tool[]; problemes: string[] } {
-  const tools: Tool[] = [], problemes: string[] = [];
+export function readTools(source: string): { tools: Tool[]; problemes: string[] } {
+  const tools: Tool[] = [], problems: string[] = [];
   let parsed: unknown;
-  try { parsed = JSON.parse(texte); } catch { return { tools, problemes: [`\`${TOOLS_DECLARATION}\` is not valid JSON`] }; }
+  try { parsed = JSON.parse(source); } catch { return { tools, problemes: [`\`${TOOLS_DECLARATION}\` is not valid JSON`] }; }
   const list = (parsed as { tools?: unknown } | null)?.tools;
   if (!Array.isArray(list)) return { tools, problemes: [`\`${TOOLS_DECLARATION}\` must be an object with a \`tools\` list`] };
   const seen = new Set<string>();
-  list.forEach((entry, rang) => {
+  list.forEach((entry, rank) => {
     const tool = toolOf(entry, seen);
-    if (typeof tool === "string") problemes.push(`tool ${rang + 1} of \`${TOOLS_DECLARATION}\`: ${tool}`);
+    if (typeof tool === "string") problems.push(`tool ${rank + 1} of \`${TOOLS_DECLARATION}\`: ${tool}`);
     else tools.push(tool);
   });
-  return { tools, problemes };
+  return { tools, problemes: problems };
 }
 
 export const agentHosts = (tools: Tool[]): string[] => [...new Set(tools.filter((tool) => tool.secret === undefined).flatMap((tool) => tool.hosts))];

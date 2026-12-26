@@ -58,8 +58,8 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
   const movable = (n: unknown): n is number => known(n) && !held(n);
   const waits = (n: number) => context.proofs?.includes(n) || issues.get(n)?.dependsOn.some((d) => issues.has(d)), free = (n: number) => !held(n) && !waits(n);
-  const refuse = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true);
-  const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuse(action.labels, label)) : []);
+  const refuses = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true);
+  const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuses(action.labels, label)) : []);
   const splits = (n: number) => who === "manager" || issues.get(n)?.epic !== undefined || issues.get(n)?.split === true;
   const splitRefused = (action: AgentAction | undefined) => action !== undefined && "split" in action && known(action.split) && !splits(action.split) && Array.isArray(action.tickets);
   const refused = new Set(actions.slice(0, 20).flatMap((action) => (refusedOf(action).length > 0 ? [(action as { labels: number }).labels] : splitRefused(action) ? [(action as { split: number }).split] : [])));
@@ -95,7 +95,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
       } else if ("unpark" in action && movable(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
-        const allowed = (labels: string[] = []) => labels.filter((label) => !refuse(action.labels, label));
+        const allowed = (labels: string[] = []) => labels.filter((label) => !refuses(action.labels, label));
         const [add, remove] = [allowed(action.add), allowed(action.remove)];
         if (add.length + remove.length > 0) { await act.labels(action.labels, add, remove); log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`); }
         if (refusedOf(action).length > 0) log(`${who}: #${action.labels} label change refused, the kitchen keeps ${refusedOf(action).join(", ")}`);

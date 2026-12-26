@@ -8,7 +8,7 @@ export type Kind = "cook" | "pass" | "manager" | "supervisor";
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
 export type Run = RunMeta & { name: string; dir: string };
 export type Finished = Run & { end: RelayEnd; result: string };
-const RELAY = join(import.meta.dirname, "..", "relay", "relais.ts");
+const RELAY = join(import.meta.dirname, "..", "relay", "relay.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
 function alive(dir: string, name: string): boolean {
@@ -51,8 +51,8 @@ export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: L
   writeState(files(dir).meta, full);
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
-  const { stream: flux, pid, end: fin, relay: relayFile } = files(dir);
-  const order: RelayInstruction = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
+  const { stream: flux, pid, end: end, relay: relayFile } = files(dir);
+  const order: RelayInstruction = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin: end, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
   relay.stdin?.end(`${JSON.stringify(order)}\n`);
   writeState(relayFile, { pid: relay.pid, run: name });
   relay.unref();

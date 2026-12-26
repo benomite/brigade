@@ -1,7 +1,7 @@
 import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 import { openDoor } from "../station/index.ts";
-import { proxyVariables } from "../bac-a-sable/index.ts";
+import { proxyVariables } from "../sandbox/index.ts";
 import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT } from "../shared/index.ts";
 import { PROOF_DIR, type ProofRun } from "../design/index.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";

@@ -1,13 +1,13 @@
 export {
   allowlistPublisher,
   KITCHEN_ALLOWLIST,
-} from "./porte-journal.ts";
+} from "./door-log.ts";
 export {
-  ouvrirPorte as openDoor,
-} from "./porte.ts";
+  openDoor,
+} from "./door.ts";
 export {
-  configPortes as doorsFile,
-  lirePortes as readDoors,
-  tenirPortes as holdDoors,
-  VARIABLE_PORTES as DOORS_VARIABLE,
-} from "./portes.ts";
+  doorsFile,
+  readDoors,
+  holdDoors,
+  DOORS_VARIABLE,
+} from "./doors.ts";

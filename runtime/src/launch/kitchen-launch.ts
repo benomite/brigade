@@ -3,7 +3,7 @@ import { join, resolve } from "node:path";
 import { readText } from "../shared/index.ts";
 import { ENGINES, binaryOfEngine, engineOf, missingSafeguard, startAgent, type Engine, type EngineSwitch } from "../engine/index.ts";
 import { kitchenEnclosure, type EnclosurePlace } from "./kitchen-sandbox.ts";
-import { proxyVariables, LOCAL_PLATFORM } from "../bac-a-sable/index.ts";
+import { proxyVariables, LOCAL_PLATFORM } from "../sandbox/index.ts";
 import type { KitchenOptions } from "../kitchen/index.ts";
 import { agentTemp } from "./agent-temp.ts";
 

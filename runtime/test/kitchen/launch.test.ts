@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { pathToFileURL } from "node:url";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
-import type { Sondes } from "../../src/bac-a-sable/detection.ts";
+import type { Probes } from "../../src/sandbox/detection.ts";
 import type { Git } from "../../src/kitchen/kitchen.ts";
 import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
 import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
@@ -27,7 +27,7 @@ const worktrees = posix.join(root, "state", "worktrees");
 const CALIBRATION = { model: "sonnet", effort: "low" };
 
 // A Mac whose sandbox is there: Seatbelt, and a recent enough `claude`.
-const mac = (overrides: Partial<Sondes> = {}): Sondes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T", ...overrides });
+const mac = (overrides: Partial<Probes> = {}): Probes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T", ...overrides });
 
 // The base branch declares one tool without a secret (its host opens), and one with a secret (its host stays shut to the agent).
 const TOOLS = JSON.stringify({ tools: [{ name: "install", command: "setup.sh", hosts: ["registry.npmjs.org"] }, { name: "publish", command: "publish.sh", hosts: ["upload.example.com"], secret: "PUBLISH_TOKEN" }] });
@@ -36,7 +36,7 @@ const git: Git = async (_cwd, args) => {
   throw new Error(`fake git: ${args.join(" ")}`);
 };
 
-function place(probes: Sondes, hosts: Awaited<ReturnType<typeof projectHosts>> = []) {
+function place(probes: Probes, hosts: Awaited<ReturnType<typeof projectHosts>> = []) {
   return { project: "demo", env: { HOME: home, PATH: process.env.PATH }, binary: "claude", state: posix.join(root, "state"), clone: posix.join(root, "depot"), worktrees, hosts: () => hosts, probes, portOf: () => null };
 }
 
@@ -87,7 +87,7 @@ test("on darwin with the sandbox missing, no agent is launched and the one-line 
 });
 
 test("on Linux, the launch goes through bwrap unchanged, without Claude Code's sandbox", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
+  const linux: Probes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const bwrap = process.execPath;
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
@@ -101,7 +101,7 @@ test("on Linux, the launch goes through bwrap unchanged, without Claude Code's s
 });
 
 test("on Linux with BRIGADE_STATION_PORTES not set, no agent is launched and the reason names the variable; with it set, the gate is still required", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
+  const linux: Probes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
@@ -119,7 +119,7 @@ test("on darwin, no gates file is needed: nothing changes", () => {
 });
 
 test("in bwrap, each agent gets a Claude Code root of its own, made empty, short enough, that is also its TMPDIR and is named to its relay (#5156, #6145)", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
+  const linux: Probes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
@@ -149,7 +149,7 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
 
 // A station in bwrap whose common folder can be swapped, and the folder a link in its place would lead to.
 test("a cook started again in place continues its own conversation, forked; any other launch starts a new one (#6132)", () => {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
+  const linux: Probes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
@@ -163,7 +163,7 @@ test("a cook started again in place continues its own conversation, forked; any 
 });
 
 function swapped() {
-  const linux: Sondes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
+  const linux: Probes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary, elsewhere] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp"), join(disk, "elsewhere")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };

@@ -56,7 +56,7 @@ export type Bridge = {
   lireTitre(project: string, ticket: number): Promise<import("../question.ts").Title | undefined>;
   // « réessayer maintenant » : les lectures de la box repartent tout de suite, au lieu d'attendre leur tour.
   relireBox(request: number): void;
-    // La mise à jour de l'app installée (mise-a-jour/etat.ts) : l'état (`inactive`, `verification`, `a-jour`, `disponible`, `telechargement`, `prete`, `installation`, `erreur`) et ses deux gestes. Le dernier état d'avant le démarrage de la vue est dans `demarrage`, chaque changement par `surMiseAJour`.
+    // La mise à jour de l'app installée (update/state.ts) : l'état (`inactive`, `verification`, `a-jour`, `disponible`, `telechargement`, `prete`, `installation`, `erreur`) et ses deux gestes. Le dernier état d'avant le démarrage de la vue est dans `demarrage`, chaque changement par `surMiseAJour`.
   miseAJour(): Promise<StateOfUpdate>;
   migration(): Promise<import("../shared-list/migration.ts").Plan | null>;
   migrationConfirmee(): Promise<{ refus: string } | undefined>;

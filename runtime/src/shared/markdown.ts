@@ -35,7 +35,7 @@ function withoutComments(text: string): string {
   const pieces: string[] = [];
   let prose: string[] = [];
   let closure: string | undefined;
-  const verser = () => {
+  const flush = () => {
     if (prose.length > 0) pieces.push(prose.join("\n").replace(/<!--[\s\S]*?-->/g, ""));
     prose = [];
   };
@@ -44,7 +44,7 @@ function withoutComments(text: string): string {
       const opens = CLOSURE.exec(line)?.[1];
       if (opens === undefined) prose.push(line);
       else {
-        verser();
+        flush();
         closure = opens;
         pieces.push(line);
       }
@@ -53,14 +53,14 @@ function withoutComments(text: string): string {
       if (closes(line, closure)) closure = undefined;
     }
   }
-  verser();
+  flush();
   return pieces.join("\n");
 }
 
 const closes = (line: string, closure: string) => new RegExp(`^ {0,3}${closure[0] === "`" ? "`" : "~"}{${closure.length},}[ \\t]*$`).test(line);
 const empty = (line: string) => line.trim() === "";
 const indentation = (line: string) => (/^[ \t]*/.exec(line)?.[0] ?? "").replace(/\t/g, "    ").length;
-function desindenter(line: string, n: number): string {
+function dedent(line: string, n: number): string {
   let columns = 0;
   let i = 0;
   while (i < line.length && columns < n && (line[i] === " " || line[i] === "\t")) {
@@ -97,7 +97,7 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
       const margin = indentation(line);
       const code: string[] = [];
       i++;
-      while (i < lines.length && !closes(lines[i] ?? "", opens)) code.push(desindenter(lines[i++] ?? "", margin));
+      while (i < lines.length && !closes(lines[i] ?? "", opens)) code.push(dedent(lines[i++] ?? "", margin));
       i++;
       blocks.push({ code: code.join("\n"), ...(langue === "" ? {} : { langue }) });
       continue;
@@ -163,7 +163,7 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
             i++;
             continue;
           }
-          if (indentation(next) >= margin) content.push(desindenter(next, margin));
+          if (indentation(next) >= margin) content.push(dedent(next, margin));
           else if (!opensOneBlock(next) && !empty(content.at(-1) ?? "")) content.push(next.trimStart());
           else break;
           i++;
@@ -227,7 +227,7 @@ function linkA(text: string, start: number): { contenu: string; url: string; fin
   return { contenu: text.slice(start + 1, j), url: target[1] ?? "", fin: j + 1 + target[0].length };
 }
 
-function emphaseA(text: string, i: number): { sorte: "gras" | "italique" | "barre"; contenu: string; fin: number } | undefined {
+function emphasisAt(text: string, i: number): { sorte: "gras" | "italique" | "barre"; contenu: string; fin: number } | undefined {
   for (const [sign, kind] of [["**", "gras"], ["__", "gras"], ["~~", "barre"], ["*", "italique"], ["_", "italique"], ["~", "barre"]] as const) {
     if (!text.startsWith(sign, i)) continue;
     const inside = i + sign.length;
@@ -321,11 +321,11 @@ function readWordsA(text: string, depth: number): Word[] {
       }
     }
     if (sign === "*" || sign === "_" || sign === "~") {
-      const emphase = depth < DEPTH ? emphaseA(text, i) : undefined;
-      if (emphase !== undefined) {
-        const inside = readWordsA(emphase.contenu, depth + 1);
-        add(emphase.sorte === "gras" ? { gras: inside } : emphase.sorte === "italique" ? { italique: inside } : { barre: inside });
-        i = emphase.fin;
+      const emphasis = depth < DEPTH ? emphasisAt(text, i) : undefined;
+      if (emphasis !== undefined) {
+        const inside = readWordsA(emphasis.contenu, depth + 1);
+        add(emphasis.sorte === "gras" ? { gras: inside } : emphasis.sorte === "italique" ? { italique: inside } : { barre: inside });
+        i = emphasis.fin;
         continue;
       }
       const suite = /^([*_~])\1*/.exec(remains)?.[0] ?? sign;

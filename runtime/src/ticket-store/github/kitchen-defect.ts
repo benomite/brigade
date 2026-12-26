@@ -1,7 +1,7 @@
 import type { Gh } from "../../code-host/index.ts";
 import { imagesOf, visible, decided, type KitchenSettings, LABELS } from "../../shared/index.ts";
 import { bounded } from "../../kitchen/index.ts";
-import { runtimeVersion } from "../../mise-a-jour/index.ts";
+import { runtimeVersion } from "../../update/index.ts";
 import { githubTicketStore, saidSince } from "./github.ts";
 
 export const BRIGADE_REPO = "benomite/brigade";

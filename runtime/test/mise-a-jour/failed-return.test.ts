@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ecrireEtatMiseAJour, type Issue } from "../../src/mise-a-jour/etat.ts";
+import { writeUpdateState, type Outcome } from "../../src/update/state.ts";
 import { failedReturnTeller } from "../../src/supervision/failed-return.ts";
 import { repertoireTemporaire } from "../outils.ts";
 
@@ -17,7 +17,7 @@ test("a return that failed too is told once on Brigade's repository, as a kitche
     return args[0] === "issue" && args[1] === "list" ? "[]" : args[0] === "issue" && args[1] === "create" ? "https://github.com/benomite/brigade/issues/42\n" : "";
   };
   const tell = failedReturnTeller({ dir, root, gh, station: "box", say: (line) => void said.push(line) });
-  const state = (derniere: Issue) => ecrireEtatMiseAJour(dir, { installee: "1.0.0", disponible: "1.1.0", gelee: false, verifieeLe: derniere.le, verification: null, retenue: null, ratees: ["1.1.0"], derniere });
+  const state = (derniere: Outcome) => writeUpdateState(dir, { installee: "1.0.0", disponible: "1.1.0", gelee: false, verifieeLe: derniere.le, verification: null, retenue: null, ratees: ["1.1.0"], derniere });
   const back = { quoi: "revenue" as const, visee: "1.1.0", restauree: "1.0.0", motif: "le projet espace n'est plus servi en 1.1.0 : le clone manque en 120 s (systemd : active)", le: "2026-12-21T18:44:00.000Z", servis: ["brigade", "espace"] };
   const created = () => calls.filter((call) => call[0] === "issue" && call[1] === "create");
 

@@ -1,7 +1,7 @@
 export {
-  fichierDeCreation as creationFileOf,
-  masquerLaConsole as maskConsole,
-  FICHIER_DU_JETON as TOKEN_FILE_VARIABLE,
+  creationFileOf,
+  maskConsole,
+  TOKEN_FILE_VARIABLE,
 } from "./claude/token.ts";
 export {
   missingSafeguard,

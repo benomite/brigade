@@ -1,6 +1,6 @@
 // La ligne d'une version plus haute (#1528, #2431) : la vue jouée devant un pont dont l'avis est celui de
 // update/opinion.ts, lu dans une liste de releases simulée, et dont l'état de la mise à jour est celui de
-// mise-a-jour/etat.ts — comme main.ts les câble. « Brigade 1.4.0 is running — 1.5.0 is out », puis où en est la
+// update/state.ts — comme main.ts les câble. « Brigade 1.4.0 is running — 1.5.0 is out », puis où en est la
 // mise à jour ou le lien direct du paquet du poste ; rien ne l'écarte, et rien quand l'app est à jour.
 import assert from "node:assert/strict";
 import { test } from "node:test";

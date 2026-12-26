@@ -1,61 +1,61 @@
 import { spawn } from "../../shared/index.ts";
 import { mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
-import { inProcess, Output, type Call, SYSTEMD_PATH } from "../../connexion-max/index.ts";
+import { inProcess, Output, type Call, SYSTEMD_PATH } from "../../max-connection/index.ts";
 import { CODEX_HOME_VARIABLE, signInToCodex, SignInNotDone, type Launcher } from "./sign-in.ts";
 
-const COMPTE = "brigade";
-const DOSSIER = "/var/lib/brigade-codex";
+const ACCOUNT = "brigade";
+const FOLDER = "/var/lib/brigade-codex";
 
-export type Machine = { compte: string; dossier: string; root: () => boolean; utilisateur: () => string; launch: (root: boolean, compte: string) => Launcher; chown: (compte: string, folder: string) => Promise<{ code: number | null; output: string }> };
+export type Machine = { compte: string; dossier: string; root: () => boolean; utilisateur: () => string; launch: (root: boolean, account: string) => Launcher; chown: (account: string, folder: string) => Promise<{ code: number | null; output: string }> };
 
-const launchFor = (root: boolean, compte: string): Launcher => (commande, args, env, entree) =>
-  new Promise((resoudre) => {
-    const [cmd, argv] = root ? ["runuser", ["-u", compte, "--", "env", "-i", `PATH=${SYSTEMD_PATH}`, ...Object.entries(env).map(([n, v]) => `${n}=${v}`), commande, ...args]] as const : [commande, args] as const;
-    const enfant = spawn(cmd, [...argv], { env: root ? { PATH: SYSTEMD_PATH } : { ...process.env, ...env }, stdio: [entree === undefined ? "inherit" : "pipe", "pipe", "pipe"] });
+const launchFor = (root: boolean, account: string): Launcher => (command, args, env, entry) =>
+  new Promise((resolve) => {
+    const [cmd, argv] = root ? ["runuser", ["-u", account, "--", "env", "-i", `PATH=${SYSTEMD_PATH}`, ...Object.entries(env).map(([n, v]) => `${n}=${v}`), command, ...args]] as const : [command, args] as const;
+    const child = spawn(cmd, [...argv], { env: root ? { PATH: SYSTEMD_PATH } : { ...process.env, ...env }, stdio: [entry === undefined ? "inherit" : "pipe", "pipe", "pipe"] });
     let output = "";
-    const lire = (bloc: Buffer) => {
-      output += bloc.toString();
-      if (entree === undefined) process.stdout.write(bloc);
+    const read = (block: Buffer) => {
+      output += block.toString();
+      if (entry === undefined) process.stdout.write(block);
     };
-    enfant.stdout?.on("data", lire);
-    enfant.stderr?.on("data", lire);
-    if (entree !== undefined) enfant.stdin?.end(entree);
-    enfant.on("error", (erreur: NodeJS.ErrnoException) => resoudre({ code: erreur.code === "ENOENT" ? 127 : 126, output: `${output}${erreur.message}` }));
-    enfant.on("close", (code) => resoudre({ code, output }));
+    child.stdout?.on("data", read);
+    child.stderr?.on("data", read);
+    if (entry !== undefined) child.stdin?.end(entry);
+    child.on("error", (error: NodeJS.ErrnoException) => resolve({ code: error.code === "ENOENT" ? 127 : 126, output: `${output}${error.message}` }));
+    child.on("close", (code) => resolve({ code, output }));
   });
 
-const chownFor = (compte: string, folder: string) =>
-  new Promise<{ code: number | null; output: string }>((resoudre) => {
-    const enfant = spawn("chown", [`${compte}:`, folder], { env: { PATH: SYSTEMD_PATH }, stdio: ["ignore", "pipe", "pipe"] });
+const chownFor = (account: string, folder: string) =>
+  new Promise<{ code: number | null; output: string }>((resolve) => {
+    const child = spawn("chown", [`${account}:`, folder], { env: { PATH: SYSTEMD_PATH }, stdio: ["ignore", "pipe", "pipe"] });
     let output = "";
-    enfant.stdout?.on("data", (bloc: Buffer) => (output += bloc.toString()));
-    enfant.stderr?.on("data", (bloc: Buffer) => (output += bloc.toString()));
-    enfant.on("error", (erreur) => resoudre({ code: 126, output: erreur.message }));
-    enfant.on("close", (code) => resoudre({ code, output }));
+    child.stdout?.on("data", (block: Buffer) => (output += block.toString()));
+    child.stderr?.on("data", (block: Buffer) => (output += block.toString()));
+    child.on("error", (error) => resolve({ code: 126, output: error.message }));
+    child.on("close", (code) => resolve({ code, output }));
   });
 
-export const SERVER: Machine = { compte: COMPTE, dossier: DOSSIER, root: () => process.getuid?.() === 0, utilisateur: () => userInfo().username, launch: launchFor, chown: chownFor };
+export const SERVER: Machine = { compte: ACCOUNT, dossier: FOLDER, root: () => process.getuid?.() === 0, utilisateur: () => userInfo().username, launch: launchFor, chown: chownFor };
 
-async function lireLaCle(lire: () => Promise<string>): Promise<string> {
-  return (await lire()).trim();
+async function readKey(read: () => Promise<string>): Promise<string> {
+  return (await read()).trim();
 }
 
-export async function principal({ args, env, dire, redire }: Call, machine: Machine = SERVER, lireEntree: () => Promise<string> = async () => {
-  let texte = "";
-  for await (const bloc of process.stdin) texte += bloc;
-  return texte;
+export async function principal({ args, env, dire: tell, redire }: Call, machine: Machine = SERVER, readEntry: () => Promise<string> = async () => {
+  let text = "";
+  for await (const block of process.stdin) text += block;
+  return text;
 }): Promise<void> {
-  const refuser = (motif: string): never => {
-    redire(`brigade : connexion Codex refusée — ${motif}`);
+  const refuse = (reason: string): never => {
+    redire(`brigade : connexion Codex refusée — ${reason}`);
     throw new Output(2);
   };
-  const avecCle = args[0] === "--with-api-key";
-  if (args.length > (avecCle ? 1 : 0)) refuser(`argument inconnu « ${args[avecCle ? 1 : 0]} » — seul --with-api-key est admis`);
+  const withKey = args[0] === "--with-api-key";
+  if (args.length > (withKey ? 1 : 0)) refuse(`argument inconnu « ${args[withKey ? 1 : 0]} » — seul --with-api-key est admis`);
   const root = machine.root();
-  if (!root && machine.utilisateur() !== machine.compte) refuser(`elle se fait en root (sudo), ou sous le compte ${machine.compte} : c'est lui qui porte la connexion Codex de la station`);
-  const key = avecCle ? await lireLaCle(lireEntree) : undefined;
-  if (avecCle && !key) refuser("aucune clé OpenAI sur l'entrée standard");
+  if (!root && machine.utilisateur() !== machine.compte) refuse(`elle se fait en root (sudo), ou sous le compte ${machine.compte} : c'est lui qui porte la connexion Codex de la station`);
+  const key = withKey ? await readKey(readEntry) : undefined;
+  if (withKey && !key) refuse("aucune clé OpenAI sur l'entrée standard");
   const folder = env[CODEX_HOME_VARIABLE] || machine.dossier;
   if (root) {
     mkdirSync(folder, { recursive: true, mode: 0o700 });
@@ -66,13 +66,13 @@ export async function principal({ args, env, dire, redire }: Call, machine: Mach
     }
   }
   try {
-    await signInToCodex({ launch: machine.launch(root, machine.compte), codex: "codex", folder, ...(key ? { key } : {}), say: dire });
-  } catch (erreur) {
-    if (!(erreur instanceof SignInNotDone)) throw erreur;
-    redire(`brigade : connexion Codex non faite — ${erreur.message}`);
+    await signInToCodex({ launch: machine.launch(root, machine.compte), codex: "codex", folder, ...(key ? { key } : {}), say: tell });
+  } catch (error) {
+    if (!(error instanceof SignInNotDone)) throw error;
+    redire(`brigade : connexion Codex non faite — ${error.message}`);
     throw new Output(1);
   }
   throw new Output(0);
 }
 
-if (import.meta.main) await inProcess((appel) => principal(appel));
+if (import.meta.main) await inProcess((call) => principal(call));

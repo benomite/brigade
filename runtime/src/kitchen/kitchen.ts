@@ -18,7 +18,7 @@ import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles
 import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
- import { authorizesBrigade } from "../bac-a-sable/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
+ import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {

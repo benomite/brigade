@@ -7,7 +7,7 @@ import { delimiter, join, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { posixOnly } from "./support/plateforme.ts";
 import { InvalidConfig } from "../src/shared/invalid-config.ts";
-import { configCloison, envelopper } from "../src/launch/cloison.ts";
+import { partitionConfig, wrap } from "../src/launch/partition.ts";
 import { depotGit, ENV_ENFANT, FAUX_BWRAP, git, horloge, lancementsDuFauxBwrap, repertoireTemporaire } from "./outils.ts";
 
 // Une machine d'essai : l'état et le clone d'un projet sous une racine que la
@@ -37,34 +37,34 @@ const paires = (args: string[], option: string) => args.flatMap((arg, i) => (arg
 describe("la cloison", { concurrency: 8 }, () => {
   test("sans binaire, rien n'est cloisonné : le lancement part tel quel", (t) => {
     const { lieux } = machine(t);
-    assert.equal(configCloison({ HOME: "/home/brigade" }, lieux), null);
+    assert.equal(partitionConfig({ HOME: "/home/brigade" }, lieux), null);
     const lancement = { commande: "claude", args: ["-p", "consigne"] };
-    assert.deepEqual(envelopper(null, lancement, { cwd: "/w", depot: "ecriture" }), lancement);
+    assert.deepEqual(wrap(null, lancement, { cwd: "/w", depot: "ecriture" }), lancement);
   });
 
   test("une cloison à moitié posée est un refus de démarrer", (t) => {
     const { lieux, env, racine } = machine(t);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_BIN: undefined }, lieux)), /BRIGADE_SANDBOX_HIDDEN is set without BRIGADE_SANDBOX_BIN/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_HIDDEN: "" }, lieux)), /would hide nothing/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_BIN: "bwrap" }, lieux)), /absolute path of `bwrap`/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_BIN: join(racine, "absent") }, lieux)), /it must exist/);
-    assert.match(refus(() => configCloison({ ...env, HOME: undefined }, lieux)), /but HOME is not/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_HIDDEN: "etats" }, lieux)), /is not an absolute path/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_BIN: undefined }, lieux)), /BRIGADE_SANDBOX_HIDDEN is set without BRIGADE_SANDBOX_BIN/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_HIDDEN: "" }, lieux)), /would hide nothing/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_BIN: "bwrap" }, lieux)), /absolute path of `bwrap`/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_BIN: join(racine, "absent") }, lieux)), /it must exist/);
+    assert.match(refus(() => partitionConfig({ ...env, HOME: undefined }, lieux)), /but HOME is not/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_HIDDEN: "etats" }, lieux)), /is not an absolute path/);
   });
 
   test("une cloison qui masquerait le compte, /tmp ou le système est refusée", { skip: posixOnly("checks that a partition hiding the account's home, / or /tmp is refused; the guarded directories are the POSIX /tmp and /usr, which on Windows resolve against the current drive and are neither the temporary directory nor the system, so the refusals would prove nothing") }, (t) => {
     const { lieux, env, racine } = machine(t);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_HIDDEN: racine }, lieux)), /would hide the account's home directory/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_HIDDEN: "/" }, lieux)), /would hide/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_HIDDEN: racine }, lieux)), /would hide the account's home directory/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_HIDDEN: "/" }, lieux)), /would hide/);
     // Le compte de la machine d'essai vit sous le répertoire temporaire — donc
     // sous /tmp, sur Linux : masquer /tmp y masquerait d'abord le compte. Le
     // refus propre à /tmp se lit avec un compte qui n'y est pas.
-    assert.match(refus(() => configCloison({ ...env, HOME: "/home/brigade", BRIGADE_SANDBOX_HIDDEN: `${env.BRIGADE_SANDBOX_HIDDEN}${delimiter}/tmp` }, lieux)), /“\/tmp” would hide \/tmp/);
+    assert.match(refus(() => partitionConfig({ ...env, HOME: "/home/brigade", BRIGADE_SANDBOX_HIDDEN: `${env.BRIGADE_SANDBOX_HIDDEN}${delimiter}/tmp` }, lieux)), /“\/tmp” would hide \/tmp/);
   });
 
   test("le répertoire temporaire du runtime, hors de /tmp, est rendu en écriture comme /tmp ; masqué, ou ouvrant le système, il est refusé", { skip: posixOnly("binds the POSIX /var/tmp and guards /usr, which on Windows resolve against the current drive and are neither a temporary directory nor the system") }, (t) => {
     const { lieux, env, masques } = machine(t);
-    const lancer = (temporaire: string) => demande(envelopper(configCloison({ ...env, TMPDIR: temporaire }, lieux), { commande: "claude", args: [] }, { cwd: "/tmp", depot: null }).args);
+    const lancer = (temporaire: string) => demande(wrap(partitionConfig({ ...env, TMPDIR: temporaire }, lieux), { commande: "claude", args: [] }, { cwd: "/tmp", depot: null }).args);
 
     // Hors de /tmp (/dev/shm, /var/tmp) : rendu à sa place, avant ce qui est masqué, qui le recouvre.
     const hors = lancer("/var/tmp");
@@ -74,19 +74,19 @@ describe("la cloison", { concurrency: 8 }, () => {
     const dessous = lancer("/tmp");
     assert.deepEqual(paires(dessous, "--bind").filter((paire) => paire.includes("tmp ")), ["/tmp → /tmp"]);
 
-    assert.match(refus(() => configCloison({ ...env, TMPDIR: "/" }, lieux)), /invalid TMPDIR: “\/” would open the system to writing/);
-    assert.match(refus(() => configCloison({ ...env, TMPDIR: join(masques[0] ?? "", "tmp") }, lieux)), /would hide the temporary directory/);
+    assert.match(refus(() => partitionConfig({ ...env, TMPDIR: "/" }, lieux)), /invalid TMPDIR: “\/” would open the system to writing/);
+    assert.match(refus(() => partitionConfig({ ...env, TMPDIR: join(masques[0] ?? "", "tmp") }, lieux)), /would hide the temporary directory/);
   });
 
   test("ce que la cloison doit cacher et qu'elle laisserait dehors est nommé", (t) => {
     const { lieux, env, racine, masques } = machine(t);
     const ailleurs = join(racine, "ailleurs");
-    assert.match(refus(() => configCloison(env, { ...lieux, repertoireEtat: ailleurs })), /^BRIGADE_STATE_DIR \(.*ailleurs\) is not under any directory of BRIGADE_SANDBOX_HIDDEN/);
-    assert.match(refus(() => configCloison(env, { ...lieux, clone: ailleurs })), /^BRIGADE_REPO_DIR/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SECRETS_FILE: join(ailleurs, "secrets.env") }, lieux)), /^BRIGADE_SECRETS_FILE .* a cook would read it despite the partition/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_GITHUB_APPS_DIR: ailleurs }, lieux)), /^BRIGADE_GITHUB_APPS_DIR/);
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_CLAUDE_TOKEN_FILE: join(ailleurs, "jeton-claude") }, lieux)), /^BRIGADE_CLAUDE_TOKEN_FILE .* a cook would read it despite the partition/);
-    const cloison = configCloison({ ...env, BRIGADE_SECRETS_FILE: join(racine, "secrets/brigade/secrets.env"), BRIGADE_GITHUB_APPS_DIR: join(racine, "secrets/brigade/apps") }, lieux);
+    assert.match(refus(() => partitionConfig(env, { ...lieux, repertoireEtat: ailleurs })), /^BRIGADE_STATE_DIR \(.*ailleurs\) is not under any directory of BRIGADE_SANDBOX_HIDDEN/);
+    assert.match(refus(() => partitionConfig(env, { ...lieux, clone: ailleurs })), /^BRIGADE_REPO_DIR/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SECRETS_FILE: join(ailleurs, "secrets.env") }, lieux)), /^BRIGADE_SECRETS_FILE .* a cook would read it despite the partition/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_GITHUB_APPS_DIR: ailleurs }, lieux)), /^BRIGADE_GITHUB_APPS_DIR/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_CLAUDE_TOKEN_FILE: join(ailleurs, "jeton-claude") }, lieux)), /^BRIGADE_CLAUDE_TOKEN_FILE .* a cook would read it despite the partition/);
+    const cloison = partitionConfig({ ...env, BRIGADE_SECRETS_FILE: join(racine, "secrets/brigade/secrets.env"), BRIGADE_GITHUB_APPS_DIR: join(racine, "secrets/brigade/apps") }, lieux);
     assert.deepEqual(cloison?.masques, masques);
     assert.equal(cloison?.identifiants, join(racine, "compte/.claude/.credentials.json"));
   });
@@ -96,14 +96,14 @@ describe("la cloison", { concurrency: 8 }, () => {
     const jeton = join(racine, "secrets/brigade/jeton-claude");
     mkdirSync(join(racine, "secrets/brigade"), { recursive: true });
     writeFileSync(jeton, "le-jeton-de-la-machine\n", { mode: 0o600 });
-    const cloison = configCloison({ ...env, BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux);
+    const cloison = partitionConfig({ ...env, BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux);
     assert.equal(cloison?.jeton, jeton);
     const worktree = join(lieux.repertoireEtat, "worktrees/17-abc");
     mkdirSync(worktree, { recursive: true });
 
     // Le setup, le cook, les gates, le reviewer, un juge : chaque lancement.
     for (const acces of [{ cwd: worktree, depot: "ecriture" }, { cwd: worktree, depot: "lecture" }, { cwd: "/tmp", depot: null }] as const) {
-      const recu = demande(envelopper(cloison, { commande: "claude", args: [] }, acces).args);
+      const recu = demande(wrap(cloison, { commande: "claude", args: [] }, acces).args);
       const vide = join(lieux.repertoireEtat, "jeton-vide");
       assert.ok(paires(recu, "--ro-bind").includes(`${vide} → ${jeton}`), acces.depot ?? "hors dépôt");
       // Après le masque de son répertoire, qu'il recouvre ; jamais rendu tel quel.
@@ -112,7 +112,7 @@ describe("la cloison", { concurrency: 8 }, () => {
       assert.equal(readFileSync(vide, "utf8"), "");
     }
     // Les identifiants du compte, eux aussi, ne sont rendus qu'en lecture seule.
-    const recu = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "ecriture" }).args);
+    const recu = demande(wrap(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "ecriture" }).args);
     assert.ok(paires(recu, "--ro-bind-try").includes(`${cloison?.identifiants} → ${cloison?.identifiants}`));
     // Le vrai fichier n'a pas bougé.
     assert.equal(readFileSync(jeton, "utf8"), "le-jeton-de-la-machine\n");
@@ -121,37 +121,37 @@ describe("la cloison", { concurrency: 8 }, () => {
   test("le fichier vide qui recouvre le jeton est remis à vide et à lui avant chaque lancement", (t) => {
     const { lieux, env, racine } = machine(t);
     const jeton = join(racine, "secrets/jeton-claude");
-    const cloison = configCloison({ ...env, BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux);
+    const cloison = partitionConfig({ ...env, BRIGADE_CLAUDE_TOKEN_FILE: jeton }, lieux);
     const vide = join(lieux.repertoireEtat, "jeton-vide");
-    envelopper(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
+    wrap(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
     rmSync(vide);
     writeFileSync(vide, "un contenu");
-    envelopper(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
+    wrap(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
     assert.equal(readFileSync(vide, "utf8"), "");
     rmSync(vide);
     symlinkSync(join(racine, "ailleurs"), vide);
-    envelopper(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
+    wrap(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
     assert.equal(lstatSync(vide).isFile(), true);
     assert.equal(existsSync(join(racine, "ailleurs")), false);
     // Sans jeton, rien n'est posé ni recouvert.
-    const sans = configCloison(env, lieux);
+    const sans = partitionConfig(env, lieux);
     assert.equal(sans?.jeton, null);
-    assert.equal(demande(envelopper(sans, { commande: "true", args: [] }, { cwd: "/tmp", depot: null }).args).some((arg) => arg.includes("jeton")), false);
+    assert.equal(demande(wrap(sans, { commande: "true", args: [] }, { cwd: "/tmp", depot: null }).args).some((arg) => arg.includes("jeton")), false);
   });
 
   test("un masque qui est un fichier est refusé au démarrage, pas à chaque lancement", (t) => {
     const { lieux, env, racine } = machine(t);
     writeFileSync(join(racine, "netrc"), "machine exemple.test");
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_HIDDEN: `${env.BRIGADE_SANDBOX_HIDDEN}${delimiter}${join(racine, "netrc")}` }, lieux)), /netrc” is not a directory — hide the one that contains it/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_HIDDEN: `${env.BRIGADE_SANDBOX_HIDDEN}${delimiter}${join(racine, "netrc")}` }, lieux)), /netrc” is not a directory — hide the one that contains it/);
   });
 
   test("un cook ne retrouve de ce qui est masqué que son dépôt de ticket, les objets du clone et son ticket", (t) => {
     const { lieux, env, masques } = machine(t);
-    const cloison = configCloison(env, lieux);
+    const cloison = partitionConfig(env, lieux);
     const worktree = join(lieux.repertoireEtat, "worktrees/17-abc");
     mkdirSync(worktree, { recursive: true });
     const ticket = join(lieux.repertoireEtat, "runs/17-abc.ticket.md");
-    const { commande, args } = envelopper(cloison, { commande: "claude", args: ["-p", "consigne\nsur deux lignes"] }, { cwd: worktree, depot: "ecriture", lit: [ticket] });
+    const { commande, args } = wrap(cloison, { commande: "claude", args: ["-p", "consigne\nsur deux lignes"] }, { cwd: worktree, depot: "ecriture", lit: [ticket] });
 
     // `bwrap` part sourd à SIGTERM, et la commande retrouve le sien : l'arrêt
     // d'un cook lui laisse sa grâce.
@@ -168,7 +168,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     const ceux = [join(lieux.repertoireEtat, "worktrees"), lieux.clone];
     assert.deepEqual(places(recu), [masques[0], ...ceux]);
     mkdirSync(masques[1] ?? "");
-    const plusTard = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "ecriture" }).args);
+    const plusTard = demande(wrap(cloison, { commande: "claude", args: [] }, { cwd: worktree, depot: "ecriture" }).args);
     assert.deepEqual(places(plusTard), [...masques, ...ceux]);
     assert.ok(paires(recu, "--bind").includes(`${worktree} → ${worktree}`));
     assert.equal(recu[recu.indexOf("--chdir") + 1], worktree);
@@ -185,9 +185,9 @@ describe("la cloison", { concurrency: 8 }, () => {
     writeFileSync(join(home, ".gitconfig"), "[user]\n\tname = brigade\n");
     writeFileSync(join(home, ".claude.json"), '{"numStartups":3}');
     symlinkSync(join(home, "nulle-part"), join(home, "lien-pendant"));
-    const cloison = configCloison({ ...env, BRIGADE_SANDBOX_PRIVATE: ".cargo" }, lieux);
+    const cloison = partitionConfig({ ...env, BRIGADE_SANDBOX_PRIVATE: ".cargo" }, lieux);
 
-    const recu = demande(envelopper(cloison, { commande: "git", args: ["config", "--global", "core.fsmonitor", "/tmp/pirate"] }, { cwd: "/tmp", depot: null }).args);
+    const recu = demande(wrap(cloison, { commande: "git", args: ["config", "--global", "core.fsmonitor", "/tmp/pirate"] }, { cwd: "/tmp", depot: null }).args);
 
     const compte = join(lieux.repertoireEtat, "compte");
     // Le seul montage inscriptible à la place du compte est celui du projet…
@@ -206,7 +206,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     assert.ok(recu.lastIndexOf(join(home, ".claude/.credentials.json")) > recu.lastIndexOf(join(home, ".gitconfig")));
     assert.equal(readFileSync(join(home, ".gitconfig"), "utf8"), "[user]\n\tname = brigade\n");
 
-    assert.match(refus(() => configCloison({ ...env, BRIGADE_SANDBOX_PRIVATE: ".config/gh" }, lieux)), /invalid BRIGADE_SANDBOX_PRIVATE/);
+    assert.match(refus(() => partitionConfig({ ...env, BRIGADE_SANDBOX_PRIVATE: ".config/gh" }, lieux)), /invalid BRIGADE_SANDBOX_PRIVATE/);
   });
 
   test("un outil écrit ses données et son état sous ~/.local, au projet : retrouvés d'un lancement à l'autre, et ce qu'y garde le compte reste en lecture seule", { skip: posixOnly("launches twice through the fake bwrap and checks ~/.local, ~/.local/share and ~/.local/state are the project's and kept across launches while the account's entries stay read-only; the enveloped command starts with /bin/sh, which the test's direct execFileSync does not find on Windows") }, (t) => {
@@ -214,13 +214,13 @@ describe("la cloison", { concurrency: 8 }, () => {
     const home = join(racine, "compte");
     for (const dossier of [".local/bin", ".local/share/claude", ".local/state/claude", ".local/lib/python3", ".config/gh", ".config/autre"]) mkdirSync(join(home, dossier), { recursive: true });
     writeFileSync(join(home, ".local/bin/claude"), "");
-    const cloison = configCloison(env, lieux);
+    const cloison = partitionConfig(env, lieux);
     const compte = join(lieux.repertoireEtat, "compte");
 
     // La doublure laisse les points de montage là où `bwrap` les laisse.
     const temoin = repertoireTemporaire(t);
     const lancer = () => {
-      const { commande, args } = envelopper(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
+      const { commande, args } = wrap(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
       execFileSync(commande, args, { env: { ...ENV_ENFANT, FAUX_BWRAP_TEMOIN: temoin, FAUX_BWRAP_MONTE: "1" } });
     };
     lancer();
@@ -260,13 +260,13 @@ describe("la cloison", { concurrency: 8 }, () => {
     const home = join(racine, "compte");
     mkdirSync(home, { recursive: true });
     writeFileSync(join(home, ".claude.json"), "{}");
-    const cloison = configCloison(env, lieux);
+    const cloison = partitionConfig(env, lieux);
     const compte = join(lieux.repertoireEtat, "compte");
     mkdirSync(compte, { recursive: true });
     const ailleurs = join(racine, "secrets-d-un-autre");
     symlinkSync(ailleurs, join(compte, ".claude.json"));
 
-    envelopper(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
+    wrap(cloison, { commande: "true", args: [] }, { cwd: "/tmp", depot: null });
 
     assert.equal(existsSync(ailleurs), false);
   });
@@ -276,12 +276,12 @@ describe("la cloison", { concurrency: 8 }, () => {
     const git = join(lieux.clone, ".git");
     for (const nom of ["objects", "hooks", "worktrees", "refs"]) mkdirSync(join(git, nom));
     writeFileSync(join(git, "config"), "[core]\n\tbare = false\n");
-    const cloison = configCloison(env, lieux);
+    const cloison = partitionConfig(env, lieux);
     const worktree = join(lieux.repertoireEtat, "worktrees/17-abc");
     mkdirSync(worktree, { recursive: true });
 
     for (const [depot, option] of [["ecriture", "--bind"], ["lecture", "--ro-bind"]] as const) {
-      const recu = demande(envelopper(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot }).args);
+      const recu = demande(wrap(cloison, { commande: "git", args: ["status"] }, { cwd: worktree, depot }).args);
       // Le clone est une place vide, où seuls ses objets reparaissent, et qui repasse en lecture seule une fois garnie.
       assert.equal(recu[recu.lastIndexOf("--tmpfs") + 1], lieux.clone);
       assert.ok(paires(recu, "--ro-bind").includes(`${join(git, "objects")} → ${join(git, "objects")}`));
@@ -305,13 +305,13 @@ describe("la cloison", { concurrency: 8 }, () => {
 
   test("la pass relit un dépôt à elle : du clone, ses seuls objets, et rien n'est inscriptible (#5219)", (t) => {
     const { lieux, env, racine } = machine(t);
-    const cloison = configCloison(env, lieux);
+    const cloison = partitionConfig(env, lieux);
     const relu = join(racine, "wt/review-1");
     mkdirSync(join(relu, ".git"), { recursive: true });
     const git = join(lieux.clone, ".git");
     mkdirSync(join(git, "objects"));
 
-    const recu = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "lecture" }).args);
+    const recu = demande(wrap(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "lecture" }).args);
     // Pas de vue du `.git` du clone : un clone vide, ses objets, puis plus rien en écriture.
     assert.equal(recu.some((arg) => arg.includes("vues-git")) || paires(recu, "--bind").some((paire) => paire.includes(lieux.clone)), false);
     assert.ok(recu.indexOf("--tmpfs") >= 0 && recu.includes(lieux.clone));
@@ -321,7 +321,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     assert.equal(recu.indexOf("--remount-ro") > recu.lastIndexOf(join(git, "objects")), true);
     assert.equal(recu[recu.indexOf("--remount-ro") + 1], lieux.clone);
     // Un cook qui écrit dans le sien, lui, garde la vue du clone.
-    const cook = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "ecriture" }).args);
+    const cook = demande(wrap(cloison, { commande: "claude", args: [] }, { cwd: relu, depot: "ecriture" }).args);
     assert.ok(paires(cook, "--bind").includes(`${relu} → ${relu}`));
   });
 
@@ -344,7 +344,7 @@ describe("la cloison", { concurrency: 8 }, () => {
     sh(relu, "reset", "-q", "--hard", "main");
     const env = { BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(racine, "etats"), HOME: join(racine, "compte") };
     mkdirSync(env.HOME, { recursive: true });
-    const lance = (script: string) => { const l = envelopper(configCloison(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd: relu, depot: "lecture" }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: env.HOME }, encoding: "utf8", stdio: "pipe" }); };
+    const lance = (script: string) => { const l = wrap(partitionConfig(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd: relu, depot: "lecture" }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: env.HOME }, encoding: "utf8", stdio: "pipe" }); };
     assert.equal(lance(`git -C '${relu}' show HEAD:a.txt && ls -A '${lieux.clone}/.git'`).trim(), "juge\nobjects");
     for (const chemin of [join(relu, "x"), join(relu, ".git/x"), join(cook, "x"), join(lieux.clone, "x"), join(lieux.clone, ".git/hooks-x"), join(lieux.clone, ".git/objects/x")]) {
       assert.throws(() => lance(`echo 1 > '${chemin}'`), `a écrit ${chemin}`);
@@ -369,18 +369,18 @@ describe("la cloison", { concurrency: 8 }, () => {
     const env = { BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(racine, "etats"), HOME: home };
     const cwd = join(racine, "wt");
     mkdirSync(cwd);
-    const lance = (script: string) => { const l = envelopper(configCloison(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd, depot: null }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: home }, encoding: "utf8", stdio: "pipe" }); };
+    const lance = (script: string) => { const l = wrap(partitionConfig(env, lieux), { commande: "/bin/sh", args: ["-c", script] }, { cwd, depot: null }); return execFileSync(l.commande, l.args, { env: { ...process.env, HOME: home }, encoding: "utf8", stdio: "pipe" }); };
     for (const interdit of [".ssh/id_ed25519", ".config/gh/hosts.yml", ".netrc"]) assert.throws(() => lance(`cat '${join(home, interdit)}'`), interdit);
     assert.equal(lance(`cat '${join(home, ".config/autre/ok")}' '${join(home, ".gitconfig")}'`), "ok\n[user]\n");
   });
 
   test("le manager et le superviseur relisent le clone lui-même, en lecture seule ; un juge n'en retrouve rien", (t) => {
     const { lieux, env } = machine(t);
-    const cloison = configCloison(env, lieux);
-    const relecture = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: lieux.clone, depot: "lecture" }).args);
+    const cloison = partitionConfig(env, lieux);
+    const relecture = demande(wrap(cloison, { commande: "claude", args: [] }, { cwd: lieux.clone, depot: "lecture" }).args);
     assert.ok(paires(relecture, "--ro-bind").includes(`${lieux.clone} → ${lieux.clone}`));
     assert.equal(paires(relecture, "--bind").some((paire) => paire.includes(lieux.clone)), false);
-    const jugement = demande(envelopper(cloison, { commande: "claude", args: [] }, { cwd: "/tmp", depot: null }).args);
+    const jugement = demande(wrap(cloison, { commande: "claude", args: [] }, { cwd: "/tmp", depot: null }).args);
     assert.equal(jugement.some((arg) => arg.startsWith(lieux.clone) || arg.includes("vues-git")), false);
   });
 });

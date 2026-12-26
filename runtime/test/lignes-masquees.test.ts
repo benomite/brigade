@@ -3,8 +3,8 @@
 // vrai tube ne se commande pas.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { JETON_MASQUE, masquerIdentifiants } from "../src/relay/identifiants.ts";
-import { lignesMasquees } from "../src/relay/lignes-masquees.ts";
+import { MASKED_TOKEN, maskCredentials } from "../src/relay/credentials.ts";
+import { maskedLines } from "../src/relay/masked-lines.ts";
 
 // Fabriqué, et assemblé ici : la forme n'est écrite en clair nulle part.
 const JETON = ["sk", "ant", "oat01", "aB3_".repeat(24)].join("-");
@@ -12,9 +12,9 @@ const JETON = ["sk", "ant", "oat01", "aB3_".repeat(24)].join("-");
 function tampon(borne?: number) {
   const ecrits: string[] = [];
   let masques = 0;
-  const lignes = lignesMasquees(
+  const lignes = maskedLines(
     (texte) => {
-      const lu = masquerIdentifiants(texte);
+      const lu = maskCredentials(texte);
       masques += lu.masques;
       return lu.texte;
     },
@@ -73,7 +73,7 @@ describe("lignesMasquees", () => {
   };
   for (const [cas, texte] of Object.entries(TEXTES)) {
     test(`borné, ${cas} : rien d'un jeton n'est écrit en clair, coupé en deux ou non`, () => {
-      const attendu = masquerIdentifiants(texte);
+      const attendu = maskCredentials(texte);
       for (const borne of [70, 100, 257]) {
         for (const pas of [1, 3, 7, 50, 64, 101, 1000]) {
           const { ecrit, masques } = livrer(texte, pas, borne);
@@ -81,7 +81,7 @@ describe("lignesMasquees", () => {
           assert.equal(masques, attendu.masques, `borne ${borne}, morceaux de ${pas}`);
         }
       }
-      assert.equal(attendu.texte.includes(JETON_MASQUE), texte.includes(JETON));
+      assert.equal(attendu.texte.includes(MASKED_TOKEN), texte.includes(JETON));
     });
   }
 
@@ -91,7 +91,7 @@ describe("lignesMasquees", () => {
     const debut = ["sk", "ant", "oat01", "abcde"].join("-");
     for (const avant of [0, 1, 20, 119, 120, 121, 125, 130, 137, 140, 300]) {
       const texte = `${"a".repeat(avant)}${debut}${["sk", "ant", ""].join("-")}${"B".repeat(400)}`;
-      const attendu = masquerIdentifiants(texte);
+      const attendu = maskCredentials(texte);
       assert.equal(attendu.masques, 1);
       for (const borne of [70, 200, 257]) {
         for (const pas of [1, 7, 64, 1000]) {
@@ -136,7 +136,7 @@ describe("lignesMasquees", () => {
     let coupesDansUneSuite = 0;
     for (let essai = 0; essai < 3000; essai++) {
       const texte = Array.from({ length: 1 + entier(25) }, tirer).join("");
-      const attendu = masquerIdentifiants(texte);
+      const attendu = maskCredentials(texte);
       const borne = parmi([1, 20, 58, 70, 100, 200, 257, 1000]);
       const pasMax = parmi([1, 3, 7, 64, 300, 2000]);
       const { recevoir, vider, ecrits, masques: comptes } = tampon(borne);

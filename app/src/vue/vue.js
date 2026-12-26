@@ -370,7 +370,7 @@ const sheet = openCardOf({ card, rail, forgotten: [cardsActions, requestsAtSecon
 const talks = conversationsOfCards({ brigade, isOpen: (project, ticket) => sheet.cardOf(project, ticket), isOpenByName: (name, ticket) => sheet.one?.projet.nom === name && sheet.one.carte.ticket === ticket, render: () => renderCard() });
 const actionsEnv = { document, brigade, block: (/** @type {string} */ tag, /** @type {string} */ text) => block(tag, text), actions: cardsActions, isOpen: (/** @type {Project} */ project, /** @type {import("../facts.ts").Card} */ one) => sheet.cardOf(project, one.ticket) && sheet.one?.carte === one, render: () => renderCard(), openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => openIssue(project, ticket), openPr: (/** @type {Project} */ project, /** @type {number} */ ticket) => openPr(project, ticket) };
 const heldCard = heldCardOf({ rail, current: () => current, setRail: (project) => setRail(project) });
-// La mise à jour de l'app installée, telle que la dernière lecture la dit (mise-a-jour/etat.ts). Indéfini : pas encore reçue.
+// La mise à jour de l'app installée, telle que la dernière lecture la dit (update/state.ts). Indéfini : pas encore reçue.
 /** @type {import("../update/state.ts").StateOfUpdate | undefined} */
 let updateVue;
 /** @type {import("../stations/stations.ts").SeenOfStations | undefined} */

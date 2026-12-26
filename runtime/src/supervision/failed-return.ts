@@ -3,7 +3,7 @@ import { join } from "node:path";
 import type { Gh } from "../code-host/index.ts";
 import { readText } from "../shared/index.ts";
 import { fileKitchenDefect } from "../ticket-store/index.ts";
-import { sayOutcome, readUpdateState } from "../mise-a-jour/index.ts";
+import { sayOutcome, readUpdateState } from "../update/index.ts";
 
 export function failedReturnTeller(options: { dir: string | undefined; root: string; gh: Gh; station: string; say: (line: string) => void }) {
   const told = join(options.root, "kitchen", "update-told");

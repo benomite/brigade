@@ -11,8 +11,8 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, statSync, writeFileSync }
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { after, before, describe, test, type TestContext } from "node:test";
-import { lireEnService } from "../../src/mise-a-jour/en-service.ts";
-import { lireEtatMiseAJour } from "../../src/mise-a-jour/etat.ts";
+import { readInService } from "../../src/update/in-service.ts";
+import { readUpdateState } from "../../src/update/state.ts";
 import { BASE, ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, git, jusqua, repertoireTemporaire, vivant } from "../outils.ts";
 import { construirePaquet, deriverPaquet, sansDpkgDeb, uneMachine, type Machine } from "./aides/machine.ts";
 
@@ -51,7 +51,7 @@ async function enService(machine: Machine, version: string): Promise<number> {
   await jusqua(() => {
     const service = machine.service();
     if (service.actif === "failed") throw new Error(`la station s'est arrêtée en échec au lieu de tourner en ${version} :\n${machine.sortie("brigade-station.service").slice(-4000)}`);
-    const dite = lireEnService(machine.station);
+    const dite = readInService(machine.station);
     if (dite?.version !== version) return false;
     pid = service.pid;
     return dite.pid === pid;
@@ -88,7 +88,7 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     machine.installer(premier);
     assert.equal(machine.installee(), "1.0.0");
     const pid1 = await enService(machine, "1.0.0");
-    await jusqua(() => lireEnService(machine.station)?.servis.includes("brigade") === true);
+    await jusqua(() => readInService(machine.station)?.servis.includes("brigade") === true);
 
     // Rien de publié de plus récent : rien ne bouge.
     machine.publier("1.0.0", premier);
@@ -99,7 +99,7 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     // 1.1.0 : la même station, une autre version. Rouge, ce que la mise à
     // jour et la station ont dit nomme la cause : un passage sorti en 0 sans
     // rien installer ne dit rien d'autre que « 1.0.0 ».
-    const dit = () => `l'issue du passage : ${JSON.stringify(lireEtatMiseAJour(machine.miseAJour)?.derniere ?? null)}\nla mise à jour :\n${machine.sortie("brigade-station-mise-a-jour.service")}\nla station :\n${machine.sortie("brigade-station.service").slice(-4000)}`;
+    const dit = () => `l'issue du passage : ${JSON.stringify(readUpdateState(machine.miseAJour)?.derniere ?? null)}\nla mise à jour :\n${machine.sortie("brigade-station-mise-a-jour.service")}\nla station :\n${machine.sortie("brigade-station.service").slice(-4000)}`;
     machine.publier("1.1.0", suivante);
     assert.equal(machine.declencher(), 0, dit());
     assert.equal(machine.installee(), "1.1.0", dit());
@@ -108,9 +108,9 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     // La cuisine est repartie sur les fichiers que 1.1.0 a posés : son départ
     // suit leur installation, sans quoi elle garderait le code d'avant (#4604).
     const pose = statSync(join(machine.racine, MAIN));
-    const depuis = Date.parse(lireEnService(machine.station)?.depuis ?? "");
+    const depuis = Date.parse(readInService(machine.station)?.depuis ?? "");
     assert.ok(depuis >= Math.floor(Math.max(pose.mtimeMs, pose.ctimeMs)), `la cuisine est partie à ${new Date(depuis).toISOString()}, avant ses fichiers (${new Date(pose.ctimeMs).toISOString()})`);
-    const passage = lireEtatMiseAJour(machine.miseAJour)?.derniere;
+    const passage = readUpdateState(machine.miseAJour)?.derniere;
     assert.deepEqual(passage?.quoi === "passee" && [passage.version, passage.depuis], ["1.1.0", "1.0.0"], dit());
 
     // 1.2.0 change l'unité de la station : elle tourne sous la nouvelle.
@@ -127,16 +127,16 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
       appels.slice(installation).filter((a) => /daemon-reload|restart brigade-station\.service/.test(a)),
       ["systemctl daemon-reload", "systemctl restart brigade-station.service"],
     );
-    const dernier = lireEtatMiseAJour(machine.miseAJour)?.derniere;
+    const dernier = readUpdateState(machine.miseAJour)?.derniere;
     assert.deepEqual(dernier?.quoi === "passee" && [dernier.version, dernier.depuis], ["1.2.0", "1.1.0"], dit());
     // Le projet n'a jamais cessé d'être servi, et seule la station a été relancée.
-    await jusqua(() => lireEnService(machine.station)?.servis.includes("brigade") === true);
-    assert.deepEqual(lireEnService(machine.station)?.servis, ["brigade"]);
+    await jusqua(() => readInService(machine.station)?.servis.includes("brigade") === true);
+    assert.deepEqual(readInService(machine.station)?.servis, ["brigade"]);
     assert.deepEqual(
       machine.appels().filter((a) => /^systemctl (stop|restart|start) brigade-station\.service/.test(a)),
       ["systemctl restart brigade-station.service", "systemctl restart brigade-station.service"],
     );
-    assert.equal(lireEtatMiseAJour(machine.miseAJour)?.installee, "1.2.0");
+    assert.equal(readUpdateState(machine.miseAJour)?.installee, "1.2.0");
   });
 
   test("une version dont le démarrage échoue : la station revient seule à la précédente, l'état de la mise à jour le dit — version visée, version restaurée —, et elle n'est pas réessayée", async (t) => {
@@ -144,7 +144,7 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     machine.installer(premier);
     machine.publier("1.0.0", premier);
     await enService(machine, "1.0.0");
-    await jusqua(() => lireEnService(machine.station)?.servis.includes("brigade") === true);
+    await jusqua(() => readInService(machine.station)?.servis.includes("brigade") === true);
 
     machine.publier("1.1.0", cassee);
     // Rouge, ce que la mise à jour et la station ont dit nomme la cause.
@@ -153,7 +153,7 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     assert.equal(machine.installee(), "1.0.0");
     const pid = await enService(machine, "1.0.0");
     assert.equal(vivant(pid), true);
-    const etat = lireEtatMiseAJour(machine.miseAJour);
+    const etat = readUpdateState(machine.miseAJour);
     assert.equal(etat?.derniere?.quoi, "revenue");
     assert.deepEqual(etat?.ratees, ["1.1.0"]);
 
@@ -182,7 +182,7 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     assert.equal(machine.declencher(), 0);
     assert.equal(machine.installee(), "1.0.0");
     assert.equal(machine.service().pid, pid);
-    const etat = lireEtatMiseAJour(machine.miseAJour);
+    const etat = readUpdateState(machine.miseAJour);
     assert.deepEqual([etat?.gelee, etat?.installee, etat?.disponible, etat?.retenue], [true, "1.0.0", "1.1.0", "version gelée en 1.0.0 : 1.1.0 attend que le gel soit levé"]);
     // L'état exposé, en clair, par la commande du paquet.
     const lu = spawnSync(process.execPath, [join(machine.racine, "usr/lib/brigade-station/runtime/src/mise-a-jour/main.ts"), "etat"], {
@@ -199,6 +199,6 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     assert.equal(machine.declencher(), 0, dit());
     assert.equal(machine.installee(), "1.1.0", dit());
     await enService(machine, "1.1.0");
-    assert.deepEqual([lireEtatMiseAJour(machine.miseAJour)?.gelee, lireEtatMiseAJour(machine.miseAJour)?.derniere?.quoi], [false, "passee"]);
+    assert.deepEqual([readUpdateState(machine.miseAJour)?.gelee, readUpdateState(machine.miseAJour)?.derniere?.quoi], [false, "passee"]);
   });
 });

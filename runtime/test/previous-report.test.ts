@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { previousReport } from "../src/code-host/github/previous-report.ts";
 import { prompts } from "../src/kitchen/agents.ts";
-import { masqueDesSecrets } from "../src/relay/masque.ts";
+import { secretsMask } from "../src/relay/mask.ts";
 import type { Gh } from "../src/code-host/github/gh.ts";
 
 type Pr = { body: string; author_association?: string; login?: string; ref?: string; repo?: string };
@@ -17,7 +17,7 @@ function read(pr: Pr | Error, kitchen = "kitchen-bot") {
     if (pr instanceof Error) throw pr;
     return JSON.stringify({ body: pr.body, author_association: pr.author_association ?? "OWNER", user: { login: pr.login ?? "chef" }, head: { ref: pr.ref ?? "cook/1", repo: { full_name: pr.repo ?? "o/r" } } });
   };
-  const mask = masqueDesSecrets({ GH_TOKEN: "ghp_secretvalue1234" });
+  const mask = secretsMask({ GH_TOKEN: "ghp_secretvalue1234" });
   return previousReport({ gh, repo: "o/r", mask, log: (line) => lines.push(line) }, 1, 100).then((text) => ({ text, lines }));
 }
 

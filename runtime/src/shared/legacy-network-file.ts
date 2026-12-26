@@ -16,7 +16,7 @@ export function readLegacyHosts(text: string): { hosts: string[]; problems: stri
 }
 
 export function projectNetwork(toolsText: string | null, legacyText: string | null): { hosts: string[]; problems: string[] } {
-  const { tools, problemes } = toolsText === null ? { tools: [], problemes: [] } : readTools(toolsText);
+  const { tools, problemes: problems } = toolsText === null ? { tools: [], problemes: [] } : readTools(toolsText);
   const legacy = readLegacyHosts(legacyText ?? "");
-  return { hosts: [...new Set([...agentHosts(tools), ...legacy.hosts])], problems: [...problemes, ...legacy.problems] };
+  return { hosts: [...new Set([...agentHosts(tools), ...legacy.hosts])], problems: [...problems, ...legacy.problems] };
 }

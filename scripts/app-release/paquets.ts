@@ -59,7 +59,7 @@ export function paquetsDeLApp(version: string, signe: boolean): Paquet[] {
 // `installer-station.sh`, `installer-station.ps1`, `brigade-station_amd64.deb`,
 // `brigade-station-mac.tar.gz` and `brigade-station-windows.zip` keep their names: the install
 // commands (`releases/download/station/installer-station.sh` and `.ps1`), the scripts themselves and
-// the running stations' own update (runtime/src/mise-a-jour/publications.ts) read them by name.
+// the running stations' own update (runtime/src/update/publications.ts) read them by name.
 export function paquetsDeLaStation(): Paquet[] {
   return [
     { construit: "installer-station.sh", nom: "installer-station.sh", plateforme: "Linux", quoi: "Station, install script (Linux and macOS)", ouverture: OUVERTURE.Linux },

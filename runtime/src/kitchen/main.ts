@@ -1,10 +1,10 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
-import { machineProbes, startTurn, BASE_RULES, throughTheDoor, type HostRule } from "../bac-a-sable/index.ts";
+import { machineProbes, startTurn, BASE_RULES, throughTheDoor, type HostRule } from "../sandbox/index.ts";
 import { projectHosts, launcherOf, ticketSandbox, proofRun } from "../launch/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
-import { announceInService } from "../mise-a-jour/index.ts";
+import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
 import { readDoors } from "../station/index.ts";
 import { ghCli, deniedOn } from "../code-host/index.ts";

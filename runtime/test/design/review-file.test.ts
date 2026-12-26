@@ -260,7 +260,7 @@ test("parseReview reads an audio sample and a build link, and refuses the others
 });
 
 test("Brigade's own .brigade/kitchen.json holds the same deliveries and asks the same captures as the old keys it replaced", () => {
-  const OLD = '{"risk": ["runtime/src/bac-a-sable/", "runtime/src/launch/", "runtime/src/station/porte", "runtime/src/tenir-porte.ts", "runtime/src/station/tenir-portes.ts", "runtime/src/kitchen/main.ts", "runtime/deploy/", "runtime/paquet/", ".brigade/kitchen.json", ".brigade/try.json", "runtime/src/design/chef-approval.ts", "runtime/src/lock/", ".github/"], "design": "chef", "screens": ["app/src/vue/", "app/src/colors.ts", "app/android/web/", "app/src/icons/", "app/android/natif/app/src/main/res/"]}';
+  const OLD = '{"risk": ["runtime/src/sandbox/", "runtime/src/launch/", "runtime/src/station/porte", "runtime/src/tenir-porte.ts", "runtime/src/station/hold-doors.ts", "runtime/src/kitchen/main.ts", "runtime/deploy/", "runtime/paquet/", ".brigade/kitchen.json", ".brigade/try.json", "runtime/src/design/chef-approval.ts", "runtime/src/lock/", ".github/"], "design": "chef", "screens": ["app/src/vue/", "app/src/colors.ts", "app/android/web/", "app/src/icons/", "app/android/natif/app/src/main/res/"]}';
   const text = readFileSync(new URL("../../../.brigade/kitchen.json", import.meta.url), "utf8");
   const file = JSON.parse(text);
   assert.deepEqual(Object.keys(file), ["reviews"]);

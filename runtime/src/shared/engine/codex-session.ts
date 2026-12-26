@@ -1,4 +1,4 @@
-import { execFile } from "../sans-invite.ts";
+import { execFile } from "../no-prompt.ts";
 
 export type CodexSession = "connectee" | "absente" | "introuvable" | "inconnue";
 

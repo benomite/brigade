@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Une doublure de `claude` qui se lance comme un exécutable, par son shebang,
 // sur toutes les plateformes : sous macOS et Linux par le noyau, sous Windows
-// par la station, qui la fait jouer par son node (`sans-invite.ts`). Aucun
+// par la station, qui la fait jouer par son node (`no-prompt.ts`). Aucun
 // shell : rien d'elle ne suppose bash, et elle se joue telle quelle sous
 // Windows — là où `faux-claude.sh` ne se joue pas encore.
 //

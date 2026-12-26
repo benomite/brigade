@@ -1,6 +1,6 @@
 import { lstatSync, readdirSync, realpathSync, rmSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { execFile, spawn, type ChildProcess } from "./sans-invite.ts";
+import { execFile, spawn, type ChildProcess } from "./no-prompt.ts";
 
 export type Git = (cwd: string, args: string[], input?: string, bytes?: boolean) => Promise<string>;
 

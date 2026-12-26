@@ -1,8 +1,8 @@
 import { existsSync, realpathSync, statSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
-import { claudeDir, hiddenDirs, privateEntries } from "./cloison.ts";
+import { claudeDir, hiddenDirs, privateEntries } from "./partition.ts";
 import { ENGINES } from "../engine/index.ts";
-import { FORBIDDEN_READS } from "../bac-a-sable/index.ts";
+import { FORBIDDEN_READS } from "../sandbox/index.ts";
 import { programSettings } from "./ticket-config.ts";
 import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits, execFileSync, spawn, type ChildProcess, SEATBELT } from "../shared/index.ts";
 

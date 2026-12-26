@@ -2,7 +2,7 @@ import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { CLAUDE_SAFEGUARDS, CLAUDE_SHOWN } from "../../shared/index.ts";
 import { argumentsClaude, cookEnvironment } from "./launch.ts";
 import { holdToken } from "../../relay/index.ts";
-import { environnementClaude, FICHIER_DU_JETON, VARIABLE_DU_JETON } from "./token.ts";
+import { claudeEnvironment, TOKEN_FILE_VARIABLE, TOKEN_VARIABLE } from "./token.ts";
 
 type Usage = { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number };
 type Event = { type?: string; result?: string; usage?: Usage; rate_limit_info?: { status?: string; resetsAt?: number } };
@@ -17,7 +17,7 @@ export const claude: Engine = {
   start(binary: string, request: StartRequest) {
     const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp, TMPDIR: request.privateTemp }), ...request.relay };
     const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, [...DENIED_COMMANDS, ...(request.denied ?? [])]), request.cwd, request.write, request.brigade);
-    return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: environnementClaude(base, request.environment), secrets: {} };
+    return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: claudeEnvironment(base, request.environment), secrets: {} };
   },
   readAnswers: (stream) => events(stream).flatMap((event) => (event.type === "result" && typeof event.result === "string" ? [event.result] : [])),
   readQuota: (stream) =>
@@ -29,7 +29,7 @@ export const claude: Engine = {
     }
     return null;
   },
-  retainCredential: (env) => holdToken(env[VARIABLE_DU_JETON]),
-  credentialVariable: FICHIER_DU_JETON,
-  credentialFile: (env) => env[FICHIER_DU_JETON] || null,
+  retainCredential: (env) => holdToken(env[TOKEN_VARIABLE]),
+  credentialVariable: TOKEN_FILE_VARIABLE,
+  credentialFile: (env) => env[TOKEN_FILE_VARIABLE] || null,
 };
