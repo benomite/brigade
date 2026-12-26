@@ -10,7 +10,7 @@ import { lancer, navigateur, type Pilote } from "../navigateur.ts";
 
 const VUE = join(import.meta.dirname, "../../../app/src/vue");
 const ORIGIN = "http://app.brigade.invalid";
-const STYLES = ["tokens.css", "components/button/button.css", "components/line-error/line-error.css", "design-review/design-review.css", "vue.css"];
+const STYLES = ["tokens.css", "components/button/button.css", "components/line-error/line-error.css", "components/screen-change/screen-change.css", "design-review/design-review.css", "vue.css"];
 const TYPES: Record<string, string> = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html" };
 const SANS_NAVIGATEUR = (process.platform !== "linux" || process.arch !== "x64") && !process.env.BRIGADE_CAPTURE_CHROME ? "no browser here: BRIGADE_CAPTURE_CHROME=<a Chrome>" : false;
 

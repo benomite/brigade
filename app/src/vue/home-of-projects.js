@@ -74,7 +74,7 @@ function looksOfProjects(document, env) {
   return env.configuration().projets.flatMap((project) => {
     const held = env.heldOnes.get(project.nom);
     if (held === undefined || !("tableau" in held) || held.tableau.lectureSeule !== undefined) return [];
-    const looks = setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => env.brigade.readLook(project.nom, ticket), ecarter: (ticket) => env.brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => env.brigade.remarkOnLook(project.nom, ticket, remark), brouillons: env.draftsOfLooks, deplie: looksUnfolded.has(project.nom), deplier: (opened) => void (opened ? looksUnfolded.add(project.nom) : looksUnfolded.delete(project.nom)) });
+    const looks = setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => env.brigade.readLook(project.nom, ticket), ecarter: (ticket) => env.brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => env.brigade.remarkOnLook(project.nom, ticket, remark), brouillons: env.draftsOfLooks, deplie: looksUnfolded.has(project.nom), deplier: (opened) => void (opened ? looksUnfolded.add(project.nom) : looksUnfolded.delete(project.nom)), telephone: env.narrow() });
     if (looks === undefined) return [];
     // The name goes in the <summary>, which stays visible folded: the home shows one such line per project.
     const [summary] = looks.querySelectorAll("summary");

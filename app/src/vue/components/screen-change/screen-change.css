@@ -1,0 +1,21 @@
+/* One screen change, the same wherever it is shown: its name and what changed on one line, then its images on the second
+   surface. The design review fills its stage with it and zooms it through --zoom, --pan-x and --pan-y; elsewhere they are unset. */
+.changement-d-ecran { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; min-height: 0; }
+.changement-d-ecran p { margin: 0; }
+.changement-ligne, .changement-onglets { display: flex; align-items: center; gap: var(--pas-2); }
+.changement-ligne { gap: var(--pas-3); }
+/* Its name reads the same on every screen: what makes it so is `!important`, as a screen's own rule for its headings
+   (`#rail h3`, `#tous h3`), more precise, would otherwise change it. */
+.changement-nom { margin: 0 !important; padding: 0 !important; font-size: var(--taille-intertitre) !important; color: var(--text) !important; }
+.changement-badge, .changement-note { color: var(--text-muted); }
+.changement-badge { font-size: var(--taille-meta); }
+.changement-onglets [aria-pressed="true"] { border-color: var(--accent); }
+.changement-images { display: flex; flex: 1 1 0; gap: var(--pas-3); min-height: 240px; overflow: hidden; background: var(--surface-second); border: 1px solid var(--line); border-radius: var(--radius-card); }
+.changement-volet { display: flex; flex: 1; flex-direction: column; gap: var(--pas-1); min-width: 0; min-height: 0; margin: 0; padding: var(--pas-2); color: var(--text-muted); }
+.changement-image { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: var(--pas-2); overflow: hidden; }
+.changement-image img { max-width: 100%; max-height: 100%; transform: translate(var(--pan-x, 0), var(--pan-y, 0)) scale(var(--zoom, 1)); }
+.changement-image:not([data-etat="ready"]) img, .changement-image[data-etat="ready"] .changement-attente { display: none; }
+.changement-raison { color: var(--text-soft); white-space: pre-wrap; }
+.changement-d-ecran[data-telephone="true"] p, .changement-d-ecran[data-telephone="true"] .changement-badge { font-size: var(--taille-intertitre); }
+.changement-d-ecran[data-telephone="true"] .changement-images { min-height: 320px; }
+.changement-d-ecran[hidden], .changement-d-ecran [hidden] { display: none; }
