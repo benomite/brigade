@@ -1,6 +1,6 @@
 // What the phone's Second screen shows of a project (#6407): the conversation of the channel (conversation.ts) as the phone's main side
 // builds it (app/src/account/second/second-phone.ts) and the view draws it (app/src/vue/second-phone/). Types only, shared by both.
-import type { Where } from "./conversation.ts";
+type Where = "phone" | "computer" | "station";
 
 export type MessageOfSecond = {
   id: string;

@@ -11,8 +11,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { repositoryOfTheOrigin } from "../addition.ts";
 import { transportOfGh } from "../account/shared-list/transport-gh.ts";
-import { conversationChannel } from "../../../runtime/src/shared/conversation-channel.ts";
-import { MAX_TEXT_BYTES, type Entry } from "../../../runtime/src/shared/conversation.ts";
+import { conversationChannel } from "./channel/conversation-channel.ts";
+import { MAX_TEXT_BYTES, type Entry } from "./channel/conversation.ts";
 import type { Target } from "./hook-of-the-file.ts";
 
 // The computer takes its messages under this station ID: it is a station of the claim rule, so a message is answered once.
