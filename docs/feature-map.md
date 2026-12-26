@@ -11,7 +11,7 @@ A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-s
 All the projects on one page: who is at work, what needs a human, the stations of the account.
 
 - Reach: open the app, or click `Home` in the left bar.
-- Screens: `tous-les-projets`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
+- Screens: `tous-les-projets`, `tous-les-projets-telephone`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
 - Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/home-of-projects.test.ts`
 
 ## Left bar

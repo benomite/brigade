@@ -4,7 +4,8 @@ import { tidyTheRail } from "./todo/todo.js";
 import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
 import { setAddition } from "./home/projects/ProjectsBlock.js";
 import { setTheLooks } from "./todo/look.js";
-import { notRead, readingOf, setTheHead } from "./home/home.js";
+import { lineOfReading, nameOf, notRead, readingOf, setTheHead } from "./home/home.js";
+import { setTheTodo, whatAwaitingYou } from "./kitchen/kitchen.js";
 import { NOT_STILL } from "./lexicon.js";
 import { STOPPED_ROW, kitchenStopped, setKitchenStopped, stoppedHere } from "./components/kitchen-stopped/kitchen-stopped.js";
 import { chipsOf, servicesOf, usesGitLab } from "./addition-project/services.js";
@@ -34,9 +35,11 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  *   phoneSeen: () => import("./bridge.d.ts").Phone | undefined,
  *   serverOf: (project: Project) => { nom: string } | undefined,
  *   narrow: () => boolean,
- *   theCardsOfChef: () => any,
- *   answerAtTheCard: (project: Project, ticket: number, answer: { question: string | null, choix: number }) => unknown,
- *   openIssue: (project: Project, ticket: number) => unknown,
+ *   stateOfTheCard: (project: Project, ticket: number, todo: import("../card-todo.ts").CardOfTodo) => import("./components/card-todo/card-todo.js").State,
+ *   answerAtTheCard: (project: Project, ticket: number, answer: import("../card-todo.ts").Answer) => unknown,
+ *   foldsOfTodo: Map<string, { answered: Map<number, string>, later: Set<number> }>,
+ *   openCard: (project: Project, card: import("../facts.ts").Card) => unknown,
+ *   openDesign: (project: Project, ticket: number) => unknown,
  *   open: (project: Project) => unknown,
  *   brigade: import("./bridge.d.ts").Bridge,
  *   draftsOfLooks: Map<string, string>,
@@ -80,6 +83,40 @@ function looksOfProjects(document, env) {
   });
 }
 
+// What awaits the chef on every project, under the head: each project's TODO as it sits at the top of the project
+// (kitchen/kitchen.js), its name and color above it, every card unfolded with its ticket, its question and its gestures. A
+// project that is read only shows its cards without a button. On a narrow window a card's number opens it full screen
+// (home/question.js); on a wide one it opens the project and the card's sheet, a design review its full-screen view.
+/** The projects whose TODO the chef folded here. @type {Set<string>} */
+const todosFolded = new Set();
+
+/** @param {Document} document @param {EnvOfTheHome} env */
+function todosOfProjects(document, env) {
+  return env.configuration().projets.flatMap((project) => {
+    const held = env.heldOnes.get(project.nom);
+    if (held === undefined || !("tableau" in held)) return [];
+    /** @param {import("../facts.ts").Card} card */
+    const open = (card) => {
+      if (card.todo?.design !== undefined) return void env.openDesign(project, card.ticket);
+      if (!env.narrow() || card.todo === undefined) return void env.openCard(project, card);
+      env.ask({ projet: project.nom, ticket: card.ticket, todo: card.todo });
+      env.mark();
+    };
+    const folds = env.foldsOfTodo.get(project.nom) ?? env.foldsOfTodo.set(project.nom, { answered: new Map(), later: new Set() }).get(project.nom);
+    const todo = setTheTodo(document, {
+      cartes: whatAwaitingYou(tidyTheRail(held.tableau.rail.colonnes).colonnes),
+      ouvrir: open,
+      ...(held.tableau.lectureSeule === undefined ? { gestes: { etat: (ticket, card) => env.stateOfTheCard(project, ticket, card), jouer: (ticket, _kind, answer) => void (answer === undefined ? undefined : env.answerAtTheCard(project, ticket, answer)) } } : {}),
+      deplie: { get ouvert() { return !todosFolded.has(project.nom); }, set ouvert(yes) { void (yes ? todosFolded.delete(project.nom) : todosFolded.add(project.nom)); } },
+      ...folds,
+    });
+    if (todo === undefined) return [];
+    const block = Object.assign(document.createElement("section"), { className: "todo-de-l-accueil", ariaLabel: `What awaits you on ${project.nom}` });
+    block.append(nameOf(document, project.nom, colorOfTheHome(project).couleur), todo);
+    return [block];
+  });
+}
+
 /** @param {Document} document @param {EnvOfTheHome} env */
 export function holdTheHome(document, env) {
   const { heldOnes } = env;
@@ -107,10 +144,13 @@ export function holdTheHome(document, env) {
       env.configuration().projets.map((project) => {
         /** @type {import("../home.ts").LineOfProject} */
         const expected = { nom: project.nom, ton: "gris", dit: "first read in progress…", survol: "" };
-        const line = lines.get(project.nom) ?? expected;
+        const told = lines.get(project.nom);
+        const reading = readings.get(project.nom) ?? { kind: "waiting" };
+        // The head counts from this reading: a row not told yet, or told quiet while the reading has cooks or questions, says the reading.
+        const ofReading = lineOfReading(project.nom, reading, awaitingOf.get(project.nom) ?? 0);
+        const line = ofReading !== undefined && (told === undefined || (stateOfTheLine(told) === "idle" && stateOfTheLine(ofReading) !== "idle")) ? ofReading : (told ?? expected);
         const server = env.serverOf(project)?.nom;
         const stations = [...(env.stationsViews()?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom)).map(({ nom: name }) => name), ...(server === undefined ? [] : [server])].filter((name, rank, all) => all.indexOf(name) === rank);
-        const reading = readings.get(project.nom) ?? { kind: "waiting" };
         const awaiting = reading.kind === "fresh" || reading.kind === "waiting" ? awaitingOf.get(project.nom) : 0;
         const unread = notRead(reading);
         const stopped = stoppedHere(project);
@@ -124,23 +164,8 @@ export function holdTheHome(document, env) {
     env.headOfTheHome.replaceChildren(
       ...(demo === undefined ? (stopped === undefined ? [] : [setKitchenStopped(document, stopped, env.restartTheKitchen)]) : [demo]),
       ...(env.configuration().projets.length === 0 ? [] : [...setTheHead(document, {
-        etroit: env.narrow(),
         projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
-        cartes: env.theCardsOfChef(),
-        repondre: (one, rank) => {
-          const project = env.configuration().projets.find((oneOf) => oneOf.nom === one.projet);
-          if (project !== undefined) void env.answerAtTheCard(project, one.ticket, { question: one.todo.question, choix: rank });
-        },
-        ouvrir: (one) => {
-          if (!env.narrow()) return void actionsOfBlock.ouvrir(one.projet);
-          env.ask(one);
-          env.mark();
-        },
-        ouvrirTicket: (one) => {
-          const project = env.configuration().projets.find((oneOf) => oneOf.nom === one.projet);
-          if (project !== undefined) void env.openIssue(project, one.ticket);
-        },
-      }), ...looksOfProjects(document, env)]),
+      }), ...todosOfProjects(document, env), ...looksOfProjects(document, env)]),
     );
     // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github.js) : la section dit ce
     // qui manque à leur liste.

@@ -21,7 +21,7 @@ export const ecran: Ecran = {
   dit: "Le téléphone connecté : une carte du chef ouverte, la réponse choisie, l'écran « Sent to the kitchen. »",
   largeur: 390,
   hauteur: HAUTEUR,
-  etapes: [{ cliquer: "#tous .board-card-action" }, { cliquer: '#question-ouverte button.choix[data-bouton="recommande"]' }],
+  etapes: [{ cliquer: '#tous .entree-du-todo button[title^="open #12"]' }, { cliquer: '#question-ouverte button.choix[data-bouton="recommande"]' }],
   donnees: () => ({
     maintenant: MAINTENANT,
     reponses: {

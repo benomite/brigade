@@ -8,14 +8,13 @@ import { EXAMPLE } from "../src/config.ts";
 import { PALETTE } from "../src/colors.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { notRead, readingOf, setTheHead } from "../src/vue/home/home.js";
+import { lineOfReading, NOTHING_WAITS, notRead, QUIET, readingOf, setTheHead } from "../src/vue/home/home.js";
+import { stateOfTheLine } from "../src/vue/home/projects/projects.js";
 import { Fake, playTheVue, repos, type Played } from "./helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
 const AT = Date.parse("2026-12-01T14:02:00.000Z");
 const hour = new Date(AT).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
-const todo = (question: string) => ({ question, resume: undefined, choix: [{ texte: "Yes" }, { texte: "No" }], recommandation: { rang: 2 } });
-const asked = (projet: string, ticket: number) => ({ projet, ticket, todo: todo(`Question ${ticket}?`) }) as never;
 
 describe("the readings Home counts", () => {
   const board = (extra: object = {}) => ({ projet: "a", demande: 1, a: "x", tableau: { haut: { ligne: { cooks: 2, readAt: AT } }, compteurs: [{ libelle: "served 24 h", nombre: 4 }] }, ...extra }) as never;
@@ -32,29 +31,37 @@ describe("the readings Home counts", () => {
 
 describe("the head of Home", () => {
   const fresh = (nom: string, cooks: number, attend = 0) => ({ nom, lecture: { kind: "fresh" as const, at: AT, cooks, served: 0 }, attend });
-  const head = (projets: ReturnType<typeof fresh>[], cartes: never[]) => setTheHead(doc, { projets, cartes, repondre: () => undefined, ouvrir: () => undefined, ouvrirTicket: () => undefined });
+  const head = (projets: ReturnType<typeof fresh>[]) => setTheHead(doc, { projets });
 
   test("N cooks at work on M projects, N tickets need a human; an unread project is not counted", () => {
     const projects = [fresh("a", 2, 1), fresh("b", 1, 2), { nom: "c", lecture: { kind: "stale" as const, at: AT, cooks: 9 }, attend: 7 }];
-    const [phrase, human, unread] = head(projects as never, [asked("a", 1), asked("b", 2), asked("b", 3), asked("c", 4)] as never);
+    const [phrase, human, unread] = head(projects as never);
     assert.equal(phrase?.textContent, "3 cooks at work on 2 projects");
     assert.equal(human?.textContent, "3 tickets need a human");
     assert.match(unread?.textContent ?? "", /1 project could not be read and is not counted/);
-    assert.equal(head([fresh("a", 1, 1)], [asked("a", 1)] as never)[1]?.textContent, "1 ticket needs a human");
+    assert.equal(head([fresh("a", 1, 1)])[1]?.textContent, "1 ticket needs a human");
   });
 
-  test("the first ticket shows its answer buttons, the others are cream cards that name their project", () => {
-    const answers: string[] = [];
-    const [, , first, second] = setTheHead(doc, { projets: [fresh("a", 0, 1), fresh("b", 0, 1)] as never, cartes: [asked("a", 1), asked("b", 2)], repondre: (one, rank) => answers.push(`${one.projet}#${one.ticket}:${rank}`), ouvrir: () => undefined, ouvrirTicket: () => undefined });
-    const buttons = first?.dessous("button") ?? [];
-    assert.deepEqual(buttons.map(({ textContent }: Fake) => textContent), ["Yes", "No"]);
-    assert.equal(buttons[1]?.className, "recommande");
-    buttons[0]?.click();
-    assert.deepEqual(answers, ["a#1:1"]);
-    const cream = second?.dessous("li")[0];
-    assert.equal(cream?.dataset.size, "large");
-    assert.match(second?.textContent ?? "", /#2b.*Question 2\?/);
-    assert.equal(second?.dessous("button").some(({ textContent }: Fake) => textContent === "Yes"), false, "the others do not repeat the answers");
+  test("with nothing waiting anywhere, one line says so, and nothing else is drawn (#6432)", () => {
+    const drawn = head([fresh("a", 1), fresh("b", 0)]);
+    assert.deepEqual(drawn.map(({ textContent }) => textContent), ["1 cook at work on 1 project", NOTHING_WAITS]);
+  });
+});
+
+describe("a row said from the reading the head counts (#6432)", () => {
+  const reading = (cooks: number, parked?: number) => ({ kind: "fresh" as const, at: AT, cooks, ...(parked === undefined ? {} : { parked }) });
+  test("its cooks, its questions and its parked tickets in the main process's words; nothing for a project not read", () => {
+    const cooking = lineOfReading("a", reading(1), 0);
+    assert.equal(cooking?.dit, "1 cooking");
+    assert.equal(stateOfTheLine(cooking!), "cooking");
+    const asks = lineOfReading("a", reading(1), 2);
+    assert.equal(asks?.dit, "2 decisions await you · 1 cooking");
+    assert.equal(stateOfTheLine(asks!), "waiting");
+    assert.equal(asks?.attend, 2);
+    assert.equal(stateOfTheLine(lineOfReading("a", reading(0, 1), 0)!), "parked");
+    assert.equal(lineOfReading("a", reading(0), 0)?.dit, QUIET);
+    assert.equal(lineOfReading("a", { kind: "stale", at: AT, cooks: 3 }, 0), undefined);
+    assert.equal(lineOfReading("a", { kind: "waiting" }, 0), undefined);
   });
 });
 
@@ -92,7 +99,7 @@ describe("Home, played", () => {
 });
 
 describe("Home never fills with the accent", () => {
-  test("no rule of home.css uses --accent, and the first card's recommended button is not filled with it", () => {
+  test("no rule of home.css uses --accent, and a TODO card's recommended button is not filled with it", () => {
     const css = readFileSync(new URL("../src/vue/home/home.css", import.meta.url), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     assert.ok(!css.includes("--accent"));
     assert.match(css, /--recommande-fond: var\(--surface-selected\)/);

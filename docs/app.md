@@ -186,12 +186,19 @@ Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue
 The app opens on **All projects** (the round **T** tile), in the approved look (`app/src/home.ts`, `app/src/vue/home/`):
 
 - **Head** (`home/home.js`): `N cooks at work on M projects`, then `N tickets need a human` — or, when none does but a ticket is
-  parked for someone other than the chef, `N tickets parked: the kitchen stopped on them`, never `No ticket needs a human`. The first ticket that needs a human
-  shows its question and answer buttons; the others are cream cards that name their project and its color. A project that
-  could not be read (its last reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
+  parked for someone other than the chef, `N tickets parked: the kitchen stopped on them`, never `No ticket needs a human`;
+  with nothing waiting anywhere, that one line is `No ticket needs a human`. A project that could not be read (its last
+  reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
+- **What awaits you** (`home-of-projects.js`, #6432): under the head, every TODO card of every project read, one block per
+  project — its name and color, then its TODO as it sits at the top of the project (`kitchen/kitchen.js`), every card
+  unfolded: its ticket, its question, who and until when, and its buttons (the recommended one is not filled with the
+  accent here). A click on a choice answers from Home; the ticket's number opens the project and the card's sheet, a design
+  review opens its full-screen view. A project that is read only shows its cards without a button.
 - **Rows** (`home/projects/`): every project, in the left bar's order. An active row is 52px, a quiet one 38px. A row has the
-  name (normal text with a square of the project color), one sentence, a cream count when a human must act, and the tickets
-  served in 24 hours, only when the project was read. A project with a ticket parked for someone other than the chef says
+  name (normal text with a square of the project color), one sentence, a cream count that says what it counts
+  (`1 awaiting you`), and the tickets served in 24 hours, only when the project was read. A row never contradicts the head:
+  while the app has not told a project's sentence, or told it quiet against the reading the head counts, the row says that
+  reading (`1 decision awaits you · 1 cooking`), so a project with a cook at work is never `idle`. A project with a ticket parked for someone other than the chef says
   `the kitchen stopped on N tickets` with the yellow pill `parked` (`parkedOthers` in `app/src/home.ts`), never `nothing waits for you` nor
   `idle`. A project that is held, stuck, paused, parked or not read is never quiet: a
   project not read says `Not read since 14:02: its state may have changed` in yellow (the time of its last reading), or
@@ -202,8 +209,8 @@ The app opens on **All projects** (the round **T** tile), in the approved look (
   `stations not read yet`), and the tab bar's small word next to Stations is `cooking` when a card is taken, `stopped` when this
   computer's station is not running, and nothing otherwise — never `offline`.
 - On a phone, and in a window under 720 px, the app opens on the same Home as the desktop (#5323): the cooks' state, the tickets
-  that need a human, then the projects in the left bar's order, in one column. Every question is a card to tap: it opens full
-  screen (`app/src/vue/home/question.js`) with the TODO card, which says `Sending "<answer>"…`, then the sent record, or
+  that need a human, every project's TODO with its buttons, then the projects in the left bar's order, in one column. A
+  card's number opens it full screen (`app/src/vue/home/question.js`) with the TODO card, which says `Sending "<answer>"…`, then the sent record, or
   `Nothing was sent. Your answer is still here.` with `Try again`; `Back to Home` returns. The phone has no add button on its
   Home; with no project it offers the GitHub connection. The update line keeps its place above.
 

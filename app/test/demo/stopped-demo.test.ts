@@ -115,7 +115,7 @@ test("criterion 3 — Home never says nothing waits while the only ticket is par
   const held = { projet: "brigade-demo", demande: 1, a: "x", tableau: { haut: { ligne: { cooks: 0, readAt: 1 } }, compteurs: [], kitchenBoard: stuck } } as never;
   const reading = readingOf(held, false);
   assert.equal(reading.kind === "fresh" && reading.parked, 1);
-  const [, human] = setTheHead(doc, { projets: [{ nom: "brigade-demo", lecture: reading, attend: 0 }], cartes: [], repondre: () => undefined, ouvrir: () => undefined, ouvrirTicket: () => undefined });
+  const [, human] = setTheHead(doc, { projets: [{ nom: "brigade-demo", lecture: reading, attend: 0 }] });
   assert.equal(human?.textContent, "1 ticket parked: the kitchen stopped on it");
   const quiet = readingOf({ projet: "a", demande: 1, a: "x", tableau: { haut: { ligne: { cooks: 0, readAt: 1 } }, compteurs: [], kitchenBoard: board([issue(6, ["parked:chef"])]) } } as never, false);
   assert.equal(quiet.kind === "fresh" && quiet.parked, undefined, "a ticket parked for the chef is counted as a question, not twice");

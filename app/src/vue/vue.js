@@ -1415,9 +1415,15 @@ const { setHome } = holdTheHome(document, {
   phoneSeen: () => phoneSeen,
   serverOf,
   narrow,
-  theCardsOfChef,
+  stateOfTheCard,
   answerAtTheCard,
-  openIssue,
+  foldsOfTodo,
+  // A TODO card of the home opens its project, then its sheet, as the card at the top of the project does.
+  openCard: (project, cardItem) => {
+    void open(project);
+    sheet.open(project, cardItem, rail);
+  },
+  openDesign: (project, ticket) => void openDesign(project, ticket, document.activeElement),
   open: (project) => open(project),
   openAddition: () => openAddition(),
   pill,
