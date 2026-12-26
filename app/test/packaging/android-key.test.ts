@@ -126,9 +126,11 @@ const fake = (installed: string[], over: Partial<Machine> = {}): Machine => ({
 
 test("un keytool qui ne lance aucun Java compte pour absent ; un JDK installé hors du PATH est trouvé et nommé", () => {
   assert.deepEqual(trouverKeytool(fake(["keytool"])), { commande: "keytool", origine: "the PATH" });
-  const brew = "/opt/homebrew/opt/openjdk@21/bin/keytool";
+  // Les chemins se construisent comme le script : `join` et `keytool.exe` sur Windows.
+  const keytool = process.platform === "win32" ? "keytool.exe" : "keytool";
+  const brew = join("/opt/homebrew/opt", "openjdk@21", "bin", keytool);
   assert.deepEqual(trouverKeytool(fake([brew])), { commande: brew, origine: "an installed JDK" });
-  const home = "/jvm/bin/keytool";
+  const home = join("/jvm", "bin", keytool);
   assert.equal(trouverKeytool(fake([home], { env: { JAVA_HOME: "/jvm" } }))?.commande, home);
   assert.equal(trouverKeytool(fake([])), undefined);
 });
