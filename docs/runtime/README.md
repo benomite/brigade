@@ -14,6 +14,7 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 | [`isolation-and-network-filter.md`](isolation-and-network-filter.md) | The rule: isolation and the network filter on every station, and the lethal trifecta reason |
 | [`adversarial-tests.md`](adversarial-tests.md) | Each hostile ticket repository case and the test that covers it, for the security review |
 | [`simulation.md`](simulation.md) | The kitchen against thousands of random sequences of events: the worlds, the rules it must always keep, the faults put back as proof, how to search |
+| [`conversation-channel.md`](conversation-channel.md) | The second's conversation with the chef: one secret gist per project that the station, the computer and the phone all read; its files, states, claim rule and reading rule |
 
 ## What runs
 
