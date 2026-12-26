@@ -1,11 +1,7 @@
 // A delivery's proof, checked before the pass (spec 8.3): the pass made it (proof.ts), and `docs/captures/<n>/review.json` and its PNG files are read
 // from the proof's commit, never from a worktree, and must be valid and made at this head. Nothing here trusts a file name, a mode or an image's own words.
-import { decided, filesOf, isAudioName, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches } from "../shared/design/review-file.ts";
-import type { Git } from "../kitchen/kitchen.ts";
-import type { Issue } from "../kitchen/decide.ts";
-import { sketchesState } from "../shared/design/decisions.ts";
-import { LIMITS, pngProblem } from "../shared/design/limits.ts";
-import { unlessTimedOut } from "../worktree-git.ts";
+import { decided, filesOf, isAudioName, parseReview, parseSketches, reviewHash, sketchesHash, type KitchenSettings, type Review, type Sketches, type Git, sketchesState, LIMITS, pngProblem, unlessTimedOut } from "../shared/index.ts";
+import type { Issue } from "../kitchen/index.ts";
 import { proofRef } from "./proof.ts";
 
 export type Captures =

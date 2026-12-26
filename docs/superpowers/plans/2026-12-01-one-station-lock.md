@@ -70,7 +70,7 @@ The ID is in `<stationDir>/kitchen/station-id.json`, as `{"format":1,"id":"…",
 
 **Files:**
 - Create: `runtime/src/lock/lock.ts`
-- Modify: `runtime/src/worktree-git.ts` (errors, below)
+- Modify: `runtime/src/shared/worktree-git.ts` (errors, below)
 - Test: `runtime/test/lock/lock.test.ts`
 
 **Interfaces:**

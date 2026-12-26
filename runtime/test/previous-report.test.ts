@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import { previousReport } from "../src/code-host/github/previous-report.ts";
 import { prompts } from "../src/kitchen/agents.ts";
-import { masqueDesSecrets } from "../src/masque.ts";
+import { masqueDesSecrets } from "../src/relay/masque.ts";
 import type { Gh } from "../src/code-host/github/gh.ts";
 
 type Pr = { body: string; author_association?: string; login?: string; ref?: string; repo?: string };

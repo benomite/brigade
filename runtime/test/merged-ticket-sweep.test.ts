@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { mergedTicketSweep } from "../src/merged-ticket-sweep.ts";
+import { mergedTicketSweep } from "../src/repositories/merged-ticket-sweep.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 
 const issue = (number: number, extra: Partial<Issue> = {}) => ({ number, labels: ["in-pass"], ...extra }) as Issue;

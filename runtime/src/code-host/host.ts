@@ -1,6 +1,4 @@
 // The code host: where git lives (a delivery is a pull or merge request); only `code-host/` knows the provider (`github.ts`; `docs/seams.md`).
-// What the kitchen's branches and folders ended in before #6342 (the code host's name): a station updated from then still holds some, and recognises them.
-export const LEGACY_SUFFIX = "-github";
 export type Run = { id: number; name: string; event: string; status: string; conclusion: string | null };
 import type { Failure, Result } from "./github/ci.ts";
 export type CodeHost = {

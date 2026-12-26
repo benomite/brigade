@@ -5,16 +5,12 @@
 // clone and on the remote, so the app reads it there; its `source` is the head it was made at, and it is valid for that head only.
 import * as fs from "node:fs";
 import { join } from "node:path";
-import type { Git } from "../kitchen/kitchen.ts";
-import type { Issue } from "../kitchen/decide.ts";
-import type { ChefKitchen } from "../chef-approval.ts";
-import { checkTool, type StationTools } from "../ticket-tools.ts";
-import type { Tool } from "../shared/tools-declaration.ts";
-import type { TicketStore } from "../ticket-store/store.ts";
-import { LABELS } from "../shared/labels.ts";
-import { standingReview } from "../shared/design/decisions.ts";
-import { LIMITS, pngProblem, visible } from "../shared/design/limits.ts"; import { afterAwake, station } from "../station-pause.ts";
-import { NO_IMAGES, coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/design/review-file.ts";
+import { type Git, type Tool, LABELS, standingReview, LIMITS, pngProblem, visible, NO_IMAGES, coveringReview, isAudioName, filesOf, proofTool, type KitchenSettings, type ReviewScreen } from "../shared/index.ts";
+import type { Issue } from "../kitchen/index.ts";
+import type { ChefKitchen } from "./chef-approval.ts";
+import { checkTool, type StationTools } from "../tools/index.ts";
+import type { TicketStore } from "../ticket-store/index.ts";
+ import { afterAwake, station } from "../supervision/index.ts";
 
 export const PROOF_DIR = ".brigade-proof";
 // A tool that cannot render here (no display, no GPU) writes why in this file of the proof folder and exits 0: the proof has no screens and says so, for the chef to check on screen.

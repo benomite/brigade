@@ -53,7 +53,7 @@ and reads in the changelog.
 ## Constraints
 
 - `runtime/src/kitchen/` stays under 1,000 lines (987 on 27 Nov., tested by `runtime/test/kitchen/kitchen.test.ts`).
-  Epic logic lives beside it, as `runtime/src/epics.ts` does today, and the kitchen only calls it.
+  Epic logic lives beside it, as `runtime/src/epics/epics.ts` does today, and the kitchen only calls it.
 - The kitchen's policy stays one pure function (`decide.ts`) over GitHub's state: no memory, a restarted kitchen
   decides the same thing.
 - Everything is read from GitHub; trusted authors only (`TRUSTED` in `kitchen/github.ts`).
@@ -158,7 +158,7 @@ then tell what is new and what is a fix. The station keeps its date-based number
 
 ### What this removes
 
-- `closeFinishedEpics` (`runtime/src/epics.ts`) for new epics: an epic with a branch closes when its PR is merged
+- `closeFinishedEpics` (`runtime/src/epics/epics.ts`) for new epics: an epic with a branch closes when its PR is merged
   (`Closes #<n>`). It keeps closing the epics split before this design (no `epic/<n>` branch) until none is open, then
   it goes.
 - The hand-written `CHANGELOG.md` lines, in every PR.

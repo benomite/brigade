@@ -1,8 +1,6 @@
 // The Codex adapter of the engine seam: the one place that knows the Codex CLI's command line, stream and credential.
-import { execFileSync } from "../../shared/sans-invite.ts";
+import { execFileSync, CODEX_SHOWN, CODEX_SAFEGUARDS, codexSafeguards, type CodexStation } from "../../shared/index.ts";
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
-import { CODEX_SHOWN } from "../../shared/engines-shown.ts";
-import { CODEX_SAFEGUARDS, codexSafeguards, type CodexStation } from "../../shared/engine-safeguards.ts";
 import { argumentsCodex, codexEnvironment } from "./launch.ts";
 import { CREDENTIAL_FILE, retain, withCredential } from "./credential.ts";
 

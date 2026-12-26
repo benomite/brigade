@@ -1,20 +1,30 @@
-// The engines that really run: Claude, through its subscription or an API key, and Codex. What the rest of the runtime may know of an engine.
-import type { Engine } from "./engine.ts";
-import { claude } from "./claude/claude.ts";
-import { claudeApiKey } from "./claude-api/claude-api.ts";
-import { codex, codexFor, versionOf } from "./codex/codex.ts";
-
-export * from "./engine.ts";
-export { engineSwitch, engineSettings, type EngineSwitch, type EngineState } from "./switch.ts";
-export const ENGINES: readonly Engine[] = [claude, claudeApiKey, codex];
-export const engine: Engine = claude;
-export const engineBinary = (env: NodeJS.ProcessEnv): string => env.BRIGADE_CLAUDE_BIN || "claude";
-export { masquerLaConsole as maskConsole } from "./claude/token.ts";
-
-// The engine as this station can run it: Codex is what its setup supplies (its CLI's `--version`, its platform, a sandbox to enter);
-// Claude is the same everywhere.
-export const engineOf = (chosen: Engine, station: { binary: string; platform: NodeJS.Platform; enclosure: boolean; version?: () => string | null }): Engine =>
-  chosen.id === "codex" ? codexFor({ version: (station.version ?? (() => versionOf(station.binary)))(), platform: station.platform, enclosure: station.enclosure }) : chosen;
-
-// The binary an engine starts: Codex's own (`BRIGADE_CODEX_BIN`, or `codex`), else the station's.
-export const binaryOfEngine = (one: Engine, env: NodeJS.ProcessEnv, binary: string): string => one.id === "codex" ? env.BRIGADE_CODEX_BIN || "codex" : binary;
+// The engine: what runs an agent. The kitchen starts every agent through `startAgent` with the engine the station's switch
+// chooses; only this service knows the engines (`claude/`, `claude-api/`, `codex/`). The seam: `docs/seams.md`.
+export {
+  fichierDeCreation as creationFileOf, // The file beside the Max token that holds its creation date.
+  masquerLaConsole as maskConsole, // Masks the token in everything the runtime writes on its console.
+  FICHIER_DU_JETON as TOKEN_FILE_VARIABLE, // The variable that names the Max token's file.
+} from "./claude/token.ts";
+export {
+  DENIED_COMMANDS, // What an agent may never run, whatever the engine and the code host (`git push`).
+  missingSafeguard, // The first safeguard an engine cannot supply, named (from shared).
+  SAFEGUARDS, // The safeguards of Brigade's security goal that every engine must supply (from shared).
+  startAgent, // Starts an agent on an engine, or refuses naming the safeguard it lacks.
+  type Engine, // An engine: its id, what it needs, how it renders an agent's command line and reads its answer.
+  type Role, // An agent's role: cook, pass, manager, supervisor, closer, second or conversation.
+  type Safeguard, // One safeguard (from shared).
+  type StartRequest, // What the kitchen hands the engine to start one agent.
+} from "./engine.ts";
+export {
+  binaryOfEngine, // The binary an engine starts: Codex's own, else the station's.
+  engine, // The engine by default: Claude.
+  engineBinary, // The `claude` the station runs (`BRIGADE_CLAUDE_BIN`, else `claude`).
+  engineOf, // The engine as this station can run it (Codex as its setup supplies it).
+  ENGINES, // The engines that really run: Claude, by its subscription or an API key, and Codex.
+} from "./engines.ts";
+export {
+  engineSettings, // The station's engine and fallback, read from its settings file at each choice.
+  engineSwitch, // The station's switch: the engine an agent starts on now, the fallback while a quota is used up, or a wait.
+  type EngineState, // The engine in service, as the station publishes it: its id, whether it is the fallback, and until when.
+  type EngineSwitch, // What the switch offers: the choice, the quota seen used up, the state.
+} from "./switch.ts";

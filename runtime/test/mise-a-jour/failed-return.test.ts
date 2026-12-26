@@ -5,7 +5,7 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { ecrireEtatMiseAJour, type Issue } from "../../src/mise-a-jour/etat.ts";
-import { failedReturnTeller } from "../../src/mise-a-jour/failed-return.ts";
+import { failedReturnTeller } from "../../src/supervision/failed-return.ts";
 import { repertoireTemporaire } from "../outils.ts";
 
 test("a return that failed too is told once on Brigade's repository, as a kitchen defect; a return that worked says nothing (#6149)", async (t) => {

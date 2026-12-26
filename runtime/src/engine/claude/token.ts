@@ -24,7 +24,7 @@
 // la date de création du jeton à côté de lui (`<fichier>.cree`, sans le jeton).
 import { readFileSync } from "node:fs";
 import { format } from "node:util";
-import { masquerIdentifiants, retenirJeton } from "../../identifiants.ts";
+import { maskCredentials, holdToken } from "../../relay/index.ts";
 
 // La variable du service qui nomme le fichier.
 export const FICHIER_DU_JETON = "BRIGADE_CLAUDE_TOKEN_FILE";
@@ -38,7 +38,7 @@ export const fichierDeCreation = (jeton: string) => `${jeton}.cree`;
 function lire(fichier: string): string | null {
   try {
     const jeton = readFileSync(fichier, "utf8").trim() || null;
-    if (jeton !== null) retenirJeton(jeton);
+    if (jeton !== null) holdToken(jeton);
     return jeton;
   } catch {
     return null;
@@ -50,8 +50,8 @@ function lire(fichier: string): string | null {
 // `CLAUDE_CODE_OAUTH_TOKEN` : rien d'autre que l'emplacement ne le fournit.
 export function environnementClaude(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>): NodeJS.ProcessEnv {
   const { [VARIABLE_DU_JETON]: ecarte, ...sans } = base;
-  retenirJeton(ecarte);
-  retenirJeton(env[VARIABLE_DU_JETON]);
+  holdToken(ecarte);
+  holdToken(env[VARIABLE_DU_JETON]);
   const fichier = env[FICHIER_DU_JETON];
   const jeton = fichier ? lire(fichier) : null;
   return jeton === null ? sans : { ...sans, [VARIABLE_DU_JETON]: jeton };
@@ -63,6 +63,6 @@ export function environnementClaude(base: NodeJS.ProcessEnv, env: Record<string,
 export function masquerLaConsole(sortie: Pick<Console, "log" | "info" | "warn" | "error"> = console): void {
   for (const methode of ["log", "info", "warn", "error"] as const) {
     const ecrire = sortie[methode].bind(sortie);
-    sortie[methode] = (...valeurs: unknown[]) => ecrire("%s", masquerIdentifiants(format(...valeurs)).texte);
+    sortie[methode] = (...valeurs: unknown[]) => ecrire("%s", maskCredentials(format(...valeurs)).texte);
   }
 }

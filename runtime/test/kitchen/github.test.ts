@@ -1,4 +1,4 @@
-import { isTemporary } from "../../src/host-temporary.ts";
+import { isTemporary } from "../../src/kitchen/host-temporary.ts";
 import assert from "node:assert/strict";
 import { chmodSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -820,7 +820,7 @@ test("main's facts for a pull_request-only CI, read from a real clone through th
   const { execFileSync } = await import("node:child_process");
   const { mkdirSync, mkdtempSync, rmSync } = await import("node:fs");
   const { tmpdir } = await import("node:os");
-  const { gitCli } = await import("../../src/worktree-git.ts");
+  const { gitCli } = await import("../../src/shared/worktree-git.ts");
   const { baseWorkflowFiles } = await import("../../src/kitchen/base-workflows.ts");
   const root = mkdtempSync(join(tmpdir(), "wf-"));
   try {

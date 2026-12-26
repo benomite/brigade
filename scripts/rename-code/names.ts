@@ -450,7 +450,7 @@ export const NAMES: Record<string, string> = {
   "app/src/faits.ts#porte": "carried",
   "app/src/vue/vue.js#porte": "carried",
   "app/test/bon.test.ts#porte": "carried",
-  "runtime/src/cloison.ts#porte": "holds",
+  "runtime/src/launch/cloison.ts#porte": "holds",
   "runtime/src/reaction.ts#porte": "hasLabel",
   "runtime/src/installation.ts#porte": "carried",
   "app/test/repondues.test.ts#porte": "carries",

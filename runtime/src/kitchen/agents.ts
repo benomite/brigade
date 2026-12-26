@@ -3,14 +3,14 @@
 // input and applies the few gestures an agent may ask for.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { split, SplitStopped } from "../split.ts";
+import { split, SplitStopped } from "../epics/index.ts";
 import { LABELS, type Issue, type PullRequest } from "./decide.ts";
-import { ACCEPTED } from "../shared/trust.ts";
-import { type Gestures } from "./gestures.ts"; import { type Gh } from "../code-host/github/gh.ts";
+import { ACCEPTED } from "../shared/index.ts";
+import { type Gestures } from "./gestures.ts"; import type { Gh } from "../code-host/index.ts";
 import type { Run } from "./runs.ts";
-import { parseActions } from "../final-answer.ts";
-import { askChef, askChefBlocked, type Block } from "../ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
-import { isTemporary } from "../host-temporary.ts";
+import { parseActions } from "./final-answer.ts";
+import { askChef, askChefBlocked, type Block } from "./ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/index.ts";
+import { isTemporary } from "./host-temporary.ts";
 export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";

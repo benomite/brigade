@@ -5,7 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { isDiskFull } from "../../src/station-disk.ts";
+import { isDiskFull } from "../../src/supervision/station-disk.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
 import { fakeGh, origin } from "../support/fake-kitchen.ts";
 

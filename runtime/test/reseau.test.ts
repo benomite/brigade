@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { projectNetwork } from "../src/shared/legacy-network-file.ts";
 import { describe, test } from "node:test";
-import { autorise, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, variablesDeRelais } from "../src/reseau.ts";
+import { autorise, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, variablesDeRelais } from "../src/bac-a-sable/reseau.ts";
 
 describe("le réseau du projet", { concurrency: 8 }, () => {
   test("le socle laisse passer Anthropic et GitHub, sous-domaines compris, sur 443 et 80 — et rien d'autre", () => {

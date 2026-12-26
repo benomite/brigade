@@ -30,7 +30,7 @@ export async function rendu(depot: string, ouvertes: Ouverte[]): Promise<Rendu> 
   return { ...(RENDUS.parade as Rendu), facts: lu.faits as unknown as Facts, status: statusOfBoard(lu) };
 }
 
-// The demo's one ticket, parked for the supervisor after its third failed take (runtime/src/take-failure.ts).
+// The demo's one ticket, parked for the supervisor after its third failed take (runtime/src/supervision/take-failure.ts).
 export const DEMO_GAREE: Ouverte = {
   number: 1,
   title: "Make the greeting friendlier",

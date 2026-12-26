@@ -7,7 +7,7 @@
 // agent, and starts none while it answers `holds: false`. Commands run through `launch`, injectable: the tests play a fake `codex`.
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { ouvertADAutres } from "../../droits.ts";
+import { openToOthers } from "../../shared/index.ts";
 
 export const CODEX_HOME_VARIABLE = "BRIGADE_CODEX_HOME";
 export const credentialsFile = (folder: string) => join(folder, "auth.json");
@@ -30,7 +30,7 @@ export async function codexHolds(options: { launch: Launcher; codex: string; fol
   const { launch, codex, folder } = options;
   const fichier = credentialsFile(folder);
   if (!existsSync(fichier)) return { holds: false, reason: `the station is not signed in to Codex (no ${fichier}) — sign in` };
-  const ouvert = ouvertADAutres(fichier, "it is the station's Codex sign-in");
+  const ouvert = openToOthers(fichier, "it is the station's Codex sign-in");
   if (ouvert !== null) return { holds: false, reason: `${fichier} ${ouvert}` };
   const statut = await launch(codex, ["login", "status"], { CODEX_HOME: folder });
   if (statut.code === 127) return { holds: false, reason: `\`${codex}\` does not start under the station's account` };

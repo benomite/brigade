@@ -1,8 +1,8 @@
 // The links a person follows are given by the code host adapter alone: an issue, a delivery, a commit, a branch (#6344).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeDelivered } from "../../src/delivery-closing.ts";
-import { askChefBlocked } from "../../src/ask-chef.ts";
+import { closeDelivered } from "../../src/repositories/delivery-closing.ts";
+import { askChefBlocked } from "../../src/kitchen/ask-chef.ts";
 import { githubCodeHost } from "../../src/code-host/github/github.ts";
 import { gitlabCodeHost } from "../../src/code-host/gitlab/gitlab.ts";
 import { gitlabApi } from "../../src/code-host/gitlab/api.ts";

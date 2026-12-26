@@ -5,7 +5,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { format } from "node:util";
-import { JETON_MASQUE, masquerIdentifiants } from "../src/identifiants.ts";
+import { JETON_MASQUE, masquerIdentifiants } from "../src/relay/identifiants.ts";
 import { environnementClaude, FICHIER_DU_JETON, masquerLaConsole, VARIABLE_DU_JETON } from "../src/engine/claude/token.ts";
 import { ecrireSecret } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";

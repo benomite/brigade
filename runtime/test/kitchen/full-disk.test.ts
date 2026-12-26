@@ -8,7 +8,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { DISK_TITLE, biggestOf, stationDisk, type DiskProbe } from "../../src/disk-watch.ts";
+import { DISK_TITLE, biggestOf, stationDisk, type DiskProbe } from "../../src/supervision/disk-watch.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";

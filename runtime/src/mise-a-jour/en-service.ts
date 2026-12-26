@@ -4,10 +4,9 @@
 // C'est ce que la mise à jour attend pour garder une version : la station relancée sur elle a démarré, sous le pid que
 // systemd lui donne, et sert au moins les projets que la version d'avant servait. Un process qui tourne ne suffit pas.
 import { readFileSync } from "node:fs";
-import { readJson, writeWhole } from "../read-json.ts";
+import { readJson, writeWhole, REFUSAL_CODES, type RefusalCode } from "../shared/index.ts";
 import { join } from "node:path";
-import { REFUSAL_CODES, type RefusalCode } from "../projets/refusal-codes.ts";
-import type { LockState } from "../lock/project-lock.ts";
+import type { LockState } from "../lock/index.ts";
 
 export const EN_SERVICE = "en-service";
 

@@ -7,7 +7,7 @@ import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { TestContext } from "node:test";
-import { Sortie, type Commande } from "../src/appel.ts";
+import { Sortie, type Commande } from "../src/connexion-max/appel.ts";
 
 // La doublure de `claude` : son scénario se choisit par la variable FAUX_CLAUDE.
 export const FAUX_CLAUDE = join(import.meta.dirname, "aides/faux-claude.sh");
@@ -50,7 +50,7 @@ export function lancementsDuFauxClaude(temoin: string): LancementDuFauxClaude[] 
 export const CACHE_DE_COMPILATION: Record<string, string> = process.env.NODE_COMPILE_CACHE ? { NODE_COMPILE_CACHE: process.env.NODE_COMPILE_CACHE } : {};
 
 // Le proxy de l'environnement, que la porte d'un projet pose à ses cooks — et
-// donc à leurs gates (`reseau.ts`) : chaque process Node qui hérite de
+// donc à leurs gates (`bac-a-sable/reseau.ts`) : chaque process Node qui hérite de
 // `NODE_USE_ENV_PROXY` charge tout le client HTTP de Node avant sa première
 // ligne, cinquante millisecondes de processeur pour rien. Aucun test ne sort
 // sur le réseau : les process que le runtime lance depuis le test (relais,

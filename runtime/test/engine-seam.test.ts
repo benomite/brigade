@@ -8,9 +8,9 @@ import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { engine, ENGINES, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
-import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
-import { masquerIdentifiants } from "../src/identifiants.ts";
-import { hiddenOf } from "../src/bac-a-sable/ticket-git.ts";
+import { launcherOf } from "../src/launch/kitchen-launch.ts";
+import { masquerIdentifiants } from "../src/relay/identifiants.ts";
+import { hiddenOf } from "../src/launch/ticket-git.ts";
 
 const RULES = [
   { what: "reads the engine's token", pattern: /CLAUDE_CODE_OAUTH_TOKEN|BRIGADE_CLAUDE_TOKEN_FILE|BRIGADE_ANTHROPIC_API_KEY_FILE|ANTHROPIC_API_KEY|ANTHROPIC_AUTH_TOKEN|engine\/claude\// },
@@ -22,7 +22,6 @@ const RULES = [
 // longer matches must leave it). They are the sandbox's Claude settings (`bac-a-sable/`), the Max login of the station
 // (`connexion-max/`, whose path the installer runs), and the app's own `claude` calls (sign-in, setup, first launch).
 const LEGACY: string[] = [
-  "reads the engine's token:runtime/src/connexion-max/connecter-cli.ts",
   "starts Claude:runtime/src/connexion-max/connecter.ts",
   "starts Claude:runtime/src/bac-a-sable/local.ts",
   "starts Claude:runtime/src/bac-a-sable/configuration.ts",

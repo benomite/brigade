@@ -21,7 +21,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "two branches that each respect a limit and break it together turn the check red (app/src, 46,450 lines)" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "the check is green when the merge stays under the limit, and has nothing to play when no counted file changes" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit" },
-  { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "the code reached from the README's entry points stays under the ceiling" },
+  { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "each service stays under its own ceiling of code lines (#6443)" },
   { file: "test/kitchen/kitchen.test.ts", test: "a branch moved after the chef's approval with the same risk-zone change is judged again by the pass, then merged at the commit it judged with no new request (#5198, 2)" },
   { file: "test/kitchen/kitchen-design-review.test.ts", test: "a review that fails on an ordinary error at every retry holds no pass for ever: after three turns its ticket goes back to a cook with a try (#6180, regression of #6175)" },
   { file: "test/kitchen/kitchen-proof-remade.test.ts", test: "a card whose proof still cannot be made is asked again of the chef, saying the proof was not made and why, never «no display»; its tool is repaired on the rail and it is tried once (#6126, #6127, #6166)" },

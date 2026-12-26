@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { ticketOfWorktree, worktreeSweeper } from "../src/worktree-sweep.ts";
+import { ticketOfWorktree, worktreeSweeper } from "../src/repositories/worktree-sweep.ts";
 import { repertoireTemporaire } from "./outils.ts";
 
 test("le ticket d'un worktree se lit de son nom, une PR externe n'en a pas (#4658)", () => {

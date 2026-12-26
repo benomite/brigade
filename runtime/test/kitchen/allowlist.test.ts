@@ -8,8 +8,8 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
-import type { OptionsPorte, Porte } from "../../src/porte.ts";
-import { autorise } from "../../src/reseau.ts";
+import type { OptionsPorte, Porte } from "../../src/station/porte.ts";
+import { autorise } from "../../src/bac-a-sable/reseau.ts";
 import { tenirPortes } from "../../src/station/portes.ts";
 import { repertoireTemporaire } from "../outils.ts";
 

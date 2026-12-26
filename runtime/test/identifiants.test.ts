@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { JETON_MASQUE, masquerIdentifiants, retenirJeton } from "../src/identifiants.ts";
+import { JETON_MASQUE, masquerIdentifiants, retenirJeton } from "../src/relay/identifiants.ts";
 
 // Un jeu d'essai fabriqué, et assemblé ici : la forme n'est écrite en clair
 // nulle part dans ce dépôt, qui passe lui aussi par ce contrôle.
@@ -15,7 +15,7 @@ const structure = (acces: string) => JSON.stringify({ [CLE_STRUCTURE]: { accessT
 
 describe("le code qui lit les identifiants", () => {
   test("le contrôle ne lit rien : il n'importe aucun module, et ne connaît que le texte qu'on lui donne", () => {
-    const source = readFileSync(join(import.meta.dirname, "../src/identifiants.ts"), "utf8");
+    const source = readFileSync(join(import.meta.dirname, "../src/relay/identifiants.ts"), "utf8");
     assert.equal(/\bimport\b|\brequire\b|process\.|\bHOME\b/.test(source.replace(/^\s*\/\/.*$/gm, "")), false);
   });
 });

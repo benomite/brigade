@@ -1,8 +1,8 @@
 // The kitchen's two services (`../ticket-store/`, `../code-host/`) put side by side as the one set of gestures an agent's answer is applied with.
-import type { CodeHost } from "../code-host/host.ts";
-import type { TicketStore } from "../ticket-store/store.ts";
+import type { CodeHost } from "../code-host/index.ts";
+import type { TicketStore } from "../ticket-store/index.ts";
 import type { Issue } from "./decide.ts";
-import { blockedLast } from "../ask-chef.ts";
+import { blockedLast } from "./ask-chef.ts";
 
 // What the supervisor sees of the base branch (the last completed run of each workflow, whatever its name and trigger; its last merge) and of each parked ticket (its last comment). A read that fails says why.
 export async function mainFacts(act: Pick<Gestures, "comments" | "baseFacts">, base: string, issues: Issue[], mask: (raw: string) => string = (raw) => raw, local?: Parameters<Gestures["baseFacts"]>[2]): Promise<{ main: string; parked: string[] }> {

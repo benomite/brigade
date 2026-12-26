@@ -45,9 +45,11 @@ export function frenchReasons(name: string): string[] {
 
 // The names a code file exports, read from its text: declarations
 // (`export const a`, `export function a`, `export default class A`…) and
-// export lists (`export { a, b as c }`). Comments are left out.
+// export lists (`export { a, b as c }`). Comments are left out, whole lines
+// and those that end a line (`a, // what a does`, as an interface writes them,
+// #6443); a `//` after a `:` is a URL, kept.
 export function exportedNames(source: string): Set<string> {
-  const text = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "");
+  const text = source.replace(/\/\*[\s\S]*?\*\//g, "").replace(/^\s*\/\/.*$/gm, "").replace(/(^|[^:])\/\/.*$/gm, "$1");
   const names = new Set<string>();
   const declaration =
     /\bexport\s+(?:declare\s+)?(?:default\s+)?(?:async\s+)?(?:abstract\s+)?(?:const\s+enum|function\s*\*?|class|const|let|var|interface|type|enum|namespace)\s+([\p{L}_$][\p{L}\p{N}_$]*)/gu;

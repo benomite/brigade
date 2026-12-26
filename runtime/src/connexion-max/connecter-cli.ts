@@ -15,14 +15,12 @@
 //   0  jeton rangé (ou déjà rangé)
 //   1  connexion non faite, dite en une ligne
 //   2  refus : ni root ni le compte de la station, ou un argument
-import { spawn } from "../shared/sans-invite.ts";
+import { spawn } from "../shared/index.ts";
 import { accessSync, chmodSync, constants, existsSync, lstatSync, mkdirSync, statSync, symlinkSync, unlinkSync, writeFileSync } from "node:fs";
 import { userInfo } from "node:os";
 import { delimiter, dirname, join } from "node:path";
-import { enProcess, Sortie, type Appel } from "../appel.ts";
-import { SYSTEMD_PATH } from "../systemd-path.ts";
-import { connecterMax, ConnexionNonFaite, MasqueDuJeton, type Lancement, type ModeDeLancement } from "./connecter.ts";
-import { FICHIER_DU_JETON, fichierDeCreation } from "../engine/claude/token.ts";
+import { inProcess, Output, type Call, SYSTEMD_PATH, connectMax, ConnectionNotMade, TokenMask, type LaunchResult, type LaunchMode } from "./index.ts";
+import { TOKEN_FILE_VARIABLE, creationFileOf } from "../engine/index.ts";
 
 // Le compte sous lequel la station tourne, et fait sa connexion Max.
 const COMPTE = "brigade";
@@ -33,7 +31,7 @@ export type Machine = {
   jeton: string; // Le fichier du jeton : hors de l'état et du clone, que la cloison masque.
   creation: string; // La date de création du jeton, à côté — jamais le jeton.
   environnement: string; // Ce que l'unité de la station lit (`EnvironmentFile`) pour savoir où est le jeton.
-  redemarrer: () => Promise<Lancement>; // Relance la station, pour qu'elle lise le jeton.
+  redemarrer: () => Promise<LaunchResult>; // Relance la station, pour qu'elle lise le jeton.
   path: string; // Le PATH des unités de la station : celui où elles trouvent `claude`.
   lien: string; // Là où l'étape relie `claude` quand il n'est pas dans ce PATH.
   installeur: string; // L'installeur officiel de `claude`, joué sous le compte.
@@ -47,7 +45,7 @@ export type Machine = {
 export const SERVEUR: Machine = {
   compte: COMPTE,
   jeton: "/etc/brigade/claude-token",
-  creation: fichierDeCreation("/etc/brigade/claude-token"),
+  creation: creationFileOf("/etc/brigade/claude-token"),
   environnement: "/etc/brigade/jeton.env",
   redemarrer: () => executer("systemctl", ["restart", "brigade-station.service"], { PATH: SYSTEMD_PATH }, false),
   path: SYSTEMD_PATH,
@@ -66,14 +64,14 @@ export const SERVEUR: Machine = {
 type Montrer = { afficher: (texte: string) => void; delaiMuet: number };
 
 // Lance une commande ; ENOENT se rend comme le ferait un shell : 127.
-function executer(commande: string, args: string[], env: Record<string, string>, mode: ModeDeLancement | boolean, montrer?: Montrer): Promise<Lancement> {
+function executer(commande: string, args: string[], env: Record<string, string>, mode: LaunchMode | boolean, montrer?: Montrer): Promise<LaunchResult> {
   return new Promise((resoudre) => {
     const heritee = mode === true || mode === "herite";
     // `affiche` : l'entrée est au chef ; les sorties — où `claude setup-token`
     // dessine son interface et imprime le jeton — sont lues, et remontrées.
     const enfant = spawn(commande, args, { env, stdio: heritee ? "inherit" : mode === "affiche" ? ["inherit", "pipe", "pipe"] : ["ignore", "pipe", "pipe"] });
     let sortie = "", muet = false;
-    const masque = mode === "affiche" && montrer ? new MasqueDuJeton() : null;
+    const masque = mode === "affiche" && montrer ? new TokenMask() : null;
     const minuteur = masque && montrer ? setTimeout(() => ((muet = true), enfant.kill("SIGTERM")), montrer.delaiMuet) : null;
     const lire = (bloc: Buffer) => {
       if (minuteur) clearTimeout(minuteur);
@@ -109,10 +107,10 @@ function dansLePath(nom: string, path: string): string | null {
   return null;
 }
 
-export async function principal({ args, dire, redire }: Appel, machine: Machine = SERVEUR): Promise<void> {
+export async function principal({ args, dire, redire }: Call, machine: Machine = SERVEUR): Promise<void> {
   const refuser = (motif: string): never => {
     redire(`brigade : connexion Max refusée — ${motif}`);
-    throw new Sortie(REFUS);
+    throw new Output(REFUS);
   };
   if (args.length > 0) refuser(`argument inconnu « ${args[0]} » — l'étape n'en prend aucun`);
   const root = machine.root();
@@ -122,7 +120,7 @@ export async function principal({ args, dire, redire }: Appel, machine: Machine 
   // Ni jeton ni clé dans cet environnement : `claude setup-token` crée le jeton.
   const env = { HOME: home, PATH: machine.path, LANG: "C.UTF-8" };
   // Sous le compte de la station, quel que soit qui lance l'étape.
-  const lancer = (commande: string, arguments_: string[], mode: ModeDeLancement) =>
+  const lancer = (commande: string, arguments_: string[], mode: LaunchMode) =>
     root
       ? executer("runuser", ["-u", machine.compte, "--", "env", "-i", ...Object.entries(env).map(([nom, valeur]) => `${nom}=${valeur}`), commande, ...arguments_], { PATH: SYSTEMD_PATH }, mode, machine)
       : executer(commande, arguments_, env, mode, machine);
@@ -138,7 +136,7 @@ export async function principal({ args, dire, redire }: Appel, machine: Machine 
       };
       poser(machine.jeton, `${jeton}\n`, 0o600);
       poser(machine.creation, `${creation}\n`, 0o644);
-      poser(machine.environnement, `${FICHIER_DU_JETON}=${machine.jeton}\n`, 0o644);
+      poser(machine.environnement, `${TOKEN_FILE_VARIABLE}=${machine.jeton}\n`, 0o644);
       if (root) {
         const chown = await executer("chown", [`${machine.compte}:`, dirname(machine.jeton), machine.jeton, machine.creation], { PATH: SYSTEMD_PATH }, false);
         if (chown.code !== 0) throw new Error(`chown a rendu ${chown.code ?? "un signal"} — ${derniereLigne(chown.sortie)}`);
@@ -147,7 +145,7 @@ export async function principal({ args, dire, redire }: Appel, machine: Machine 
       }
     } catch (erreur) {
       // Le message ne cite jamais le jeton : il vient du système de fichiers.
-      throw new ConnexionNonFaite(`le jeton ne se range pas dans ${machine.jeton} — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+      throw new ConnectionNotMade(`le jeton ne se range pas dans ${machine.jeton} — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
     }
   };
 
@@ -155,31 +153,31 @@ export async function principal({ args, dire, redire }: Appel, machine: Machine 
     // `claude`, là où les unités de la station le trouvent.
     if (dansLePath("claude", machine.path) === null) {
       const local = join(home, ".local/bin/claude");
-      if (!root) throw new ConnexionNonFaite(`\`claude\` n'est pas dans le PATH des unités de la station (${machine.path}) : en root, l'étape l'y pose`);
+      if (!root) throw new ConnectionNotMade(`\`claude\` n'est pas dans le PATH des unités de la station (${machine.path}) : en root, l'étape l'y pose`);
       if (!existsSync(local)) {
         dire(`installation de \`claude\` sous le compte ${machine.compte}, par l'installeur officiel`);
         const installe = await lancer("bash", ["-c", machine.installeur], "herite");
-        if (installe.code !== 0 || !existsSync(local)) throw new ConnexionNonFaite(`l'installeur de \`claude\` a échoué (code ${installe.code ?? "signal"}) — sa sortie est au-dessus`);
+        if (installe.code !== 0 || !existsSync(local)) throw new ConnectionNotMade(`l'installeur de \`claude\` a échoué (code ${installe.code ?? "signal"}) — sa sortie est au-dessus`);
       }
       try {
         // Un lien mort à sa place — un `claude` désinstallé — se remplace.
         if (lstatSync(machine.lien, { throwIfNoEntry: false })?.isSymbolicLink()) unlinkSync(machine.lien);
         symlinkSync(local, machine.lien);
       } catch (erreur) {
-        throw new ConnexionNonFaite(`\`claude\` ne se relie pas dans ${machine.lien} — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
+        throw new ConnectionNotMade(`\`claude\` ne se relie pas dans ${machine.lien} — ${erreur instanceof Error ? erreur.message : String(erreur)}`);
       }
       dire(`\`claude\` relié dans le PATH des unités : ${machine.lien} → ${local}`);
     }
 
-    await connecterMax({ lancer, claude: "claude", jetonRange: () => Boolean(statSync(machine.jeton, { throwIfNoEntry: false })?.size), ranger, dire });
-    throw new Sortie(REUSSI);
+    await connectMax({ lancer, claude: "claude", jetonRange: () => Boolean(statSync(machine.jeton, { throwIfNoEntry: false })?.size), ranger, dire });
+    throw new Output(REUSSI);
   } catch (erreur) {
-    if (!(erreur instanceof ConnexionNonFaite)) throw erreur;
+    if (!(erreur instanceof ConnectionNotMade)) throw erreur;
     redire(`brigade : connexion Max non faite — ${erreur.message}`);
-    throw new Sortie(ECHEC);
+    throw new Output(ECHEC);
   }
 }
 
 const derniereLigne = (sortie: string) => sortie.trim().split("\n").findLast((ligne) => ligne.trim() !== "")?.trim() ?? "";
 
-if (import.meta.main) await enProcess((appel) => principal(appel));
+if (import.meta.main) await inProcess((appel) => principal(appel));

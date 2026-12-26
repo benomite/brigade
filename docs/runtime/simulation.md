@@ -110,7 +110,7 @@ Run on the kitchen as it is (seeds 1 to 1,300, 28 steps each), 15 sequences brok
 and no false alarm left. None is fixed here (the ticket builds the checker); each is in `FINDINGS` (`replays.ts`) as a
 sequence whose test passes while the kitchen still breaks the rule, and fails the day it is fixed.
 
-- **A ticket parked with no reason** (9 sequences). After three failed publications `kept-deliveries.ts` (`publish`)
+- **A ticket parked with no reason** (9 sequences). After three failed publications `repositories/kept-deliveries.ts` (`publish`)
   parks the ticket with the label first and the comment second. A GitHub error between the two leaves it parked and
   silent. The other places comment first, then label (#5154).
 - **An epic left open for ever** (3). An epic whose children are all closed with nothing delivered (a cook found its goal

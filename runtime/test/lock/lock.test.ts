@@ -7,7 +7,7 @@ import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { LOCK_REF, markOf, moveLock, readLock, STOPPED } from "../../src/lock/lock.ts";
-import { gitCli, timedOut, Undecided, GitTimeout, unlessTimedOut } from "../../src/worktree-git.ts";
+import { gitCli, timedOut, Undecided, GitTimeout, unlessTimedOut } from "../../src/shared/worktree-git.ts";
 import { depotGit, ENV_GIT, git, repertoireTemporaire } from "../outils.ts";
 
 const A = "a".repeat(32), B = "b".repeat(32);

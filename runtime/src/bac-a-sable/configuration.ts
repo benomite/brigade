@@ -35,10 +35,10 @@
 // chemins se donnent absolus, comme le Mac les voit.
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
-import type { Regle } from "../reseau.ts";
+import type { Regle } from "./reseau.ts";
 import { DECLARATION_BAC_A_SABLE, DeclarationRefusee, type DeclarationBacASable } from "./declaration.ts";
-import { droitsDInstallation } from "../sandbox/installation.ts";
-import { entreesReseau, type ServiceLocal } from "../sandbox/services-locaux.ts";
+import { droitsDInstallation } from "./installation.ts";
+import { entreesReseau, type ServiceLocal } from "./services-locaux.ts";
 
 // Ce que le chef garde sous son répertoire et qu'aucun cook ne lit : ses clés,
 // ses identifiants, ses accès. Relatif à `~`.

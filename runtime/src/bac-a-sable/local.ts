@@ -16,11 +16,11 @@
 // lui-même pour le projet, hors de `claude` — setup du worktree, gates. Elles
 // sont celles du dépôt, pas du modèle.
 import { isAbsolute, posix } from "node:path";
-import { REGLES_DE_BASE, type Regle } from "../reseau.ts";
+import { REGLES_DE_BASE, type Regle } from "./reseau.ts";
 import { argumentsDuBacASable, BacASableInvalide, configurer, type ConfigDeBacASable, type Cook } from "./configuration.ts";
 import { lireDeclarationBacASable } from "./declaration.ts";
 import { detecter, type Sondes } from "./detection.ts";
-import type { ServiceLocal } from "../sandbox/services-locaux.ts";
+import type { ServiceLocal } from "./services-locaux.ts";
 
 // Les caches du projet où un cook de la cuisine locale écrit aussi : des
 // chemins absolus, séparés par `:`. Aucun, par défaut.
