@@ -10,7 +10,7 @@ import { LOCK_REF, markOf, STOPPED, moveLock } from "../../src/lock/lock.ts";
 import { projectLock, type LockState } from "../../src/lock/project-lock.ts";
 import { StationIdProblem, stationId } from "../../src/lock/station-id.ts";
 import { annoncerEnService, lireEnService } from "../../src/mise-a-jour/en-service.ts";
-import { gitCli, type Git } from "../../src/worktree-git.ts";
+import { gitCli, type Git } from "../../src/shared/worktree-git.ts";
 import { depotGit, ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, git, jusqua, repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 

@@ -1,8 +1,8 @@
 // The kitchen's whole policy, as one pure function: from what GitHub says and which agents run, the
 // gestures of this turn. No memory: a restarted kitchen reads the same state and decides the same thing.
 // Spec: docs/superpowers/specs/2026-11-26-agents-in-prompts.md.
-import { epicInTheWay, epicPlaces } from "../epic-places.ts";
-import { LABELS } from "../shared/labels.ts";
+import { epicInTheWay, epicPlaces } from "../epics/index.ts";
+import { LABELS } from "../shared/index.ts";
 export type Checks = "pending" | "success" | "failure" | "none";
 export type Issue = {
   number: number;

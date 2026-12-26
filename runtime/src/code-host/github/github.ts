@@ -1,10 +1,10 @@
 // The code host, GitHub's: branches, pull requests, Actions runs and the checks of a commit, through `gh` (the words are in `host.ts`).
-import { inert } from "../../chef-approval.ts";
+import { inert } from "../../design/index.ts";
 import { failingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
 import { previousReport } from "./previous-report.ts";
 import { pullsText } from "./remote-state.ts";
 import { baseWorkflows, latestCommitRuns, readHead, workflowOf, type BranchRun, type LocalFiles } from "./head-runs.ts";
-import type { Checks, PullRequest } from "../../kitchen/decide.ts";
+import type { Checks, PullRequest } from "../../kitchen/index.ts";
 import { linksOf } from "../links.ts";
 import type { Gh } from "./gh.ts";
 import type { CodeHost, Run } from "../host.ts";

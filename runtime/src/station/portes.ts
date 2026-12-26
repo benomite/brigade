@@ -8,12 +8,10 @@
 // le sien. La bascule y écrit, avant le premier démarrage, ceux de l'ancienne installation : un cook en vol retrouve sa porte.
 import { mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
-import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "../porte.ts";
-import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "../porte-journal.ts";
-import { projectsOfTheKitchen } from "../shared/projects.ts";
-import { STATION_RULES } from "../reseau.ts";
-import { InvalidConfig } from "../invalid-config.ts";
-import { readJson, writeWhole } from "../read-json.ts";
+import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "./porte.ts";
+import { KITCHEN_ALLOWLIST, publishedList, doorRefusals } from "./porte-journal.ts";
+import { projectsOfTheKitchen, InvalidConfig, readJson, writeWhole } from "../shared/index.ts";
+import { STATION_RULES } from "../bac-a-sable/index.ts";
 import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";
 
 export const VARIABLE_PORTES = "BRIGADE_STATION_PORTES";

@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { configCloison, envelopper } from "../src/cloison.ts";
+import { configCloison, envelopper } from "../src/launch/cloison.ts";
 import { repertoireTemporaire } from "./outils.ts";
 
 const BWRAP = "/usr/bin/bwrap";

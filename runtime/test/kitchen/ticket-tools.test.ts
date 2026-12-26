@@ -9,7 +9,7 @@ import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
-import { capabilitiesOf, checkTool, declaredTools, secretNames, toolsOf, type StationTools } from "../../src/ticket-tools.ts";
+import { capabilitiesOf, checkTool, declaredTools, secretNames, toolsOf, type StationTools } from "../../src/tools/ticket-tools.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { ENV_GIT } from "../outils.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";

@@ -5,13 +5,13 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readFileSync, realpathSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { moveTicketsToRepositories } from "../src/ticket-move.ts";
-import { ticketRef } from "../src/ticket-fetch.ts";
-import { createTicketRepo } from "../src/ticket-repo.ts";
-import { gitCli } from "../src/worktree-git.ts";
+import { moveTicketsToRepositories } from "../src/repositories/ticket-move.ts";
+import { ticketRef } from "../src/repositories/ticket-fetch.ts";
+import { createTicketRepo } from "../src/repositories/ticket-repo.ts";
+import { gitCli } from "../src/shared/worktree-git.ts";
 import { ENV_GIT } from "./outils.ts";
 import { plainSandbox } from "./support/plain-kitchen.ts";
-import { ticketSandbox } from "../src/bac-a-sable/ticket-sandbox.ts";
+import { ticketSandbox } from "../src/launch/ticket-sandbox.ts";
 
 const env = { ...ENV_GIT };
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, ...args], { env, encoding: "utf8", stdio: "pipe" }).trim();
@@ -186,7 +186,7 @@ test("on macOS the sandbox's upload-pack for an old worktree is Seatbelt's, neve
 test("a project whose worktrees folder does not exist yet is served: the step ends true and nothing throws (#5302)", async () => {
   const t = setup();
   rmSync(t.worktrees, { recursive: true });
-  const { moveAtStart } = await import("../src/ticket-move.ts");
+  const { moveAtStart } = await import("../src/repositories/ticket-move.ts");
   const done = await moveAtStart({ worktrees: t.worktrees, clone: t.clone, git: t.git, sandbox: plainSandbox, log: (line) => t.logs.push(line), busy: [] }, [], { labels: async () => {}, comment: async () => {} }, (text) => text);
   assert.equal(done, true);
   assert.deepEqual(t.logs, []);

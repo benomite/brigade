@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { configurer } from "../src/bac-a-sable/configuration.ts";
 import { keepVerdict, startTurn } from "../src/bac-a-sable/detection.ts";
 import type { Echappement } from "../src/bac-a-sable/echappement.ts";
-import { kitchenEnclosure } from "../src/bac-a-sable/kitchen-sandbox.ts";
+import { kitchenEnclosure } from "../src/launch/kitchen-sandbox.ts";
 
 const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
 // A probe that answers the verdicts in turn, when the test lets it: `finir()` ends the running one.

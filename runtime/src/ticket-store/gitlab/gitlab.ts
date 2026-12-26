@@ -1,15 +1,12 @@
 // The ticket store, GitLab's: issues of a project on gitlab.com, through the transport (`../../code-host/gitlab/api.ts`), a ticket being its project-scoped number (`iid`).
 // Trusted: the project's owner or a member at Developer (30) and above, inherited group members included. Only their text leaves this module; every text posted has its markers made inert.
 // What the free tier lacks is replaced: no "blocked by" links (the `Depends on #N` lines are read and written), no closing reason (the `not-planned` label says it).
-import { inert } from "../../chef-approval.ts";
-import type { Gl } from "../../code-host/gitlab/api.ts";
-import type { HostReader } from "../../code-host/reader.ts";
-import type { Issue } from "../../kitchen/decide.ts";
-import { isClosing } from "../../shared/closing.ts";
-import { dependsOn } from "../../shared/dependencies.ts";
-import { toolsOf } from "../../ticket-tools.ts";
-import { zonesOf } from "../../epic-places.ts";
-import { ACCEPTED, trustedIssue } from "../../shared/trust.ts";
+import { inert } from "../../design/index.ts";
+import type { Gl, HostReader } from "../../code-host/index.ts";
+import type { Issue } from "../../kitchen/index.ts";
+import { isClosing, dependsOn, ACCEPTED, trustedIssue } from "../../shared/index.ts";
+import { toolsOf } from "../../tools/index.ts";
+import { zonesOf } from "../../epics/index.ts";
 import type { TicketStore } from "../store.ts";
 
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";

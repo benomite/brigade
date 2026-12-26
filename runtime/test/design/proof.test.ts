@@ -12,9 +12,9 @@ import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { dependsOn } from "../../src/shared/dependencies.ts";
 import { requestBody } from "../../src/shared/design/decisions.ts";
 import { checkCaptures } from "../../src/design/captures.ts";
-import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
+import { proofRun } from "../../src/launch/proof-run.ts";
 import { PNG_HEADER } from "../support/kitchen-scenes.ts";
-import { station } from "../../src/station-pause.ts";
+import { station } from "../../src/supervision/station-pause.ts";
 import { brigadeRailGh } from "../support/brigade-rail.ts";
 import { brigadeRail } from "../../src/ticket-store/github/kitchen-defect.ts";
 

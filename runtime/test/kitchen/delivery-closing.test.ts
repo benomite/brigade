@@ -1,7 +1,7 @@
 // A delivery closes its ticket by itself on one provider; when tickets and code live apart the kitchen closes it, with the delivery's link (#5767).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { closeDelivered } from "../../src/delivery-closing.ts";
+import { closeDelivered } from "../../src/repositories/delivery-closing.ts";
 import { githubCodeHost } from "../../src/code-host/github/github.ts";
 import { gitlabCodeHost } from "../../src/code-host/gitlab/gitlab.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";

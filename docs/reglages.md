@@ -30,7 +30,7 @@ One JSON object, read by `readSettings` in `runtime/src/shared/design/review-fil
 
 | Key of a review | Values | Default | What it does |
 |---|---|---|---|
-| `paths` | a list of paths, relative to the repository's root; a file is covered when its path starts with one of them (`runtime/src/lock/` for a folder, `runtime/src/chef-approval.ts` for a file) | required | The files the review covers. A pull request that changes one of them gets the review. An empty list covers every file. |
+| `paths` | a list of paths, relative to the repository's root; a file is covered when its path starts with one of them (`runtime/src/lock/` for a folder, `runtime/src/design/chef-approval.ts` for a file) | required | The files the review covers. A pull request that changes one of them gets the review. An empty list covers every file. |
 | `proof` | the name of a tool declared in `.brigade/tools.json` (`"capture"`), or `null` | `null` | What is shown to the judge besides the change. With a tool, the pass makes the proof itself with that tool, on a station that has its capability: for `capture`, `docs/captures/<n>/review.json` and its images, in a commit of their own (`refs/brigade/proof/<n>`); no cook commits them. With no station that has the capability, the ticket says so, naming it, and nothing merges. `null`: the judge sees the change alone. |
 | `judge` | `"chef"`, `"pass"`, or the login of a human of the project on the code host | `"chef"` | Who decides. `"chef"`: the delivery is held for the chef's approval, on one card. A login: the same card goes to that human (*Awaiting others* for the chef). `"pass"`: the pass decides alone and the delivery merges when green. |
 | `reference` | a path, relative to the repository's root | none | The image the proof is shown next to, so the judge sees the proof against what it should look like. |
@@ -68,7 +68,7 @@ The first review holds for the chef every pull request that changes a file of it
 
 ### `.claude/brigade/projet.json`
 
-Two keys are read at this level: `closer` (`runtime/src/closer.ts`), to open the closing pass, and `generatedFiles`. The `closer` keys are shown in Settings, under "Applied by the kitchen", read-only; change them by a pull request.
+Two keys are read at this level: `closer` (`runtime/src/closing/closer.ts`), to open the closing pass, and `generatedFiles`. The `closer` keys are shown in Settings, under "Applied by the kitchen", read-only; change them by a pull request.
 
 | Key | Values | Default | What it does |
 |---|---|---|---|

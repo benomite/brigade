@@ -4,7 +4,7 @@ import { test } from "node:test";
 import type { KitchenSettings } from "../../src/shared/design/review-file.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { proofMissing } from "../../src/shared/design/review-file.ts";
-import { toolsGate } from "../../src/ticket-tools.ts";
+import { toolsGate } from "../../src/tools/ticket-tools.ts";
 
 const CAPTURE: Tool = { name: "capture", command: "tools/capture.sh", hosts: [] };
 const settings: KitchenSettings = { reviews: [{ paths: ["scenes/", "shaders/"], proof: "captures", judge: "chef" }, { paths: ["docs/"], proof: null, judge: "pass" }] };

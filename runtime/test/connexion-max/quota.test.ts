@@ -22,7 +22,7 @@ test("le runtime n'embarque aucune bibliothèque : ni SDK d'Anthropic, ni client
 });
 
 test("aucun code du runtime ne joint l'API d'Anthropic : son nom n'y sert qu'à la porte réseau, qui laisse passer `claude`", () => {
-  assert.deepEqual(qui(/anthropic\.com/), ["reseau.ts"]);
+  assert.deepEqual(qui(/anthropic\.com/), ["bac-a-sable/reseau.ts"]);
   // claude.ai : la porte, et l'installeur officiel du binaire `claude`.
   assert.deepEqual(qui(/https:\/\/claude\.ai/), ["connexion-max/connecter-cli.ts"]);
 });
@@ -36,5 +36,5 @@ test("la connexion Max ne lance rien et ne joint rien : elle lit un fichier", ()
   // `claude` manque — son installeur officiel.
   const cli = lues.find((lue) => lue.nom === "connexion-max/connecter-cli.ts")?.texte ?? "";
   assert.deepEqual([...cli.matchAll(/lancer\("([^"]+)"/g)].map((appel) => appel[1]).sort(), ["bash"]);
-  assert.match(cli, /connecterMax\(\{ lancer, claude: "claude", jetonRange/);
+  assert.match(cli, /connectMax\(\{ lancer, claude: "claude", jetonRange/);
 });

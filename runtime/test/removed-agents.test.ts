@@ -4,8 +4,8 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
-import { AGENTS_LIST, agentsAt, unnamedRemovedAgents } from "../src/removed-agents.ts";
-import { gitCli as makeGit } from "../src/worktree-git.ts";
+import { AGENTS_LIST, agentsAt, unnamedRemovedAgents } from "../src/repositories/removed-agents.ts";
+import { gitCli as makeGit } from "../src/shared/worktree-git.ts";
 
 const gitCli = makeGit(process.env, "");
 const root = join(import.meta.dirname, "..", "..");
@@ -68,17 +68,17 @@ test("the description is read only when an agent is gone: a PR that removes none
   rmSync(dir, { recursive: true });
 });
 
-test("deleting the real runtime/src/closer.ts without naming the closer is refused; naming it passes (#5696)", async () => {
+test("deleting the real runtime/src/closing/closer.ts without naming the closer is refused; naming it passes (#5696)", async () => {
   const dir = mkdtempSync(join(tmpdir(), "removed-agents-"));
   const sh = (...args: string[]) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-c", "commit.gpgsign=false", ...args], { cwd: dir, stdio: "pipe" });
   mkdirSync(join(dir, "agents"), { recursive: true });
-  mkdirSync(join(dir, "runtime", "src"), { recursive: true });
+  mkdirSync(join(dir, "runtime", "src", "closing"), { recursive: true });
   writeFileSync(join(dir, AGENTS_LIST), readFileSync(join(root, AGENTS_LIST)));
-  writeFileSync(join(dir, "runtime", "src", "closer.ts"), readFileSync(join(root, "runtime", "src", "closer.ts")));
+  writeFileSync(join(dir, "runtime", "src", "closing", "closer.ts"), readFileSync(join(root, "runtime", "src", "closing", "closer.ts")));
   const list = JSON.parse(readFileSync(join(root, AGENTS_LIST), "utf8")) as { agents: Array<{ prompt?: string }> };
   for (const { prompt } of list.agents) if (prompt) { mkdirSync(join(dir, dirname(prompt)), { recursive: true }); writeFileSync(join(dir, prompt), "x"); }
   sh("init", "-b", "main"); sh("add", "-A"); sh("commit", "-m", "base");
-  sh("checkout", "-b", "pr"); sh("rm", "-q", "runtime/src/closer.ts"); sh("commit", "-m", "rm closer");
+  sh("checkout", "-b", "pr"); sh("rm", "-q", "runtime/src/closing/closer.ts"); sh("commit", "-m", "rm closer");
   const check = (description: string) => unnamedRemovedAgents(gitCli, dir, "main", "pr", async () => description);
   assert.deepEqual(await check("Delete the old runtime."), ["closer"]);
   assert.deepEqual(await check("Removes the closer."), []);

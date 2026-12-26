@@ -3,12 +3,10 @@
 // in everything the tool gives back (its output and the files it wrote), and returns that. It never writes into the cook's worktree.
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, relative, resolve, isAbsolute } from "node:path";
-import { spawn } from "../shared/sans-invite.ts";
-import { masqueDesSecrets } from "../masque.ts";
-import { ouvrirPorte } from "../porte.ts";
-import { variablesDeRelais } from "../reseau.ts";
-import { ruleOf } from "../shared/host-rules.ts";
-import { TOOLS_DECLARATION, type Tool } from "../shared/tools-declaration.ts";
+import { spawn, ruleOf, TOOLS_DECLARATION, type Tool } from "../shared/index.ts";
+import { secretsMask } from "../relay/index.ts";
+import { openDoor } from "../station/index.ts";
+import { proxyVariables } from "../bac-a-sable/index.ts";
 
 // `written`: the files the tool wrote, masked, as relative paths and base64 contents. The cook's own command creates them in its worktree.
 export type Written = { path: string; data: string };
@@ -50,7 +48,7 @@ export type CallOptions = {
   secrets: Record<string, string>;
   timeoutMs?: number;
   // Where the tool's connections go instead of the network (tests).
-  joindre?: Parameters<typeof ouvrirPorte>[0]["joindre"];
+  joindre?: Parameters<typeof openDoor>[0]["joindre"];
   onRefused?: (host: string, port: number) => void;
 };
 
@@ -68,15 +66,15 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const argv = argvOf(tool, root);
   if (typeof argv === "string") return refuse(argv);
 
-  const masked = masqueDesSecrets(secrets);
+  const masked = secretsMask(secrets);
   // The tool's own gate: its hosts, and nothing of the project's.
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
-  const gate = await ouvrirPorte({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
+  const gate = await openDoor({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
   // The tool never sees the cook's worktree: it writes into a directory of the kitchen, read back masked once it is over.
   mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(join(options.stateDir, "brigade-tool-out-"));
   try {
-    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...variablesDeRelais(gate.port), BRIGADE_WORKTREE: staging, ...secrets };
+    const env: NodeJS.ProcessEnv = { PATH: process.env.PATH, LANG: "C.UTF-8", HOME: root, TMPDIR: root, ...proxyVariables(gate.port), BRIGADE_WORKTREE: staging, ...secrets };
     const child = spawn(argv[0] ?? "", [...argv.slice(1), ...(args as string[])], { cwd: root, env, stdio: ["ignore", "pipe", "pipe"], shell: false, detached: true });
     let output = "", truncated = false;
     const take = (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); else truncated = true; };

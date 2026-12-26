@@ -1,5 +1,5 @@
 // A ticket whose take failed (#5611): its card is never in Cooking; in Ready it says the take failed and why, in the kitchen's
-// words (runtime/src/take-failure.ts), until the kitchen says something else on the ticket.
+// words (runtime/src/supervision/take-failure.ts), until the kitchen says something else on the ticket.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { boardOfFacts, readKitchenBoard, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";

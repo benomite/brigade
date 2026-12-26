@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { boundedLog, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci-logs.ts";
+import { boundedLog, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci/ci-logs.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
 import { gestures } from "../src/code-host/registry.ts";
 import { gitlabApi } from "../src/code-host/gitlab/api.ts";
@@ -131,12 +131,12 @@ test("a job whose log is refused is told by its failure annotations, whole, neve
 });
 
 // The kitchen does not guess which lines matter: no reading of a CI log recognises a test tool's, an engine's or a language's output.
-// A red here: give the cook the whole log (`ci-logs.ts`), never a pattern for one more tool.
+// A red here: give the cook the whole log (`ci/ci-logs.ts`), never a pattern for one more tool.
 test("no code that reads a CI log for a cook recognises a test tool's output (#6330)", () => {
   const src = join(import.meta.dirname, "..", "src");
   assert.equal(existsSync(join(src, "failure-lines.ts")), false);
   const markers = [/\[Failed\]/, /SCRIPT ERROR/, /Parse Error/, /ERROR:/, /not ok/, /✖/, /\bFAIL\b/, /%0A/i, /Playwright/, /\bGUT\b/];
-  for (const file of ["ci-logs.ts", "code-host/github/github.ts", "code-host/github/ci.ts", "code-host/gitlab/ci.ts", "code-host/gitlab/checks.ts"]) {
+  for (const file of ["ci/ci-logs.ts", "code-host/github/github.ts", "code-host/github/ci.ts", "code-host/gitlab/ci.ts", "code-host/gitlab/checks.ts"]) {
     const code = readFileSync(join(src, file), "utf8").split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
     for (const marker of markers) assert.doesNotMatch(code, marker, `${file} recognises a test tool's output`);
   }

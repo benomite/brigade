@@ -6,8 +6,7 @@
 // qui ne dit pas quoi faire : le crochet y joint `CONSIGNE_DE_REFUS`, en contexte
 // de l'appel pour toute commande refusée, et comme raison d'un refus posé par lui
 // quand la commande vise les tests ou les linters sans être acceptée.
-import { CONSIGNE_DE_REFUS } from "./configuration.ts";
-import { estUneVerification, viseUneVerification } from "./verification.ts";
+import { REFUSAL_INSTRUCTION, isACheck, aimsAtACheck } from "./index.ts";
 
 const declarees = process.argv.slice(2).map(decodeURIComponent);
 let entree = "";
@@ -22,7 +21,7 @@ process.stdin.on("end", () => {
   }
   if (typeof commande !== "string") return;
   const sortie = (decision: object) => process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", ...decision } }));
-  if (estUneVerification(commande, declarees)) sortie({ permissionDecision: "allow", permissionDecisionReason: "commande de vérification du projet" });
-  else if (viseUneVerification(commande, declarees)) sortie({ permissionDecision: "deny", permissionDecisionReason: CONSIGNE_DE_REFUS, additionalContext: CONSIGNE_DE_REFUS });
-  else sortie({ additionalContext: CONSIGNE_DE_REFUS });
+  if (isACheck(commande, declarees)) sortie({ permissionDecision: "allow", permissionDecisionReason: "commande de vérification du projet" });
+  else if (aimsAtACheck(commande, declarees)) sortie({ permissionDecision: "deny", permissionDecisionReason: REFUSAL_INSTRUCTION, additionalContext: REFUSAL_INSTRUCTION });
+  else sortie({ additionalContext: REFUSAL_INSTRUCTION });
 });

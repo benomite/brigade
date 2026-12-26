@@ -4,11 +4,10 @@
 // through its environment (never a command line), is masked wherever it would appear, and the sandbox hides its file.
 import { readFileSync } from "node:fs";
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
-import { CLAUDE_API_SHOWN } from "../../shared/engines-shown.ts";
-import { CLAUDE_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
+import { CLAUDE_API_SHOWN, CLAUDE_SAFEGUARDS } from "../../shared/index.ts";
 import { claude } from "../claude/claude.ts";
 import { argumentsClaude, cookEnvironment } from "../claude/launch.ts";
-import { retenirJeton } from "../../identifiants.ts";
+import { holdToken } from "../../relay/index.ts";
 
 export const API_KEY_FILE = "BRIGADE_ANTHROPIC_API_KEY_FILE";
 const API_KEY_VARIABLE = "ANTHROPIC_API_KEY";
@@ -18,7 +17,7 @@ function readKey(file: string | undefined): string | null {
   if (!file) return null;
   try {
     const key = readFileSync(file, "utf8").trim() || null;
-    retenirJeton(key ?? undefined);
+    holdToken(key ?? undefined);
     return key;
   } catch {
     return null;
@@ -39,7 +38,7 @@ export const claudeApiKey: Engine = {
   },
   retainCredential: (env) => {
     readKey(env[API_KEY_FILE]);
-    retenirJeton(env[API_KEY_VARIABLE]);
+    holdToken(env[API_KEY_VARIABLE]);
   },
   credentialVariable: API_KEY_FILE,
   credentialFile: (env) => env[API_KEY_FILE] || null,

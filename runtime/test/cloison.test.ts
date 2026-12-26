@@ -6,8 +6,8 @@ import { chmodSync, existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, 
 import { delimiter, join, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { posixOnly } from "./support/plateforme.ts";
-import { InvalidConfig } from "../src/invalid-config.ts";
-import { configCloison, envelopper } from "../src/cloison.ts";
+import { InvalidConfig } from "../src/shared/invalid-config.ts";
+import { configCloison, envelopper } from "../src/launch/cloison.ts";
 import { depotGit, ENV_ENFANT, FAUX_BWRAP, git, horloge, lancementsDuFauxBwrap, repertoireTemporaire } from "./outils.ts";
 
 // Une machine d'essai : l'état et le clone d'un projet sous une racine que la

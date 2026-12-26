@@ -8,7 +8,7 @@ import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import {  } from "../support/kitchen-scenes.ts";
-import { repairTitle } from "../../src/epic-ci.ts";
+import { repairTitle } from "../../src/epics/epic-ci.ts";
 
 // A red CI read against its base's (#4924): a real git origin, a clock, and a restart that is a new kitchen on the same state.
 const failLog = (...tests: string[]) => `${tests.map((name) => `tests\tRun tests\t2026-11-30T10:00:00Z ✖ ${name} (1.5ms)`).join("\n")}\n`;

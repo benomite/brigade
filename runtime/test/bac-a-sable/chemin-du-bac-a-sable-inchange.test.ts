@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { configurer } from "../../src/bac-a-sable/configuration.ts";
 import { dansLeBacASableLocal, poserLeBacASable, type BacASableLocal } from "../../src/bac-a-sable/local.ts";
-import { reglesDuProjet } from "../../src/reseau.ts";
+import { reglesDuProjet } from "../../src/bac-a-sable/reseau.ts";
 
 // brigade:guard
 test("le chemin du bac à sable ne change pas : mêmes arguments que ceux que la configuration pose", () => {

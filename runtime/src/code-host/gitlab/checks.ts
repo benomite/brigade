@@ -1,7 +1,7 @@
 // The code host, GitLab's CI half: pipelines as the checks of a commit, through the REST transport (`code-host/gitlab/api.ts`; the words are in `host.ts`, GitLab's reading in `docs/seams.md`).
 import type { Gl } from "./api.ts";
 import { failedJobsOf, hasRun, isActive, latestPerSource, pipelineName, pipelinesOf, resultOf, runOf, traceOf, whatFailed, type Pipeline } from "./ci.ts";
-import type { Checks } from "../../kitchen/decide.ts";
+import type { Checks } from "../../kitchen/index.ts";
 import type { CodeHost } from "../host.ts";
 
 export { hasRun, resultOf, whatFailed };

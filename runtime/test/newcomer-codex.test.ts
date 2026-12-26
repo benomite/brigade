@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
+import { launcherOf } from "../src/launch/kitchen-launch.ts";
 import { codex } from "../src/engine/codex/codex.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import type { Kind } from "../src/kitchen/runs.ts";

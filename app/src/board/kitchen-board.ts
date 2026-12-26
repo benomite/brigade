@@ -158,7 +158,7 @@ async function detailsOf(board: KitchenBoard, issues: readonly Raw[], openPrs: r
               const timeline = await tickets.timeline(card.ticket).catch(() => null);
               if (timeline === null) return undefined;
               const times = list(timeline).flatMap((event) => (event.event === "labeled" && wanted.includes(text(object(event.label)?.name)) ? [Date.parse(text(event.created_at))] : [])).filter((time) => !Number.isNaN(time));
-              // A Ready card whose take failed: the kitchen's last word on it says so, and why (runtime/src/take-failure.ts).
+              // A Ready card whose take failed: the kitchen's last word on it says so, and why (runtime/src/supervision/take-failure.ts).
               const last = column.key === "ready" ? list(timeline).filter((event) => event.event === "commented" && isTrusted(event)).at(-1) : undefined;
               return { times, failed: last === undefined ? null : takeFailedReason(text(last.body)) };
             }),
@@ -270,7 +270,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     const pr = openPrs.find((one) => text(object(one.head)?.ref) === `epic/${number}` && text(object(one.base)?.ref) === "main" && typeof one.number === "number");
     return { number, title: text(issue.title), url: text(issue.html_url), ...(counts.get(number) as NonNullable<ReturnType<typeof counts.get>>), pr: pr === undefined ? null : { number: pr.number as number, url: text(pr.html_url) }, forTheChef: labelsOf(issue).includes(LABEL_PARKED_CHEF), isParked: parked(labelsOf(issue)), ...(labelsOf(issue).includes(FIRE) ? { onTheRail: true as const } : {}) };
   });
-  // The kitchen's rule (runtime/src/epic-places.ts): a split epic holds its group's place until closed or parked, but one whose final pull request alone is left lets the next epic be split.
+  // The kitchen's rule (runtime/src/epics/epic-places.ts): a split epic holds its group's place until closed or parked, but one whose final pull request alone is left lets the next epic be split.
   const prio = (n: number) => priority(labelsOf(epicIssues.find((one) => one.number === n) as Raw));
   const holding = drawn.filter((epic) => epic.children > 0 && !epic.isParked && !(epic.pr !== null && epic.children === epic.done)).sort((a, b) => prio(a.number) - prio(b.number) || a.number - b.number);
   const holderOf = (epic: BoardEpic) => holding.find((one) => one !== epic && (prio(one.number) === 0) === (prio(epic.number) === 0));

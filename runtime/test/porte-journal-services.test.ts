@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { join } from "node:path";
 import { writeFileSync } from "node:fs";
-import { allowlistPublisher, publishedList } from "../src/porte-journal.ts";
-import { autorise } from "../src/reseau.ts";
+import { allowlistPublisher, publishedList } from "../src/station/porte-journal.ts";
+import { autorise } from "../src/bac-a-sable/reseau.ts";
 import type { Providers } from "../src/shared/providers.ts";
 import { repertoireTemporaire } from "./outils.ts";
 

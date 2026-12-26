@@ -3,8 +3,8 @@
 // vrai tube ne se commande pas.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { JETON_MASQUE, masquerIdentifiants } from "../src/identifiants.ts";
-import { lignesMasquees } from "../src/lignes-masquees.ts";
+import { JETON_MASQUE, masquerIdentifiants } from "../src/relay/identifiants.ts";
+import { lignesMasquees } from "../src/relay/lignes-masquees.ts";
 
 // Fabriqué, et assemblé ici : la forme n'est écrite en clair nulle part.
 const JETON = ["sk", "ant", "oat01", "aB3_".repeat(24)].join("-");

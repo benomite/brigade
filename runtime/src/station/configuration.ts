@@ -12,8 +12,8 @@
 //
 // Tout le reste vient de la station : son environnement, que chaque projet hérite, et ses répertoires.
 import { readFileSync } from "node:fs";
-import { PROJECT_NAME } from "../project-name.ts";
-import { DECISIONS } from "../decision-names.ts";
+import { PROJECT_NAME } from "./project-name.ts";
+import { DECISIONS } from "./decision-names.ts";
 
 // Ce que la station porte sous son répertoire (`BRIGADE_STATION_DIR`) : la configuration, l'état de chaque projet (journal,
 // verrou, runs, worktrees), le clone de chacun, et les worktrees de ses cooks (sous son état, ou sous l'atelier).

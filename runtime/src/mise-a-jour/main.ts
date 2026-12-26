@@ -17,11 +17,7 @@
 // revenue, l'état le dit ; 1 le retour à la version d'avant a échoué lui
 // aussi ; 2 refus (environnement invalide).
 import { resolve } from "node:path";
-import { lireEtatMiseAJour } from "./etat.ts";
-import { decrireEtatMiseAJour } from "./dire.ts";
-import { GARDE_MS, passer } from "./mettre-a-jour.ts";
-import { publications } from "./publications.ts";
-import { systemeDeLaMachine } from "./systeme.ts";
+import { readUpdateState, describeUpdateState, GUARD_MS, runUpdate, publications, machineSystem } from "./index.ts";
 
 const REFUS = 2;
 function refuser(motif: string): never { console.error(`brigade : mise à jour refusée — ${motif}`); process.exit(REFUS); }
@@ -31,7 +27,7 @@ const dossier = resolve(process.env.BRIGADE_MISE_A_JOUR_DIR || refuser("BRIGADE_
 const [commande] = process.argv.slice(2);
 
 if (commande === "etat") {
-  for (const ligne of decrireEtatMiseAJour(lireEtatMiseAJour(dossier))) console.log(ligne);
+  for (const ligne of describeUpdateState(readUpdateState(dossier))) console.log(ligne);
   process.exit(0);
 }
 if (commande !== undefined) refuser(`commande inconnue « ${commande} » — attendu rien (un passage) ou etat`);
@@ -48,12 +44,12 @@ try {
   refuser((erreur as Error).message);
 }
 
-const { issue } = await passer({
+const { issue } = await runUpdate({
   racine,
   dossier,
-  systeme: systemeDeLaMachine(),
+  systeme: machineSystem(),
   publications: source,
   dire: (ligne) => console.log(ligne),
-  gardeMs: garde === undefined ? GARDE_MS : Number(garde) * 1000,
+  gardeMs: garde === undefined ? GUARD_MS : Number(garde) * 1000,
 });
 process.exit(issue?.quoi === "revenue" && issue.retour !== null ? 1 : 0);

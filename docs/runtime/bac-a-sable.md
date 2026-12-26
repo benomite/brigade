@@ -2,13 +2,13 @@
 
 On a Mac, every command an agent runs goes through the sandbox of Claude Code. Brigade writes its configuration
 (`runtime/src/bac-a-sable/configuration.ts`) and hands it to `claude` with `--settings`. On Linux, every agent runs
-inside the `bwrap` partition (`runtime/src/cloison.ts`), which hides the state, the clones and the secrets of every
+inside the `bwrap` partition (`runtime/src/launch/cloison.ts`), which hides the state, the clones and the secrets of every
 project, and goes out only through its project's gate.
 
 ## The kitchen on a Mac
 
 The kitchen (`runtime/src/kitchen/`, #4483) launches every agent — cook, pass, manager, supervisor — inside
-the same sandbox when it runs on macOS (`runtime/src/bac-a-sable/kitchen-launch.ts`). The network list is the project's
+the same sandbox when it runs on macOS (`runtime/src/launch/kitchen-launch.ts`). The network list is the project's
 the hosts of the tools without a secret in `.brigade/tools.json` on its base branch, read before each turn. A cook writes only in its worktree (and the
 project's caches); a read-only launch (pass, manager, supervisor) writes nowhere. When the detection fails
 (`runtime/src/bac-a-sable/detection.ts`: no Seatbelt, or a `claude` too old), the kitchen launches no agent for
@@ -42,7 +42,7 @@ project downloads them itself, inside the filter, and the station's job is only 
 - Proof on a cook station: `npx playwright install --dry-run chromium` shows the browser installed, and a minimal
   Playwright test that launches Chromium passes.
 
-The kitchen's base list stays closed on purpose (`runtime/src/reseau.ts`): a new outside host is the project's
+The kitchen's base list stays closed on purpose (`runtime/src/bac-a-sable/reseau.ts`): a new outside host is the project's
 declaration, never the station's default. `runtime/test/reseau.test.ts` checks that these two lines are valid and open
 those two hosts only.
 

@@ -1,9 +1,9 @@
 // A ticket sent back is cooked again with the report of its last delivery (its own pull request's description), so the
 // next cook writes one complete report instead of its correction alone. Only the pull request headed by the ticket's own
 // branch in this repository, opened by a trusted author or the kitchen itself, is read; secrets masked, markers made inert.
-import { inert } from "../../chef-approval.ts";
+import { inert } from "../../design/index.ts";
 import { branchOf, issueOfBranch } from "./github.ts";
-import { TRUSTED } from "../../shared/trust.ts";
+import { TRUSTED } from "../../shared/index.ts";
 import { type Gh } from "./gh.ts";
 
 type Context = { gh: Gh; repo: string; mask: (raw: string) => string; log: (line: string) => void };

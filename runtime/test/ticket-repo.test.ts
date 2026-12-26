@@ -4,8 +4,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, realpath
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "../src/ticket-repo.ts";
-import type { Git } from "../src/worktree-git.ts";
+import { bringInTarget, commitLeftovers, createTicketRepo, headAndAhead, resetTo } from "../src/repositories/ticket-repo.ts";
+import type { Git } from "../src/shared/worktree-git.ts";
 
 const plain: Git = async (cwd, args) => execFileSync("git", ["-C", cwd, ...args], { encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-C", cwd, ...args], { encoding: "utf8" }).trim();

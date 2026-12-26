@@ -9,7 +9,7 @@ import { capturesGate, checkCaptures, checkChosen, checkSketches, proofRefusals,
 import { SKETCHES_OPENING } from "../../src/shared/design/decisions.ts";
 import { answerBody, requestMarker, reviewHash, type KitchenSettings } from "../../src/shared/design/review-file.ts";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
-import { GitTimeout } from "../../src/worktree-git.ts";
+import { GitTimeout } from "../../src/shared/worktree-git.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 
 test("a refusal that cites only the kitchen's missing proof is told apart from a refusal for the code (#6169)", () => {

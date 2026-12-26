@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen, ROOMY } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
-import { GitTimeout } from "../../src/worktree-git.ts";
+import { GitTimeout } from "../../src/shared/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";

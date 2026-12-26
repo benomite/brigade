@@ -1,5 +1,5 @@
 // The ticket store: where the tickets, their labels, comments and the chef's answers live; only `ticket-store/` knows the provider (`github.ts`; `docs/seams.md`).
-import type { Issue, PullRequest } from "../kitchen/decide.ts";
+import type { Issue, PullRequest } from "../kitchen/index.ts";
 
 export type Ticket = { number: number; title: string; body: string; open: boolean; created: string; labels: string[]; trusted: boolean };
 export type TicketStore = {

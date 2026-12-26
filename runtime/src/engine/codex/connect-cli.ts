@@ -7,11 +7,10 @@
 // OpenAI key, read on the standard input, never on the command line. As root it runs `codex` under the station's account.
 //
 // Exit codes: 0 signed in (or already), 1 sign-in not done (said in a line), 2 refused (not root nor the station's account, or an argument).
-import { spawn } from "../../shared/sans-invite.ts";
+import { spawn } from "../../shared/index.ts";
 import { mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
-import { enProcess, Sortie, type Appel } from "../../appel.ts";
-import { SYSTEMD_PATH } from "../../systemd-path.ts";
+import { inProcess, Output, type Call, SYSTEMD_PATH } from "../../connexion-max/index.ts";
 import { CODEX_HOME_VARIABLE, signInToCodex, SignInNotDone, type Launcher } from "./sign-in.ts";
 
 const COMPTE = "brigade";
@@ -53,14 +52,14 @@ async function lireLaCle(lire: () => Promise<string>): Promise<string> {
   return (await lire()).trim();
 }
 
-export async function principal({ args, env, dire, redire }: Appel, machine: Machine = SERVER, lireEntree: () => Promise<string> = async () => {
+export async function principal({ args, env, dire, redire }: Call, machine: Machine = SERVER, lireEntree: () => Promise<string> = async () => {
   let texte = "";
   for await (const bloc of process.stdin) texte += bloc;
   return texte;
 }): Promise<void> {
   const refuser = (motif: string): never => {
     redire(`brigade : connexion Codex refusée — ${motif}`);
-    throw new Sortie(2);
+    throw new Output(2);
   };
   const avecCle = args[0] === "--with-api-key";
   if (args.length > (avecCle ? 1 : 0)) refuser(`argument inconnu « ${args[avecCle ? 1 : 0]} » — seul --with-api-key est admis`);
@@ -74,7 +73,7 @@ export async function principal({ args, env, dire, redire }: Appel, machine: Mac
     const chown = await machine.chown(machine.compte, folder);
     if (chown.code !== 0) {
       redire(`brigade : connexion Codex non faite — chown a rendu ${chown.code ?? "un signal"} — ${chown.output.trim().split("\n").pop() ?? ""}`);
-      throw new Sortie(1);
+      throw new Output(1);
     }
   }
   try {
@@ -82,9 +81,9 @@ export async function principal({ args, env, dire, redire }: Appel, machine: Mac
   } catch (erreur) {
     if (!(erreur instanceof SignInNotDone)) throw erreur;
     redire(`brigade : connexion Codex non faite — ${erreur.message}`);
-    throw new Sortie(1);
+    throw new Output(1);
   }
-  throw new Sortie(0);
+  throw new Output(0);
 }
 
-if (import.meta.main) await enProcess((appel) => principal(appel));
+if (import.meta.main) await inProcess((appel) => principal(appel));

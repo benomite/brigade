@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { stuckCiWatch, STUCK_MS, NO_RUN_MS } from "../src/stuck-ci.ts";
+import { stuckCiWatch, STUCK_MS, NO_RUN_MS } from "../src/ci/stuck-ci.ts";
 import { gestures } from "../src/code-host/registry.ts";
 import type { Issue, PullRequest } from "../src/kitchen/decide.ts";
 

@@ -5,10 +5,10 @@ import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, relative, isAbsolute } from "node:path";
 import { test } from "node:test";
-import { reviewRepos } from "../src/review-repo.ts";
-import { ticketCooks } from "../src/ticket-cook.ts";
-import { ticketRef } from "../src/ticket-fetch.ts";
-import { gitCli, type Git } from "../src/worktree-git.ts";
+import { reviewRepos } from "../src/repositories/review-repo.ts";
+import { ticketCooks } from "../src/repositories/ticket-cook.ts";
+import { ticketRef } from "../src/repositories/ticket-fetch.ts";
+import { gitCli, type Git } from "../src/shared/worktree-git.ts";
 import { plainGit } from "./support/plain-kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
 

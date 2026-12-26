@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { mainRerun } from "../src/main-rerun.ts";
+import { mainRerun } from "../src/ci/main-rerun.ts";
 import type { Run } from "../src/code-host/host.ts";
 
 const run = (id: number, name: string, status: string, conclusion: string | null): Run => ({ id, name, event: "push", status, conclusion });

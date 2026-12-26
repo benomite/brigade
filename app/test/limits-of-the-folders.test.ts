@@ -114,7 +114,7 @@ describe("les dossiers ont des limites (#5509)", () => {
     assert.match(shared ?? "", /app\/src\/box\.ts imports runtime\/src\/kitchen\/decide\.ts: .*Move the code both need \(types included\) to runtime\/src\/shared\//);
     assert.match(problemOf("app/src/vue/vue.js", "runtime/src/restart-check.ts") ?? "", /runtime\/src\/shared\//);
     assert.match(problemOf("runtime/src/kitchen/main.ts", "app/src/box.ts") ?? "", /the runtime never imports the app.*runtime\/src\/shared\//);
-    assert.match(problemOf("runtime/src/shared/projects.ts", "runtime/src/epic-places.ts") ?? "", /imports nothing outside itself/);
+    assert.match(problemOf("runtime/src/shared/projects.ts", "runtime/src/epics/epic-places.ts") ?? "", /imports nothing outside itself/);
     assert.match(problemOf("app/src/vue/vue.js", "app/src/new-thing.ts") ?? "", /view does not import the main process.*runtime\/src\/shared\//);
     assert.match(problemOf("app/src/box.ts", "app/src/vue/new-thing.js") ?? "", /main process does not import the view/);
   });
