@@ -1,5 +1,5 @@
 /* Home: the head (what cooks, what needs a human), then the projects in the left bar's order. Cream fills only
-   the cards and the counts of what needs a human; `--accent` (#ece6dc) never fills an area here. */
+   the counts of what needs a human; `--accent` (#ece6dc) never fills an area here. */
 #tous h3 { margin-top: var(--pas-2); font-size: var(--taille-corps); color: var(--text-muted); overflow-wrap: anywhere; }
 #accueil-tete { display: flex; flex-direction: column; gap: var(--pas-2); }
 #accueil-tete > * { margin: 0; }
@@ -7,17 +7,10 @@
 .humain-de-l-accueil { font-size: var(--taille-intertitre); color: var(--text-soft); }
 .non-lus-de-l-accueil,
 #tous .ligne span.maintenant[data-jaune] { color: var(--jaune); }
-.carte-de-l-accueil { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pas-2); }
-.carte-de-l-accueil[data-premiere] {
-  width: 100%;
-  padding: var(--pas-3) var(--pas-4);
-  border: 1px solid var(--line-human);
-  border-radius: var(--radius-card);
-  color: var(--text);
-}
-.carte-de-l-accueil[data-premiere] h2 { margin: 0; font-size: var(--taille-intertitre); font-weight: 600; }
-.carte-de-l-accueil { --recommande-texte: var(--text); --recommande-fond: var(--surface-selected); --recommande-trait: var(--text); }
-.carte-de-l-accueil ul { margin: 0; padding: 0; list-style: none; max-width: 640px; }
+/* What awaits the chef on each project: its name, then its TODO in the frame it has at the top of the project (kitchen.css). */
+.todo-de-l-accueil { display: flex; flex-direction: column; gap: var(--pas-1); max-width: 960px; }
+.todo-de-l-accueil { --recommande-texte: var(--text); --recommande-fond: var(--surface-selected); --recommande-trait: var(--text); }
+#tous .todo-de-l-accueil .avis-du-todo { margin: 0; }
 .nom-de-projet { display: inline-flex; align-items: center; gap: var(--pas-2); }
 .carre-de-projet { flex: none; width: 8px; height: 8px; background: var(--teinte); }
 .bloc-de-l-accueil { display: flex; flex-direction: column; gap: var(--pas-3); }
@@ -67,8 +60,7 @@
   .phrase-de-l-accueil { font-size: var(--taille-titre); }
   .humain-de-l-accueil,
   .non-lus-de-l-accueil { font-size: var(--taille-intertitre); }
-  .carte-de-l-accueil,
-  .carte-de-l-accueil ul { width: 100%; max-width: none; }
+  .todo-de-l-accueil { max-width: none; }
   #tous .ligne { flex-wrap: wrap; min-height: 44px; padding: var(--pas-2) var(--pas-3); }
   #tous .ligne[data-actif="true"] { min-height: 52px; }
   #tous .ligne strong { min-width: 0; }
