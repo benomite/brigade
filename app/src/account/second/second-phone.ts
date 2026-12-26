@@ -22,7 +22,7 @@ export type Options = {
   dire: (project: string, state: SecondOfPhone) => void;
   hasard?: () => string;
   // Runs `doIt` later; returns what cancels it.
-  planifier?: (doIt: () => void, ms: number) => () => void;
+  planifier: (doIt: () => void, ms: number) => () => void;
 };
 
 const saysOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim().split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";
@@ -40,12 +40,7 @@ function messagesOf(conversation: Conversation | null): MessageOfSecond[] {
 }
 
 export function openTheSecondOfPhone(options: Options) {
-  const schedule =
-    options.planifier ??
-    ((doIt, ms) => {
-      const timer = setTimeout(doIt, ms);
-      return () => clearTimeout(timer);
-    });
+  const schedule = options.planifier;
   type Held = { channel: ReturnType<typeof conversationChannel>; state: SecondOfPhone; reading?: Promise<void> };
   const held = new Map<string, Held>();
   // The numeric ID of each project's repository: the channel names a project by it, whatever the code host.
