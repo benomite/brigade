@@ -376,6 +376,24 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
 - **Hooks** the app gives it at each start: the chef's queue read from GitHub (`app/src/second/file.ts`), the command that
   parks or unparks a ticket (`app/src/second/parking.ts`), and the project's view when a message asks why things are blocked
   (`runtime/src/shared/second/blockage-of-second.ts`).
+- **One conversation with the phone and the stations.** The chef talks to the same second on the computer and on the phone; the
+  project's conversation channel ([docs/runtime/conversation-channel.md](runtime/conversation-channel.md)) holds it, and the
+  computer's second stays the terminal. The app does not read the terminal: it uses two hooks of the second
+  (`app/src/second/hook-of-conversation.ts`, `app/src/second/conversation.ts`) and what `claude` records.
+  - `UserPromptSubmit` publishes the chef's message (author `chef`, written on `computer`) and takes it under the claim of the
+    station ID `computer`, so no station answers it too. It also returns, as additional context, what the phone said and what a
+    station answered since the last turn (at most 20 entries, none twice), so the second can be asked about it.
+  - `Stop` reads the transcript `claude` records for the conversation (`transcript_path`), takes the text of the turn's last
+    answer and publishes it (author `second`, written on `computer`, `replyTo` the chef message). A turn with no text is failed
+    with its reason.
+  - **A message answered once.** While the app runs and the second is open for the project (running, at its prompt, input empty),
+    the app takes a chef message that waits in the channel (said on the phone) with the same claim a station uses
+    (`app/src/second/relay.ts`, every 15 seconds): the earliest claim wins, so the computer's second or a station answers,
+    never both. The app writes the message into the second and presses Enter — a message from the phone, not a button — and
+    the hooks publish the answer. A second that is busy, mid-typing or closed is never written into: the message is not taken
+    and a station answers it. A message the computer took but could not write is failed with its reason. If a turn lasts over
+    ten minutes the claim goes stale and a station may answer too (the channel's rule). Nothing of the panel or its buttons
+    changes.
 - **The direction.** The product doc declared in the project's bindings holds a `## Direction` section: where the project is
   going, `### Next milestones` (ordered) and `### Out of scope`. The second writes it when it is missing and updates it with
   each of the chef's answers, in the same turn. On opening, when the rail and the backlog (open issues without `idea`)
@@ -433,6 +451,18 @@ chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
 **The phone's project list** comes from the shared list gist first (#5368, `app/src/shared-list/`, "The shared list gist" below). It finds the gist with the desktop's rules (`brigade.json` without `replaced`; several: the oldest, then the lowest ID) and only reads: it never creates a gist and never marks one `replaced` (its transport, `shared-list/transport-phone.ts`, throws on a write). It lists every project that is not `removed`, named by the phone's own GitHub access (`/repositories/<id>`), in the order (`rank`) and colors (first color the tab, second the accent) of `look-<id>.json`; a project with no look comes after those that have one. A repository the phone cannot read (404, 403) stays in the list as `repository-<id>`, with its reason and no rail. **With no shared gist the phone reads the old station gists exactly as before.** When GitHub cannot be reached it keeps its last list and says so. The gist is read at most once a minute, with its ETag, and never during a quota pause. Tests: `app/test/shared-list-phone.test.ts`.
+**The Second screen** (#6407): on the phone, the Second entry of a project's page is its conversation with its second, read and
+written in the project's conversation gist (`docs/runtime/conversation-channel.md`) with the phone's own GitHub access, never
+through a station (`app/src/account/second/second-phone.ts`, its transport `transport-phone.ts`, the view
+`app/src/vue/second-phone/`). It shows the chef's messages and the second's, oldest first, markdown rendered (no HTML, no image),
+each with where it was written (phone, computer, station) in small muted type; the field and `Send` are at the bottom, 44 px. `Send`
+posts the chef's message to the channel; while the second answers the screen says so and reads the gist every 15 seconds (once a
+minute otherwise, never during the quota pause), and the answer appears in the same screen. Each state is one sentence with its
+reason: no station of the project is running (read from the stations' gists: no answer comes until one runs), a failed answer (the
+station's reason, with `Try again`), a send that did not go through (the text kept in the field, `Try again`), a reading that failed,
+the quota pause (until when). A draft is kept per project. A link in an answer opens in the phone's browser (`ouvrirLeLien`,
+`app/android/web/pont.js`: a web address, nothing else). A project whose repository the phone cannot read has no conversation: the
+screen says so. Tests: `app/test/phone/second-phone.test.ts`, `app/test/phone/second-screen.test.ts`.
 The phone reads each project at most once a minute, like the desktop, and follows the desktop's quota pause
 (`app/src/budget-github.ts`): once GitHub says the quota is used up until a time, no read leaves before it, whether it is
 automatic or started by opening the app, each project keeps its last rail, and the view gets the time. The 15-minute

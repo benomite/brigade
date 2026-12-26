@@ -1,0 +1,30 @@
+/* The Second screen of the phone: the sheet's phone conversation (sheet/sheet.css), full height of the page, its field and Send
+   at the bottom, every target 44px. */
+#second-telephone { display: none; flex: 1 1 0; flex-direction: column; min-height: 0; min-width: 0; font-size: var(--taille-intertitre); }
+#second-telephone:not([hidden]) { display: flex; }
+#second-telephone .conversation-telephone { display: flex; flex: 1; flex-direction: column; gap: var(--pas-3); min-height: 0; padding: var(--pas-3); }
+#second-telephone .fil-telephone { display: flex; flex: 1; flex-direction: column; gap: var(--pas-3); min-height: 0; overflow-y: auto; }
+#second-telephone p { margin: 0; }
+#second-telephone .lecture,
+#second-telephone .attente { display: flex; align-items: center; gap: var(--pas-2); color: var(--text-muted); }
+#second-telephone .attente::before { content: ""; flex-shrink: 0; width: var(--pas-2); height: var(--pas-2); border-radius: var(--rayon-pastille); background: var(--jaune); }
+#second-telephone .vide { padding: var(--pas-2) var(--pas-3); border: 1px dashed var(--line); border-radius: var(--rayon-bouton); color: var(--text-muted); }
+#second-telephone .message-chef { align-self: flex-end; max-width: 85%; padding: var(--pas-2) var(--pas-3); border-radius: var(--rayon-bouton); background: var(--surface-selected); }
+#second-telephone .message-second { display: flex; flex-direction: column; padding-left: var(--pas-3); border-left: 2px solid var(--accent); }
+#second-telephone .ou { color: var(--text-muted); font-size: var(--taille-meta); }
+#second-telephone .texte-md { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; overflow-wrap: anywhere; }
+#second-telephone .texte-md ul,
+#second-telephone .texte-md ol { margin: 0; padding-left: var(--pas-5); }
+#second-telephone .texte-md pre { margin: 0; padding: var(--pas-2); overflow-x: auto; background: var(--surface-raised); border-radius: var(--rayon-bouton); font-family: var(--police-mono); }
+#second-telephone .texte-md code { font-family: var(--police-mono); }
+#second-telephone .texte-md a { color: var(--accent); text-decoration: underline; }
+#second-telephone .erreur-fil,
+#second-telephone .sans-station,
+#second-telephone .pause { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: var(--pas-3); padding: var(--pas-2) var(--pas-3); border: 1px solid var(--rouge); border-radius: var(--rayon-bouton); color: var(--rouge-clair); }
+#second-telephone .sans-station,
+#second-telephone .pause { border-color: var(--line); color: var(--text-soft); }
+#second-telephone .erreur-fil button { flex-shrink: 0; white-space: nowrap; }
+#second-telephone .pied-fil { display: flex; gap: var(--pas-2); align-items: flex-end; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
+#second-telephone .champ-second { flex: 1; min-width: 0; min-height: 44px; resize: none; border: 0; background: transparent; color: var(--text); font: inherit; }
+#second-telephone .champ-second:focus { outline: none; }
+#second-telephone .envoyer { flex-shrink: 0; white-space: nowrap; }

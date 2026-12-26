@@ -31,6 +31,8 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/prerequisites.ts": [1, GUARD],
   "app/src/update/state.ts": [3, `${GUARD}; ${WATCH}`],
   "app/src/account/board/client.ts": [1, GUARD],
+  "app/src/second/conversation.ts": [1, "the claim of a message settles for a moment before the turn runs: a claim written on GitHub sends no event"],
+  "app/src/second/relay.ts": [1, `${POLL}; a message of the phone sends no event to the computer`],
   "app/src/account/read-github-phone.ts": [1, "debounces the reads of the phone"],
   "app/src/station-background/host.ts": [2, "the heartbeat that keeps the station held, and the line the icon reads"],
   "app/src/station-process/supervisor.ts": [3, `${WATCH}; ${POLL}`],
@@ -49,6 +51,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/worktree-git.ts": [2, GUARD],
   "runtime/src/tools/call.ts": [1, GUARD],
   "runtime/src/tools/serve.ts": [1, `${WATCH}; a cook's request sends no event to the kitchen`],
+  "runtime/src/shared/conversation-channel.ts": [1, "the settle wait of a claim: a claim another station writes at the same moment lands only with time, and sends no event"],
   "runtime/src/tools/spool.ts": [1, "waits for the kitchen's answer file, which sends no event to the cook's command"],
 };
 

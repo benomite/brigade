@@ -94,6 +94,14 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
 - Tests: `app/test/card-conversation.test.ts`, `app/test/card-conversations.test.ts`
 
+## Second on the phone
+
+On the phone, a project's Second entry is the conversation with its second: the chef's messages and the second's, oldest first, each with where it was written; the field and `Send` at the bottom; one sentence for each state (empty, waiting, no station running, a failed answer, a send that did not go through, the quota pause). Read and written in the project's conversation gist, never through a station (#6407).
+
+- Reach: on the phone, open a project, then its Second entry.
+- Screens: `telephone-second-vide`, `telephone-second-attente`, `telephone-second-fil`, `telephone-second-erreur`, `telephone-second-sans-station`
+- Tests: `app/test/phone/second-phone.test.ts`, `app/test/phone/second-screen.test.ts`, `app/test/read-github-phone.test.ts`
+
 ## TODO card
 
 A question or a merge for the chef: choose, write, send; what was sent and where it stands. The long-term question card is one of them (#6386): the one TODO card with no ticket, of a project whose kitchen has no work: no second session open, rail and backlog empty (ideas aside), and the product doc's `## Direction` lists no next milestone. It asks where the project goes, for whom, and what comes after the last milestone; `ask the second` writes the question in the second, without Enter. Gone when any of these stops holding; none when the doc cannot be read.
