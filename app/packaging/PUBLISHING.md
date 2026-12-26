@@ -30,16 +30,15 @@ Two rules hold for every release, and the rest of the page depends on them:
    command, then build the release with the release key:
 
    ```sh
-   node app/packaging/android.ts --version <v>
-   cd app/android/natif
-   BRIGADE_KEYSTORE_FILE=/chemin/vers/brigade.jks \
-   BRIGADE_KEYSTORE_PASSWORD=… BRIGADE_KEY_ALIAS=… BRIGADE_KEY_PASSWORD=… \
-   ./gradlew assembleRelease --no-daemon -PbrigadeVersion=<v>
+   BRIGADE_KEYSTORE_FILE=~/.brigade/android-release-key/brigade-release.p12 \
+   BRIGADE_KEYSTORE_PASSWORD=… BRIGADE_KEY_ALIAS=brigade BRIGADE_KEY_PASSWORD=… \
+   node app/packaging/android.ts --release --version <v>
    ```
 
-   The signed APK is `app/android/natif/app/build/outputs/apk/release/app-release.apk`. A release build
-   without `BRIGADE_KEYSTORE_FILE` Gradle refuses to build and names the four variables. Note that
-   `node app/packaging/android.ts` by itself builds a **debug**-signed APK: it is not the one to publish.
+   The key is the one `node app/packaging/android-key.ts` created once (README, « La clé de release »).
+   Without the four variables, `--release` refuses before anything is built and says how to create
+   the key. Note that `node app/packaging/android.ts` without `--release` builds a **debug**-signed
+   APK: it is not the one to publish.
 5. **Check the signature.** The APK must be signed by the same key as the previous release. With
    `apksigner` (in the Android build-tools):
 

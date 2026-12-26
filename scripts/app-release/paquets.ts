@@ -35,7 +35,7 @@ export const OUVERTURE: Record<Plateforme, string> = {
   Mac: "Gatekeeper blocks it: right-click Brigade in Applications, choose Open, then Open again. On macOS 15 and later, open System Settings > Privacy & Security and click Open Anyway.",
   Windows: "SmartScreen warns about an unknown app: click More info, then Run anyway.",
   Linux: "Make the file executable first: `chmod +x installer-station.sh`, then run it with `sudo ./installer-station.sh`.",
-  Android: "Allow your browser or file manager to install unknown apps when Android asks, then open the file. It is signed with a debug key.",
+  Android: "Allow your browser or file manager to install unknown apps when Android asks, then open the file. It is signed with the same key as every release: it installs over the previous one, still signed in.",
 };
 
 // The AppImage is never signed: its row applies to both paths.
@@ -49,7 +49,7 @@ export function paquetsDeLApp(version: string, signe: boolean): Paquet[] {
     { construit: `Brigade-${version}-arm64.dmg`, nom: `Brigade-${version}-mac-arm64.dmg`, plateforme: "Mac", quoi: "App, Apple silicon", ouverture: OUVERTURE.Mac },
     { construit: `Brigade-${version}-x64-setup.exe`, nom: `Brigade-${version}-windows-x64-setup.exe`, plateforme: "Windows", quoi: "App, installer", ouverture: OUVERTURE.Windows },
     { construit: appImage, nom: appImage, plateforme: "Linux", quoi: "App, AppImage (x64)", ouverture: ouvertureAppImage(appImage) },
-    // The only .apk is unsigned (debug key): the signed path builds none.
+    // The .apk ships on the unsigned path only; it is signed with the release key all the same.
     ...(signe ? [] : [{ construit: `Brigade-${version}.apk`, nom: `Brigade-${version}-android.apk`, plateforme: "Android" as const, quoi: "App", ouverture: OUVERTURE.Android }]),
   ];
 }

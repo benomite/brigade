@@ -28,6 +28,11 @@ standard input).
 | [`WINDOWS_CERTIFICATE`](#windows_certificate) | the code signing certificate and its private key, a `.pfx` in base64 | the `windows` job |
 | [`WINDOWS_CERTIFICATE_PASSWORD`](#windows_certificate_password) | the password of that `.pfx` | the `windows` job |
 
+The Android `.apk` has its own two secrets, `ANDROID_KEYSTORE` and `ANDROID_KEYSTORE_PASSWORD`: the
+one release key every published APK is signed with, so that Android installs each release over the
+previous one. They are not among the six above and do not choose the path; one command creates and
+sets them ([`app/packaging/README.md`](../app/packaging/README.md), « La clé de release »).
+
 ## When one is missing
 
 Before anything is built, the `verifier-secrets` job checks that all six are set. If one is
