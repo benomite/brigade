@@ -10,9 +10,9 @@ import type { Gh } from "./gh.ts";
 import type { CodeHost, Run } from "../host.ts";
 import { epicBody, ticketRef, type TicketsAt } from "../gitlab/gitlab.ts";
 
-// A ticket's branch names no code host. Branches made before #6342 ended in `-github`: still the ticket's, while a pull request is open on one.
+// A ticket's branch names no code host.
 export const branchOf = (issue: number) => `cook/${issue}`;
-export const cookedIssueOfBranch = (branch: string) => /^cook\/(\d+)(?:-github)?$/.exec(branch)?.[1];
+export const cookedIssueOfBranch = (branch: string) => /^cook\/(\d+)$/.exec(branch)?.[1];
 export const issueOfBranch = (branch: string) => cookedIssueOfBranch(branch) ?? /^epic\/(\d+)$/.exec(branch)?.[1];
 
 // The open pull requests with their checks: the part of the turn's GraphQL query that is the code host's.

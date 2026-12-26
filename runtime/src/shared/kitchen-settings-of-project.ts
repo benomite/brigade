@@ -4,13 +4,12 @@
 import { proofMissing, readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
-import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
 import { TOOLS_DECLARATION, readTools, type Tool } from "./tools-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
 export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject };
-// The tools: the ones the project declares, the hosts of the old network file still on its base branch (migration), and the entries of both files the reader refuses.
-export type ToolsOfProject = { tools: Tool[]; legacyHosts: string[]; problems: string[] };
+// The tools: the ones the project declares, and the entries the reader refuses.
+export type ToolsOfProject = { tools: Tool[]; problems: string[] };
 export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; tools: ToolsOfProject; closer: CloserOfProject; branche: string | null; fromOldKeys?: number } | { sans: string; detail?: string };
 // What the app's GitHub client answers to a read.
 // How a file of the repository is read, on a branch (null: the default one): what the code host gives, so nothing here names its paths.
@@ -35,12 +34,11 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
     const settings = await readTheText(file, repository, branch, SETTINGS_FILE);
     const declared = await readTheText(file, repository, branch, TOOLS_DECLARATION);
     const { tools, problemes: problems } = declared === null ? { tools: [], problemes: [] } : readTools(declared);
-    const legacy = readLegacyHosts((await readTheText(file, repository, branch, LEGACY_NETWORK_FILE)) ?? "");
     const closer = readCloserSettings(await readTheText(file, repository, branch, CLOSER_FILE));
     const read = readSettings(settings);
     // How many of the last reviews the old keys translate to (a file that parsed, since `read` is not unreadable).
     const fromOldKeys = settings === null || "unreadable" in read ? 0 : reviewsOfOldKeys(JSON.parse(settings)).length;
-    return { settings: read, tools: { tools, legacyHosts: legacy.hosts, problems: [...problems, ...legacy.problems] }, closer, branche: branch, fromOldKeys };
+    return { settings: read, tools: { tools, problems }, closer, branche: branch, fromOldKeys };
   } catch (error) {
     return { sans: "The kitchen's settings of the project not reached.", detail: error instanceof Error ? error.message : String(error) };
   }
@@ -57,10 +55,10 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
   const { settings, tools, closer } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
   const row = (name: string, value: string, isDefault: boolean, does: string, control: ControlOfSetting | undefined, problems: string[] = []) => ({ name, key: name, value: isDefault ? `default: ${value}` : value, does, problems, control });
-  const none = tools.tools.length === 0 && tools.legacyHosts.length === 0;
+  const none = tools.tools.length === 0;
   const describe = (tool: Tool) => `${tool.name}: ${tool.command} · hosts: ${tool.hosts.join(", ")}${tool.secret === undefined ? "" : ` · secret: ${tool.secret}`}${tool.capability === undefined ? "" : ` · capability: ${tool.capability}`}`;
   // Read-only: the declaration is changed by a pull request on .brigade/tools.json, not from Settings.
-  const toolsRow = row("tools", none ? "Anthropic and GitHub only" : [...tools.tools.map(describe), ...tools.legacyHosts.map((host) => `${LEGACY_NETWORK_FILE}: hosts: ${host}`)].join("\n"), none, "The outside tools the project declares (.brigade/tools.json, and the old .claude/brigade/reseau until it is deleted): the hosts each reaches besides Anthropic and GitHub, and the name of its secret, never a value.", undefined, tools.problems);
+  const toolsRow = row("tools", none ? "Anthropic and GitHub only" : tools.tools.map(describe).join("\n"), none, "The outside tools the project declares (.brigade/tools.json): the hosts each reaches besides Anthropic and GitHub, and the name of its secret, never a value.", undefined, tools.problems);
   // Read-only: they live in `.claude/brigade/projet.json`, which a change from Settings does not write.
   const shownCloser = [
     row("closer.calibration", closer.calibration === null ? "no closing pass" : `${closer.calibration.model}, ${closer.calibration.effort}`, closer.calibration === null, "The model and effort of the closing pass (.claude/brigade/projet.json); without them the kitchen opens none.", undefined),

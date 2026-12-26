@@ -11,8 +11,7 @@ import { configCloison, envelopper, sous } from "../cloison.ts";
 import { answersOf } from "../tools/spool.ts";
 import { ciLogPaths } from "../ci-logs.ts";
 import { reglesDuProjet, type Regle } from "../reseau.ts";
-import { LEGACY_NETWORK_FILE, projectNetwork } from "../shared/legacy-network-file.ts";
-import { TOOLS_DECLARATION } from "../shared/tools-declaration.ts";
+import { TOOLS_DECLARATION, projectNetwork } from "../shared/tools-declaration.ts";
 import type { RefusalCode } from "../projets/refusal-codes.ts";
 import type { Sondes } from "./detection.ts";
 import type { StartRequest } from "../engine/engine.ts";
@@ -27,7 +26,7 @@ export async function projectHosts(git: (cwd: string, args: string[]) => Promise
     if (timedOut(error)) throw error;
     return null;
   });
-  return reglesDuProjet(projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE)).hosts, services);
+  return reglesDuProjet(projectNetwork(await read(TOOLS_DECLARATION)).hosts, services);
 }
 
 export type EnclosurePlace = {

@@ -64,3 +64,9 @@ export function readTools(texte: string): { tools: Tool[]; problemes: string[] }
 
 // Les hôtes que l'AGENT joint : ceux des outils sans secret. Ceux d'un outil qui tient un secret ne sont joints que par la cuisine, quand elle le lance.
 export const agentHosts = (tools: Tool[]): string[] => [...new Set(tools.filter((tool) => tool.secret === undefined).flatMap((tool) => tool.hosts))];
+
+// What a project's cooks may reach besides Anthropic and GitHub: the hosts of its tools without a secret. A missing file is `null`.
+export function projectNetwork(toolsText: string | null): { hosts: string[]; problems: string[] } {
+  const { tools, problemes } = toolsText === null ? { tools: [], problemes: [] } : readTools(toolsText);
+  return { hosts: agentHosts(tools), problems: problemes };
+}

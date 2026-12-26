@@ -20,7 +20,7 @@ export function reglagesDeCuisine(dit: string, fichier: string | null, etapes: E
       reponses: {
         demarrage: demarrage(configuration([PROJETS[0]!, PROJETS[1]!])),
         espace: [],
-        reglagesDeLaCuisine: shownKitchenSettings({ settings: readSettings(fichier), tools: outils === null ? { tools: [], legacyHosts: [], problems: [] } : { tools: readTools(outils).tools, legacyHosts: [], problems: readTools(outils).problemes }, closer, branche: "main" }),
+        reglagesDeLaCuisine: shownKitchenSettings({ settings: readSettings(fichier), tools: outils === null ? { tools: [], problems: [] } : { tools: readTools(outils).tools, problems: readTools(outils).problemes }, closer, branche: "main" }),
         ...reponses,
       },
       envois: cuisine(RENDUS),

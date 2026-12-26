@@ -19,7 +19,7 @@ describe("the kitchen's settings under Settings", () => {
   test("a project with no .brigade/kitchen.json shows every setting at its default, read from its base branch", async () => {
     const asked: string[] = [];
     const seen = await read({}, asked);
-    assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.brigade/tools.json?ref=trunk", "/repos/o/p/contents/.claude/brigade/reseau?ref=trunk", "/repos/o/p/contents/.claude/brigade/projet.json?ref=trunk"]);
+    assert.deepEqual(asked, ["/repos/o/p/contents/.brigade/kitchen.json?ref=trunk", "/repos/o/p/contents/.brigade/tools.json?ref=trunk", "/repos/o/p/contents/.claude/brigade/projet.json?ref=trunk"]);
     const shown = text(seen);
     for (const line of ["default: none", "default: Anthropic and GitHub only"]) assert.match(shown, new RegExp(line.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
     assert.equal((shown.match(/default: none/g) ?? []).length, 1);
@@ -56,21 +56,12 @@ describe("the kitchen's settings under Settings", () => {
     assert.doesNotMatch(lint[0]!.textContent, /godot/);
   });
 
-  test("a bad entry of the tools file shows its problem, the good ones stay; the old reseau file's hosts are shown too", async () => {
+  test("a bad entry of the tools file shows its problem, the good ones stay", async () => {
     const asked: string[] = [];
-    const seen = await read({ ".brigade/tools.json": '{"tools":[{"name":"ok","command":"t.sh","hosts":["a.example.org"]},{"name":"bad","command":"t.sh","hosts":"x"}]}', ".claude/brigade/reseau": "legacy.example.org\n" }, asked);
+    const seen = await read({ ".brigade/tools.json": '{"tools":[{"name":"ok","command":"t.sh","hosts":["a.example.org"]},{"name":"bad","command":"t.sh","hosts":"x"}]}' }, asked);
     const shown = text(seen);
     assert.match(shown, /ok: t\.sh/);
     assert.match(shown, /tool 2 of `\.brigade\/tools\.json`: `hosts` must be a list/);
-    assert.match(shown, /legacy\.example\.org/);
-    assert.equal(asked.some((path) => path.includes("reseau")), true);
-  });
-
-  test("a project that only has the old reseau file shows its hosts and its problems, not \"Anthropic and GitHub only\"", async () => {
-    const shown = text(await read({ ".claude/brigade/reseau": "# hosts\nregistry.npmjs.org\n*\n" }));
-    assert.match(shown, /registry\.npmjs\.org/);
-    assert.match(shown, /line 3 of `\.claude\/brigade\/reseau`/);
-    assert.doesNotMatch(shown, /Anthropic and GitHub only/);
   });
 
   test("a project's ticket store and code host are shown, read-only: GitHub's when it declares nothing, a name no adapter serves an error (#5758)", async () => {
@@ -187,7 +178,7 @@ describe("a setting the kitchen applies is changed by a pull request", () => {
   });
 
   test("the row says it was proposed and links the pull request, and its control offers the value in force", () => {
-    const shown = shownKitchenSettings({ settings: { reviews: [] }, tools: { tools: [], legacyHosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
+    const shown = shownKitchenSettings({ settings: { reviews: [] }, tools: { tools: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: "trunk" });
     shown.rows.push({ name: "design", key: "design", value: "auto", does: "", problems: [], control: { kind: "choice", options: ["auto", "chef"], current: "auto" } });
     const opened: string[] = [];
     const rows = rowsOfKitchenSettings(documentOfFakes, shown, { etats: new Map([["design", { pr: "https://github.com/o/p/pull/7", numero: 7 }]]), ouvrir: (url) => opened.push(url) });

@@ -29,7 +29,7 @@ import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; impor
 import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts"; import { ciLogFiles, ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
-import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
+import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts";
 import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts"; import { bounded } from "../bounded.ts"; import { failingSteps } from "../failing-steps.ts";
 
 export { gitCli, type Git };
@@ -44,7 +44,6 @@ export type KitchenOptions = {
   finished?: (run: Finished) => void; // each run that ended, before its outcome is applied: the engine reads its stream for a used-up quota
   freeMb?: () => number; // free MB of the state volume (the disk's own by default): under 500 no agent starts, whatever it would write
   quotaWait?: () => number | null; // when the engine's quota ends while no engine can start an agent, else null: no agent is launched, no try is counted
-  moveTickets?: boolean; // on the first turn, tickets in worktrees move, every git step of theirs in `sandbox`
   places: () => number; passPlaces?: number;
   // The base branch's settings (risk zones, who merges an epic's PR, design); null: kitchen.json cannot be read, so nothing is judged or merged.
   settings?: () => KitchenSettings | null;
@@ -270,7 +269,7 @@ export function openKitchen(options: KitchenOptions) {
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: act.comment });
   const upkeepHeld = async (actions: Action[], issues: readonly Issue[]) => toolsHeld === undefined ? actions : toolsHeld.hold(actions, issues).catch((error: Error) => { log(`the tickets lacking a tool could not be told — ${error.message}`); return actions; });
   const sinceFile = join(options.state, "proof-since.json"); let since: Record<number, number> = readState(sinceFile, {}, log), fresh = (n: number) => now() - (since[n] ?? now()) < 18e5, reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>(); // reviews that failed to start, and when; the turns in a row a proof failed on a passing error, the third launches the pass (#6175)
-  let labelled = false, ticketsMoved = options.moveTickets === undefined;
+  let labelled = false;
   let stuckReasons: ReadonlyMap<number, string> = new Map(); // the takes that failed turn after turn, kept across turns for the supervisor (#5961)
   let notTaken: ReadonlyMap<number, string> = new Map(); // why the ready tickets are not taken, as of the last decision: the supervisor reads it (#5919)
   const waited = new Set<string>(); // cooks' sketches waiting for kitchen.json, said once
@@ -312,7 +311,6 @@ export function openKitchen(options: KitchenOptions) {
       state = seen(await keepEpicLabels(await act.queue(), act, log));
     }
     const busy = listRuns(runs, log).running.flatMap((run) => (run.issue === null ? [] : [run.issue]));
-    if (!ticketsMoved && options.moveTickets !== undefined) ticketsMoved = await moveAtStart({ worktrees: options.worktrees, clone: options.clone, git, sandbox: options.sandbox, log, busy }, state.issues, act, mask);
     // A run still on disk (running, or ended with its answer kept for GitHub) holds its ticket from the merged-ticket sweep.
     // The kept deliveries are retried before the decision, which holds them as they were: none is taken or requeued this turn.
     const publishing = kept.waiting(), issues = new Map(state.issues.map((issue) => [issue.number, issue]));

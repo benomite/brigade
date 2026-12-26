@@ -1,9 +1,12 @@
 // Le réseau d'un projet : sa liste blanche, ce que son dépôt y déclare, et ce
 // qui fait passer un process par la porte. Aucune connexion ne sort d'ici.
 import assert from "node:assert/strict";
-import { projectNetwork } from "../src/shared/legacy-network-file.ts";
+import { projectNetwork } from "../src/shared/tools-declaration.ts";
 import { describe, test } from "node:test";
 import { autorise, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, variablesDeRelais } from "../src/reseau.ts";
+
+// A project declares its hosts as tools of `.brigade/tools.json`, one tool a host, as many as it names.
+const declared = (...hosts: string[]) => projectNetwork(JSON.stringify({ tools: hosts.map((host, i) => ({ name: `t${i}`, command: "t.sh", hosts: [host] })) }));
 
 describe("le réseau du projet", { concurrency: 8 }, () => {
   test("le socle laisse passer Anthropic et GitHub, sous-domaines compris, sur 443 et 80 — et rien d'autre", () => {
@@ -37,7 +40,7 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
   });
 
   test("un projet Playwright déclare les hôtes de téléchargement des navigateurs : ils passent la porte, et rien d'autre avec eux (#5450)", () => {
-    const { hosts: hotes, problems: problemes } = projectNetwork(null, "registry.npmjs.org\ncdn.playwright.dev\nplaywright.download.prss.microsoft.com\n");
+    const { hosts: hotes, problems: problemes } = declared("registry.npmjs.org", "cdn.playwright.dev", "playwright.download.prss.microsoft.com");
     assert.deepEqual(problemes, []);
     const regles = reglesDuProjet(hotes);
     for (const hote of ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"]) assert.equal(autorise(regles, hote, 443), true, hote);
@@ -46,7 +49,7 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
   });
 
   test("le dépôt déclare ses registres : un hôte par ligne, ses sous-domaines par `*.`, un autre port par `:port`", () => {
-    const { hosts: hotes, problems: problemes } = projectNetwork(null, "# les registres du projet\nregistry.npmjs.org\n\n*.Pythonhosted.org\nbase.exemple.test:5432\nregistry.npmjs.org\n");
+    const { hosts: hotes, problems: problemes } = declared("registry.npmjs.org", "*.pythonhosted.org", "base.exemple.test:5432", "registry.npmjs.org");
     assert.deepEqual(hotes, ["registry.npmjs.org", "*.pythonhosted.org", "base.exemple.test:5432"]);
     assert.deepEqual(problemes, []);
 
@@ -61,10 +64,10 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
   });
 
   test("une ligne qui ouvrirait autre chose qu'un hôte n'ouvre rien, et se dit", () => {
-    const { hosts: hotes, problems: problemes } = projectNetwork(null, "*\n*.com\n10.0.0.1\nhttps://exemple.test/chemin\nexemple.test:99999\nlocalhost\nbon.exemple.test\n");
+    const { hosts: hotes, problems: problemes } = declared("*", "*.com", "10.0.0.1", "https://exemple.test/chemin", "exemple.test:99999", "localhost", "bon.exemple.test");
     assert.deepEqual(hotes, ["bon.exemple.test"]);
     assert.equal(problemes.length, 6);
-    assert.match(problemes[0] ?? "", /^line 1 of `[^`]+` \(“\*”\): not a host/);
+    assert.match(problemes[0] ?? "", /^tool 1 of `[^`]+`: host “\*”: not a host/);
     assert.match(problemes[4] ?? "", /that port does not exist/);
   });
 

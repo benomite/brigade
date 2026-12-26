@@ -11,7 +11,6 @@ import { test } from "node:test";
 import type { Sondes } from "../../src/bac-a-sable/detection.ts";
 import type { Git } from "../../src/kitchen/kitchen.ts";
 import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
-import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
 import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
 import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
 import { agentTemp } from "../../src/bac-a-sable/agent-temp.ts";
@@ -275,13 +274,6 @@ test("off macOS without bwrap — Windows, a Linux desktop —, no agent is laun
     assert.ok("refused" in launcher, plateforme);
     assert.equal(launcher.refused, `no agent launched: on ${plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set`);
   }
-});
-
-test("a project with only the old network file keeps exactly its hosts; both files are read together", async () => {
-  const only = (files: Record<string, string>): Git => async (_cwd, args) => files[args[1]!.replace("origin/main:", "")] ?? Promise.reject(new Error("no such path"));
-  const hosts = (list: Awaited<ReturnType<typeof projectHosts>>) => list.filter((regle) => regle.origine === "project").map((regle) => regle.hote);
-  assert.deepEqual(hosts(await projectHosts(only({ [LEGACY_NETWORK_FILE]: "# old\nregistry.npmjs.org\n*.example.org:8080\n" }), "/x", "main")), ["registry.npmjs.org", "example.org"]);
-  assert.deepEqual(hosts(await projectHosts(only({ [LEGACY_NETWORK_FILE]: "old.example.com\n", [TOOLS_DECLARATION]: TOOLS }), "/x", "main")), ["registry.npmjs.org", "old.example.com"]);
 });
 
 test("the project's hosts are the base ones when the base branch declares none", async () => {

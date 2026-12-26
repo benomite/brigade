@@ -17,7 +17,6 @@ import { ticketSandbox } from "../src/bac-a-sable/ticket-sandbox.ts";
 import { reviewRepos } from "../src/review-repo.ts";
 import { ticketCooks, type Delivery } from "../src/ticket-cook.ts";
 import { ticketRef } from "../src/ticket-fetch.ts";
-import { moveTicketsToRepositories } from "../src/ticket-move.ts";
 import { gitCli, type Git } from "../src/worktree-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
@@ -339,31 +338,6 @@ case_(".gitattributes: attributes in .git/info/attributes and a global attribute
 case_(".gitattributes: a filter set up to run in the kitchen's review repository finds no definition there", "served", async (k) => {
   writeFileSync(join(k.folder1, ".gitattributes"), "* filter=evil diff=evil merge=evil\n");
   config(k, ["filter.evil.clean", k.program], ["filter.evil.smudge", k.program]);
-});
-
-// --- the station's update
-test("station update: a worktree whose .git points at the clone or another ticket is parked, the others are moved with their work", opts, async () => {
-  const k = await kitchen();
-  try {
-    // Ticket #3 and #4 are old worktrees of the clone; #3 is spoiled so its `.git` points at the clone and ticket #2.
-    for (const n of [3, 4]) { sh(k.clone, "worktree", "add", "-q", "-b", BRANCH(n), join(k.worktrees, `${n}`), "origin/main"); writeFileSync(join(k.worktrees, `${n}`, `w${n}.txt`), `w${n}\n`); }
-    writeFileSync(join(k.worktrees, "3", ".git"), `gitdir: ${join(k.folder2, ".git")}\n`);
-    const before = outside(k), parked: Array<[number, string]> = [];
-    const moved = await moveTicketsToRepositories({
-      worktrees: k.worktrees, clone: k.clone, git: k.git, sandbox: k.sandbox, parked: async () => false,
-      park: async (n, reason) => { parked.push([n, reason]); }, log: () => {},
-    });
-    assert.equal(existsSync(k.witness), false);
-    assert.ok(parked.some(([n]) => n === 3), `#3 parked: ${JSON.stringify(parked)} moved ${moved}`);
-    assert.equal(lstatSync(join(k.worktrees, "3")).isDirectory(), true, "the parked ticket keeps its folder");
-    assert.deepEqual(changes(before.two, outside(k).two), []);
-    assert.deepEqual(moved, [4]);
-    assert.equal(readFileSync(join(k.worktrees, "4.moved", "w4.txt"), "utf8"), "w4\n", "ticket #4 moved with its work");
-    assert.match(sh(k.clone, "show", `${ticketRef(4)}:w4.txt`), /w4/, "its work is under the kitchen's reference");
-    // The clone changed only where the kitchen writes: its worktree list, the reference and the branch of ticket #4.
-    assert.deepEqual(changes(before.clone, outside(k).clone).filter((path) => !path.startsWith(".git/worktrees") && !path.startsWith(".git/refs/brigade/tickets") && path !== `.git/refs/heads/${BRANCH(4)}`), []);
-    assert.equal(readFileSync(join(k.clone, "a.txt"), "utf8"), "a\n");
-  } finally { rmSync(k.root, { recursive: true, force: true }); }
 });
 
 // --- the kitchen's own steps

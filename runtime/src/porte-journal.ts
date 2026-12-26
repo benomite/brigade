@@ -5,8 +5,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { writeWhole } from "./read-json.ts";
 import { AUTRES_HOTES, compterLesRefus, garderLaListe } from "./porte.ts";
 import { REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
-import { LEGACY_NETWORK_FILE, projectNetwork } from "./shared/legacy-network-file.ts";
-import { TOOLS_DECLARATION } from "./shared/tools-declaration.ts";
+import { TOOLS_DECLARATION, projectNetwork } from "./shared/tools-declaration.ts";
 import { GITHUB, type Providers } from "./shared/providers.ts";
 
 // Ce que la liste se garde entre deux lectures du fichier : un hôte fraîchement publié n'attend pas ce délai, la porte relit avant de refuser.
@@ -30,7 +29,7 @@ export function allowlistPublisher(path: string, base: string, git: (args: strin
     try {
       await git(["fetch", "--quiet", "origin", base]).catch(() => "");
       const read = async (file: string) => ((await git(["ls-tree", `origin/${base}`, "--", file])).trim() === "" ? null : git(["show", `origin/${base}:${file}`]));
-      const { hosts: hotes, problems: problemes } = projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE));
+      const { hosts: hotes, problems: problemes } = projectNetwork(await read(TOOLS_DECLARATION));
       const { ticketStore, codeHost } = services() ?? GITHUB;
       const declared = `${JSON.stringify({ base, hosts: hotes, problems: problemes, services: { ticketStore, codeHost } })}\n`;
       unreadable = null;
