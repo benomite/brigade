@@ -1,5 +1,5 @@
 // @ts-check
-// The Second screen of the phone (#6407): a project's conversation with its second, as the ticket sheet's conversation on a phone
+// The Second screen of the phone: a project's conversation with its second, as the ticket sheet's conversation on a phone
 // draws one (sheet/sheet.js) — the chef's messages and the second's, oldest first, the field and `Send` at the bottom —, read
 // from the project's channel gist (account/second/second-phone.ts, through the bridge). Each state is one sentence with its reason.
 // This module does not touch `document`: it receives what creates an element (a fake in the tests). Skin: `second-phone.css`.
