@@ -15,6 +15,7 @@ import { setTheLooks } from "../todo/look.js";
 import { setTheUnasked } from "../todo/not-asked.js";
 import { narrowBoard } from "../project/narrow/narrow.js";
 import { kitchenBoardGrid } from "../kitchen-board/kitchen-board.js";
+import { lineOfHiddenColumns } from "../kitchen-board/hidden-columns.js";
 import { cardOfBoard } from "../card-of-board.js";
 import { aOneAction, whatAwaitingYou, setTheTodo } from "../kitchen/kitchen.js";
 import { STATIONS, AGENTS, KNOW_HOW } from "../project/menu/menu.js";
@@ -32,8 +33,6 @@ export function holdTheRail(env) {
   const { draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL } = env;
   /** @type {Map<string, string>} */
   const columnsChosen = new Map();
-  // Les projets dont la rangée des colonnes a déjà été placée à l'ouverture : ensuite, la lecture suivante garde le défilement du chef.
-  const rowsPlaced = new Set();
   // Le projet et l'onglet que le rail montrait à sa dernière pose : redessiné pour le même, il garde le défilement de la
   // page — un clic sur une carte (« Give it to a station ») ne la ramène pas en haut.
   let railPoseOf = "";
@@ -137,6 +136,8 @@ export function holdTheRail(env) {
     const board = held.tableau.kitchenBoard;
     // A narrow screen: the six columns as a 3x2 grid of tiles, a tap showing a column's cards; the choice is kept per project.
     const grid = board === undefined ? document.createElement("div") : narrow() ? narrowBoard(document, board, gestures, { selected: columnsChosen.get(project.nom), select: (key) => void columnsChosen.set(project.nom, key) }) : kitchenBoardGrid(document, board, gestures);
+    // Too narrow for the six columns, the row says which ones it hides, on each side, and a click brings them in view.
+    const hiddenOnes = board === undefined || narrow() ? undefined : lineOfHiddenColumns(document, grid);
     // Le TODO du chef : une ligne, « 2 wait for you », dont un clic montre les tickets parked pour lui, une entrée chacun (question,
     // boutons, numéro qui ouvre sa carte). Un projet en lecture seule : ses cartes se lisent, aucun bouton ne les tranche d'ici.
     const todo = setTheTodo(document, {
@@ -194,28 +195,22 @@ export function holdTheRail(env) {
     if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
     // Les lectures retenues pour le quota GitHub : une ligne au-dessus du rail, qui part avec la pause.
     const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-    set(...lineOfPause, ...status, ...(top === undefined ? [...(todo === undefined ? [] : [todo]), ...afterTodo] : []), ...headOfProject, grid, ...underTheColumns);
+    set(...lineOfPause, ...status, ...(top === undefined ? [...(todo === undefined ? [] : [todo]), ...afterTodo] : []), ...headOfProject, ...(hiddenOnes === undefined ? [] : [hiddenOnes.line]), grid, ...underTheColumns);
     renderTheKeyboard(resumption);
     followBoardCard(grid);
-    placeTheRow(project, grid, scrolls);
+    placeTheRow(project, grid, sameRail ? scrolls : undefined);
+    hiddenOnes?.follow();
     if (sameRail) rail.scrollTop = topOfRail;
   }
 
-  // La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du rail, la
-  // première colonne d'une grande carte (ce qui attend un humain) est à gauche de la vue, sans qu'il défile.
+  // La rangée des colonnes, une fois posée : la lecture qui suit garde le défilement du chef ; à l'ouverture du projet, elle
+  // part de la première colonne, entière, comme la vue l'a posée.
   /** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
   function placeTheRow(project, grid, scrolls) {
     rows.set(project.nom, grid);
-    if (narrow()) return;
-    if (rowsPlaced.has(project.nom) && scrolls !== undefined) {
-      grid.scrollLeft = scrolls.gauche;
-      grid.scrollTop = scrolls.haut;
-      return;
-    }
-    const active = /** @type {HTMLElement | undefined} */ ([...grid.children].find((column) => /** @type {HTMLElement} */ (column).querySelector?.('[data-size="large"]')));
-    if (active === undefined || active.getBoundingClientRect === undefined) return;
-    rowsPlaced.add(project.nom);
-    grid.scrollLeft = Math.max(0, active.getBoundingClientRect().left - grid.getBoundingClientRect().left + grid.scrollLeft - 16);
+    if (narrow() || scrolls === undefined) return;
+    grid.scrollLeft = scrolls.gauche;
+    grid.scrollTop = scrolls.haut;
   }
 
   // Le champ où le chef tapait garde le clavier, et son curseur : le rail redessiné le lui rend — celui d'une carte, d'un
