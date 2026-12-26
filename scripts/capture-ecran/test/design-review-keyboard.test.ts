@@ -195,14 +195,14 @@ describe("the design review, with a real browser and a real keyboard", { skip: S
       const first = await state();
       assert.deepEqual([first.pressed, first.main, first.hint], [["false", "false", "false"], [["Choose a sketch", true]], false], "nothing is selected, the hint is shown beside the disabled button");
       assert.equal(await b.run(`document.querySelector(".revue-comment-choisir").textContent`), "Click a sketch to choose it.");
-      await b.mouse(".revue-volet:nth-of-type(2) .revue-image img", [40, 30]);
+      await b.mouse(".revue-volet:nth-of-type(2) .changement-image img", [40, 30]);
       assert.deepEqual((await state()).pressed, ["false", "false", "false"], "dragging an image selects nothing");
-      await b.mouse(".revue-volet:nth-of-type(2) .revue-image img");
+      await b.mouse(".revue-volet:nth-of-type(2) .changement-image img");
       const second = await state();
       assert.deepEqual([second.pressed, second.main, second.hint], [["false", "true", "false"], [["Choose B", false]], true], "a click on the image selects it");
       await b.mouse(".revue-volet:nth-of-type(3) figcaption button");
       assert.deepEqual([(await state()).pressed, (await state()).main], [["false", "false", "true"], [["Choose C", false]]], "a click on the name selects it");
-      await b.mouse(".revue-volet:nth-of-type(3) .revue-image img", [40, 30]);
+      await b.mouse(".revue-volet:nth-of-type(3) .changement-image img", [40, 30]);
       assert.deepEqual((await state()).pressed, ["false", "false", "true"], "dragging does not unselect either");
     }));
 
@@ -210,7 +210,7 @@ describe("the design review, with a real browser and a real keyboard", { skip: S
     withBrowser(390, async (b) => {
       await open(b, { phone: true, sketch: true });
       assert.equal(await b.run(`document.querySelector(".revue-comment-choisir").textContent`), "Tap the sketch to choose it.");
-      await b.mouse(".revue-volet:not([hidden]) .revue-image img");
+      await b.mouse(".revue-volet:not([hidden]) .changement-image img");
       assert.equal(await b.run(`[...document.querySelectorAll("footer button")].some((one) => one.textContent === "Choose A" && !one.disabled)`), true);
     }));
 

@@ -1,5 +1,6 @@
 /* One screen change, the same wherever it is shown: its name and what changed on one line, then its images on the second
-   surface. The design review fills its stage with it and zooms it through --zoom, --pan-x and --pan-y; elsewhere they are unset. */
+   surface. The design review fills its stage with it and zooms it through --zoom, --pan-x and --pan-y; elsewhere they are unset.
+   The review's sketches lie on its stage in the same panes (.changement-volet, .changement-image). */
 .changement-d-ecran { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; min-height: 0; }
 .changement-d-ecran p { margin: 0; }
 .changement-ligne, .changement-onglets { display: flex; align-items: center; gap: var(--pas-2); }
@@ -18,4 +19,3 @@
 .changement-raison { color: var(--text-soft); white-space: pre-wrap; }
 .changement-d-ecran[data-telephone="true"] p, .changement-d-ecran[data-telephone="true"] .changement-badge { font-size: var(--taille-intertitre); }
 .changement-d-ecran[data-telephone="true"] .changement-images { min-height: 320px; }
-.changement-d-ecran[hidden], .changement-d-ecran [hidden] { display: none; }

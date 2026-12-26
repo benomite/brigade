@@ -24,10 +24,6 @@
 .revue-scene { display: flex; flex-direction: column; flex: 1 1 0; min-height: 240px; overflow: hidden; touch-action: none; }
 .revue-scene > .changement-d-ecran { flex: 1 1 0; }
 .revue-du-design[data-esquisses="true"] .revue-scene { flex-direction: row; gap: var(--pas-3); background: var(--surface-second); border: 1px solid var(--line); border-radius: var(--radius-card); }
-.revue-volet { display: flex; flex: 1; flex-direction: column; gap: var(--pas-1); min-width: 0; min-height: 0; margin: 0; padding: var(--pas-2); color: var(--text-muted); }
-.revue-image { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: var(--pas-2); overflow: hidden; }
-.revue-image img { max-width: 100%; max-height: 100%; transform: translate(var(--pan-x, 0), var(--pan-y, 0)) scale(var(--zoom, 1)); }
-.revue-image:not([data-etat="ready"]) img, .revue-image[data-etat="ready"] .revue-attente { display: none; }
 .revue-pied { display: flex; flex-direction: column; gap: var(--pas-2); }
 .revue-champ { width: 100%; padding: var(--pas-2) var(--pas-3); font: inherit; color: var(--text); background: var(--surface-raised); border: 1px solid var(--line-control); border-radius: var(--rayon-bouton); }
 .revue-gestes { justify-content: flex-end; }

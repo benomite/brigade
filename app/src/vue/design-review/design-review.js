@@ -184,8 +184,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   // One pane per sketch, all kept in the stage: on a phone the redraw only shows the current one.
   /** @param {number} index @param {import("../../design-review/read-review.ts").Picture} picture @param {string} alt @param {any} caption @param {string} letter */
   function addPane(index, picture, alt, caption, letter) {
-    const pane = el("figure", "revue-volet");
-    const box = el("div", "revue-image");
+    // A sketch lies on the stage as a screen change's image does (components/screen-change/), with its caption.
+    const pane = el("figure", "revue-volet changement-volet");
+    const box = el("div", "changement-image");
     const one = { index, pane, state: "loading", letter, pick: undefined };
     /** @param {string} why */
     const fail = (why) => {
@@ -194,7 +195,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       box.replaceChildren(lineError(doc, IMAGE_FAILED, why), key(RETRY, () => retry()));
       draw();
     };
-    box.append(el("span", "revue-attente", READING));
+    box.append(el("span", "changement-attente", READING));
     if ("error" in picture) fail(picture.error);
     else {
       const img = el("img");

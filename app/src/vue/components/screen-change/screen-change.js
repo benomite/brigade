@@ -48,7 +48,6 @@ export function screenChange(doc, { screen, phone, retry, changed }) {
 
   const root = el("section", "changement-d-ecran");
   root.dataset.telephone = String(phone);
-  root.dataset.sorte = kind;
   const line = el("div", "changement-ligne");
   line.append(el("h3", "changement-nom", screen.name), el("span", "changement-badge", BADGES[kind]));
   root.append(line);
