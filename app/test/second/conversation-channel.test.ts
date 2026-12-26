@@ -1,8 +1,8 @@
 // The conversation gist (#6404): the format, a message answered once with two stations reading, a file over the limit refused.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { AWAITING_EVERY_MS, READ_EVERY_MS, conversationChannel, type Transport } from "../src/shared/conversation-channel.ts";
-import { FILE_MAIN, MAX_ATTACHMENT_BYTES, Refused, addMessage, newId, parseClaim, parseMain, parseMessage, parseResult, readConversation, serializeMain, serializeMessage } from "../src/shared/conversation.ts";
+import { AWAITING_EVERY_MS, READ_EVERY_MS, conversationChannel, type Transport } from "../../src/second/channel/conversation-channel.ts";
+import { FILE_MAIN, MAX_ATTACHMENT_BYTES, Refused, addMessage, newId, parseClaim, parseMain, parseMessage, parseResult, readConversation, serializeMain, serializeMessage } from "../../src/second/channel/conversation.ts";
 
 // An in-memory GitHub: gists with files, an ETag that changes on each write, and a count of the readings that were not a 304.
 function fakeGitHub() {
