@@ -11,7 +11,7 @@ A section has four lines: a sentence, `Reach`, `Screens` (gallery names, comma-s
 All the projects on one page: who is at work, what needs a human, the stations of the account.
 
 - Reach: open the app, or click `Home` in the left bar.
-- Screens: `tous-les-projets`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
+- Screens: `tous-les-projets`, `tous-les-projets-telephone`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
 - Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/home-of-projects.test.ts`
 
 ## Left bar
@@ -104,11 +104,11 @@ On the phone, a project's Second entry is the conversation with its second: the 
 
 ## TODO card
 
-A question or a merge for the chef: choose, write, send; what was sent and where it stands. The long-term question card is one of them (#6386): the one TODO card with no ticket, of a project whose kitchen has no work: no second session open, rail and backlog empty (ideas aside), and the product doc's `## Direction` lists no next milestone. It asks where the project goes, for whom, and what comes after the last milestone; `ask the second` writes the question in the second, without Enter. Gone when any of these stops holding; none when the doc cannot be read.
+A question or a merge for the chef: choose, write, send; what was sent and where it stands. The long-term question card is one of them (#6386): the one TODO card with no ticket, of a project whose kitchen has no work: no second session open, rail and backlog empty (ideas aside), and the product doc's `## Direction` lists no next milestone. It asks where the project goes, for whom, and what comes after the last milestone; `ask the second` writes the question in the second, without Enter. Gone when any of these stops holding; none when the doc cannot be read. A ticket parked for the chef that asks nothing is not a TODO card (#6433): an error line where the TODO sits says the kitchen failed to ask and what it does next, and the supervisor puts the ticket back on the rail or asks the real question.
 
 - Reach: a cream card on Home or in a project's TODO column, then `Answer`.
-- Screens: `todo-card-direction`, `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
-- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`
+- Screens: `espace-projet-sans-question`, `todo-card-direction`, `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
+- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`, `app/test/park-without-question.test.ts`, `runtime/test/kitchen/park-without-question.test.ts`
 
 ## To look at
 

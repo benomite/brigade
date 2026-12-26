@@ -346,11 +346,9 @@ describe("from a GitHub request to the opened view", () => {
     assert.deepEqual(answers, []);
   });
 
-  test("phone: the open card says Review and opens the view in its phone form", async () => {
+  test("phone: the card on Home says Review and opens the view in its phone form (#6432)", async () => {
     const { vue } = await play(true);
-    by(vue.element("tous"), "Answer").click();
-    await repos();
-    by(vue.element("question-ouverte"), "Review").click();
+    by(vue.element("tous"), "Review").click();
     await repos();
     assert.equal(vue.element("revue-du-design").children[0]?.dataset.telephone, "true");
   });

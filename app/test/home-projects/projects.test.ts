@@ -34,7 +34,7 @@ describe("le bloc Projects de l'accueil", () => {
     const block = setTheProjects(doc, PROJECTS, actions());
     assert.deepEqual(lines(block).map((l) => l.children.map(text).filter((t) => t !== "")), [
       ["brigade", "cooking", "#12 cooking", "›"],
-      ["espace", "waiting for the chef", "1 decision awaits you", "1", "›"],
+      ["espace", "waiting for the chef", "1 decision awaits you", "1 awaiting you", "›"],
       ["calculus", "held", "kitchen held", "›"],
       ["cantine", "idle", "nothing cooking, nothing waits for you", "›"],
     ]);

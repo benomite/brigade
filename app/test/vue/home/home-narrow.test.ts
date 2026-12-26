@@ -65,12 +65,13 @@ const touch = async (button: Fake | undefined): Promise<void> => {
   (button ?? assert.fail("no button")).click();
   await repos();
 };
-const answerCard = (vue: Played) => buttonsOf(home(vue)).find((button) => button.textContent === "Answer");
+// The ticket's number on its TODO entry (#6432): a tap opens the question full screen.
+const answerCard = (vue: Played) => buttonsOf(home(vue)).find((button) => button.textContent.startsWith("#21 "));
 const choice = (vue: Played, text: string) => buttonsOf(question(vue)).find((button) => button.textContent.startsWith(text));
 
 describe("on a phone and in a narrow window, the app opens on Home (#5323)", () => {
   for (const [where, phone] of [["the phone", true], ["a desktop window under 720px", false]] as const) {
-    test(`${where}: cooks, what needs a human, then the projects; no question is open`, async () => {
+    test(`${where}: cooks, what needs a human, its TODO with its choices, then the projects; no question is open (#6432)`, async () => {
       const vue = await open(true, {}, phone);
       assert.equal(home(vue).hidden, false);
       assert.equal(question(vue).hidden, true);
@@ -79,8 +80,9 @@ describe("on a phone and in a narrow window, the app opens on Home (#5323)", () 
       assert.match(text, /1 ticket needs a human/);
       assert.ok(text.indexOf("1 ticket needs a human") < text.indexOf("One journal export"), "the question comes after the head");
       assert.ok(text.indexOf("One journal export") < text.indexOf("All projects") || text.indexOf("One journal export") < text.lastIndexOf(PARADE), "the projects come last");
-      assert.ok(answerCard(vue), "the question is a card to tap, not answered in place");
-      assert.equal(buttonsOf(home(vue)).some((button) => button.textContent === FIRST), false);
+      assert.ok(answerCard(vue), "the ticket's number opens the question full screen");
+      assert.match(text, new RegExp(`${PARADE}.*#21 L'export du journal`), "the card names its project and its ticket");
+      assert.ok(buttonsOf(home(vue)).some((button) => button.textContent === FIRST), "the phone answers from Home, as the desktop does");
     });
   }
 

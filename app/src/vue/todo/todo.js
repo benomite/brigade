@@ -36,7 +36,7 @@ export function tidyTheRail(readEntries) {
   const withoutRail = ofChef.length > 0 && !theSteps.some(({ nom: name }) => name === ON_THE_RAIL);
   const steps = withoutRail ? [{ nom: ON_THE_RAIL, ton: "gris", compte: "0", cartes: [], vide: "" }, ...theSteps] : theSteps;
   const names = steps.map(({ nom: name }) => name);
-  let red = ofChef.length;
+  let red = ofChef.filter(isRed).length;
   const columns = steps.map((column) => {
     const come = ofChef.filter((card) => columnOf(card, names) === column.nom);
     const itsOwn = column.cartes.filter(isRed);
