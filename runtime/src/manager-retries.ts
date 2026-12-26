@@ -1,8 +1,7 @@
 // A ticket the manager gave no usable gesture is asked of it once more; a second unusable answer parks it `parked` for
 // the supervisor with the reason, never `parked:chef`. The tickets asked once more are kept in
 // `manager-retries.json` in the project's state, so a restart between the two answers keeps the count.
-import { writeFileSync } from "node:fs";
-import { readJson } from "./read-json.ts";
+import { readState, writeState } from "./read-json.ts";
 import { LABELS } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
 
@@ -10,7 +9,7 @@ type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (lin
 
 // `given`: the tickets the manager was called on; `unusable`: those its answer gave no usable gesture for.
 export function managerRetries({ file, act, log }: Deps) {
-  const read = (): number[] => readJson(file, []);
+  const read = (): number[] => readState(file, [], log);
   return async function onManagerEnd(given: number[], unusable: number[], lastWords: string): Promise<void> {
     const asked = new Set(read());
     for (const n of unusable) {
@@ -20,6 +19,6 @@ export function managerRetries({ file, act, log }: Deps) {
       log(`#${n} parked for the supervisor — the manager gave no usable gesture, twice`);
     }
     // A ticket the manager answered, or parked here, starts again from zero.
-    writeFileSync(file, JSON.stringify([...unusable.filter((n) => !asked.has(n)), ...[...asked].filter((n) => !given.includes(n))]));
+    writeState(file, [...unusable.filter((n) => !asked.has(n)), ...[...asked].filter((n) => !given.includes(n))]);
   };
 }

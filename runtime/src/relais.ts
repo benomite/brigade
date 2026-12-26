@@ -21,9 +21,9 @@
 // qu'un runtime qui le retrouve sache que ce pid est bien ce relais-là.
 import { spawn, type ChildProcess } from "./shared/sans-invite.ts";
 import { signalerLArbre } from "./arbre.ts";
-import { createWriteStream, realpathSync, renameSync, rmSync, writeFileSync, type WriteStream } from "node:fs";
+import { createWriteStream, realpathSync, rmSync, type WriteStream } from "node:fs";
 import { basename, dirname } from "node:path";
-import { attempt } from "./read-json.ts";
+import { attempt, writeWhole } from "./read-json.ts";
 import type { Readable } from "node:stream";
 import { ENGINES } from "./engine/index.ts";
 import { masquerIdentifiants } from "./identifiants.ts";
@@ -53,13 +53,6 @@ export type ConsigneDuRelais = {
 
 // Ce que le relais écrit quand le cook est mort.
 export type FinDuRelais = { code: number | null; signal: string | null; erreur: string | null; masques: number };
-
-// Écrit d'un seul geste : un lecteur ne voit jamais un fichier à moitié écrit.
-export function ecrireAtomique(fichier: string, contenu: string): void {
-  const provisoire = `${fichier}.${process.pid}.tmp`;
-  writeFileSync(provisoire, contenu);
-  renameSync(provisoire, fichier);
-}
 
 function relayer(consigne: ConsigneDuRelais): void {
   // Le jeton remis à ce `claude` : masqué par sa valeur, comme chez le runtime.
@@ -94,7 +87,7 @@ function relayer(consigne: ConsigneDuRelais): void {
     const { temporaire = "" } = consigne;
     if (basename(dirname(temporaire)) === "brigade-cc" && attempt(() => realpathSync(dirname(temporaire)), null) === dirname(temporaire)) attempt(() => rmSync(temporaire, { recursive: true, force: true }), undefined);
     try {
-      ecrireAtomique(consigne.fin, JSON.stringify({ ...fin, masques }));
+      writeWhole(consigne.fin, JSON.stringify({ ...fin, masques }));
     } catch {} // Le répertoire d'état a disparu : personne ne lira plus cette fin.
     process.exit(0);
   };
@@ -117,7 +110,7 @@ function relayer(consigne: ConsigneDuRelais): void {
   const lance = enfant;
   if (lance.pid !== undefined) {
     try {
-      ecrireAtomique(consigne.pid, String(lance.pid));
+      writeWhole(consigne.pid, String(lance.pid));
     } catch {} // Sans ce fichier, seul ce relais peut arrêter le cook : cas ordinaire.
   }
 

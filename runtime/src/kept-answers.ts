@@ -4,9 +4,9 @@
 // the ticket's comments, a merge by its pull request's state (a merge stands for its pull request, so the replay reaches
 // what came after it). After TEMPORARY_LIMIT turns in a row, the ticket is parked for the supervisor, never for the chef,
 // and counts no try: the answer stays kept, holds its ticket without holding a place, and is applied again once unparked.
-import { existsSync, writeFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { readJson } from "./read-json.ts";
+import { readState, writeState } from "./read-json.ts";
 import { inert } from "./chef-approval.ts";
 import { isParked, LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
@@ -17,14 +17,14 @@ import { isTemporary, TEMPORARY_LIMIT } from "./host-temporary.ts";
 type Journal = { done: Array<{ key: string; result?: unknown }>; tried: string[]; errors: number; parked: boolean; said?: boolean };
 const WRITES = ["labels", "close", "appendToBody", "comment", "open", "openPr", "merge"] as const;
 const fileOf = (run: Run) => join(run.dir, "gestures.json");
-const read = (run: Run) => readJson<Journal | null>(fileOf(run), null);
 // A gesture that may fail for a while: a temporary error is thrown again, to keep the answer; any other goes to `otherwise`.
 export const unlessTemporary = <T>(otherwise: (error: Error) => T) => (error: Error): T => { if (isTemporary(error)) throw error; return otherwise(error); };
 
 export function keptAnswers(context: { act: Gestures; log: (line: string) => void }) {
   const real = context.act;
   let now: { run: Run; journal: Journal; used: Map<string, number> } | null = null;
-  const save = (run: Run, journal: Journal) => existsSync(run.dir) && writeFileSync(fileOf(run), JSON.stringify(journal));
+  const read = (run: Run) => readState<Journal | null>(fileOf(run), null, context.log);
+  const save = (run: Run, journal: Journal) => existsSync(run.dir) && writeState(fileOf(run), journal);
   // A gesture GitHub did before answering with an error: a comment it posted, a closing it commented, a pull request it merged.
   const landed = async (name: string, args: unknown[]): Promise<boolean> => {
     if (name === "merge") return real.isMerged(args[0] as number);

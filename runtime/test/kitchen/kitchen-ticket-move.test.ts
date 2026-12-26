@@ -76,7 +76,7 @@ test("a cook still running in its worktree at the start is not moved until its e
   (k.fake.issues.get(k.issue) as FakeIssue).labels.push("taken");
   const runs = join(root, "state", "runs");
   startRun(runs, { kind: "cook", issue: 1, pr: null, worktree: k.wt }, { command: process.execPath, args: ["-e", `const fs = require("fs"); const t = setInterval(() => { if (fs.existsSync(${JSON.stringify(gate)})) { clearInterval(t); console.log('{"type":"result","result":"x"}'); } }, 50);`], input: "", cwd: k.wt, env: { ...process.env }, secrets: {} });
-  await turnsUntil(() => listRuns(runs).running.length > 0, async () => {});
+  await turnsUntil(() => listRuns(runs, () => {}).running.length > 0, async () => {});
   for (let i = 0; i < 2; i++) await k.kitchen.turn();
   assert.equal(existsSync(`${k.wt}.moved`), false, k.lines.join("\n"));
   assert.ok(existsSync(join(k.wt, "c.txt")));
