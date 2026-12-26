@@ -129,6 +129,14 @@ test("the skin shows whole columns only: as many as fit at 206px, sharing the ro
   assert.match(css, /#rail \{ container: rail \/ inline-size;/);
   assert.match(css, /scroll-snap-type: x mandatory;/);
   assert.match(css, /#rail \.colonne \{ scroll-snap-align: start;/);
-  // The width of the rail where n columns of 206px fit: n × 206, n − 1 gaps of 8 and two margins of 16.
-  for (let n = 1; n <= 5; n++) assert.match(css, new RegExp(`@container rail \\(width < ${(n + 1) * 206 + n * 8 + 32}px\\) \\{ #rail \\.colonnes \\{ grid-auto-columns: calc\\(\\(100% \\+ var\\(--pas-4\\) - ${n} \\* var\\(--pas-2\\)\\) \\/ ${n}\\); \\} \\}`));
+  // n, the columns of 206px at least that fit in the rail (100cqw less two margins of 16px, n − 1 gaps of 8px), from 1 to 6, share
+  // the row's width so that the next one starts right at its edge: (100% + 16px) / n − 8px each.
+  assert.match(css, /grid-auto-columns: calc\(\(100% \+ var\(--pas-4\)\) \/ clamp\(1, round\(down, \(100cqw - 2 \* var\(--pas-4\) \+ var\(--pas-2\)\) \/ \(206px \+ var\(--pas-2\)\), 1\), 6\) - var\(--pas-2\)\);/);
+  const shown = (rail: number) => Math.min(6, Math.max(1, Math.floor((rail - 32 + 8) / (206 + 8))));
+  for (const rail of [400, 1000, 1016, 1376]) {
+    const n = shown(rail);
+    const width = (rail - 32 + 16) / n - 8;
+    assert.ok(width >= 206 || n === 1, `${rail}px: ${n} columns of ${width}px`);
+    assert.equal(16 + n * (width + 8), rail, `${rail}px: the column after the last one shown starts at the row's edge`);
+  }
 });
