@@ -12,6 +12,8 @@ import { hooksOfConversation } from "../../src/second/hook-of-conversation.ts";
 import { settingsOfSecond } from "../../src/second/launch.ts";
 import { relayOfWaiting } from "../../src/second/relay.ts";
 
+type Entry = { message: { id: string; author: string; where: string; text: string; replyTo?: string }; state: unknown };
+
 function fakeGitHub(): Transport {
   const gists = new Map<string, { createdAt: string; files: Record<string, string>; version: number }>();
   let next = 100;
@@ -75,7 +77,7 @@ test("a desktop exchange reaches the channel: the chef's message and the second'
   await onStop(channel, { transcript_path: transcriptOf(t, "Nothing is blocked.") }, "demo", state);
 
   const read = await device(transport, "phone").read();
-  const [asked, answered] = read.conversation!.entries;
+  const [asked, answered] = read.conversation!.entries as unknown as [Entry, Entry];
   assert.deepEqual([asked.message.author, asked.message.where, asked.message.text], ["chef", "computer", "what is blocked?"]);
   assert.deepEqual(asked.state, { state: "answered", answer: answered.message.id });
   assert.deepEqual([answered.message.author, answered.message.where, answered.message.replyTo, answered.message.text], ["second", "computer", asked.message.id, "Nothing is blocked."]);
@@ -138,7 +140,7 @@ test("a message waiting in the channel is answered once: by the computer's secon
   // The second's turn publishes the answer, and no other second does.
   assert.equal(await onPrompt(computer, { prompt: "status?" }, "demo", undefined, state), "");
   await onStop(computer, { transcript_path: transcriptOf(t, "All quiet.") }, "demo", state);
-  const entries = (await device(transport, "phone").read()).conversation!.entries;
+  const entries = (await device(transport, "phone").read()).conversation!.entries as unknown as [Entry, Entry];
   assert.equal(entries.length, 2, "the chef message and one answer, not a second one");
   assert.deepEqual(entries[0].state, { state: "answered", answer: entries[1].message.id });
   assert.deepEqual([entries[1].message.where, entries[1].message.text], ["computer", "All quiet."]);
