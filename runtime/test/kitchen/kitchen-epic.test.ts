@@ -145,8 +145,8 @@ function redEpic(places = 0) {
   const epic = fake.add("Big thing", ["epic", "prio:2"]);
   fake.add("Some work", ["fire"], `Epic: #${epic}`);
   sh(seed, "checkout", "-q", "-b", `epic/${epic}`);
-  writeFileSync(join(seed, "feature.txt"), "epic work");
-  sh(seed, "add", "feature.txt");
+  writeFileSync(join(seed, "epic-feature.txt"), "epic work");
+  sh(seed, "add", "epic-feature.txt");
   sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-qm", "epic work");
   sh(seed, "push", "-q", "origin", `HEAD:refs/heads/epic/${epic}`);
   fake.options.epicBranches.push(epic);
@@ -183,7 +183,7 @@ test("the cook of a repair ticket works on a branch that starts from epic/<n>, w
   const folder = join(root, "wt", String(repairs()[0]?.number), "");
   assert.equal(sh(folder, "rev-parse", `origin/epic/${epic}`), sh(seed, "rev-parse", `epic/${epic}`));
   assert.equal(sh(folder, "rev-parse", `epic/${epic}`), sh(seed, "rev-parse", `epic/${epic}`));
-  assert.equal(readFileSync(join(folder, "feature.txt"), "utf8"), "epic work");
+  assert.equal(readFileSync(join(folder, "epic-feature.txt"), "utf8"), "epic work");
 });
 
 test("a second red result opens no second ticket while the first is open; a new red one opens another once it is closed (#4923, 2)", async () => {
