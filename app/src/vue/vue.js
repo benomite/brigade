@@ -26,6 +26,7 @@ import { shapeOf, brand as brandOfPill, pill as pillOfTheFamily } from "./compon
 import { holdTheAgents } from "./agents/agents.js";
 import { openCardOf } from "./card-open.js";
 import { conversationsOfCards } from "./card-conversation.js";
+import { mountTheSecondOfPhone } from "./second-phone/second-phone.js";
 import { renderCardActions, readActions } from "./card-actions-view.js";
 import { heldCardOf } from "./card-held.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
@@ -131,6 +132,9 @@ const closeShell = element("fermer-shell");
 const listMachines = element("machines");
 const columnSecond = element("second");
 const noteSecond = element("note-second");
+// Sur le téléphone, l'onglet Second est la conversation avec le second du projet, lue sur GitHub (second-phone/second-phone.js).
+const secondOfPhone = element("second-telephone");
+const screenOfSecond = mountTheSecondOfPhone({ document, racine: secondOfPhone, pont: brigade, stockage: storageOfTheVue() });
 // Le stockage de la vue, ou rien quand son accès est refusé (SecurityError) : chacun de ses usagers fait alors sans lui.
 /** @returns {Storage | undefined} */
 function storageOfTheVue() {
@@ -458,9 +462,11 @@ function show() {
       : [
           ...MENU.map(ofPage),
           ...HEADINGS.map(({ titre: title, id }) => tab(title, () => activerHeading(id), headingOf(visible)?.id === id)),
-          ...(narrow() && phoneSeen === undefined ? [ofPage(CONVERSATION_TAB)] : []),
+          ...(narrow() ? [ofPage(CONVERSATION_TAB)] : []),
         ]),
   );
+  // Sur un écran étroit, la rangée défile : l'onglet choisi — Second, le dernier — y reste en vue.
+  [...tabsOfProject.children].find((one) => one.ariaSelected === "true")?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
   /** @param {string} title @param {number | undefined} id */
   const terminal = (title, id) => tab(title, () => showARight(id), current !== undefined && (id === undefined ? right === undefined || right.terminal.genre === "second" : id === right?.terminal.id));
   tabsTerminals.replaceChildren(
@@ -504,7 +510,10 @@ function show() {
 function setSecond(openable, shows) {
   // Sur un écran étroit, la colonne n'est montrée que par son onglet, à la place du centre : cachée, elle garde ses terminaux.
   const conversation = conversationShown();
-  columnSecond.hidden = current === undefined || (narrow() && !conversation);
+  const onPhone = conversation && phoneSeen !== undefined;
+  columnSecond.hidden = current === undefined || (narrow() && !conversation) || onPhone;
+  secondOfPhone.hidden = !onPhone;
+  screenOfSecond.show(onPhone ? current?.nom : undefined);
   panelOfSecond.poser(current?.nom, !narrow());
   center.hidden = conversation;
   principal.toggleAttribute("data-conversation", conversation);

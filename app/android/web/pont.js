@@ -379,6 +379,28 @@ const connus = {
     if (envoye?.sent === true) void retirerLaNotification(projet, ticket);
     return envoye;
   },
+  // L'écran Second d'un projet (le ticket 6407) : sa conversation avec le second, dans le gist du canal du projet
+  // (app/src/account/second/second-phone.ts), lue et écrite par le jeton du coffre, au HTTP natif de Capacitor. L'état arrive
+  // à la vue par `surSecond`. `regarderLeSecond` sans projet quitte l'écran : plus aucune lecture n'est planifiée.
+  regarderLeSecond: async (/** @type {string | undefined} */ projet) => {
+    const ouverte = await laLectureGitHub().catch(() => undefined);
+    if (ouverte !== undefined) await ouverte.second.regarder(projet);
+  },
+  envoyerAuSecond: async (/** @type {string} */ projet, /** @type {string} */ texte) => {
+    const ouverte = await laLectureGitHub().catch(() => undefined);
+    if (ouverte === undefined) return { projet, lue: false, messages: [], attend: false, envoi: { texte, raison: SANS_GITHUB } };
+    return ouverte.second.envoyer(projet, texte);
+  },
+  // Un lien d'une réponse du second : dans le navigateur du téléphone, une adresse web et rien d'autre.
+  ouvrirLeLien: async (/** @type {string} */ url) => {
+    if (typeof url !== "string" || !/^https?:\/\//.test(url)) return false;
+    try {
+      await natif("Pont", "ouvrir", { url });
+      return true;
+    } catch {
+      return false;
+    }
+  },
   avisDeVersion: premierAvisDeVersion,
   telechargerVersion: async (/** @type {string} */ url) => {
     const avis = await (avisDeVersion ?? Promise.resolve(undefined));

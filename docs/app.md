@@ -451,6 +451,18 @@ chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
 **The phone's project list** comes from the shared list gist first (#5368, `app/src/shared-list/`, "The shared list gist" below). It finds the gist with the desktop's rules (`brigade.json` without `replaced`; several: the oldest, then the lowest ID) and only reads: it never creates a gist and never marks one `replaced` (its transport, `shared-list/transport-phone.ts`, throws on a write). It lists every project that is not `removed`, named by the phone's own GitHub access (`/repositories/<id>`), in the order (`rank`) and colors (first color the tab, second the accent) of `look-<id>.json`; a project with no look comes after those that have one. A repository the phone cannot read (404, 403) stays in the list as `repository-<id>`, with its reason and no rail. **With no shared gist the phone reads the old station gists exactly as before.** When GitHub cannot be reached it keeps its last list and says so. The gist is read at most once a minute, with its ETag, and never during a quota pause. Tests: `app/test/shared-list-phone.test.ts`.
+**The Second screen** (#6407): on the phone, the Second entry of a project's page is its conversation with its second, read and
+written in the project's conversation gist (`docs/runtime/conversation-channel.md`) with the phone's own GitHub access, never
+through a station (`app/src/account/second/second-phone.ts`, its transport `transport-phone.ts`, the view
+`app/src/vue/second-phone/`). It shows the chef's messages and the second's, oldest first, markdown rendered (no HTML, no image),
+each with where it was written (phone, computer, station) in small muted type; the field and `Send` are at the bottom, 44 px. `Send`
+posts the chef's message to the channel; while the second answers the screen says so and reads the gist every 15 seconds (once a
+minute otherwise, never during the quota pause), and the answer appears in the same screen. Each state is one sentence with its
+reason: no station of the project is running (read from the stations' gists: no answer comes until one runs), a failed answer (the
+station's reason, with `Try again`), a send that did not go through (the text kept in the field, `Try again`), a reading that failed,
+the quota pause (until when). A draft is kept per project. A link in an answer opens in the phone's browser (`ouvrirLeLien`,
+`app/android/web/pont.js`: a web address, nothing else). A project whose repository the phone cannot read has no conversation: the
+screen says so. Tests: `app/test/phone/second-phone.test.ts`, `app/test/phone/second-screen.test.ts`.
 The phone reads each project at most once a minute, like the desktop, and follows the desktop's quota pause
 (`app/src/budget-github.ts`): once GitHub says the quota is used up until a time, no read leaves before it, whether it is
 automatic or started by opening the app, each project keeps its last rail, and the view gets the time. The 15-minute

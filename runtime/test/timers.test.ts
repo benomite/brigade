@@ -51,6 +51,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/worktree-git.ts": [2, GUARD],
   "runtime/src/tools/call.ts": [1, GUARD],
   "runtime/src/tools/serve.ts": [1, `${WATCH}; a cook's request sends no event to the kitchen`],
+  "runtime/src/shared/conversation-channel.ts": [1, "the settle wait of a claim: a claim another station writes at the same moment lands only with time, and sends no event"],
   "runtime/src/tools/spool.ts": [1, "waits for the kitchen's answer file, which sends no event to the cook's command"],
 };
 
