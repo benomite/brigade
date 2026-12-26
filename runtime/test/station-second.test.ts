@@ -96,7 +96,7 @@ function world(t: TestContext) {
   const state = (message: string) => conversation().entries.find((one) => one.message.id === message)?.state ?? null;
   // The station turns until the message has its result (the agent runs in its own process).
   async function until(second: ReturnType<typeof station>, message: string) {
-    await jusqua(async () => { if (second.state().current === undefined) clock.t += 70_000; await second.turn(); const result = state(message); return result !== null && result.state !== "waiting"; }, 60_000);
+    await jusqua(async () => { if (second.state().current === undefined) clock.t += 70_000; await second.turn(); const result = state(message); return result !== null && result.state !== "waiting"; }, 2000);
   }
   return { root, gh, clock, launched, station, chef, conversation, state, until, fail: (on: boolean) => { failing = on; } };
 }
@@ -176,7 +176,7 @@ test("with two stations of the same project, a message is answered once", async 
   const w = world(t);
   const message = await w.chef().post({ text: "who answers?" });
   const alpha = w.station("alpha"), bravo = w.station("bravo");
-  await jusqua(async () => { if (alpha.state().current === undefined && bravo.state().current === undefined) w.clock.t += 70_000; await Promise.all([alpha.turn(), bravo.turn()]); const state = w.state(message); return state !== null && state.state !== "waiting"; }, 60_000);
+  await jusqua(async () => { if (alpha.state().current === undefined && bravo.state().current === undefined) w.clock.t += 70_000; await Promise.all([alpha.turn(), bravo.turn()]); const state = w.state(message); return state !== null && state.state !== "waiting"; }, 2000);
   for (let i = 0; i < 3; i++) { w.clock.t += 70_000; await Promise.all([alpha.turn(), bravo.turn()]); }
   assert.equal(w.launched.length, 1);
   assert.equal(w.conversation().entries.filter((one) => one.message.author === "second").length, 1);

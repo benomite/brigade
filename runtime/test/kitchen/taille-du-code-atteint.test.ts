@@ -15,7 +15,8 @@ const SRC = resolve(import.meta.dirname, "../../src");
 const README = resolve(import.meta.dirname, "../../../docs/runtime/README.md");
 // A round number with room above the core: a delivery under it never edits this line, so two deliveries never conflict on it (#6210).
 // Only a closing pass that deleted code lowers it; a delivery over it is red and deletes code, it does not raise it.
-const LIMIT = 17_000;
+// #6405: 17,000 + the 319 lines of the second's role and hooks that moved from app/ to shared/second/ (the app's ceiling fell by the same).
+const LIMIT = 17_319;
 const ADAPTER_LIMIT = 2_400;
 const SERVICES = ["ticket-store", "code-host", "engine", "account"];
 

@@ -9,7 +9,7 @@ import { conversationChannel, type Transport } from "../../../runtime/src/shared
 import type { Where } from "../../../runtime/src/shared/conversation.ts";
 import { COMPUTER, lastAnswerOfTranscript, onPrompt, onStop, readState, writeState } from "../../src/second/conversation.ts";
 import { hooksOfConversation } from "../../src/second/hook-of-conversation.ts";
-import { settingsOfSecond } from "../../src/second/launch.ts";
+import { settingsOfSecond } from "../../../runtime/src/shared/second/launch.ts";
 import { relayOfWaiting } from "../../src/second/relay.ts";
 
 type Entry = { message: { id: string; author: string; where: string; text: string; replyTo?: string }; state: unknown };
