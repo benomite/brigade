@@ -82,5 +82,3 @@ The reading rule of `docs/app.md` § On the phone holds for every reader (statio
   the status `paused`. The faster reading never goes past the pause.
 - A failed reading is shown to every reader until the next real reading succeeds, and a gist that is gone or replaced is
   looked for again at the next reading.
-- Nothing from the gist is passed to an agent as an instruction on its own: it is the chef's text, delivered to the second
-  as the chef's message.
