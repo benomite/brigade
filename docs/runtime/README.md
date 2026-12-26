@@ -235,6 +235,14 @@ number. A malformed or refused `open` leaves the ticket open. The pass refuses a
 project whose `CLAUDE.md` addresses them none is served as before; Brigade's own (`## Brigade's goal: generic`) makes every
 ticket and change of Brigade hold for any project. The rules live in `agents/kitchen/manager.md` and `agents/kitchen/pass.md`.
 
+The kitchen writes code that is its own documentation, on every project (#6449): no comments (a needed comment means a
+missing name, type or split), never commented-out code, names that say what things do, a use similar to an existing one
+reuses it, and dead or outdated code is deleted. The rule is one text, `agents/kitchen/self-documenting-code.md`, told as
+it is to every cook and to the pass, in any project, language and code host. The pass sends back a delivery that adds a
+comment, commented-out code, an unreached export or a second implementation of an existing use, naming the place; the
+closing issue asks its cook to delete the outdated code it meets as well as the dead. A project whose written conventions
+(its `CLAUDE.md`, its project sheet) say otherwise keeps them: the kitchen follows the project.
+
 A served project needs a CI on its pull requests: the kitchen never merges a delivery with no test verdict. A pull request
 with no check is neither reviewed nor merged and its ticket stays `in-pass`. The kitchen opens one `parked:chef` issue in
 that project saying how to add one (a workflow on `pull_request` that plays the tests, `permissions: contents: read`, no
@@ -555,7 +563,7 @@ the file named in the request; a delivery that does not touch it is merged as be
 
 ## The closer
 
-Once a project has `MERGES_PER_PASS` = 20 merges on its base since its last closing issue, none is open and none was opened in the last 24 hours, the kitchen opens one closing issue (`runtime/src/closing/closer.ts`, at the end of each turn and at most every ten minutes, on every project the station serves). The issue is an ordinary ticket (label `fire`, `model:` and `effort:` from `closer.calibration`): the manager, a cook and the pass take it like any other. Its body (mark `<!-- brigade:fermeture sha=… -->`, title `Closing pass on \`<base>\`: …`) gives the drift (lines added against removed over the last 20, 50 and 100 merges), the ticket times and first-try rate, the candidates (dead exports, duplicated passages, from `runtime/src/closing/`) with their files, and the criteria: its diff removes more lines than it adds, and no more than `closer.maxRemovedLines` (500 by default) lines.
+Once a project has `MERGES_PER_PASS` = 20 merges on its base since its last closing issue, none is open and none was opened in the last 24 hours, the kitchen opens one closing issue (`runtime/src/closing/closer.ts`, at the end of each turn and at most every ten minutes, on every project the station serves). The issue is an ordinary ticket (label `fire`, `model:` and `effort:` from `closer.calibration`): the manager, a cook and the pass take it like any other. Its body (mark `<!-- brigade:fermeture sha=… -->`, title `Closing pass on \`<base>\`: …`) gives the drift (lines added against removed over the last 20, 50 and 100 merges), the ticket times and first-try rate, the candidates (dead exports, duplicated passages, from `runtime/src/closing/`) with their files, what to do with the outdated code met in those files (deleted, as the kitchen's way of coding says), and the criteria: its diff removes more lines than it adds, and no more than `closer.maxRemovedLines` (500 by default) lines.
 
 The previous closing issue is read back from GitHub by the mark in its body or by its title (the rule of `isClosing` in `app/src/team-of-the-box.ts`; only trusted authors count), so a restart or a second station opens no duplicate; two stations that open one together keep the oldest. The settings are those of `.claude/brigade/projet.json` on the base ([`reglages.md`](../reglages.md)).
 
