@@ -1,9 +1,9 @@
 // Which engine the next agent starts on: the station's engine, or its fallback while the engine's quota is used up. A run whose
 // stream says the quota ran out marks that engine used up until the quota's end (kept in a file: a restarted kitchen still knows);
 // once that moment has passed the engine is the choice again, with nothing to do. With no fallback the kitchen waits.
-import { mkdirSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { readJson } from "../read-json.ts";
+import { readJson, writeState } from "../read-json.ts";
 import type { Engine } from "./engine.ts";
 
 export type Choice = { engine: Engine; fallback: boolean; until: number | null } | { waitUntil: number };
@@ -51,8 +51,7 @@ export function engineSwitch(options: { engines: readonly Engine[]; settings: ()
       const ends = exhausted();
       if (ends[one.id] === end) return;
       mkdirSync(dirname(options.file), { recursive: true });
-      writeFileSync(`${options.file}.tmp`, JSON.stringify({ ...ends, [one.id]: end }));
-      renameSync(`${options.file}.tmp`, options.file);
+      writeState(options.file, { ...ends, [one.id]: end });
     },
     state() {
       const chosen = choose();

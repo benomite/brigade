@@ -3,7 +3,7 @@
 // no push time, a commit's own date can be long before it), kept on disk across restarts; a conflicting head gets them again
 // once the conflict is gone, since GitHub may start no check on it.
 // Everything is read from the turn's state: this module makes no GitHub call, but to open or close the alert.
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { readState, writeState } from "./read-json.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
 
@@ -20,7 +20,7 @@ type Context = { file: string; act: Pick<Gestures, "open" | "close">; now: () =>
 export function noCiWatch({ file, act, now, log }: Context) {
   const told = new Set<string>();
   return async function warnNoCi({ issues, prs, viewer }: State) {
-    const memory: Memory = existsSync(file) ? JSON.parse(readFileSync(file, "utf8")) : { heads: {}, checks: null };
+    const memory = readState<Memory>(file, { heads: {}, checks: null }, log);
     const at = now(), heads: Memory["heads"] = {};
     for (const pr of prs) {
       const head = `${pr.head ?? ""}${pr.conflicting ? " (conflicting)" : ""}`, seen = memory.heads[pr.number];
@@ -28,7 +28,7 @@ export function noCiWatch({ file, act, now, log }: Context) {
     }
     const checked = prs.find((pr) => pr.checks !== "none");
     const checks = checked === undefined ? memory.checks : { pr: checked.number, at };
-    writeFileSync(file, JSON.stringify({ heads, checks }));
+    writeState(file, { heads, checks });
     const alerts = issues.filter((one) => one.title === NO_CI_TITLE);
     // Only the kitchen's own alert, and only while nobody has said a word on it.
     for (const alert of checked === undefined ? [] : alerts.filter((one) => viewer !== undefined && one.author === viewer && one.comments === 0)) {

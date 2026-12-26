@@ -21,7 +21,7 @@ export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: 
   return async (openTickets: Set<number>, force = false) => {
     if (!force && now() - lastSweep < WORKTREE_SWEEP_EVERY_MS) return;
     lastSweep = now();
-    const busy = listRuns(runs).running.map((run) => run.issue);
+    const busy = listRuns(runs, log).running.map((run) => run.issue);
     let removed = false;
     for (const name of attempt(() => readdirSync(worktrees), [] as string[])) {
       const ticket = ticketOfWorktree(name);

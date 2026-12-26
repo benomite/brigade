@@ -45,7 +45,7 @@ test("#4960 replayed: the short reply to a notification does not replace the coo
     writeFileSync(join(dir, "end.json"), JSON.stringify({ code: 0, signal: null, erreur: null, masques: 0 }));
     writeFileSync(join(dir, "stream.jsonl"), streamOf(REPORT, REPLY));
   }
-  const { finished } = listRuns(root);
+  const { finished } = listRuns(root, () => {});
   assert.deepEqual(finished.map((run) => run.kind).sort(), [...kinds].sort());
   for (const run of finished) assert.equal(run.result, `${REPORT}\n\n${REPLY}`, run.kind);
 });

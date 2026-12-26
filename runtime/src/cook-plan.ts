@@ -2,9 +2,8 @@
 // subagent's) is kept in one comment of the kitchen's, posted once and edited when the plan changes. What was posted is in
 // the run's folder (`plan.json`), so a restarted kitchen edits the same comment, and a new run posts its own. No plan, no
 // comment. Best effort: a plan that cannot be written is said in the log, and tried again at the next turn.
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readJson, readText } from "./read-json.ts";
+import { readText, readState, writeState } from "./read-json.ts";
 import { inert } from "./chef-approval.ts";
 import { planComment, planIn } from "./shared/cook-plan.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
@@ -33,14 +32,14 @@ export function cookPlans({ act, mask, log }: { act: Pick<Gestures, "writeNote">
       const steps = planIn(cookText(join(run.dir, "stream.jsonl")));
       if (steps === null) continue;
       const file = join(run.dir, "plan.json");
-      const posted = readJson<Posted | null>(file, null);
+      const posted = readState<Posted | null>(file, null, log);
       const body = inert(mask(planComment(steps)));
       if (posted?.body === body) continue;
       try {
-        writeFileSync(file, JSON.stringify({ id: await act.writeNote(run.issue, body, posted?.id), body }));
+        writeState(file, { id: await act.writeNote(run.issue, body, posted?.id), body });
       } catch (error) {
         // A comment someone deleted is posted again at the next turn.
-        if (posted !== null && (error as { gone?: boolean }).gone === true) writeFileSync(file, "null");
+        if (posted !== null && (error as { gone?: boolean }).gone === true) writeState(file, null);
         log(`#${run.issue} its cook's plan was not written — ${(error as Error).message}`);
       }
     }

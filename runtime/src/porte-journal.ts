@@ -1,7 +1,8 @@
 // Ce qu'une porte tient de la cuisine : sa liste blanche, que la cuisine publie
 // dans `network.json`, et ses refus, qu'elle dit sur sa sortie. Les portes de
 // la station (`station/portes.ts`) la lisent ainsi.
-import { existsSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
+import { writeWhole } from "./read-json.ts";
 import { AUTRES_HOTES, compterLesRefus, garderLaListe } from "./porte.ts";
 import { REGLES_DE_BASE, reglesDuProjet, type Regle } from "./reseau.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork } from "./shared/legacy-network-file.ts";
@@ -34,8 +35,7 @@ export function allowlistPublisher(path: string, base: string, git: (args: strin
       const declared = `${JSON.stringify({ base, hosts: hotes, problems: problemes, services: { ticketStore, codeHost } })}\n`;
       unreadable = null;
       if (existsSync(path) && readFileSync(path, "utf8") === declared) return;
-      writeFileSync(`${path}.${process.pid}`, declared, { mode: 0o644 });
-      renameSync(`${path}.${process.pid}`, path);
+      writeWhole(path, declared, 0o644);
       log(`network allowlist published — ${hotes.length} declared host${hotes.length === 1 ? "" : "s"}${problemes.length > 0 ? `, ${problemes.length} line${problemes.length === 1 ? "" : "s"} ignored` : ""}`);
     } catch (error) {
       if (dire(error) !== unreadable) log(`network declaration unreadable on ${base}, the last allowlist holds — ${dire(error)}`);
