@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, writeFile
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
-import { boundaryBreaches, commentProblems, entryPoints, entryPointsOf, importsOf, interfaceProblems, loadedBy, ROOT, servicesOf, SRC, unreachedExports } from "./services.ts";
+import { boundaryBreaches, commentProblems, entryPoints, entryPointsOf, importsOf, interfaceProblems, loadedBy, servicesOf, SRC } from "./services.ts";
+import { ROOT, unreachedExports } from "./reached.ts";
 
 function tree(files: Record<string, string>): string {
   const src = join(mkdtempSync(join(tmpdir(), "services-")), "src");

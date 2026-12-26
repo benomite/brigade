@@ -64,7 +64,7 @@ test("on darwin, a cook whose ticket authorizes .claude/brigade/ starts in defau
   assert.ok("launch" in launcher);
   const launch = launcher.launch("cook", posix.join(worktrees, "7"), true, CALIBRATION, "ticket", true);
   assert.equal(launch.args[launch.args.indexOf("--permission-mode") + 1], "default");
-  assert.match(JSON.stringify(settingsOf(launch.args).hooks.PermissionRequest), /crochet-brigade/);
+  assert.match(JSON.stringify(settingsOf(launch.args).hooks.PermissionRequest), /brigade-hook/);
 });
 
 test("on darwin, a read-only launch (reviewer, manager) writes nowhere", () => {

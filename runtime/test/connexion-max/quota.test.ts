@@ -35,6 +35,6 @@ test("la connexion Max ne lance rien et ne joint rien : elle lit un fichier", ()
   // L'étape lance par `lancer` : `claude` (`setup-token`), et — en root, si
   // `claude` manque — son installeur officiel.
   const cli = lues.find((lue) => lue.nom === "max-connection/connect-cli.ts")?.texte ?? "";
-  assert.deepEqual([...cli.matchAll(/lancer\("([^"]+)"/g)].map((appel) => appel[1]).sort(), ["bash"]);
-  assert.match(cli, /connectMax\(\{ lancer, claude: "claude", jetonRange/);
+  assert.deepEqual([...cli.matchAll(/launch\("([^"]+)"/g)].map((appel) => appel[1]).sort(), ["bash"]);
+  assert.match(cli, /connectMax\(\{ lancer: launch, claude: "claude", jetonRange/);
 });

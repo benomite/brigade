@@ -185,7 +185,7 @@ describe("la mise à jour de la station, sur une installation de test", { skip: 
     const etat = readUpdateState(machine.miseAJour);
     assert.deepEqual([etat?.gelee, etat?.installee, etat?.disponible, etat?.retenue], [true, "1.0.0", "1.1.0", "version gelée en 1.0.0 : 1.1.0 attend que le gel soit levé"]);
     // L'état exposé, en clair, par la commande du paquet.
-    const lu = spawnSync(process.execPath, [join(machine.racine, "usr/lib/brigade-station/runtime/src/mise-a-jour/main.ts"), "etat"], {
+    const lu = spawnSync(process.execPath, [join(machine.racine, "usr/lib/brigade-station/runtime/src/update/main.ts"), "etat"], {
       env: { ...machine.env, BRIGADE_STATION_DIR: machine.station, BRIGADE_MISE_A_JOUR_DIR: machine.miseAJour },
       encoding: "utf8",
     });
