@@ -165,6 +165,9 @@ and refuses a real fault, a test that proves nothing, or an important criterion 
 code's missing proof when it cannot check it itself. The rules live in `agents/kitchen/cook.md` and
 `agents/kitchen/pass.md`.
 
+The kitchen's way of coding, on every project (#6449), is one text told as it is to every cook and to the pass:
+`agents/kitchen/self-documenting-code.md` (its tests: `runtime/test/self-documenting-code.test.ts`).
+
 ## The closer
 
 Once a project has `MERGES_PER_PASS` = 20 merges on its base since its last closing issue, none is open and none was

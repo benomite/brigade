@@ -75,6 +75,10 @@ The welcome and the steps after it are the same.
 
 The kitchen merges, the app never does: an approval merges only the delivery the chef saw, and a delivery that changed since goes back to the pass and is asked again. The rules are in [`docs/runtime/README.md`](docs/runtime/README.md), the screens in [`docs/app.md`](docs/app.md), the whole design in [the spec](docs/superpowers/specs/2026-11-29-app-design-and-review-design.md).
 
+## How the kitchen writes code
+
+On every project, the code a cook writes is its own documentation: every line, function and object says what it does and is the example the next code copies. By default, a cook writes no comments (a needed comment means a missing name, type or split) and never leaves commented-out code, gives things names that say what they do, reuses an existing use instead of writing a second one, and deletes dead or outdated code. The pass sends back a delivery that adds a comment, commented-out code, an unreached export or a second implementation, naming the place, and the closer's periodic pass deletes the dead and outdated code it finds. It holds for any language and any code host. A project whose own written conventions (its `CLAUDE.md`, its project sheet) say otherwise keeps them: the kitchen follows the project. The rule is one text, [`agents/kitchen/self-documenting-code.md`](agents/kitchen/self-documenting-code.md), told to every cook and to the pass.
+
 ## Where brigade is going
 
 1. **Autonomy now:** you leave brigade running and it calls you only for a product or design choice.

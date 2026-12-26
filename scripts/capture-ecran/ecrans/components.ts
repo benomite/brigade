@@ -3,8 +3,8 @@ import { type Ecran, MAINTENANT } from "./commun.ts";
 
 export const ecran: Ecran = {
   dit: "Every component of app/src/vue/components/ in all its states",
-  largeur: 800,
-  hauteur: 3300,
+  largeur: 1600,
+  hauteur: 3600,
   etapes: [],
   page: "components.html",
   donnees: () => ({ maintenant: MAINTENANT, reponses: {}, envois: {} }),
