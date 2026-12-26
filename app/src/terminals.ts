@@ -5,6 +5,7 @@ import { HERE, WITHOUT_SESSION } from "./platform.ts";
 import { destroy as destroySession, scroll as scrollSession, nameOfSession, attachment, type Target, type Session } from "./persistence.ts";
 import { hooksOfTurns, SAYS, PROOF, settingsFile, followInput, type Input, type Turns } from "./input.ts";
 import { hooksOfTheFile } from "./second/hook-of-the-file.ts";
+import { hooksOfConversation } from "./second/hook-of-conversation.ts";
 import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
 import { hooksOfParking } from "./second/hook-of-parking.ts";
 import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
@@ -247,6 +248,8 @@ export function openTerminals(options: {
   // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, second/hook-of-blockage.ts).
   const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
   // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
+  // La conversation du projet : le message du chef et la réponse du second vont au canal, ce qui s'est dit ailleurs revient en contexte (second/conversation.ts, second/hook-of-conversation.ts).
+  const theConversation = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfConversation({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
   const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
 
   // La commande des gestes de la cuisine (ticket, livraison), donnée à chaque début de session (gestures/gestures.ts, gestures/hook-of-gestures.ts).
@@ -257,7 +260,7 @@ export function openTerminals(options: {
     held.titre = TITLE_SECOND;
     if (resumption) held.note = `thread resumed: \`${engine().RESUMES}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
     else held.note = `new session: \`claude\`, ${ROLE}`;
-    launch(held, commandOf(), (hooks) => engine().argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held)) }), (code) => {
+    launch(held, commandOf(), (hooks) => engine().argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held), theConversation(held)) }), (code) => {
       if (resumption && code !== 0) {
         launchSecond(held, false);
         if (held.empeche === undefined) held.note = `new session: \`${engine().RESUMES}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;
@@ -431,6 +434,26 @@ export function openTerminals(options: {
         }
         return { terminal: shows(held), ecrit: sinceOneLine(held.ecrit) };
       });
+    },
+
+    // Les seconds ouverts : le projet, son dossier, et sa cible. Un second qui ne tourne pas n'y est pas.
+    secondsOuverts(): Array<{ nom: string; dossier: string; cible: { nom: string; depot?: string; base?: string; tickets?: string } }> {
+      return [...heldOnes.values()].filter((held) => held.genre === "second" && held.pty !== undefined && !held.arrete).map((held) => ({ nom: held.projet, dossier: held.dossier, cible: held.cible }));
+    },
+
+    // Le second du projet est ouvert, à son invite et la saisie vide (input.ts) : un message peut y être écrit.
+    secondLibre(project: string): boolean {
+      const second = of(project).find(({ genre: kind }) => kind === "second");
+      return second?.pty !== undefined && second.saisie?.etat().libre === true;
+    },
+
+    // Un message du téléphone, écrit dans le second puis envoyé : ce n'est pas un bouton (qui n'envoie jamais), c'est le chef qui parle d'ailleurs. Faux si rien n'a été écrit.
+    ecrireMessage(project: string, text: string): boolean {
+      const second = of(project).find(({ genre: kind }) => kind === "second");
+      if (second?.pty === undefined || second.saisie?.etat().libre !== true || CONTROL.test(text)) return false;
+      second.pty.ecrire(`${text}\r`);
+      second.saisie.parti();
+      return true;
     },
 
     pagesDesOutils(): Set<string> {
