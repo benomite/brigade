@@ -5,7 +5,7 @@ kitchen's rail read from GitHub and a real terminal where the second runs. You n
 move into a folder.
 
 The app **adds nothing to the kitchen**. It reads GitHub with this computer's `gh` token, writes the chef's gestures
-there (a comment, a label), and writes commands into the second's terminal. The code of `app/src` stays under 46,050
+there (a comment, a label), and writes commands into the second's terminal. The code of `app/src` stays under 46,300
 lines of code, counted after formatting and without comments or blank lines, prose and binary assets excluded:
 `app/test/taille-de-app-src.test.ts` counts them and fails above.
 
@@ -376,6 +376,15 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
 - **Hooks** the app gives it at each start: the chef's queue read from GitHub (`app/src/second/file.ts`), the command that
   parks or unparks a ticket (`app/src/second/parking.ts`), and the project's view when a message asks why things are blocked
   (`app/src/second/blockage-of-second.ts`).
+- **The direction.** The product doc declared in the project's bindings holds a `## Direction` section: where the project is
+  going, `### Next milestones` (ordered) and `### Out of scope`. The second writes it when it is missing and updates it with
+  each of the chef's answers, in the same turn. On opening, when the rail and the backlog (open issues without `idea`)
+  together hold less than about a week of work (an approximate estimate, from counting the open tickets), the second reads
+  the Direction — the one reading its reflex mode allows — and, after the queue block, proposes the next tickets drawn from
+  it (number, title, priority, one-line reason). It files them (`product` + `triage` + one `prio:`) only on the chef's yes.
+  When the Direction does not say what comes next (no next milestone, or the current one is done), it asks the chef a few
+  long-term questions at once (where the project goes, for whom, what comes after), writes each answer into the Direction
+  and turns it into proposed tickets.
 - **The panel** is docked on the right, 360 px wide, folds and resizes, each project keeping its own
   (`app/src/vue/project/panel-second/`). Changing page, opening a shell or switching project never closes it.
 - **`+ shell`** opens a persistent shell (`tmux`, or `screen`) on this computer; closing the app detaches from it and the
@@ -485,7 +494,7 @@ the browser (`app/src/help-community.ts`).
 
 - **No build.** The main process is TypeScript run as is by Electron (its Node strips the types); the view is JavaScript
   checked by `tsc` (`// @ts-check`) that imports xterm.js through an import map — no bundler, no compilation step.
-- **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 46,050 lines of code; the cap is
+- **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 46,300 lines of code; the cap is
   counted like the kitchen's code (#4777, #5821): prettier-formatted, without comments or blank lines, so adding a comment
   never fails it. Prose (`.md`, `.txt`) and binary assets such as fonts and images are not counted.
 - **No test launches Electron.** `main.ts` and the view only wire things up; the view is played against a fake document

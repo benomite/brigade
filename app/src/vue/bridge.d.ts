@@ -49,6 +49,8 @@ export type Bridge = {
   demanderAuSecond(project: string, ticket: number): Promise<Terminal | { refus: string }>;
   // Passe une carte de TODO au second (handover-second.ts) : son numéro, sa question — nulle, « no question found » —, et ce que son issue dit, écrits dans le second du projet sans Entrée.
   passerAuSecond(project: string, ticket: number, question: string | null): Promise<Terminal | { refus: string }>;
+  // The long-term question card: its question written in the second, without Enter (board/direction-card.ts).
+  passerLaDirectionAuSecond(project: string, question: string): Promise<Terminal | { refus: string }>;
   // Le titre d'une issue que la box ne donne pas, lu par le `gh` du poste à l'adresse que la box a rendue. What a ticket's sheet reads on GitHub when it opens (details-github.ts): history, what it asks, what was done.
   lireDetailsDeFiche(project: string, ticket: number, pr: number | null, card: import("../details-github.ts").CardKey): Promise<import("../details-github.ts").Details>;
   lireTitre(project: string, ticket: number): Promise<import("../question.ts").Title | undefined>;

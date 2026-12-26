@@ -82,3 +82,34 @@ describe("le rôle du second : aucune donnée personnelle sur GitHub", () => {
     assert.match(ROLE, /pointer|outside GitHub/i);
   });
 });
+
+describe("le rôle du second : la direction du projet", () => {
+  test("la section Direction a ses trois parties et le second la tient à jour", () => {
+    assert.match(ROLE, /## Direction/);
+    assert.match(ROLE, /### Next milestones/);
+    assert.match(ROLE, /### Out of scope/);
+    assert.match(ROLE, /in the same turn/);
+  });
+
+  test("à l'ouverture, moins d'une semaine de travail : propose des tickets, dépose sur le oui", () => {
+    assert.match(ROLE, /less than about a week of work/);
+    assert.match(ROLE, /approximate/i);
+    assert.match(ROLE, /Only on the chef's yes/);
+    assert.match(ROLE, /`product` \+ `triage` \+ one `prio:`/);
+  });
+
+  test("direction muette : questions de long terme d'un coup", () => {
+    assert.match(ROLE, /a few long-term questions at once/);
+  });
+
+  test("le mode réflexe autorise la lecture d'ouverture", () => {
+    assert.match(ROLE, /no reading of the product doc — except the opening check/);
+  });
+
+  test("le doc du second dit la même chose", () => {
+    const doc = readFileSync(new URL("../../../docs/app.md", import.meta.url), "utf8");
+    assert.match(doc, /`## Direction`/);
+    assert.match(doc, /less than about a week of work/);
+    assert.match(doc, /long-term questions at once/);
+  });
+});
