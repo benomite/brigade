@@ -35,7 +35,7 @@ export const bySize = (cards) => [...cards].sort((a, b) => SIZES.indexOf(a.size 
 
 /**
  * `selected`: the key the chef chose, kept by the caller; `select` tells the caller a new choice.
- * @param {Fabrique} doc @param {KitchenBoard} board @param {CardGestures} gestures
+ * @param {Fabrique} doc @param {KitchenBoard} given @param {CardGestures} gestures
  * @param {{ selected?: string, select(key: string): void }} options
  */
 export function narrowBoard(doc, given, gestures, { selected, select }) {

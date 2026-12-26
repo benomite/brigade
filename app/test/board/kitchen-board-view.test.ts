@@ -136,7 +136,9 @@ test("a card shows its summary under a title that shows in full on hover, then i
 test("the style: columns at least 206px wide, a title up to three lines (#5319)", async () => {
   const { readFileSync } = await import("node:fs");
   const css = readFileSync(new URL("../../src/vue/vue.css", import.meta.url), "utf8");
-  assert.match(css, /grid-auto-columns: minmax\(206px, 1fr\)/);
+  // As many columns as fit at 206px share the row (#6434): the rail's @container rules lower their number under each width.
+  assert.match(css, /grid-auto-columns: calc\(\(100% \+ var\(--pas-4\) - 6 \* var\(--pas-2\)\) \/ 6\);/);
+  assert.match(css, /@container rail \(width < 1308px\) \{ #rail \.colonnes \{ grid-auto-columns: calc\(\(100% \+ var\(--pas-4\) - 5 \* var\(--pas-2\)\) \/ 5\); \} \}/);
   const card = readFileSync(new URL("../../src/vue/components/card/card.css", import.meta.url), "utf8");
   assert.match(/board-card\[data-size="medium"\] \.board-card-title,[^}]*-webkit-line-clamp: 3/.exec(card)?.[0] ?? "", /line-clamp: 3/);
 });

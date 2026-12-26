@@ -27,16 +27,17 @@ export function lineOfHiddenColumns(doc, grid) {
   line.className = "colonnes-cachees";
   line.dataset.boutons = "lien";
   line.hidden = true;
-  /** @param {string} side @param {number} direction */
-  const side = (side, direction) => {
+  /** @param {number} direction */
+  const side = (direction) => {
     const one = doc.createElement("button");
-    one.className = side;
     one.dataset.bouton = "discret";
     one.addEventListener("click", () => grid.scrollBy?.({ left: direction * grid.clientWidth, behavior: "smooth" }));
     return one;
   };
-  const before = side("avant", -1);
-  const after = side("apres", 1);
+  const before = side(-1);
+  before.className = "avant";
+  const after = side(1);
+  after.className = "apres";
   line.append(before, after);
   const follow = () => {
     if (grid.getBoundingClientRect === undefined) return;
