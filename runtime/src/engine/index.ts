@@ -4,7 +4,6 @@ export {
   FICHIER_DU_JETON as TOKEN_FILE_VARIABLE,
 } from "./claude/token.ts";
 export {
-  DENIED_COMMANDS,
   missingSafeguard,
   SAFEGUARDS,
   startAgent,
@@ -23,6 +22,5 @@ export {
 export {
   engineSettings,
   engineSwitch,
-  type EngineState,
   type EngineSwitch,
 } from "./switch.ts";

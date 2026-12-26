@@ -1,8 +1,3 @@
-// What the station says of itself in its gist: `brigade-station.json`, with the engine in service (`moteur`: id, fallback,
-// until) beside the fields the app reads (app/src/stations/document.ts). A station with no gist yet creates a secret one and shows
-// a pairing code in its log (the app finds the gist by the code's fingerprint and pairs it); what it keeps is in
-// `<BRIGADE_STATION_DIR>/appairage.json` (gist, code, pairing). A gist that is gone makes it start over. Fields the document
-// already holds (its update and Max states) are kept as they are.
 import { createHash, randomInt } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { availableParallelism, hostname, release, type } from "node:os";
@@ -13,7 +8,6 @@ import type { Gh } from "../../code-host/index.ts";
 export const STATION_FILE = "brigade-station.json";
 const PAIRING_FILE = "brigade-appairage.json";
 const LOCAL_FILE = "appairage.json";
-// The app says a station offline after 2 × cadenceMs + 30 s: a sign of life every 5 minutes fits in 10.
 export const BEAT_MS = 285_000;
 const CODE_MS = 15 * 60_000;
 const ALPHABET = "0123456789ABCDEFGHJKMNPQRSTVWXYZ";
@@ -31,8 +25,6 @@ function readLocal(root: string): Local {
   } catch { return { gist: null, appairee: false, code: null, expireLe: null, echus: [] }; }
 }
 
-// The document to publish: what the gist holds (if anything), the station's identity, its projects, the engine in service and a new sign of life.
-// What the station says it is: its name (`BRIGADE_STATION_NOM`, else its host's), its machine, its version and its cores.
 export const identityOf = (env: Record<string, string | undefined>): Identity => ({ nom: env.BRIGADE_STATION_NOM || hostname().split(".")[0]!.toLowerCase().replace(/[^a-z0-9-]+/g, "-") || "station", machine: `${type()} ${release()}`, version: env.BRIGADE_STATION_VERSION || "dev", coeurs: availableParallelism() });
 
 export function stationDocument(held: Record<string, unknown>, engine: EngineInService | undefined, now: number, extra: { identity?: Identity; projects?: string[]; local?: Local } = {}): Record<string, unknown> {
@@ -48,7 +40,6 @@ export function stationDocument(held: Record<string, unknown>, engine: EngineInS
   };
 }
 
-// Publishes now. It writes when the engine or its projects changed since the last write or a beat has passed; false when it had nothing to write.
 export function stationPublisher(options: { root: string; gh: Gh; engine: () => EngineInService | undefined; identity?: Identity; projects?: () => string[]; now?: () => number; say?: (line: string) => void }) {
   const now = options.now ?? Date.now;
   let written: string | null = null;

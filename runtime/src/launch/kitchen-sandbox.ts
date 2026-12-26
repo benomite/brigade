@@ -1,10 +1,3 @@
-// The enclosure of the new kitchen's agents (`kitchen-launch.ts`): the `bwrap`
-// partition on Linux (`cloison.ts`), unchanged; on macOS, Claude Code's
-// sandbox, where each agent writes only in its worktree (nowhere for a
-// read-only launch) and reaches only the hosts of the project's network
-// allowlist. A Mac without a usable sandbox, or another station without
-// `bwrap` (Windows, a Linux desktop), gets no enclosure: the project's kitchen
-// launches no agent, and the reason says why.
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
 import { configCloison, envelopper, sous } from "./cloison.ts";
@@ -14,9 +7,6 @@ import { projectRules, type HostRule, type Sondes, inLocalSandbox, readCaches, c
 import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCode, timedOut } from "../shared/index.ts";
 import type { StartRequest } from "../engine/index.ts";
 
-// The project's network allowlist, as its base branch declares it: the hosts of its tools that hold no secret (a file missing or
-// unreadable opens nothing, the base hosts remain). A read stopped at its limit is thrown again: the turn fails, and no agent runs
-// with the wrong hosts.
 export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof projectRules>[1]): Promise<HostRule[]> {
   const read = (file: string) => git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
     if (timedOut(error)) throw error;
@@ -30,9 +20,7 @@ export type EnclosurePlace = {
   state: string;
   clone: string;
   worktrees: string;
-  // Read at each launch: the allowlist changes with the base branch.
   hosts: () => HostRule[];
-  // What the sandbox detection looks at on this machine.
   probes: Sondes;
 };
 
@@ -52,9 +40,6 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
   }
   return {
     wrap: (claude, args, cwd, write, brigade) => {
-      // The kitchen's answers sit beside the worktree, where the partition shows nothing: the agent gets that very file back, read-only
-      // (it exists before the launch, and the kitchen rewrites it in place).
-      // The whole logs of a red CI the kitchen wrote beside it (`ci-logs.ts`) are given the same way, read-only, to a cook only.
       const answers = answersOf(cwd), ticket = sous(place.worktrees, cwd) && cwd !== place.worktrees, logs = write && ticket ? ciLogPaths(cwd) : [];
       const lit = cloison !== null && ticket && existsSync(dirname(answers)) ? [answers, ...logs] : [];
       if (lit.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");

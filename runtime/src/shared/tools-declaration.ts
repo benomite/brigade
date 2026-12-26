@@ -1,4 +1,3 @@
-// Les outils extérieurs d'un projet (`.brigade/tools.json`) : partagés entre le runtime et l'app. Un outil qui tient un secret est lancé par la cuisine, jamais par l'agent : le fichier ne dit que le NOM du secret.
 import { ruleOf } from "./host-rules.ts";
 
 export const TOOLS_DECLARATION = ".brigade/tools.json";
@@ -6,12 +5,10 @@ export type Tool = { name: string; command: string; hosts: string[]; secret?: st
 
 const ALLOWED = new Set(["name", "command", "hosts", "secret", "capability", "display"]);
 const NAME = /^[a-z0-9][a-z0-9._-]{0,63}$/;
-// Un nom de secret s'écrit comme une variable d'environnement : une valeur (jeton, clé, mot de passe) ne passe pas cette forme.
 const SECRET_NAME = /^[A-Z][A-Z0-9_]{0,63}$/;
 const CAPABILITY = /^[\p{L}\p{N}][\p{L}\p{N}_-]{0,59}$/u;
 const text = (value: unknown): value is string => typeof value === "string";
 
-// Ce qui ressemble à une valeur de secret : un préfixe de jeton connu, ou une longue chaîne aléatoire (lettres et chiffres mêlés).
 const KNOWN_SECRET = /^(?:gh[pousr]_[A-Za-z0-9]{8,}|github_pat_[A-Za-z0-9_]{8,}|sk-[A-Za-z0-9_-]{16,}|xox[abprs]-[A-Za-z0-9-]{8,}|(?:AKIA|ASIA)[0-9A-Z]{16})$/;
 const RANDOM = /^(?=.*[A-Za-z])(?=.*\d)[A-Za-z0-9+_-]{32,}$/;
 const looksLikeSecret = (value: string) => value.split(/[\s/:=,;"'@]+/).some((part) => KNOWN_SECRET.test(part) || RANDOM.test(part));
@@ -46,7 +43,6 @@ function toolOf(entry: unknown, seen: Set<string>): Tool | string {
   };
 }
 
-// Lit la déclaration. `tools` : les outils valides ; `problemes` : un par entrée refusée, sans gêner les autres.
 export function readTools(texte: string): { tools: Tool[]; problemes: string[] } {
   const tools: Tool[] = [], problemes: string[] = [];
   let parsed: unknown;
@@ -62,5 +58,4 @@ export function readTools(texte: string): { tools: Tool[]; problemes: string[] }
   return { tools, problemes };
 }
 
-// Les hôtes que l'AGENT joint : ceux des outils sans secret. Ceux d'un outil qui tient un secret ne sont joints que par la cuisine, quand elle le lance.
 export const agentHosts = (tools: Tool[]): string[] => [...new Set(tools.filter((tool) => tool.secret === undefined).flatMap((tool) => tool.hosts))];

@@ -1,6 +1,8 @@
 // The services of runtime/src (#6443): one folder each, one interface each (`<service>/index.ts`), and the entry points that call
 // them. What the services' tests and the size test share: the folders, the imports of a file, the table of entry points.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { commentsIn } from "../kitchen/code-lines.ts";
+import { spotDeadCode, type Text } from "../../src/closing/dead-code.ts";
 import { dirname, join, relative, resolve, sep } from "node:path";
 
 export const SRC = resolve(import.meta.dirname, "../../src");
@@ -69,7 +71,7 @@ export function boundaryBreaches(src: string, entries: readonly string[] = []): 
 }
 
 // What is wrong with the services' layout and interfaces: a file loose at the root, a service with no interface, an interface
-// that holds a comment, code, or a re-export from another service: it says what the service offers by its names and types alone.
+// that holds code or a re-export from another service: it says what the service offers by its names and types alone.
 export function interfaceProblems(src: string): string[] {
   const problems = readdirSync(src, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => `${entry.name} is loose at the root of runtime/src: move it into the folder of its service`);
   for (const service of servicesOf(src)) {
@@ -81,10 +83,52 @@ export function interfaceProblems(src: string): string[] {
     let open = false;
     for (const line of readFileSync(join(src, file), "utf8").split("\n")) {
       if (line.trim() === "") continue;
-      if (line.includes("//") || line.includes("/*")) problems.push(`${file} holds a comment: ${line.trim()} — an interface says what its service offers by its names and types alone: rename what the comment explains`);
-      else if (!open && /^export (?:type )?\{$/.test(line)) open = true;
+      if (!open && /^export (?:type )?\{$/.test(line)) open = true;
       else if (open && /^\} from "\.\/[^"]+\.ts";$/.test(line) && !line.includes("..")) open = false;
       else if (!(open && /^ {2}(?:type )?[\w$]+(?: as [\w$]+)?,$/.test(line))) problems.push(`${file} holds more than its exports: ${line.trim()} — an interface only re-exports its service's files (\`export {\` … \`} from "./file.ts";\`)`);
+    }
+  }
+  return problems;
+}
+
+export async function commentProblems(src: string): Promise<string[]> {
+  const problems: string[] = [];
+  for (const file of filesUnder(src)) {
+    for (const comment of await commentsIn(readFileSync(join(src, file), "utf8"))) {
+      problems.push(`${file}:${comment.loc.start.line} holds a comment: the code is its own documentation, so rename, type or split what the comment explains, put its why in the test that guards it, and delete commented-out code (git keeps it)`);
+    }
+  }
+  return problems;
+}
+
+export const ROOT = resolve(SRC, "../..");
+const CODE = /\.(ts|js|mjs|cjs)$/;
+const TEST = /(^|\/)(tests?|__tests__)\/|\.test\.[cm]?[jt]s$/;
+const READERS = ["app/src", "scripts/capture-ecran"];
+
+function codeUnder(root: string, dir: string): Text[] {
+  if (!existsSync(join(root, dir))) return [];
+  return readdirSync(join(root, dir), { withFileTypes: true, recursive: true })
+    .filter((entry) => entry.isFile() && CODE.test(entry.name) && !entry.parentPath.includes("node_modules"))
+    .map((entry) => slashed(relative(root, join(entry.parentPath, entry.name))))
+    .filter((path) => !TEST.test(path))
+    .map((path) => ({ path, text: readFileSync(join(root, path), "utf8") }));
+}
+
+const writes = (text: string, name: string) => new RegExp(`(?<![\\w$])${name.replace(/\$/g, "\\$")}(?![\\w$])`).test(text);
+
+export function unreachedExports(root: string, entries: readonly string[] = []): string[] {
+  const code = codeUnder(root, "runtime/src").map(({ path, text }) => ({ path: path.slice("runtime/src/".length), text }));
+  const readers = READERS.flatMap((dir) => codeUnder(root, dir));
+  const problems = spotDeadCode([...code, ...readers])
+    .filter(({ path }) => code.some((file) => file.path === path))
+    .map(({ path, line, name }) => `${path}:${line} exports ${name}, which no code reaches: delete it, with what exists only for it`);
+  for (const { path, text } of code.filter((file) => file.path.endsWith(`/${INTERFACE}`))) {
+    const service = serviceOf(path) as string;
+    const users = [...code.filter((file) => serviceOf(file.path) !== service || entries.includes(file.path)), ...readers].filter((file) => file.path !== path);
+    for (const [, own, alias] of text.matchAll(/^ {2}(?:type )?([\w$]+)(?: as ([\w$]+))?,$/gm)) {
+      const name = (alias ?? own) as string;
+      if (!users.some((file) => writes(file.text, name))) problems.push(`${path} offers ${name}, which no other service and no entry point uses: take it out of the interface`);
     }
   }
   return problems;

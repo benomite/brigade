@@ -1,22 +1,15 @@
-// La machine, telle que la mise à jour la touche : dpkg pour la version installée et le contenu d'un
-// paquet, apt pour l'installer, systemd pour la station. Rien d'autre, toujours sans shell : le seul
-// module de la mise à jour qui lance un programme du système.
 import { spawnSync } from "../shared/index.ts";
 
 export const PAQUET = "brigade-station";
 export const SERVICE = "brigade-station.service";
 
-// `actif` : l'ActiveState de systemd (`active`, `activating`, `failed`…). `pid` : son MainPID, 0 sans
-// process. `redemarrages` : ceux que systemd a faits seul depuis le dernier démarrage demandé (chute).
 export type EtatDuService = { actif: string; pid: number; redemarrages: number };
 
 export type Rendu = { ok: true } | { ok: false; motif: string };
 
 export type Systeme = {
-  installee(): string | null; // La version installée du paquet, nulle s'il ne l'est pas tout à fait.
-  // Ce que dit le paquet d'un fichier : son nom et sa version.
+  installee(): string | null;
   lirePaquet(fichier: string): { paquet: string; version: string } | null;
-  // Installe un paquet, plus récent ou plus ancien ; son postinst relance la station sur le nouveau code.
   installer(fichier: string): Rendu;
   service(): EtatDuService;
 };
@@ -24,7 +17,6 @@ export type Systeme = {
 const DELAI_INSTALLATION_MS = 15 * 60_000;
 const DELAI_MS = 60_000;
 
-// La dernière ligne qu'un programme a écrite, pour dire son échec.
 const derniereLigne = (texte: string) => texte.split("\n").map((ligne) => ligne.trim()).filter(Boolean).at(-1)?.slice(0, 300) ?? "";
 
 function lancer(programme: string, args: string[], delaiMs = DELAI_MS, env: NodeJS.ProcessEnv = process.env) {

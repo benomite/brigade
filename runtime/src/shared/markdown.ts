@@ -1,10 +1,3 @@
-// Le markdown d'une issue, rendu comme GitHub le montre — titres, listes, code, citations, liens, tableaux,
-// `<details>` — mais jamais en HTML : en un arbre de blocs et de mots que la vue pose élément par élément,
-// chaque texte par `textContent`. Rien de ce qui est écrit sur l'issue ne s'exécute dans la vue : une balise
-// que ce module ne connaît pas se lit telle quelle, en texte. Les commentaires HTML — les marqueurs du
-// runtime — sont retirés : GitHub ne les montre pas. Un retour à la ligne dans un paragraphe en est un, comme
-// dans les commentaires de GitHub. Seule une adresse http(s) devient un lien.
-
 export type Word =
   | { texte: string }
   | { code: string }
@@ -14,10 +7,6 @@ export type Word =
   | { lien: string; contenu: Word[] }
   | { saut: true };
 
-// Un bloc : un titre (son niveau, 1 à 6), un paragraphe, du code (sa langue, si elle est dite), une
-// citation, une liste (`debut` : le numéro de son premier élément, si elle est numérotée), un trait,
-// un tableau (son en-tête, puis ses lignes, chaque case ses mots), un repli `<details>`.
-// `coche` : une case de liste de tâches, cochée ou non.
 export type Block =
   | { titre: number; contenu: Word[] }
   | { paragraphe: Word[] }
@@ -28,7 +17,6 @@ export type Block =
   | { tableau: { tete: Word[][]; lignes: Word[][][] } }
   | { replie: { resume: Word[]; blocs: Block[] } };
 
-// Au-delà, une imbrication se lit en texte : une issue ne fait pas tomber la vue.
 const DEPTH = 16;
 
 const CLOSURE = /^ {0,3}(`{3,}|~{3,})[ \t]*([^`\s]*)[^`]*$/;
@@ -98,7 +86,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
       i++;
       continue;
     }
-    // Trop profond : le reste se lit en texte, tel qu'il est écrit.
     if (depth > DEPTH) {
       blocks.push({ paragraphe: [{ texte: lines.slice(i).join("\n") }] });
       break;
@@ -169,7 +156,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
         while (i < lines.length) {
           const next = lines[i] ?? "";
           if (empty(next)) {
-            // Un blanc, puis une ligne en retrait : l'élément continue.
             const after = lines.slice(i).findIndex((candidate) => !empty(candidate));
             const resumption = after === -1 ? undefined : lines[i + after];
             if (resumption === undefined || indentation(resumption) < margin) break;
@@ -178,7 +164,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
             continue;
           }
           if (indentation(next) >= margin) content.push(desindenter(next, margin));
-          // Une ligne sans retrait qui n'ouvre rien prolonge le paragraphe de l'élément.
           else if (!opensOneBlock(next) && !empty(content.at(-1) ?? "")) content.push(next.trimStart());
           else break;
           i++;
@@ -193,7 +178,6 @@ function readBlocks(lines: readonly string[], depth: number): Block[] {
       continue;
     }
 
-    // Un tableau : une ligne de cases, puis sa ligne de séparation.
     const separation = lines[i + 1];
     if (line.includes("|") && separation !== undefined && separation.includes("-") && SEPARATION.test(separation)) {
       const head = cases(line).map(readWords);
@@ -217,7 +201,6 @@ const ADDRESS = /^https?:\/\/[^\s<>]+/i;
 const readable = (url: string) => /^https?:\/\//i.test(url);
 const alnum = (sign: string | undefined) => sign !== undefined && /[\p{L}\p{N}]/u.test(sign);
 
-// Une adresse nue s'arrête avant la ponctuation qui la suit, et avant une parenthèse qu'elle n'a pas ouverte.
 function addressBare(text: string): string | undefined {
   let url = ADDRESS.exec(text)?.[0];
   if (url === undefined) return undefined;
@@ -229,7 +212,6 @@ function addressBare(text: string): string | undefined {
   }
 }
 
-// `[…](adresse "titre")` à partir de `debut` (sur le `[`) : son contenu, son adresse, et où il finit.
 function linkA(text: string, start: number): { contenu: string; url: string; fin: number } | undefined {
   let level = 0;
   let j = start;
@@ -245,16 +227,13 @@ function linkA(text: string, start: number): { contenu: string; url: string; fin
   return { contenu: text.slice(start + 1, j), url: target[1] ?? "", fin: j + 1 + target[0].length };
 }
 
-// L'emphase qui s'ouvre ici — `**`, `__`, `~~`, `*`, `_` — et où elle se ferme, ou rien.
 function emphaseA(text: string, i: number): { sorte: "gras" | "italique" | "barre"; contenu: string; fin: number } | undefined {
   for (const [sign, kind] of [["**", "gras"], ["__", "gras"], ["~~", "barre"], ["*", "italique"], ["_", "italique"], ["~", "barre"]] as const) {
     if (!text.startsWith(sign, i)) continue;
     const inside = i + sign.length;
-    // Au milieu d'un mot, `_` n'ouvre rien (snake_case) ; une emphase ne commence pas par un blanc.
     if (sign[0] === "_" && alnum(text[i - 1])) return undefined;
     if (/\s/.test(text[inside] ?? " ")) return undefined;
     let j = text.indexOf(sign, inside + 1);
-    // `*` ne se ferme pas sur le premier de `**`.
     while (j !== -1 && sign.length === 1 && text[j + 1] === sign) j = text.indexOf(sign, j + 2);
     if (j === -1 || /\s/.test(text[j - 1] ?? " ")) return undefined;
     if (sign[0] === "_" && alnum(text[j + sign.length])) return undefined;
@@ -322,10 +301,8 @@ function readWordsA(text: string, depth: number): Word[] {
     if (sign === "[" || image) {
       const link = linkA(text, image ? i + 1 : i);
       if (link !== undefined) {
-        // Une image n'est pas chargée : elle se dit, et s'ouvre comme un lien.
         const content = image ? [{ texte: `image: ${link.contenu === "" ? link.url : link.contenu}` }] : depth < DEPTH ? readWordsA(link.contenu, depth + 1) : [{ texte: link.contenu }];
         if (readable(link.url)) add({ lien: link.url, contenu: content });
-        // Une adresse qui n'est pas http(s) ne s'ouvre pas : il reste ce que le lien dit.
         else
           for (const word of content) {
             if ("texte" in word) current += word.texte;
@@ -370,8 +347,6 @@ function readWordsA(text: string, depth: number): Word[] {
 
 export const readWords = (text: string): Word[] => readWordsA(text, 0);
 
-// Le texte d'une issue ou d'un commentaire, en blocs. Vide — ou fait des seuls marqueurs du
-// runtime —, il n'en a aucun.
 export function render(text: string): Block[] {
   return readBlocks(withoutComments(text).split("\n"), 0);
 }

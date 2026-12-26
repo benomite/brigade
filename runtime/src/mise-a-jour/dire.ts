@@ -1,21 +1,15 @@
-// La mise à jour de la station telle que le chef la lit, dite d'un seul endroit :
-// la ligne de la file après chaque passage (« passée en version X à 14 h 02 », ou
-// le retour en arrière d'une version qui n'a pas démarré), et l'état de `etat`.
 import type { EtatMiseAJour, Issue } from "./etat.ts";
 
 const deux = (nombre: number) => String(nombre).padStart(2, "0");
 
-// L'heure d'un instant, à la minute, à l'heure de la machine : « 14 h 02 ».
 export const heureEnClair = (instant: string): string => `${deux(new Date(instant).getHours())} h ${deux(new Date(instant).getMinutes())}`;
 
-// Ce qu'une mise à jour a donné, en une ligne.
 export function direIssue(issue: Issue): string {
   if (issue.quoi === "passee") return `passée en version ${issue.version} à ${heureEnClair(issue.le)}`;
   const tete = `mise à jour vers la version ${issue.visee} ratée à ${heureEnClair(issue.le)} : ${issue.motif}`;
   return issue.retour === null ? `${tete} — revenue en version ${issue.restauree} ; ${issue.visee} n'est pas réessayée, la suivante le sera` : `${tete} — le retour en version ${issue.restauree} a échoué aussi : ${issue.retour}`;
 }
 
-// L'état exposé, pour la commande `etat`.
 export function decrireEtatMiseAJour(etat: EtatMiseAJour | null): string[] {
   if (etat === null) return ["mise à jour : aucun passage encore"];
   return [

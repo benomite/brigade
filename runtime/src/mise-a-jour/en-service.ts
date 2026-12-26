@@ -1,8 +1,3 @@
-// Ce que la station dit d'elle-même quand elle a démarré : sa version, son pid, depuis quand, et les projets qu'elle
-// sert. Un fichier sous son répertoire (`<BRIGADE_STATION_DIR>/en-service`), réécrit à chaque changement.
-//
-// C'est ce que la mise à jour attend pour garder une version : la station relancée sur elle a démarré, sous le pid que
-// systemd lui donne, et sert au moins les projets que la version d'avant servait. Un process qui tourne ne suffit pas.
 import { readFileSync } from "node:fs";
 import { readJson, writeWhole, REFUSAL_CODES, type RefusalCode } from "../shared/index.ts";
 import { join } from "node:path";
@@ -10,16 +5,10 @@ import type { LockState } from "../lock/index.ts";
 
 export const EN_SERVICE = "en-service";
 
-// `refuses` : les projets de la configuration que la station n'a pas pu ouvrir, et pourquoi. `causes` : la cause de
-// chacun pour le chef (`projets/refusal-codes.ts`) — absent quand aucun n'est refusé, et d'une station d'avant ce champ.
-// `locks` : le verrou de chaque projet servi, sans son motif (qui ne va qu'au journal) — absent d'une station d'avant ; un
-// lecteur plus ancien l'ignore. `closers` : pourquoi le closer d'un projet n'ouvre pas d'issue de fermeture (une ligne,
-// `closer.ts`) — absent quand il n'a rien à dire.
 export type Locks = Record<string, LockState["state"]>;
 export type EnService = { version: string; pid: number; depuis: string; servis: string[]; refuses: Record<string, string>; causes?: Record<string, RefusalCode>; locks?: Locks; closers?: Record<string, string>; engine?: { id: string; fallback: boolean; until: number | null } };
 const LOCK_STATES: readonly string[] = ["held", "elsewhere", "stopped", "unknown"];
 
-// La version du runtime qui tourne : celle que la construction du paquet écrit dans son package.json (hors du paquet, celle du dépôt).
 export function versionDuRuntime(): string {
   const { version } = readJson<{ version?: unknown }>(join(import.meta.dirname, "../../package.json"), {});
   return typeof version === "string" && version !== "" ? version : "inconnue";
@@ -50,7 +39,6 @@ export function lireEnService(racine: string): EnService | null {
   } catch { return null; }
 }
 
-// La station annonce qu'elle est en service, puis réannonce dès que ce qu'elle sert change. Rend de quoi arrêter ; n'empêche jamais le process de sortir.
 export function annoncerEnService(
   racine: string,
   lire: () => { servis: string[]; refuses: Record<string, string>; causes?: Record<string, RefusalCode>; locks?: Locks; closers?: Record<string, string>; engine?: EnService["engine"] },

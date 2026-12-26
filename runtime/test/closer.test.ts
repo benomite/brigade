@@ -74,6 +74,7 @@ test("20 merges since the last closing issue, none open, none in the last 24 h: 
   assert.match(issue.body, /## Files\n\n- `a\.ts`\n- `b\.ts`/);
   assert.match(issue.body, /The diff of this ticket removes more lines than it adds\./);
   assert.match(issue.body, /No more than 500 lines removed/);
+  assert.match(issue.body, /- Outdated code in the files below: a comment, commented-out code, or a name that no longer says what its thing does\. Delete the comment \(a name, a type or a split says it instead\) and rename the thing\./);
   assert.equal(one.reason(), null);
   // A second look, later, finds its own issue open on GitHub: no duplicate.
   const later = closer(project(5, 21), fake.gh, CALIBRATION, () => Date.now() + 11 * 60_000);

@@ -1,27 +1,20 @@
-// A red CI counts one try per commit, kept in `ci-tries.json` in the project's state so a restart keeps it. A cook that
-// delivers that same commit again costs no try: its result is the old one. The commit's failed jobs run again once; if
-// they fail again, no cook can fix it by delivering it again, so the ticket is parked for the supervisor with the cause,
-// never for the chef.
 import { readState, writeState } from "../shared/index.ts";
 import { type Issue, type PullRequest, type Gestures, parkForSupervisor } from "../kitchen/index.ts";
 
-// `jobs`: the failed jobs run again, so a turn that still reads them knows the new attempt has not shown yet.
 type Counted = { head: string; jobs?: number[] };
 type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "failedJobs" | "rerunFailed">; log: (line: string) => void };
 
-// A red pull request about to go back to a cook: a new commit goes back with a try counted (`toCook`), as before.
 export function ciTries({ file, act, log }: Deps) {
   const read = (): Record<string, Counted | undefined> => readState(file, {}, log);
   const keep = (issue: number, counted: Counted) => writeState(file, { ...read(), [issue]: counted });
   async function park(issue: Issue, head: string, why: string, cause: string) {
-    keep(issue.number, { head }); // the next delivery of the same commit, once unparked, gets one more run of its failed jobs
+    keep(issue.number, { head });
     await parkForSupervisor(act, issue.number, `commit ${head.slice(0, 7)} was delivered again unchanged after its CI failed, and ${why}. Its failure already counted one try; delivering it again cannot fix it. Last reason: ${cause}`);
     log(`#${issue.number} parked for the supervisor — commit ${head.slice(0, 7)} delivered again, ${why}`);
   }
   return async function redTry(issue: Issue, pr: PullRequest, reason: string, details: () => Promise<string>, toCook: (details: string) => Promise<void>): Promise<void> {
     const head = pr.head, counted = read()[issue.number];
     if (head === undefined) return toCook(await details());
-    // Kept once the try is counted: a send-back that fails is tried again as a new commit's.
     if (counted?.head !== head) return toCook(await details()).then(() => keep(issue.number, { head }));
     const failed = await act.failedJobs(head);
     if (counted.jobs === undefined) {
@@ -36,7 +29,6 @@ export function ciTries({ file, act, log }: Deps) {
       await act.comment(issue.number, `Delivered again with the same commit ${head.slice(0, 7)}, whose CI already failed and counted one try: no try is counted, and its failed jobs run again once.`);
       return log(`#${issue.number} delivered again unchanged — its failed jobs run again`);
     }
-    // Still the jobs that were run again: their new attempt has not shown yet.
     if (failed.some((one) => counted.jobs?.includes(one.job))) return;
     await park(issue, head, "its failed jobs failed again when run once more", `${reason}${await details()}`);
   };

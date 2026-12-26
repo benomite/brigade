@@ -1,21 +1,14 @@
-// The design review's files and markers (spec 8.1, 8.3, 8.4, 8.6): the project's setting, `review.json` and `sketches.json`, the hash of what the
-// chef sees, and the markers the kitchen and the app write in comments. The app imports this file too: it uses no `node:` module, only web APIs.
 import { LIMITS, misleading } from "./limits.ts";
 import { GITHUB, readProviders, type Providers } from "../providers.ts";
-// The app reads the same limits through this file (the kitchen imports it; the app names no other file of the old runtime).
 export { LIMITS, pngProblem, visible } from "./limits.ts";
 
-// One rule: these files, this proof, this judge. `judge` is "pass", "chef", or a human of the project by their login on the code host.
-// `epic`: the rule covers only an epic's pull request (what `release: chef` translates to).
 export type ReviewRule = { paths: string[]; proof: string | null; judge: string; reference?: string; epic?: boolean };
 export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; warning?: string };
-// The old keys as the file has them: `risk` and `screens` lists of paths, `release` and `design` words.
 export type OldKeys = Record<string, any>;
 
 const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((one) => typeof one === "string");
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 
-// What the old keys `risk`, `release`, `design` and `screens` mean, as reviews.
 export const reviewsOfOldKeys = (old: OldKeys): ReviewRule[] => [
   ...(old.risk?.length ? [{ paths: [...old.risk], proof: null, judge: "chef" }] : []),
   ...(old.release === "chef" ? [{ paths: [], proof: null, judge: "chef", epic: true }] : []),
@@ -30,10 +23,8 @@ function readReviews(value: unknown): ReviewRule[] | string {
   return '.brigade/kitchen.json: "reviews" must be a list of reviews, each with "paths" (a list), and optionally "proof" (a tool or null), "judge" ("pass", "chef" or a login), "reference" (a path), "epic" (true or false)';
 }
 
-// The project tool a review's proof names (the old `design` key's "captures" is the tool `capture`).
 export const proofTool = (proof: string): string => (proof === "captures" ? "capture" : proof);
 
-// What a review asking for a proof tool the project does not declare says to the chef, with what to add (#6107); nothing if it is declared.
 export function proofMissing(rule: ReviewRule | undefined, declared: readonly { name: string }[]): string[] {
   const tool = rule?.proof ? proofTool(rule.proof) : "";
   const files = rule?.paths.join(", ") || "every file";
@@ -41,14 +32,9 @@ export function proofMissing(rule: ReviewRule | undefined, declared: readonly { 
   return [`The review of ${files} (.brigade/kitchen.json) asks for the tool “${tool}” to prove a change, but the project declares no such tool (.brigade/tools.json). Add “${tool}” there, in a pull request: until then, a ticket that changes ${files} waits.`];
 }
 
-// The first review asking for a proof that covers a file of the delivery (the proof's own folder is never a file it covers), or `undefined`:
-// its tool, its judge and its reference are the delivery's, not those of the first review that asks for a proof.
 export const coveringReview = <R extends ReviewRule>(reviews: readonly R[], files: readonly string[]): R | undefined =>
   reviews.find((one) => one.proof !== null && one.epic !== true && files.some((file) => !file.startsWith("docs/captures/") && (one.paths.length === 0 || one.paths.some((path) => file.startsWith(path)))));
 
-// What the kitchen decides from the reviews: those judged by a human hold a delivery. `zones`: the paths whose change waits for the judge
-// (`[""]` is every file); `release`: an epic's pull request waits for its judge; `design`: what carries captures waits for it too; `screens`:
-// the paths that carry them (empty: every file). `judges`: who judges what applies, "chef" when no review says (the review that covers the delivery's files, for a proof).
 export function decided(settings: KitchenSettings | null) {
   const human = (settings?.reviews ?? []).filter((one) => one.judge !== "pass");
   const lone = human.filter((one) => !one.epic);
@@ -68,7 +54,6 @@ export function decided(settings: KitchenSettings | null) {
   };
 }
 
-// `null`: `.brigade/kitchen.json` is confirmed missing from the base branch. Any other trouble is `unreadable`: nothing merges until it is fixed.
 export function readSettings(text: string | null): KitchenSettings | { unreadable: string } {
   if (text === null) return { reviews: [], providers: GITHUB };
   const file = parseJson(text, ".brigade/kitchen.json");
@@ -83,7 +68,6 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
 }
 
-// A screen's proof: the captures `before` and `after`, and optionally an audio `sample` to play, a `build` to try (an https link).
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null; sample?: string; build?: string };
 export type Review = { source: string; screens: ReviewScreen[]; reason?: string };
 export type Sketch = { letter: "A" | "B" | "C"; name: string; image: string; reason: string; recommended: boolean };
@@ -94,18 +78,14 @@ const isFileName = (value: unknown): value is string => typeof value === "string
 const AUDIO_NAME = /^[a-z0-9][a-z0-9._-]*\.(?:mp3|ogg|wav|m4a)$/i;
 export const isAudioName = (value: unknown): value is string => typeof value === "string" && AUDIO_NAME.test(value) && !value.includes("..");
 const isBuild = (value: unknown) => /^https:\/\/\S{1,500}$/.test(String(value));
-// The files a screen names, to read in its folder.
 export const filesOf = (one: ReviewScreen): string[] => [one.before, one.after, one.sample].filter((name): name is string => typeof name === "string");
-// What a screen may carry besides its captures, and how each is read.
 const PROOFS = { sample: isAudioName, build: isBuild };
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
-// Why a text is refused, or `null`: too long, or hiding something from the reader (the same on both sides).
 const textProblem = (text: string): string | null => {
   if (text.length > LIMITS.text) return `a text of ${text.length} characters: at most ${LIMITS.text}`;
   const hidden = misleading(text);
   return hidden === null ? null : `a text has the hidden character ${hidden}`;
 };
-// The parsed object, or why the text is not one.
 const parseJson = (text: string, name: string): Record<string, unknown> | string => {
   try {
     const file: unknown = JSON.parse(text);
@@ -170,7 +150,6 @@ async function sha256(text: string): Promise<string> {
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(text));
   return [...new Uint8Array(digest)].map((byte) => byte.toString(16).padStart(2, "0")).join("");
 }
-// A file with no blob is an error, never a `null`: the hash would then say an image was seen when it was not.
 const blobOf = (blobs: ReadonlyMap<string, string>, file: string | null): string | null => {
   if (file === null) return null;
   const blob = blobs.get(file);
@@ -178,13 +157,11 @@ const blobOf = (blobs: ReadonlyMap<string, string>, file: string | null): string
   return blob;
 };
 
-// What the chef sees, in order: names, notes and images (by git blob). `source` is left out: identical images retaken keep the approval.
 export const reviewHash = async (review: Review, blobs: ReadonlyMap<string, string>): Promise<string> =>
   sha256(JSON.stringify(review.screens.map((s) => [s.name, s.note, blobOf(blobs, s.before), blobOf(blobs, s.after), ...((s.sample ?? s.build) === undefined ? [] : [s.sample === undefined ? null : blobOf(blobs, s.sample), s.build ?? null])])));
 export const sketchesHash = async (sketches: Sketches, blobs: ReadonlyMap<string, string>): Promise<string> =>
   sha256(JSON.stringify([sketches.question, sketches.sketches.map((s) => [s.letter, s.name, s.reason, s.recommended, blobOf(blobs, s.image)])]));
 
-// One request to a human judge (the chef when `judge` is missing), whatever the review: `images` is the hash of the captures it shows, or `none` when its proof is the change alone.
 export const NO_IMAGES = "none";
 export type ReviewRequest = { kind: "review"; pr: number; head: string; images: string; change: string; judge?: string };
 export type SketchesRequest = { kind: "sketches"; head: string; images: string };
@@ -206,7 +183,6 @@ export function requestMarker(request: DesignRequest): string {
   return request.kind === "review" ? `<!-- brigade:review-request judge=${request.judge ?? "chef"} pr=${request.pr} head=${request.head} images=${request.images} change=${request.change} -->` : `<!-- brigade:design-sketches head=${request.head} images=${request.images} -->`;
 }
 
-// A request posted in the old form (`design-review`, the chef's) is read as one of the chef: its empty first group stands for the judge. The marker counts only alone on its line, outside a quote and a fenced or indented code block; the last one wins.
 export function readRequest(body: string): DesignRequest | null {
   let found: DesignRequest | null = null;
   let fence: string | null = null;
@@ -235,7 +211,6 @@ export function answerBody(answer: DesignAnswer): string {
   return `${marker}\n${answer.text}`;
 }
 
-// An answer is a comment that starts with its marker. A request to change something needs the chef's words.
 export function readAnswer(body: string): DesignAnswer | null {
   const rest = (match: RegExpExecArray) => body.slice(match[0].length).trim();
   const review = REVIEW_ANSWER.exec(body), choose = CHOOSE_ANSWER.exec(body);

@@ -1,6 +1,3 @@
-// What the app's Claude seam (`app/src/engine/claude.ts`) reads of a headless turn: the JSON lines of its stream.
-
-// What a turn said: the session number and the answer, read from the JSON lines of the stream.
 export function readTurn(output: string): { session?: string; reponse?: string; erreur?: string } {
   let session: string | undefined;
   let answer: string | undefined;

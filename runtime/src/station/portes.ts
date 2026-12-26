@@ -1,11 +1,3 @@
-// Les portes d'une station : une par projet de sa configuration, et une pour la station elle-même. Elles tournent dans leur
-// propre unité (`brigade-station-porte.service`), hors du filtre de celle de la station — ce sont elles, la sortie —, et ne
-// lancent rien. La station ne joint que la boucle locale : ce que lance un projet sort par la porte de ce projet, et n'y
-// trouve que la liste blanche de ce projet.
-//
-// Chaque porte écoute sur un port de la boucle locale que personne ne choisit : elle reprend celui qu'elle avait, ou en prend
-// un libre. Ces ports sont écrits dans un fichier (`BRIGADE_STATION_PORTES`), que la station relit pour donner à chaque projet
-// le sien. La bascule y écrit, avant le premier démarrage, ceux de l'ancienne installation : un cook en vol retrouve sa porte.
 import { mkdirSync } from "node:fs";
 import { dirname, isAbsolute, join } from "node:path";
 import { AUTRES_HOTES, compterLesRefus, ouvrirPorte, type OptionsPorte, type Porte } from "./porte.ts";
@@ -16,12 +8,10 @@ import { CONFIGURATION, lireFichierDeConfiguration } from "./configuration.ts";
 
 export const VARIABLE_PORTES = "BRIGADE_STATION_PORTES";
 
-// Le port de chaque porte ouverte. `station` : celle de la station elle-même.
 export type Portes = { station: number | null; projets: Record<string, number> };
 const AUCUNE: Portes = { station: null, projets: {} };
 const estUnPort = (valeur: unknown): valeur is number => typeof valeur === "number" && Number.isSafeInteger(valeur) && valeur >= 1 && valeur <= 65535;
 
-// Lit `BRIGADE_STATION_PORTES` : le fichier des ports des portes. Sans lui, la station ne tient aucune porte.
 export function configPortes(env: Record<string, string | undefined>): string | null {
   const fichier = env[VARIABLE_PORTES];
   if (fichier === undefined || fichier === "") return null;
@@ -29,7 +19,6 @@ export function configPortes(env: Record<string, string | undefined>): string | 
   return fichier;
 }
 
-// Les ports écrits. Absent ou illisible, aucun : une porte qui n'a pas dit son port n'est pas ouverte.
 export function lirePortes(fichier: string): Portes {
   const lu = readJson<unknown>(fichier, null);
   if (typeof lu !== "object" || lu === null) return AUCUNE;
@@ -45,18 +34,14 @@ export function ecrirePortes(fichier: string, portes: Portes): void {
 }
 
 export type OptionsPortes = {
-  // Le répertoire de la station (`BRIGADE_STATION_DIR`) : sa configuration, et l'état de chaque projet.
   racine: string;
-  // Le fichier des ports (`BRIGADE_STATION_PORTES`).
   fichier: string;
   dire: (ligne: string) => void;
-  // Entre deux relectures de la configuration.
   relectureMs?: number;
   ouvrir?: (options: OptionsPorte) => Promise<Porte>;
 };
 
 export type PortesTenues = {
-  // Relit la configuration, ouvre la porte d'un projet ajouté, ferme celle d'un projet retiré.
   relire(): Promise<void>;
   ports(): Portes;
   arreter(): Promise<void>;
@@ -66,17 +51,13 @@ const RELECTURE_MS = 2000;
 const message = (erreur: unknown) => (erreur instanceof Error ? erreur.message : String(erreur));
 const auNomDe = (projet: string, ligne: string) => `brigade [${projet}] : ${ligne.replace(/^brigade : /, "")}`;
 
-// Ouvre les portes de la station et les tient : la sienne, puis celle de chaque projet. Rend quand la première relecture
-// est faite, ses ports écrits.
 export async function tenirPortes(options: OptionsPortes): Promise<PortesTenues> {
   const { racine, fichier, dire } = options;
   const ouvrir = options.ouvrir ?? ouvrirPorte;
-  // Les ports d'avant (de la dernière fois, ou repris par la bascule) : chaque porte reprend le sien.
   const avant = lirePortes(fichier);
   const ouvertes = new Map<string, Porte>();
   let station: Porte | null = null;
   let arretee = false;
-  // Les échecs déjà dits : une porte qui ne s'ouvre pas ne se répète pas à chaque relecture.
   const dits = new Map<string, string>();
 
   const ouvrirSur = async (nom: string, voulu: number | null, regles: OptionsPorte["regles"], surRefus: OptionsPorte["surRefus"], dit: (ligne: string) => void): Promise<Porte> => {
@@ -108,7 +89,6 @@ export async function tenirPortes(options: OptionsPortes): Promise<PortesTenues>
       change = true;
       dire(`brigade : porte de la station ouverte — 127.0.0.1:${station.port} (Anthropic et GitHub seulement)`);
     }
-    // The projects of the new kitchen (`kitchen/main.ts`) have their gate too.
     const projets = [...lireFichierDeConfiguration(join(racine, CONFIGURATION)).projets, ...projectsOfTheKitchen(racine).map(({ name }) => ({ nom: name }))];
     const voulus = new Set(projets.map((projet) => projet.nom));
     for (const [nom, porte] of [...ouvertes]) {
@@ -138,7 +118,6 @@ export async function tenirPortes(options: OptionsPortes): Promise<PortesTenues>
     if (change && !arretee) ecrirePortes(fichier, ports());
   };
 
-  // Un tour à la fois : deux relectures qui se chevauchent ouvriraient deux portes au même projet.
   let file: Promise<void> = Promise.resolve();
   const relire = () => {
     file = file.then(unTour).catch((erreur) => dire(`brigade : portes de la station — relecture en échec : ${message(erreur)}`));

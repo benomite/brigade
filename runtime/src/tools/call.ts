@@ -1,6 +1,3 @@
-// A declared tool, run by the kitchen. The agent never runs it and never sees its secret: the kitchen reads the secret from the
-// station's secrets, runs the command OUTSIDE the agent's sandbox with the network of the tool's own hosts only, masks the secret
-// in everything the tool gives back (its output and the files it wrote), and returns that. It never writes into the cook's worktree.
 import { lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpathSync, rmSync } from "node:fs";
 import { join, relative, resolve, isAbsolute } from "node:path";
 import { spawn, ruleOf, TOOLS_DECLARATION, type Tool } from "../shared/index.ts";
@@ -8,14 +5,12 @@ import { secretsMask } from "../relay/index.ts";
 import { openDoor } from "../station/index.ts";
 import { proxyVariables } from "../bac-a-sable/index.ts";
 
-// `written`: the files the tool wrote, masked, as relative paths and base64 contents. The cook's own command creates them in its worktree.
 export type Written = { path: string; data: string };
 export type ToolResult = { ok: boolean; exit: number | null; output: string; error?: string; files: string[]; written?: Written[]; skipped?: string[] };
 
 const MAX_ARGS = 64, MAX_ARG = 4096, MAX_OUTPUT = 1 << 20, MAX_FILE = 5 << 20, MAX_TOTAL = 20 << 20, MAX_FILES = 200, DEFAULT_TIMEOUT_MS = 10 * 60_000;
 const refuse = (error: string): ToolResult => ({ ok: false, exit: null, output: "", error, files: [] });
 
-// The secrets of a project (`BRIGADE_SECRETS_FILE`): `NAME=value` lines, `#` for a comment, an `export ` in front and quotes around the value allowed.
 export function readSecrets(text: string): Record<string, string> {
   const secrets: Record<string, string> = {};
   for (const raw of text.split("\n")) {
@@ -27,7 +22,6 @@ export function readSecrets(text: string): Record<string, string> {
   return secrets;
 }
 
-// The command is split on blanks and never goes through a shell; its first word is a file of the repository.
 function argvOf(tool: Tool, root: string): string[] | string {
   const [program = "", ...fixed] = tool.command.split(/\s+/);
   let real: string;
@@ -41,13 +35,10 @@ export type CallOptions = {
   tools: Tool[];
   name: unknown;
   args: unknown;
-  // The pristine checkout of the base branch the command comes from.
   root: string;
-  // Where the kitchen makes the staging directory the tool writes into (`BRIGADE_WORKTREE`): the kitchen's own state, never the cook's reach.
   stateDir: string;
   secrets: Record<string, string>;
   timeoutMs?: number;
-  // Where the tool's connections go instead of the network (tests).
   joindre?: Parameters<typeof openDoor>[0]["joindre"];
   onRefused?: (host: string, port: number) => void;
 };
@@ -57,9 +48,6 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   const tool = tools.find((one) => one.name === name);
   if (tool === undefined) return refuse(`tool “${String(name).slice(0, 80)}” is not declared in \`${TOOLS_DECLARATION}\` on the base branch${tools.length > 0 ? ` (declared: ${tools.map((one) => one.name).join(", ")})` : " (no tool is declared)"}`);
   if (!Array.isArray(args) || args.length > MAX_ARGS || args.some((arg) => typeof arg !== "string" || arg.length > MAX_ARG || arg.includes("\0"))) return refuse(`the arguments of tool “${tool.name}” must be a list of at most ${MAX_ARGS} texts`);
-  // A tool without a secret gains nothing from the kitchen, whatever its capability (that only decides which station takes the ticket): it
-  // runs in the cook's own sandbox, on the cook's worktree (`ask.ts`). Run here, from the base export, it would show the base and not the
-  // cook's change; and the cook's code never runs with a secret.
   if (tool.secret === undefined) return refuse(`tool “${tool.name}” holds no secret: the kitchen does not run it, \`ask.ts\` runs \`${tool.command}\` in your sandbox, on your worktree`);
   const secrets: Record<string, string> = { [tool.secret]: options.secrets[tool.secret] ?? "" };
   if (secrets[tool.secret] === "") return refuse(`tool “${tool.name}” needs the secret ${tool.secret}, and this project's secrets do not have it: the chef sets it on the station`);
@@ -67,10 +55,8 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   if (typeof argv === "string") return refuse(argv);
 
   const masked = secretsMask(secrets);
-  // The tool's own gate: its hosts, and nothing of the project's.
   const rules = tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
   const gate = await openDoor({ port: 0, projet: tool.name, regles: () => rules, ...(options.onRefused === undefined ? {} : { surRefus: options.onRefused }), ...(options.joindre === undefined ? {} : { joindre: options.joindre }) });
-  // The tool never sees the cook's worktree: it writes into a directory of the kitchen, read back masked once it is over.
   mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
   const staging = mkdtempSync(join(options.stateDir, "brigade-tool-out-"));
   try {
@@ -92,8 +78,6 @@ export async function callTool(options: CallOptions): Promise<ToolResult> {
   }
 }
 
-// What the tool wrote into the staging directory, masked, for the cook to create in its own worktree: the kitchen never writes there.
-// Only regular files are taken; a link, a special file, `.git` or a file too large to be read whole is skipped and reported.
 function collect(staging: string, masked: (text: string) => string, values: string[]): { written: Written[]; skipped: string[] } {
   const written: Written[] = [], skipped: string[] = [];
   let total = 0;
@@ -113,6 +97,6 @@ function collect(staging: string, masked: (text: string) => string, values: stri
       }
     }
   };
-  try { walk(staging); } catch { /* a staging directory that is not there has no files */ }
+  try { walk(staging); } catch { }
   return { written: written.sort((a, b) => (a.path < b.path ? -1 : 1)), skipped: skipped.sort() };
 }

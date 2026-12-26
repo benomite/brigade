@@ -1,39 +1,20 @@
-// La configuration d'une station : les projets qu'elle sert, une ligne chacun. C'est le seul fichier qu'ajouter ou retirer
-// un projet touche — ni unité, ni drop-in, ni règle du système.
-//
-// Une ligne : le nom du projet, son dépôt GitHub, puis, au besoin, des réglages `BRIGADE_…=valeur` propres à ce projet. La
-// branche d'intégration vient du projet (celle que son dépôt déclare, sinon sa branche par défaut), jamais de la ligne :
-// une branche qu'une ancienne ligne a gardée est ignorée.
-//
-//   # projet  dépôt              réglages
-//   brigade   acme/brigade
-//   web       acme/web    BRIGADE_SECRETS_FILE=/srv/secrets/web.env
-//   shop      acme/shop
-//
-// Tout le reste vient de la station : son environnement, que chaque projet hérite, et ses répertoires.
 import { readFileSync } from "node:fs";
 import { PROJECT_NAME } from "./project-name.ts";
 import { DECISIONS } from "./decision-names.ts";
 
-// Ce que la station porte sous son répertoire (`BRIGADE_STATION_DIR`) : la configuration, l'état de chaque projet (journal,
-// verrou, runs, worktrees), le clone de chacun, et les worktrees de ses cooks (sous son état, ou sous l'atelier).
 export const CONFIGURATION = "projets";
 
 export type ProjetConfigure = {
   nom: string;
   depot: string;
-  // Null : la ligne ne la dit pas, le dépôt du projet la déclare.
   base: string | null;
-  // Les réglages propres au projet, tels que sa ligne les écrit.
   reglages: Record<string, string>;
-  // La ligne, ses blancs ramenés à un : deux lectures qui rendent la même n'ont rien changé au projet.
   ligne: string;
 };
 
 export type Configuration = { projets: ProjetConfigure[]; problemes: string[] };
 const REGLAGE = /^(BRIGADE_[A-Z0-9_]+)=(.*)$/;
 
-// Ce qu'une ligne ne règle pas : ses trois premiers champs, et ce que la station tient elle-même.
 const TENUS: Record<string, string> = {
   BRIGADE_PROJECT: "c'est le premier champ de la ligne",
   BRIGADE_GITHUB_REPO: "c'est le deuxième champ de la ligne",
@@ -43,11 +24,8 @@ const TENUS: Record<string, string> = {
   BRIGADE_STATION_DIR: "c'est le répertoire de la station, pas d'un projet",
 };
 
-// Les décisions du chef qu'une ligne a pu porter quand elles étaient encore des réglages : la ligne n'est pas refusée
-// pour elles, et le projet est servi — son runtime les dit ignorées, avec le geste qui les remplace.
 const DEVENUES_DECISIONS: readonly string[] = ["BRIGADE_CEILING_MODEL", "BRIGADE_CEILING_EFFORT"];
 
-// Lit le texte de la configuration. Une ligne illisible n'est que la sienne : elle est dite, les autres projets sont servis.
 export function lireConfiguration(texte: string): Configuration {
   const projets: ProjetConfigure[] = [];
   const problemes: string[] = [];
@@ -57,11 +35,9 @@ export function lireConfiguration(texte: string): Configuration {
     const refuser = (pourquoi: string) => void problemes.push(`ligne ${rang + 1} de la configuration (« ${brute.trim().slice(0, 80)} ») : ${pourquoi}`);
     const [nom = "", depot, ...reste] = champs;
     if (depot === undefined) return refuser("attendu le nom du projet, son dépôt GitHub (<owner>/<repo>), et sa branche d'intégration si son dépôt ne la déclare pas");
-    // Un réglage n'est pas une branche : la ligne n'en dit alors aucune.
     const base = reste[0] !== undefined && !REGLAGE.test(reste[0]) ? reste[0] : null;
     const suite = base === null ? reste : reste.slice(1);
     if (!PROJECT_NAME.test(nom)) return refuser(`nom de projet invalide — attendu un identifiant court en minuscules, chiffres et tirets (brigade, compta)`);
-    // La même ligne répétée est le même projet : il n'est lu qu'une fois.
     if (projets.some((projet) => projet.nom === nom && projet.ligne === champs.join(" "))) return;
     if (projets.some((projet) => projet.nom === nom)) return refuser(`le projet « ${nom} » a déjà sa ligne`);
     const reglages: Record<string, string> = {};
@@ -78,7 +54,6 @@ export function lireConfiguration(texte: string): Configuration {
   return { projets, problemes };
 }
 
-// Lit le fichier de configuration. Absent, la station ne sert aucun projet : ses projets viendront.
 export function lireFichierDeConfiguration(fichier: string): Configuration {
   try {
     return lireConfiguration(readFileSync(fichier, "utf8"));

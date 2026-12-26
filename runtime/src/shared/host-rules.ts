@@ -1,6 +1,4 @@
-// La syntaxe d'un hôte que le projet déclare (dans `.brigade/tools.json`) et la règle qui en sort : partagées entre le runtime et l'app.
-export type Origin = "anthropic" | "project" | (string & {}); // the other names are the code hosts' (shared/providers.ts)
-// `port` nul : 443 et 80. `sousDomaines` : l'hôte et tout ce qui est sous lui.
+export type Origin = "anthropic" | "project" | (string & {});
 export type Rule = { hote: string; sousDomaines: boolean; port: number | null; origine: Origin };
 const HOTE = /^(\*\.)?((?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z](?:[a-z0-9-]*[a-z0-9])?)(?::([1-9][0-9]{0,4}))?$/;
 export function ruleOf(ligne: string): Rule | string {

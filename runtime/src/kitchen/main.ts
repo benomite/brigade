@@ -1,5 +1,3 @@
-// The kitchen's entry point on a station: one loop that serves every project of `<BRIGADE_STATION_DIR>/kitchen/projects`
-// (format in projects.ts, read at every turn: no restart). Settings: `.brigade/kitchen.json` on the base branch (design/review-file.ts): {"risk": ["runtime/"], "release": "auto"|"chef", "design": "auto"|"chef", "screens": []}.
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
@@ -20,27 +18,20 @@ const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
-// One switch for the station: every project's agents start on the engine it names (settings: `BRIGADE_STATION_SETTINGS`, the app's station-reglages.json).
 const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
-// Before any git, gh or agent launch: a vanished working directory or binary restarts the kitchen.
 const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
-// The project's kitchen, or why it launches no agent.
 function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env, project.clone));
-  // Read at each launch: the gate may open the project's port after the kitchen started.
   const portOf = () => (portsFile ? (readDoors(portsFile).projets[project.name] ?? null) : null);
-  // A cook asks the kitchen for its project's tools (`.brigade/tools.json`); the kitchen runs them, with their secret, outside the cook's sandbox.
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: HostRule[] = BASE_RULES;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
   return {
-    // Taken if it has never existed and reported, but not enforced yet: every turn runs, whatever it says.
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
-    // What the base branch declares, read before each turn. A read stopped at its limit fails the turn: risk and release stay.
     readBase: async () => {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
@@ -73,26 +64,21 @@ function kitchenOf(project: KitchenProject) {
 }
 
 if (import.meta.main) {
-  // On a station whose service may only reach localhost, the kitchen's own `gh` and `git` go through its gate too.
   const stationPort = portsFile ? readDoors(portsFile).station : null;
   if (stationPort !== null) throughTheDoor(stationPort);
-  // The station's own ID, read once: a problem is logged, and every project is still served.
   try { stationId(root); } catch (error) { console.error(`kitchen: the station's ID is unusable — ${(error as Error).message}; every project is still served`); }
   type Served = Exclude<ReturnType<typeof kitchenOf>, { refused: string }>;
   const kitchens = new Map<string, Served>();
-  // A refused project is tried again each turn; its reason is logged when it changes.
   const refusals = new Map<string, string>();
   const causes = new Map<string, RefusalCode>();
-  const failures = new Map<string, { message: string; turns: number }>(); // a turn failing the same way twice in a row shows with the refusals
-  // What the station's update and the app wait for: this kitchen started, and the projects it serves (and, for the app, why a closer opens no closing issue, closer.ts).
+  const failures = new Map<string, { message: string; turns: number }>();
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
   announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
-  // Each turn looks whether the engine in service changed or a beat has passed (the publisher writes only then).
   let names: string[] = [];
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const file = projectsFile(root);
-  const serve = projectTurns(log); // each project's turns (turnOf, which never throws) run on their own: a slow one never delays another's (#6153)
+  const serve = projectTurns(log);
   async function turnOf(name: string, served: Served): Promise<void> {
     try {
       await served.lock.check(); await served.readBase();
@@ -104,14 +90,13 @@ if (import.meta.main) {
     }
   }
   for (;; await sleep(TURN_MS)) {
-    if (!(await station.round(TURN_MS))) continue; // asleep or without network, the station pauses: no turn is taken, and nothing counts (station-pause.ts)
+    if (!(await station.round(TURN_MS))) continue;
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
     names = projects.map((project) => project.name);
     void publish(); void tellFailedReturn();
     footing.check();
     startTurn(claudeBin);
-    // Every project is opened (served or refused) before any turn runs: a long turn never hides the next projects from `en-service`, which the station's update waits for (#6149).
     for (const project of projects) {
       let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
       if ("refused" in served) {

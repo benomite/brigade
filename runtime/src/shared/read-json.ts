@@ -1,7 +1,6 @@
 import { readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { basename, dirname } from "node:path";
 
-// What `run` returns, or the fallback when it throws.
 export const attempt = <T>(run: () => T, fallback: T): T => {
   try {
     return run();
@@ -9,13 +8,9 @@ export const attempt = <T>(run: () => T, fallback: T): T => {
     return fallback;
   }
 };
-// A file's text, or the fallback when it is missing or unreadable.
 export const readText = <F = string>(file: string, fallback = "" as F): string | F => attempt<string | F>(() => readFileSync(file, "utf8"), fallback);
-// A JSON file's content, or the fallback when it is missing or unreadable.
 export const readJson = <T>(file: string, fallback: T): T => attempt(() => JSON.parse(readFileSync(file, "utf8")) as T, fallback);
 
-// A file written aside, then renamed over the old one: a reader never sees half of it, and a full disk or a crash leaves
-// the old one whole (#6402). Every state file of the kitchen is written so (`writeState`).
 export function writeWhole(file: string, text: string, mode?: number): void {
   const aside = `${file}.${process.pid}.tmp`;
   try {
@@ -26,9 +21,7 @@ export function writeWhole(file: string, text: string, mode?: number): void {
   }
 }
 export const writeState = (file: string, value: unknown) => writeWhole(file, JSON.stringify(value));
-// A state file of the kitchen, or the fallback when it is missing. One it cannot read (empty, cut, not JSON) is set aside
-// with its date and its state starts afresh, said once in the log: it never fails again every turn (#6402).
-const unmoved = new Set<string>(); // the broken files that could not be set aside: said once
+const unmoved = new Set<string>();
 export function readState<T>(file: string, fallback: T, log: (line: string) => void): T {
   const text = readText<null>(file, null);
   try {

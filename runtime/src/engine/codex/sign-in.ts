@@ -1,10 +1,3 @@
-// The station's sign-in to Codex (#5864), the counterpart of the Max sign-in of `connexion-max/`: a ChatGPT subscription (the
-// device flow of `codex login`) or an OpenAI key (`codex login --with-api-key`, the key on the CLI's input). `codex` keeps its
-// credential in `<CODEX_HOME>/auth.json`; the station's CODEX_HOME is a folder of its own (`BRIGADE_CODEX_HOME`), outside the
-// state and the clone, and the file is readable by the service account only (chmod 600), the folder too.
-//
-// `codexHolds` says whether the sign-in holds, in plain words when it does not; the Codex adapter calls it before it starts an
-// agent, and starts none while it answers `holds: false`. Commands run through `launch`, injectable: the tests play a fake `codex`.
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { openToOthers } from "../../shared/index.ts";
@@ -16,7 +9,6 @@ export type Launch = { code: number | null; output: string };
 export type Launcher = (commande: string, args: string[], env: Record<string, string>, entree?: string) => Promise<Launch>;
 export type State = { holds: true } | { holds: false; reason: string };
 
-// What the CLI's own words say, in ours.
 function direLeRefus(output: string, code: number | null): string {
   const mot = output.trim().split("\n").findLast((ligne) => ligne.trim() !== "")?.trim() ?? "";
   if (/expired|expir/i.test(output)) return "the Codex sign-in has expired — sign in again";
@@ -25,7 +17,6 @@ function direLeRefus(output: string, code: number | null): string {
   return `the Codex sign-in does not hold (\`codex login status\` gave ${code ?? "a signal"}${mot ? `: ${mot}` : ""}) — sign in again`;
 }
 
-// Whether the sign-in holds: the credential file is there and closed to others, and Codex itself accepts it.
 export async function codexHolds(options: { launch: Launcher; codex: string; folder: string }): Promise<State> {
   const { launch, codex, folder } = options;
   const fichier = credentialsFile(folder);
@@ -41,7 +32,6 @@ export class SignInNotDone extends Error {
   override name = "SignInNotDone";
 }
 
-// Signs in, with the OpenAI `key` when one is given and with the ChatGPT subscription otherwise; ends only when the sign-in holds.
 export async function signInToCodex(options: { launch: Launcher; codex: string; folder: string; key?: string; say: (ligne: string) => void }): Promise<void> {
   const { launch, codex, folder, key, say } = options;
   mkdirSync(folder, { recursive: true, mode: 0o700 });

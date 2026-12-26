@@ -1,11 +1,3 @@
-// Le crochet PreToolUse de l'outil Bash du cook du bac à sable : lit sur
-// l'entrée standard l'appel que `claude` s'apprête à faire, et autorise la
-// commande si `estUneVerification` l'accepte. Sinon il n'autorise rien : `dontAsk`
-// décide comme sans crochet (il lit déjà sans demander `ls`, `git status`…, que
-// le crochet ne doit pas refuser). Mais le refus de `dontAsk` est un message fixe
-// qui ne dit pas quoi faire : le crochet y joint `CONSIGNE_DE_REFUS`, en contexte
-// de l'appel pour toute commande refusée, et comme raison d'un refus posé par lui
-// quand la commande vise les tests ou les linters sans être acceptée.
 import { REFUSAL_INSTRUCTION, isACheck, aimsAtACheck } from "./index.ts";
 
 const declarees = process.argv.slice(2).map(decodeURIComponent);

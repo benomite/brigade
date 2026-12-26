@@ -1,11 +1,8 @@
-// Migration: a project that still has the old network file keeps its hosts. The kitchen reads each of its lines as a tool with
-// no command and no secret, next to the tools of `.brigade/tools.json`, until the project moves its hosts there and deletes the file.
 import { ruleOf } from "./host-rules.ts";
 import { agentHosts, readTools } from "./tools-declaration.ts";
 
 export const LEGACY_NETWORK_FILE = ".claude/brigade/reseau";
 
-// The old file: one host per line, blank lines and `#` lines skipped.
 export function readLegacyHosts(text: string): { hosts: string[]; problems: string[] } {
   const hosts: string[] = [], problems: string[] = [];
   text.split("\n").forEach((raw, index) => {
@@ -18,7 +15,6 @@ export function readLegacyHosts(text: string): { hosts: string[]; problems: stri
   return { hosts, problems };
 }
 
-// What a project's cooks may reach besides Anthropic and GitHub: the hosts of its tools without a secret, then the old file's. A missing file is `null`.
 export function projectNetwork(toolsText: string | null, legacyText: string | null): { hosts: string[]; problems: string[] } {
   const { tools, problemes } = toolsText === null ? { tools: [], problemes: [] } : readTools(toolsText);
   const legacy = readLegacyHosts(legacyText ?? "");

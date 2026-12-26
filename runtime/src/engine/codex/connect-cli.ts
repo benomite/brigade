@@ -1,12 +1,3 @@
-// The Codex sign-in step of a server station, beside the Max one (`connexion-max/connecter-cli.ts`), run by
-// `deploy/installer-station.sh` when the station is to cook on Codex (`BRIGADE_STATION_CODEX=1`), and replayed to sign in again:
-//
-//   sudo /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/src/engine/codex/connect-cli.ts [--with-api-key]
-//
-// Without argument: the ChatGPT subscription (the device flow of `codex login`, its link shown). With `--with-api-key`: an
-// OpenAI key, read on the standard input, never on the command line. As root it runs `codex` under the station's account.
-//
-// Exit codes: 0 signed in (or already), 1 sign-in not done (said in a line), 2 refused (not root nor the station's account, or an argument).
 import { spawn } from "../../shared/index.ts";
 import { mkdirSync } from "node:fs";
 import { userInfo } from "node:os";
@@ -18,7 +9,6 @@ const DOSSIER = "/var/lib/brigade-codex";
 
 export type Machine = { compte: string; dossier: string; root: () => boolean; utilisateur: () => string; launch: (root: boolean, compte: string) => Launcher; chown: (compte: string, folder: string) => Promise<{ code: number | null; output: string }> };
 
-// Runs a command (under the station's account when root), shows what it says, and keeps it; a missing binary is 127, as a shell says it.
 const launchFor = (root: boolean, compte: string): Launcher => (commande, args, env, entree) =>
   new Promise((resoudre) => {
     const [cmd, argv] = root ? ["runuser", ["-u", compte, "--", "env", "-i", `PATH=${SYSTEMD_PATH}`, ...Object.entries(env).map(([n, v]) => `${n}=${v}`), commande, ...args]] as const : [commande, args] as const;
@@ -35,7 +25,6 @@ const launchFor = (root: boolean, compte: string): Launcher => (commande, args, 
     enfant.on("close", (code) => resoudre({ code, output }));
   });
 
-// Gives the folder to the station's account, so that `codex` run under it can write its credential there.
 const chownFor = (compte: string, folder: string) =>
   new Promise<{ code: number | null; output: string }>((resoudre) => {
     const enfant = spawn("chown", [`${compte}:`, folder], { env: { PATH: SYSTEMD_PATH }, stdio: ["ignore", "pipe", "pipe"] });

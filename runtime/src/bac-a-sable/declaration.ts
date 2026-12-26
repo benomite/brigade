@@ -1,28 +1,3 @@
-// La déclaration du bac à sable d'un projet : ce que son dépôt demande en plus
-// pour ses cooks, dans `.claude/brigade/bac-a-sable.json` —
-//
-//   {"ports": [5037, 8080], "ecriture": ["~/.gradle", "build-cache"], "verification": ["make test", "./bin/proof"]}
-//
-// `ports` : les ports TCP que le cook ouvre sur la boucle locale, elle seule
-// (un nombre, ou `127.0.0.1:port`, `[::1]:port`, `localhost:port`).
-// `ecriture` : des dossiers où il écrit en plus de son worktree — relatifs au
-// worktree, absolus, ou sous `~`. Les hôtes restent ceux de `reseau`.
-//
-// `verification` : les commandes que le cook peut lancer, et aucune autre —
-// celles des gates du projet et de son outil de preuve, chacune en mots
-// simples (ses mots en tête, des arguments après) ; Brigade n'en connaît
-// aucune d'avance.
-//
-// Lue à chaque lancement, sur la branche d'intégration, comme `reseau` et
-// `services-locaux`. Ici, seule la forme est jugée : une clé inconnue, un port
-// hors de la boucle locale ou de 1-65535, une entrée d'`ecriture` qui n'est
-// pas un chemin. Où mène un chemin — sous le worktree, hors des secrets du
-// chef et de l'état de Brigade — se juge avec le cook, dans `configuration.ts`.
-// Une entrée hors des limites refuse la déclaration entière, et le refus dit
-// laquelle et pourquoi.
-//
-// Pur : rien n'est lu ni écrit.
-
 import { estUneVerification } from "./verification.ts";
 
 export const DECLARATION_BAC_A_SABLE = ".claude/brigade/bac-a-sable.json";
@@ -33,7 +8,6 @@ export class DeclarationRefusee extends Error {}
 
 const CLES = ["ports", "ecriture", "verification"];
 
-// Les adresses de la boucle locale qu'une entrée de `ports` peut nommer.
 const BOUCLE = /^(?:127\.0\.0\.1|\[::1\]|localhost):(.*)$/i;
 
 const refus = (entree: string, limite: string) => new DeclarationRefusee(`\`${DECLARATION_BAC_A_SABLE}\`, ${entree} : ${limite} — la déclaration est refusée en entier`);
@@ -61,9 +35,6 @@ function commande(brut: unknown): string {
   return texte;
 }
 
-// La déclaration d'un dépôt, d'après le contenu de son fichier. Nulle : le
-// dépôt n'en a pas — le bac à sable reste celui d'avant. Lève
-// `DeclarationRefusee` sur la première entrée hors des limites.
 export function lireDeclarationBacASable(texte: string | null | undefined): DeclarationBacASable | null {
   if (texte === null || texte === undefined) return null;
   let brut: unknown;

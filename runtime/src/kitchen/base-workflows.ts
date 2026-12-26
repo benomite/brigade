@@ -1,5 +1,3 @@
-// The workflow files of the base branch, as the station's own clone has them: `origin/<base>` through git, and when git cannot
-// answer (ownership, a missing ref, a stopped command) the files of the clone's checkout, which the kitchen keeps equal to it.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { attempt, type Git } from "../shared/index.ts";

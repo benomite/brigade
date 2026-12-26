@@ -1,18 +1,9 @@
-// What the app and the runtime both read of Claude Code's sandbox on a Mac: the tool that mounts it, the oldest `claude` that
-// reads the whole configuration, and how two versions compare. Node only, so the app imports it as it is.
-
-// L'outil par lequel le bac à sable de Claude Code monte Seatbelt.
 export const SEATBELT = "/usr/bin/sandbox-exec";
 
-// La version de `claude` la plus ancienne qui lit toute la configuration du
-// bac à sable : `network.strictAllowlist` (v2.1.219), sans quoi un cook joindrait
-// les hôtes hors de la liste, et le bac bâti des seuls réglages de `--settings`
-// quand `--setting-sources` coupe les autres sources (v2.1.246) — ainsi lance-t-on un cook (`claude.ts`).
 export const MINIMUM_VERSION = "2.1.246";
 
 export const VERSION = /(\d+)\.(\d+)\.(\d+)/;
 
-// Vrai si `version` est au moins `minimum` — deux « majeur.mineur.correctif ».
 export function atLeast(version: string, minimum: string): boolean {
   const [a, b] = [version, minimum].map((text) => (VERSION.exec(text) ?? []).slice(1).map(Number));
   if (a?.length !== 3 || b?.length !== 3) return false;
