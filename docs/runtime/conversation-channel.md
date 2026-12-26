@@ -67,8 +67,12 @@ claim written later with an earlier clock, after the other station already read 
   to 5 MiB, and 5 MiB is the simplest round limit that holds one. Encoded in base64 it is 6.7 MB, under the 10 MB GitHub
   serves for one gist file. A file over the limit is **refused before anything is written**, with its reason (`the file
   <name> is <n> bytes, over the limit of 5242880 bytes (5 MiB)`); a sender that holds a bigger photo shrinks it first.
-- A gist is read up to 1000 files. The conversation is never pruned yet: a long conversation will need a rotation, which
-  is not part of this channel.
+- A gist holds **300 files at most** (`MAX_FILES`): GitHub returns only the first 300 of a bigger gist and flags it
+  `truncated`. A reading flagged `truncated` is **refused** (read, claim, answer and fail all throw): files missing would
+  put an answered message back to `waiting` and a station would answer it again. A chef message that would take the gist
+  past 300 files is refused with its reason. The transport returns each file's whole content (it follows `raw_url` when
+  GitHub cuts a large file). The conversation is never pruned yet: a long one will need a rotation, which is not part
+  of this channel.
 
 ## The reading rule
 

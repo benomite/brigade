@@ -13,7 +13,7 @@ export const MAX_FILE_BYTES = 16 * 1024;
 export const MAX_TEXT_BYTES = 8 * 1024;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
 export const MAX_ATTACHMENTS = 4;
-export const MAX_FILES = 1000;
+export const MAX_FILES = 300;
 const MAX_REASON_BYTES = 1024;
 
 export type Author = "chef" | "second";

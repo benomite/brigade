@@ -1,9 +1,11 @@
 // A project's conversation gist over a transport the caller injects: the station's, the computer's and the phone's differ, the
 // rules do not (docs/runtime/conversation-channel.md). No `node:` module, so the phone can bundle it.
-import { FILE_MAIN, addMessage, attachmentFile, checkedProject, checkedStation, chooseGist, claimFile, claimWinner, claimsOf, isId, markAnswered, markFailed, newId, parseMain, readConversation, serializeClaim, serializeMain, type Conversation, type Entry, type NewMessage, type Offered, type Where } from "./conversation.ts";
+import { FILE_MAIN, MAX_FILES, Refused, addMessage, attachmentFile, checkedProject, checkedStation, chooseGist, claimFile, claimWinner, claimsOf, isId, markAnswered, markFailed, newId, parseMain, readConversation, serializeClaim, serializeMain, type Conversation, type Entry, type NewMessage, type Offered, type Where } from "./conversation.ts";
 
 export type GistSummary = { id: string; createdAt: string; fileNames: string[] };
-export type Reading = { notModified: true } | { notModified?: false; files: Record<string, string>; etag: string | null };
+// `files` holds every file's whole content: the transport follows a file's `raw_url` when GitHub cuts its content (an attachment
+// is megabytes). `truncated` is GitHub's top-level flag: the gist holds more than 300 files and only the first were returned.
+export type Reading = { notModified: true } | { notModified?: false; files: Record<string, string>; etag: string | null; truncated?: boolean };
 export type Transport = {
   list(): Promise<GistSummary[]>;
   // `null`: the gist is gone. With an ETag, a 304 answers `notModified` and costs no quota.
@@ -83,6 +85,11 @@ export function conversationChannel(settings: Settings) {
     cache = null;
   }
 
+  // With files missing, a result would look absent and an answered message would wait again: nothing is judged on such a reading.
+  function refuseTruncated(reading: { truncated?: boolean }): void {
+    if (reading.truncated === true) throw new Error(`the conversation gist holds more than ${MAX_FILES} files and GitHub returned only the first ones: it needs a rotation, and nothing is read or answered from it`);
+  }
+
   async function readNow(): Promise<ReadResult> {
     lastRead = settings.now();
     if (id === null) {
@@ -99,6 +106,7 @@ export function conversationChannel(settings: Settings) {
       if (cache === null) throw new Error("GitHub answered 304 to a reading that sent no ETag");
       return { status: "unchanged", conversation: cache.conversation };
     }
+    refuseTruncated(reading);
     const conversation = readConversation(reading.files);
     if (conversation === null || conversation.project !== project) {
       // Replaced, or not this project's: look again at the next reading.
@@ -117,6 +125,7 @@ export function conversationChannel(settings: Settings) {
   async function freshFiles(): Promise<Record<string, string>> {
     const reading = await transport.read(await forWriting(), null);
     if (reading === null || reading.notModified === true) throw new Error("the conversation gist is no longer on GitHub");
+    refuseTruncated(reading);
     return reading.files;
   }
 
@@ -154,6 +163,8 @@ export function conversationChannel(settings: Settings) {
     async post(input: { text: string; offered?: Offered[] }): Promise<string> {
       const message = newMessageId();
       const files = addMessage({ id: message, author: "chef", where: settings.where, at: at(), text: input.text, offered: input.offered });
+      const held = Object.keys(await freshFiles()).length;
+      if (held + Object.keys(files).length > MAX_FILES) throw new Refused(`the conversation gist holds ${held} files, ${MAX_FILES} at most: it needs a rotation before this message`);
       await write(files);
       awaitingUntil = settings.now() + AWAITING_FOR_MS;
       return message;

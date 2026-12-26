@@ -188,3 +188,33 @@ test("a failed message keeps its reason, and the reading follows the rules (once
   assert.equal((await idle.read()).status, "throttled", "no answer is awaited any more: back to once a minute");
   assert.equal(readConversation({ [FILE_MAIN]: serializeMain("123456", true) }), null, "a replaced gist is not read");
 });
+
+test("on a gist GitHub truncated, nothing is read, claimed or answered again, and a post that passes 300 files is refused", async () => {
+  const gh = fakeGitHub();
+  const posted = await make(gh.transport, { where: "phone" }).post({ text: "q" });
+  const station = make(gh.transport, { station: "s1" });
+  assert.equal(await station.claim(posted), true);
+  await station.answer(posted, { text: "done" });
+  // GitHub now returns the first 300 files only: the result file is among the dropped ones.
+  const truncating: Transport = {
+    ...gh.transport,
+    async read(id, etag) {
+      const reading = await gh.transport.read(id, etag);
+      if (reading === null || reading.notModified === true) return reading;
+      const files = Object.fromEntries(Object.entries(reading.files).filter(([name]) => !name.startsWith("result-")));
+      return { ...reading, files, truncated: true };
+    },
+  };
+  const other = make(truncating, { station: "s2", clock: { t: T0 + READ_EVERY_MS * 2 } });
+  await assert.rejects(other.read(), /more than 300 files/);
+  await assert.rejects(other.claim(posted), /more than 300 files/);
+  await assert.rejects(other.answer(posted, { text: "again" }), /more than 300 files/);
+  await assert.rejects(other.fail(posted, "no"), /more than 300 files/);
+  const answers = Object.keys([...gh.gists.values()][0]!.files).filter((n) => n.startsWith("message-") && n !== `message-${posted}.json`);
+  assert.equal(answers.length, 1, "one answer only");
+
+  const full = fakeGitHub();
+  const id = await full.transport.create({ [FILE_MAIN]: serializeMain("123456"), ...Object.fromEntries(Array.from({ length: 299 }, (_, i) => [`x${i}.txt`, "x"])) });
+  await assert.rejects(make(full.transport, { where: "phone" }).post({ text: "one more" }), /300 at most/);
+  assert.equal(Object.keys(full.gists.get(id)!.files).length, 300);
+});
