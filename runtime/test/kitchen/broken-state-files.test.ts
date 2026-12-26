@@ -46,7 +46,7 @@ for (const [name, content] of Object.entries(BROKEN)) {
   test(`with every state file a turn reads ${name}, the kitchen goes on, sets each aside with its date and says so in one line each, once (#6402)`, async () => {
     const { lines, state } = await twoTurnsWith(content);
     for (const file of EVERY_TURN) {
-      const said = lines.filter((line) => line.startsWith(`the state file ${join(basename(dirname(join(state, file))), basename(file))} could not be read`));
+      const said = lines.filter((line) => line.startsWith(`the state file ${basename(dirname(join(state, file)))}/${basename(file)} could not be read`));
       assert.equal(said.length, 1, `${file}: ${said.length} lines instead of one\n${lines.join("\n")}`);
       assert.match(said[0] as string, /: set aside as \S+\.broken-\d{4}-\d\d-\d\dT[\d-]+Z, its state starts afresh$/);
       const aside = readdirSync(dirname(join(state, file))).filter((one) => one.startsWith(`${basename(file)}.broken-`));
@@ -86,7 +86,7 @@ for (const { file, read } of ON_EVENT) {
       writeFileSync(join(dirname(path), "stream.jsonl"), `${PLAN}\n`);
       await read(path, (line) => lines.push(line));
       await read(path, (line) => lines.push(line));
-      const said = lines.filter((line) => line.startsWith(`the state file ${join(basename(dirname(path)), basename(path))} could not be read`));
+      const said = lines.filter((line) => line.startsWith(`the state file ${basename(dirname(path))}/${basename(path)} could not be read`));
       assert.equal(said.length, 1, lines.join("\n"));
       assert.equal(readdirSync(dirname(path)).filter((one) => one.startsWith(`${basename(path)}.broken-`)).length, 1);
     });
