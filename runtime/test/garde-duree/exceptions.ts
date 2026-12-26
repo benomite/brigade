@@ -18,7 +18,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test-hang-guard/garde.test.ts", test: "a hanging test fails at the limit, naming file, title and what it still held; an opted-in test and a quick one pass" },
   { file: "test/bac-a-sable/configuration.test.ts", test: "sous l'environnement du bac à sable, pnpm 10 démarre, installe et lance un script sans chercher sa version ; sans les réglages, il meurt de ENGINE_IDENTITY_UNVERIFIABLE" },
   { file: "test/bac-a-sable/configuration.test.ts", test: "une commande refusée porte la consigne : en raison du refus quand elle vise les tests ou les linters, en contexte sinon, sans rien autoriser ni refuser de plus" },
-  { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "two branches that each respect a limit and break it together turn the check red (app/src, 46,350 lines)" },
+  { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "two branches that each respect a limit and break it together turn the check red (app/src, 46,450 lines)" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "the check is green when the merge stays under the limit, and has nothing to play when no counted file changes" },
   { file: "test/gates-comme-la-ci/taille-de-la-fusion.test.ts", test: "a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit" },
   { file: "test/kitchen/taille-du-code-atteint.test.ts", test: "the code reached from the README's entry points stays under the ceiling" },

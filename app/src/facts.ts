@@ -10,11 +10,11 @@ import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts"
 import type { Failure, Reading } from "./box.ts";
 import type { PauseOfReads } from "./board/read.ts";
 import { groupEpics, stateLine, type EpicGroups, type StateLine } from "./board/epic-groups.ts";
-import { withoutQuestion } from "./handover-second.ts";
 import { header, type Header } from "./card.ts";
 import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
 import type { ToLookAt } from "../../runtime/src/shared/to-look-at.ts";
 import type { CardOfChef, FileAsked } from "./board/todo-github.ts";
+import { NOT_ASKED, NOT_ASKED_NEXT } from "./board/parked-chef-github.ts";
 import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
 import type { ImagesShare } from "./board/epic-groups.ts";
 export const COMMAND = "facts";
@@ -25,7 +25,7 @@ function chefRead(raw: unknown): CardOfChef | undefined {
   if (typeof readOne?.sorte !== "string" || typeof readOne.texte !== "string") return undefined;
   const asked = Array.isArray(readOne.fichiers) ? readOne.fichiers.filter((one): one is FileAsked => typeof one?.chemin === "string" && typeof one.quoi === "string") : [];
   const files = typeof readOne.branche === "string" ? { branche: readOne.branche, fichiers: asked } : {};
-  return { sorte: readOne.sorte, texte: readOne.texte, ...files, ...(readOne.tache === true ? { tache: true as const } : {}), ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}) };
+  return { sorte: readOne.sorte, texte: readOne.texte, ...files, ...(readOne.tache === true ? { tache: true as const } : {}), ...(readOne.design === "review" || readOne.design === "sketches" ? { design: readOne.design } : {}), ...(readOne.unasked === true ? { unasked: true as const } : {}) };
 }
 // Ce qu'une carte du chef attend de lui, en une phrase, selon sa sorte ; une sorte que l'app ne connaît pas est dite telle quelle.
 const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
@@ -65,7 +65,8 @@ export type Facts = {
 
 // Une carte de TODO : `ouvrable` (s'ouvre sur son issue), `attendu` (attend le chef), `attend` (le bloc `attend`, mot pour mot), `ligne` et `signal` (line-card.ts), `fiche` (en-tête de sa fiche, card.ts),
 // `todo` (question et choix d'une carte du chef lue de GitHub, card-todo.ts) et `etape` (sa colonne).
-export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string; tableau?: { carte: BoardCard; colonne: string } } & Door;
+// `unasked` : parquée pour le chef sans question, l'échec de la cuisine : ni rouge, ni comptée, ni répondue ; la vue le dit.
+export type Card = Partial<LineOfCard> & { ticket: number; titre?: string; ouvrable: boolean; attendu: boolean; attend: string[]; fiche: Header; todo?: CardOfTodo; chef?: CardOfChef; qui?: string[]; etape?: string; tableau?: { carte: BoardCard; colonne: string }; unasked?: true } & Door;
 // `compte` : le nombre de ses cartes — ou `?`, pour TODO, tant que rien ne dit qui attend. `vide` : ce qui se lit à la place des cartes
 // quand il n'y en a pas. `autres` : dans TODO, les cartes qui attendent un autre humain du projet, repliées sous « Awaiting others » après
 // les siennes ; absent quand il n'y en a aucune.
@@ -237,6 +238,7 @@ const openable = (url: string) => URL.parse(url)?.protocol === "https:";
 
 // La liste de ce qui attend le chef, et la colonne où une carte sans étape connue est posée : un ticket pas encore pris est sur le rail.
 const AWAITING_YOU = "Awaiting you";
+const THE_KITCHEN = "the kitchen";
 const ON_THE_RAIL = "On the rail";
 const NO_NUMBER = "no ticket at the head of a line of the `attend` block";
 const NO_EXPECTED = "no ticket in `attend`, according to `facts`";
@@ -259,9 +261,12 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
     const url = gives?.url;
     const title = gives?.titre === undefined || gives.titre === "" ? undefined : gives.titre;
     const said = saidOnes.get(ticket) ?? (ofOthers.has(ticket) ? [] : undefined);
+    // Sans carte du chef, ou une carte qui ne demande rien : l'échec de la cuisine, jamais une carte de TODO.
+    const chef = gives?.illisible !== undefined || gives?.chef?.unasked === true ? undefined : gives?.chef;
+    const unasked = gives?.illisible === undefined && chef === undefined;
     // La carte du chef lue de GitHub, dans la forme de toute carte de TODO : sa question n'est dite qu'une fois, sur la carte.
-    const ofChef = said === undefined || gives?.chef === undefined ? undefined : cardOfChefOfTodo(gives.chef);
-    const line: LineOfCard = gives?.illisible !== undefined ? lineUnreadable() : lineAwaitingMe(gives?.chef === undefined ? withoutQuestion(ticket) : sentenceOfChef(gives.chef.sorte));
+    const ofChef = said === undefined || chef === undefined ? undefined : cardOfChefOfTodo(chef);
+    const line: LineOfCard = gives?.illisible !== undefined ? lineUnreadable() : chef === undefined ? { ligne: NOT_ASKED, signal: NOT_ASKED_NEXT } : lineAwaitingMe(sentenceOfChef(chef.sorte));
     const setOne: Card = {
       ticket,
       ...line,
@@ -272,16 +277,17 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
       ...(said === undefined ? {} : { etape: ON_THE_RAIL }),
       fiche: {
         ...header({ ...(title === undefined ? {} : { titre: title }), url }),
-        ...(said === undefined ? {} : { attendu: ofChef !== undefined && gives?.chef !== undefined ? sentenceOfChef(gives.chef.sorte) : withoutQuestion(ticket) }),
+        ...(said === undefined ? {} : { attendu: chef !== undefined ? sentenceOfChef(chef.sorte) : unasked ? `${NOT_ASKED}. ${NOT_ASKED_NEXT}.` : line.ligne }),
       },
-      ...(said !== undefined && gives?.chef !== undefined ? { chef: gives.chef } : {}),
+      ...(said !== undefined && chef !== undefined ? { chef } : {}),
       ...(ofChef === undefined ? {} : { todo: ofChef }),
+      ...(unasked ? { unasked: true as const } : {}),
       dit: [],
     };
     // Ce qui attend le chef, ou un autre humain du projet, est parked pour lui : pour sa question — ou ce que sa carte attend —, sans date.
     if (said === undefined) return setOne;
     const others = saidOnes.has(ticket) ? undefined : ofOthers.get(ticket)?.qui.join(", ");
-    return { ...setOne, parque: parkedOf(others ?? THE_CHEF, setOne.todo?.question ?? setOne.fiche.attendu, null) };
+    return { ...setOne, parque: parkedOf(unasked ? THE_KITCHEN : (others ?? THE_CHEF), setOne.todo?.question ?? setOne.fiche.attendu, null) };
   };
 
   const others = (facts.attendAutres ?? []).filter(({ ticket }) => !saidOnes.has(ticket));

@@ -12,6 +12,7 @@ import { tidyTheRail } from "../todo/todo.js";
 import { setTheDirectionCard } from "../todo-card/direction-card.js";
 import { setTheOthers } from "../todo/others.js";
 import { setTheLooks } from "../todo/look.js";
+import { setTheUnasked } from "../todo/not-asked.js";
 import { narrowBoard } from "../project/narrow/narrow.js";
 import { kitchenBoardGrid } from "../kitchen-board/kitchen-board.js";
 import { cardOfBoard } from "../card-of-board.js";
@@ -158,7 +159,8 @@ export function holdTheRail(env) {
     if (fromOtherPeople !== undefined) aSide.push(fromOtherPeople);
     // What the pass merged and the chef looks at afterwards: apart, never counted, never blocking. A project read only shows no gesture.
     const toLookAt = readOnlyOf(project) === undefined ? setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => brigade.readLook(project.nom, ticket), ecarter: (ticket) => brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => brigade.remarkOnLook(project.nom, ticket, remark), brouillons: draftsOfLooks, deplie: unfoldsOf(project.nom).has("looks"), deplier: (opened) => void (opened ? unfoldsOf(project.nom).add("looks") : unfoldsOf(project.nom).delete("looks")) }) : undefined;
-    const afterTodo = toLookAt === undefined ? [] : [toLookAt];
+    // A ticket parked for the chef that asks nothing: not in the TODO, but said under it, as the kitchen's failure.
+    const afterTodo = [setTheUnasked(document, theCards), toLookAt].flatMap((one) => one ?? []);
     const outsideTodo = document.createElement("div");
     outsideTodo.className = "a-cote-du-todo";
     outsideTodo.append(...aSide);

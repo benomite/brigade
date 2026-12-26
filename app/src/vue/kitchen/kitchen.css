@@ -33,6 +33,9 @@
   font-size: var(--taille-corps);
   font-weight: 600;
 }
+/* A ticket parked for you that asks nothing (todo/not-asked.js): the kitchen's error line, then what it does next. */
+#rail .sans-question { display: flex; flex-direction: column; gap: var(--pas-1); margin: var(--pas-2) var(--pas-4) 0; }
+#rail .sans-question-suite { margin: 0; font-size: var(--taille-corps); color: var(--text-soft); }
 #rail .relisible { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); }
 #rail .a-cote-du-todo { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-2) var(--pas-4) 0; }
 #rail .a-cote-du-todo .replie.autres { padding: var(--pas-2); }
