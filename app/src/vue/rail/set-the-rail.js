@@ -157,8 +157,8 @@ export function holdTheRail(env) {
     const fromOtherPeople = setTheOthers(document, { autres: ofOthers, cartes: cardsList, deplie: othersUnfolded.has(project.nom), deplier: (opened) => void (opened ? othersUnfolded.add(project.nom) : othersUnfolded.delete(project.nom)) });
     if (fromOtherPeople !== undefined) aSide.push(fromOtherPeople);
     // What the pass merged and the chef looks at afterwards: apart, never counted, never blocking. A project read only shows no gesture.
-    const toLookAt = readOnlyOf(project) === undefined ? setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => brigade.readLook(project.nom, ticket), ecarter: (ticket) => brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => brigade.remarkOnLook(project.nom, ticket, remark), brouillons: draftsOfLooks }) : undefined;
-    if (toLookAt !== undefined) aSide.push(toLookAt);
+    const toLookAt = readOnlyOf(project) === undefined ? setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => brigade.readLook(project.nom, ticket), ecarter: (ticket) => brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => brigade.remarkOnLook(project.nom, ticket, remark), brouillons: draftsOfLooks, deplie: unfoldsOf(project.nom).has("looks"), deplier: (opened) => void (opened ? unfoldsOf(project.nom).add("looks") : unfoldsOf(project.nom).delete("looks")) }) : undefined;
+    const afterTodo = toLookAt === undefined ? [] : [toLookAt];
     const outsideTodo = document.createElement("div");
     outsideTodo.className = "a-cote-du-todo";
     outsideTodo.append(...aSide);
@@ -167,7 +167,7 @@ export function holdTheRail(env) {
     const { haut: top } = held.tableau;
     const asked = held.tableau.questionDeDirection;
     const directionCard = todo === undefined && asked !== undefined && readOnlyOf(project) === undefined ? [setTheDirectionCard(document, asked, { ask: () => void env.askDirection(project, asked.question), said: env.requestOfDirection(project) })] : [];
-    const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? directionCard : [todo]), setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
+    const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? directionCard : [todo]), ...afterTodo, setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
     if (env.openOne() !== undefined) followCard(theCards, setEntries);
     const resumption = resumptionOfKeyboard();
     const oldOne = rows.get(project.nom);
@@ -192,7 +192,7 @@ export function holdTheRail(env) {
     if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
     // Les lectures retenues pour le quota GitHub : une ligne au-dessus du rail, qui part avec la pause.
     const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-    set(...lineOfPause, ...status, ...(top === undefined && todo !== undefined ? [todo] : []), ...headOfProject, grid, ...underTheColumns);
+    set(...lineOfPause, ...status, ...(top === undefined ? [...(todo === undefined ? [] : [todo]), ...afterTodo] : []), ...headOfProject, grid, ...underTheColumns);
     renderTheKeyboard(resumption);
     followBoardCard(grid);
     placeTheRow(project, grid, scrolls);
