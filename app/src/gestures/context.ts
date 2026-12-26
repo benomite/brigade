@@ -2,7 +2,7 @@
 // the repository of the project when the app knows it. The second's start-of-session hook plays it (`hook-of-gestures.ts`); the card's second
 // reads the same words in its own context (second/card/guard.ts). Nothing here names the provider: the command speaks Brigade's words.
 import { sep } from "node:path";
-import { cite1 } from "../second/hook-of-the-file.ts";
+import { cite1 } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
 
 // The command a session runs: `<node> <script> <repository>`.
 export const commandOf = (repository: string, node: string, script: string, separator: string = sep): string => `${cite1(node, separator)} ${cite1(script, separator)} ${repository === "" ? "<owner>/<repo>" : repository}`;

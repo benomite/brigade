@@ -39,7 +39,6 @@ const MAIN_READS_THE_VIEW = new Set([
   "vue/lexicon.js",
   "vue/served/freshness.ts",
   "vue/stations-quota/quota-read.ts",
-  "vue/wait/input.ts",
   "vue/wait/wait-github.ts",
 ]);
 const VIEW_READS_THE_MAIN = new Set([

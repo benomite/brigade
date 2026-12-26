@@ -9,7 +9,7 @@ import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { pathToFileURL } from "node:url";
 import { openPty, ptyAvailable } from "../src/pty.ts";
-import { ROLE_OF_SECOND } from "../src/second/launch.ts";
+import { ROLE_OF_SECOND } from "../../runtime/src/shared/second/launch.ts";
 import { openTerminals, type Terminal } from "../src/terminals.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 

@@ -2,7 +2,7 @@
 // `--settings` here: the role is `model_instructions_file`, the hooks a `-c hooks=…` override, the rest of what Codex reads is switched off.
 import { execFileSync } from "node:child_process";
 import { hooksOfCard, ROLE_OF_CARD } from "../second/card/launch.ts";
-import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../second/launch.ts";
+import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../../../runtime/src/shared/second/launch.ts";
 import { readTurn, toml } from "../../../runtime/src/shared/engine/codex-stream.ts";
 export { readTurn };
 import { TRUSTED_TEXT_ONLY } from "../../../runtime/src/shared/engine/codex-trusted.ts";

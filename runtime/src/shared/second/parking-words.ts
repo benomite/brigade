@@ -1,7 +1,7 @@
-// Ce que le chef remplit pour parquer un ticket, lu avant que rien ne parte : ce qu'il attend,
-// dans ses mots, de qui, et le jour de la relance, proposé à sept jours. Cette lecture sert le parking écrit sur GitHub
-// (wait-github.ts) et le second (second/parking.ts) : ce module n'importe rien
-// de Node.
+// The words of parking a ticket, one source for the app (vue/wait/wait-github.ts, second/parking.ts) and the station's second
+// (station-parking.ts): what the chef fills in, read before anything is written, and the comment that parks the ticket. Nothing of
+// Node.
+import { LABELS } from "../labels.ts";
 
 export type Input = { quoi: string; qui: string; relance: string };
 const two = (n: number) => String(n).padStart(2, "0");
@@ -36,3 +36,28 @@ export function inputRead(input: unknown, today: Date): Input | { refus: string 
   const day = relaunchOf(relaunch, today);
   return typeof day === "string" ? { quoi: what, qui: who, relance: day } : day;
 }
+
+const LABEL_PARKED = LABELS.parked;
+export const AT_THE_ARRIVAL = "it resumes exactly where it was";
+
+// La marque en tête du commentaire de parking ; l'ancienne, `brigade:waiting`, se lit encore.
+const BRAND = "<!-- brigade:parked";
+// Une date dite avec son année : `2026-11-16 15:05 UTC`.
+const dateSaid = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
+
+// Le commentaire qui parque le ticket : la marque, que `thirdOfComments` relit — `>` y est échappé : un `-->` des mots du
+// chef ne la fermerait pas —, puis qui, quoi, jusqu'à quand. `relance` : minuit, au jour du poste, du jour que le chef a choisi.
+export function brandOfWait({ quoi: what, qui: who }: { quoi: string; qui: string }, relaunch: Date): string {
+  const followUp = relaunch.toISOString();
+  return [
+    `${BRAND} ${JSON.stringify({ what, who, followUp }).replace(/>/g, "\\u003e")} -->`,
+    `**PARKED: waits for ${who}.** ${what}`,
+    "",
+    `- **who**: ${who}`,
+    `- **for what**: ${what}`,
+    `- **until**: ${dateSaid(followUp)}`,
+    "",
+    `As long as it carries \`${LABEL_PARKED}\`, the kitchen does not take it. Once \`${LABEL_PARKED}\` is removed, ${AT_THE_ARRIVAL}.`,
+  ].join("\n");
+}
+

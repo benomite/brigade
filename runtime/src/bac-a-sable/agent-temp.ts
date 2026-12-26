@@ -12,7 +12,7 @@ import { attempt } from "../read-json.ts";
 
 const ROOT = "brigade-cc";
 // One letter per kind: a cook and the pass of the same worktree never share a root.
-const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s" } as const;
+const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s", second: "n" } as const;
 type Kind = keyof typeof LETTER;
 
 // The name ends with the kitchen's process id: two kitchens (or a restarted one) on the same clone, each launching its

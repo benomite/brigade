@@ -2,8 +2,8 @@
 // Second tab's launch declare it (launch.ts, `--settings`): `node gestures.ts context <repository>`, at the opening, the resumption and
 // after each compaction. Like hook-of-parking.ts, it reads nothing: only Node is imported.
 import { join } from "node:path";
-import { sessionStartHook, type Target } from "../second/hook-of-the-file.ts";
-import type { Hooks } from "../second/launch.ts";
+import { sessionStartHook, type Target } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
+import type { Hooks } from "../../../runtime/src/shared/second/launch.ts";
 const DELAY_OF_HOOK_S = 10;
 
 export function hooksOfGestures(options: { node: string; cible: Target; script?: string; separateur?: string }): Hooks {

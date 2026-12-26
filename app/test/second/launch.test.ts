@@ -8,7 +8,7 @@ import { join, relative, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { ligneDeCmd } from "../../../runtime/src/shared/sans-invite.ts";
 import { hooksOfTurns, openTurns, settingsFile } from "../../src/input.ts";
-import { settingsOfSecond, ROLE_OF_SECOND } from "../../src/second/launch.ts";
+import { settingsOfSecond, ROLE_OF_SECOND } from "../../../runtime/src/shared/second/launch.ts";
 import { argumentsOfSecond } from "../../src/engine/claude.ts";
 import { START_OF_SETUP } from "../../src/setup/setup.ts";
 import { openTerminals, type Launch } from "../../src/terminals.ts";
@@ -60,9 +60,9 @@ const invokes = (args: readonly string[]) => args.filter((arg, rank) => args[ran
 
 const BRIGADE = { nom: "brigade", dossier: "/projets/brigade" };
 
-describe("le rôle du second, livré avec l'app", () => {
-  test("il vit sous app/src/second/, et porte les règles du rôle — sans dépendre du plugin", () => {
-    assert.equal(relative(SRC, ROLE_OF_SECOND), join("second", "role.md"));
+describe("le rôle du second, livré avec le runtime", () => {
+  test("il vit sous runtime/src/shared/second/, et porte les règles du rôle — sans dépendre du plugin", () => {
+    assert.equal(relative(SRC, ROLE_OF_SECOND), join("..", "..", "runtime", "src", "shared", "second", "role.md"));
     const text = readFileSync(ROLE_OF_SECOND, "utf8");
     // Les règles du rôle : la file lue à l'ouverture, pas de code, pas de merge, pas de secrets, et le relais d'un refus.
     for (const rule of ["brigade <name> status", "you write no application code", "You never merge a pull request", "`.env.local`", "BRIGADE_CLAUDE_TOKEN_FILE", "A refusal is said, in one sentence", "waiting for…", "An urgent blocker", "needs a human", "cannot unblock", "Closes #N"]) {

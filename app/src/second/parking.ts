@@ -9,7 +9,7 @@ import { clientOfThePriority, sendByFetch } from "../priority.ts";
 import { clientGitHub, byFetch } from "../account/board/client.ts";
 import { tokenOfGh } from "../account/board/token-gh.ts";
 import { clientGitLab, tokenOfGlab } from "../account/board/client-gitlab.ts";
-import { EVENT } from "./hook-of-the-file.ts";
+import { EVENT } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
 import { context, principal } from "./action-of-parking.ts";
 
 if (import.meta.main) {

@@ -1,14 +1,15 @@
 // Le registre des terminaux : un second par projet, et les shells ouverts à côté. Il vit dans le process principal — aucune vue ne tient un pty : changer d'espace ou d'onglet ne peut rien interrompre. Un shell de « + shell » est persistant (persistence.ts) : il vit dans une session, sur la machine choisie (machines.ts), et l'app s'en souvient (memories.ts). Fermer l'app s'en détache ; seule sa fermeture par le chef détruit la session. Le shell qu'un geste ouvre pour sa commande finit avec l'app — comme, sous Windows, celui de « + shell » : pas de session où le tenir.
+import { join } from "node:path";
 import { accountOf, textBanner } from "./banner.ts";
 import type { Project } from "./config.ts";
 import { HERE, WITHOUT_SESSION } from "./platform.ts";
 import { destroy as destroySession, scroll as scrollSession, nameOfSession, attachment, type Target, type Session } from "./persistence.ts";
 import { hooksOfTurns, SAYS, PROOF, settingsFile, followInput, type Input, type Turns } from "./input.ts";
-import { hooksOfTheFile } from "./second/hook-of-the-file.ts";
-import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
-import { hooksOfParking } from "./second/hook-of-parking.ts";
+import { hooksOfTheFile } from "../../runtime/src/shared/second/hook-of-the-file.ts";
+import { hooksOfBlockage } from "../../runtime/src/shared/second/hook-of-blockage.ts";
+import { hooksOfParking } from "../../runtime/src/shared/second/hook-of-parking.ts";
 import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
-import { settingsOfSecond, type Hooks } from "./second/launch.ts";
+import { settingsOfSecond, type Hooks } from "../../runtime/src/shared/second/launch.ts";
 import { CLAUDE, type AppEngine } from "./engine/index.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
@@ -243,11 +244,11 @@ export function openTerminals(options: {
   const preparation = options.preparation ?? setTheSetupInTemporary;
 
   // Les crochets du second : la file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par second/hook-of-the-file.ts).
-  const theFile = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfTheFile({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
+  const theFile = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfTheFile({ node: options.node, gh: options.gh ?? "gh", cible: held.cible, script: join(import.meta.dirname, "second", "file.ts") }));
   // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, second/hook-of-blockage.ts).
   const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
   // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
-  const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
+  const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible, script: join(import.meta.dirname, "second", "parking.ts") }));
 
   // La commande des gestes de la cuisine (ticket, livraison), donnée à chaque début de session (gestures/gestures.ts, gestures/hook-of-gestures.ts).
   const theGestures = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfGestures({ node: options.node, cible: held.cible }));

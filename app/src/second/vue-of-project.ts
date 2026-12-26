@@ -3,8 +3,8 @@
 // là où le crochet du second (blockage-of-second.ts) les lit.
 import { mkdirSync, writeFileSync } from "node:fs";
 import type { Card, Board } from "../facts.ts";
-import type { CardOfTheVue, VueOfProject } from "./context-of-blockage.ts";
-import { VIEWS, vueOf } from "./blockage-of-second.ts";
+import type { CardOfTheVue, VueOfProject } from "../../../runtime/src/shared/second/context-of-blockage.ts";
+import { VIEWS, vueOf } from "../../../runtime/src/shared/second/blockage-of-second.ts";
 const THE_CHEF = "the chef";
 
 // Qui est vraiment attendu d'une carte : le chef seulement quand elle lui demande quelque chose.

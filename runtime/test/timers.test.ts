@@ -24,6 +24,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/tray-background/system.ts": [1, POLL],
   "app/src/update-background/survival.ts": [1, POLL],
   "runtime/src/kitchen/main.ts": [1, "the pace of the kitchen's turns"],
+  "runtime/src/shared/conversation-channel.ts": [1, "the settle wait of a claim (SETTLE_MS): another station's claim lands in the gist, which sends no event, then every claim is read back"],
   "runtime/src/station-pause.ts": [1, "a limit counted in the station's awake time: the deadline that stops a proof tool that never ends (a child keeping its pipe open emits no event), the one after which a step of the turn that never answers is left behind (a step that hangs sends no event)"],
   "runtime/src/mise-a-jour/mettre-a-jour.ts": [1, POLL],
   "app/src/priority.ts": [1, GUARD],

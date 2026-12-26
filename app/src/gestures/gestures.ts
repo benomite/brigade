@@ -16,7 +16,7 @@ import { isGitLabProject, usesGitLab, type Provider } from "../projects/services
 import { clientOfThePriority, sendByFetch, type ClientOfThePriority } from "../priority.ts";
 import { NUMBER, wordsOf, type Words } from "./words.ts";
 import { contextOfGestures } from "./context.ts";
-import { EVENT } from "../second/hook-of-the-file.ts";
+import { EVENT } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
 import { providersFromEnvironment, ticketStoreOf, codeHostOf } from "./providers.ts";
 import type { TicketStore, Writer } from "../ticket-store/store.ts";
 import type { CodeHost } from "../code-host/host.ts";

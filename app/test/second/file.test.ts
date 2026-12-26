@@ -9,10 +9,10 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { describe, test, type TestContext } from "node:test";
-import { hooksOfTheFile, MATCHER } from "../../src/second/hook-of-the-file.ts";
+import { hooksOfTheFile, MATCHER } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
 import { callByGh } from "../../src/account/call-by-gh.ts";
 import { contextOfTheFile, contextOfTheWriting, readTheFile } from "../../src/second/file.ts";
-import { settingsOfSecond, type SettingsOfSecond } from "../../src/second/launch.ts";
+import { settingsOfSecond, type SettingsOfSecond } from "../../../runtime/src/shared/second/launch.ts";
 import { argumentsOfSecond } from "../../src/engine/claude.ts";
 import { openTerminals, type Launch } from "../../src/terminals.ts";
 import type { CallGitHub } from "../../src/account/board/client.ts";
@@ -96,7 +96,7 @@ const BLOCK = [
 
 describe("le crochet de la file, dans les réglages du second", () => {
   test("SessionStart pour startup, resume et compact", () => {
-    const settings = settingsOfSecond(hooksOfTheFile({ node: "/usr/bin/node", gh: "gh", cible: { nom: "brigade", depot: "acme/brigade" } }));
+    const settings = settingsOfSecond(hooksOfTheFile({ node: "/usr/bin/node", gh: "gh", script: SCRIPT, cible: { nom: "brigade", depot: "acme/brigade" } }));
     const hooks = settings.hooks?.SessionStart ?? assert.fail("pas de SessionStart");
     assert.equal(hooks.length, 1);
     assert.deepEqual(MATCHER.split("|"), ["startup", "resume", "compact"]);

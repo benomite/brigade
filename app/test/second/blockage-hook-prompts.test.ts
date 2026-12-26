@@ -5,7 +5,7 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { blockage } from "../../src/second/blockage-of-second.ts";
+import { blockage } from "../../../runtime/src/shared/second/blockage-of-second.ts";
 
 const VUE = { banners: [{ label: "STOPPED", waitsFor: "a restart", waitsOn: "the chef" }], rail: [{ number: 221, title: "Espace card", displayed: "queued", real: "queued", waitsOn: "the chef" }] };
 

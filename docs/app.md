@@ -370,12 +370,12 @@ project's own settings change by pull request ([reglages.md](reglages.md)); the 
 ## The second
 
 Each project has a **second**: `claude` launched in the project's folder, in a real terminal on the right, with the second's
-role appended to its system prompt (`app/src/second/role.md`, `app/src/second/launch.ts`) — nothing to type and nothing
+role appended to its system prompt (`runtime/src/shared/second/role.md`, `runtime/src/shared/second/launch.ts`: one source for the app and the station's second, see [`runtime/the-station-second.md`](runtime/the-station-second.md)) — nothing to type and nothing
 written into the project's `.claude/`. It runs `claude --continue`, or `claude` when there is nothing to resume.
 
 - **Hooks** the app gives it at each start: the chef's queue read from GitHub (`app/src/second/file.ts`), the command that
   parks or unparks a ticket (`app/src/second/parking.ts`), and the project's view when a message asks why things are blocked
-  (`app/src/second/blockage-of-second.ts`).
+  (`runtime/src/shared/second/blockage-of-second.ts`).
 - **The direction.** The product doc declared in the project's bindings holds a `## Direction` section: where the project is
   going, `### Next milestones` (ordered) and `### Out of scope`. The second writes it when it is missing and updates it with
   each of the chef's answers, in the same turn. On opening, when the rail and the backlog (open issues without `idea`)

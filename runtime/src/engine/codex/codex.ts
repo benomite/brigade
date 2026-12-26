@@ -1,4 +1,5 @@
 // The Codex adapter of the engine seam: the one place that knows the Codex CLI's command line, stream and credential.
+import { readFileSync } from "node:fs";
 import { execFileSync } from "../../shared/sans-invite.ts";
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { CODEX_SHOWN } from "../../shared/engines-shown.ts";
@@ -40,7 +41,9 @@ export const codex: Engine = {
     // The denied commands live in a `.rules` file of a private `CODEX_HOME`: without a private root there is nowhere to put them.
     if (request.privateTemp === undefined) throw new Error("Codex needs a private temporary root for its denied commands");
     const wrapped = request.sandbox(binary, argumentsCodex(request.calibration, request.write, request.resume), request.cwd, request.write);
-    return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: withCredential(base, request.environment, request.privateTemp, [...DENIED_COMMANDS, ...(request.denied ?? [])]), secrets: {} };
+    // Codex has no hooks here: the second's role leads its input, and what its hooks would tell it is not told.
+    const input = request.second === undefined ? request.input : `${readFileSync(request.second.role, "utf8")}\n\n${request.input}`;
+    return { command: wrapped.commande, args: wrapped.args, input, cwd: request.cwd, env: withCredential(base, request.environment, request.privateTemp, [...DENIED_COMMANDS, ...(request.denied ?? [])]), secrets: {} };
   },
   // The last message of each turn (a turn ends with `turn.completed`; one cut short still gives its last message).
   readAnswers(stream) {

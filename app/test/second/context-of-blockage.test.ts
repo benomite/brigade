@@ -4,8 +4,8 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { ROLE_OF_SECOND } from "../../src/second/launch.ts";
-import { contextOfBlockage } from "../../src/second/context-of-blockage.ts";
+import { ROLE_OF_SECOND } from "../../../runtime/src/shared/second/launch.ts";
+import { contextOfBlockage } from "../../../runtime/src/shared/second/context-of-blockage.ts";
 
 const QUESTION = "pourquoi on est bloqués ?";
 const VUE = {

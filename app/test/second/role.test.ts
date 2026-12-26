@@ -5,7 +5,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { describe, test } from "node:test";
-import { ROLE_OF_SECOND } from "../../src/second/launch.ts";
+import { ROLE_OF_SECOND } from "../../../runtime/src/shared/second/launch.ts";
 
 const ROLE = readFileSync(ROLE_OF_SECOND, "utf8");
 

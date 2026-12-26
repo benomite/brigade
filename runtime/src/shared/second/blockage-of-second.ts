@@ -34,11 +34,11 @@ export function blockage(entry: { prompt?: string }, target: Target, views: stri
   return vue === undefined ? "" : JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: contextOfBlockage(entry.prompt, vue) } });
 }
 
-// Joué par `claude` : `node blockage-of-second.ts <nom>`, le message du chef sur l'entrée standard. Le crochet sort
+// Joué par `claude` : `node blockage-of-second.ts <nom> [<dossier des vues>]` (celui de la station est dans sa copie du projet), le message du chef sur l'entrée standard. Le crochet sort
 // toujours en 0 et ne bloque jamais la session ; ce qui échoue ne rend rien.
 if (import.meta.main) {
   try {
-    const output = blockage(JSON.parse(readFileSync(0, "utf8")) as { prompt?: string }, { nom: process.argv[2] ?? "" });
+    const output = blockage(JSON.parse(readFileSync(0, "utf8")) as { prompt?: string }, { nom: process.argv[2] ?? "" }, process.argv[3] || VIEWS());
     if (output !== "") process.stdout.write(`${output}\n`);
   } catch {}
   process.exit(0);
