@@ -466,7 +466,6 @@ main > header,
 .a-regarder-explication { color: var(--text-soft); }
 .a-regarder ol { list-style: none; padding: 0; margin: 0; display: grid; gap: var(--pas-3); }
 .carte-a-regarder { display: grid; gap: var(--pas-2); padding: var(--pas-3); border: 1px solid var(--line); border-radius: var(--rayon-bouton); background: var(--surface-card); }
-.a-regarder-images { display: flex; flex-wrap: wrap; gap: var(--pas-2); }
-.a-regarder-ecran { margin: 0; display: flex; flex-wrap: wrap; gap: var(--pas-2); }
-.a-regarder-ecran img { max-width: 100%; max-height: 16rem; }
+.a-regarder-images { display: grid; gap: var(--pas-3); }
+.a-regarder-images .changement-images { flex: none; height: 16rem; }
 .a-regarder-remarque { width: 100%; box-sizing: border-box; }

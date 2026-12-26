@@ -8,7 +8,7 @@
 .revue-du-design h1 { margin: 0; font-size: var(--size-page); }
 .revue-du-design h2 { margin: 0; font-size: var(--taille-intertitre); }
 .revue-du-design p { margin: 0; }
-.revue-pr, .revue-note, .revue-compte, .revue-accord { color: var(--text-muted); }
+.revue-pr, .revue-compte, .revue-accord { color: var(--text-muted); }
 .revue-demande, .revue-raisons { color: var(--text-soft); white-space: pre-wrap; }
 /* The body takes the room left but never less than 400px (the window then scrolls); the list scrolls in its own column, the footer never moves. */
 .revue-corps { display: grid; grid-template-columns: 260px minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); flex: 1 1 0; gap: var(--pas-4); min-height: 400px; }
@@ -19,14 +19,11 @@
 .revue-ecran[aria-current="true"] { background: var(--surface-selected); border-color: var(--accent); }
 .revue-badge { font-size: var(--taille-meta); color: var(--text-muted); }
 .revue-vue { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; min-height: 0; overflow: hidden; }
-.revue-ligne, .revue-onglets, .revue-zoom, .revue-pages, .revue-gestes { display: flex; align-items: center; gap: var(--pas-2); }
-.revue-ligne { gap: var(--pas-3); }
-.revue-onglets [aria-pressed="true"] { border-color: var(--accent); }
-.revue-scene { display: flex; flex: 1 1 0; gap: var(--pas-3); min-height: 240px; overflow: hidden; touch-action: none; background: var(--surface-second); border: 1px solid var(--line); border-radius: var(--radius-card); }
-.revue-volet { display: flex; flex: 1; flex-direction: column; gap: var(--pas-1); min-width: 0; min-height: 0; margin: 0; padding: var(--pas-2); color: var(--text-muted); }
-.revue-image { display: flex; flex: 1 1 0; min-height: 0; flex-direction: column; align-items: center; justify-content: center; gap: var(--pas-2); overflow: hidden; }
-.revue-image img { max-width: 100%; max-height: 100%; transform: translate(var(--pan-x, 0), var(--pan-y, 0)) scale(var(--zoom, 1)); }
-.revue-image:not([data-etat="ready"]) img, .revue-image[data-etat="ready"] .revue-attente { display: none; }
+.revue-zoom, .revue-pages, .revue-gestes { display: flex; align-items: center; gap: var(--pas-2); }
+/* The stage holds the screen changes (components/screen-change/), which draw their own images; the sketches lie on it directly. */
+.revue-scene { display: flex; flex-direction: column; flex: 1 1 0; min-height: 240px; overflow: hidden; touch-action: none; }
+.revue-scene > .changement-d-ecran { flex: 1 1 0; }
+.revue-du-design[data-esquisses="true"] .revue-scene { flex-direction: row; gap: var(--pas-3); background: var(--surface-second); border: 1px solid var(--line); border-radius: var(--radius-card); }
 .revue-pied { display: flex; flex-direction: column; gap: var(--pas-2); }
 .revue-champ { width: 100%; padding: var(--pas-2) var(--pas-3); font: inherit; color: var(--text); background: var(--surface-raised); border: 1px solid var(--line-control); border-radius: var(--rayon-bouton); }
 .revue-gestes { justify-content: flex-end; }
@@ -36,6 +33,8 @@
 .revue-du-design[data-telephone="true"] { padding: var(--pas-3); }
 .revue-du-design[data-telephone="true"] .revue-corps { display: flex; flex-direction: column; flex: none; min-height: 0; }
 .revue-du-design[data-telephone="true"] .revue-scene { min-height: 320px; }
+/* On a phone the screen change gives its images their height (components/screen-change/): the stage takes what it needs. */
+.revue-du-design[data-telephone="true"][data-esquisses="false"] .revue-scene, .revue-du-design[data-telephone="true"] .revue-scene > .changement-d-ecran { flex: none; min-height: 0; }
 .revue-du-design[data-telephone="true"] .revue-pages { justify-content: space-between; }
 .revue-du-design[data-telephone="true"] p { font-size: var(--taille-intertitre); }
 .revue-du-design[data-telephone="true"] .revue-ecran, .revue-du-design[data-telephone="true"] .revue-champ { min-height: 44px; }

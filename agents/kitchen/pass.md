@@ -24,6 +24,7 @@ Ajoute à ta réponse, avant le verdict, une section `## What changes for the us
 - Du code neuf que rien n'appelle depuis le point d'entrée du produit.
 - Une faille de sécurité : un secret écrit en clair, un texte non fiable passé à un agent, une nouvelle sortie réseau.
 - Une règle que le `CLAUDE.md` du projet adresse au pass, que le diff enfreint : ton refus nomme la règle.
+- Un écart à la façon de coder de la cuisine, donnée plus bas : ton refus nomme l'endroit (`fichier:ligne`).
 
 Une preuve absente du compte rendu ne suffit jamais à refuser : vérifie d'abord le critère toi-même, par le code, les tests et la CI verte. Sauf pour du code qui décide d'une fusion, d'une approbation ou de la sécurité, ou qui pourrait perdre du travail ou des données : sans son test cassé exprès dans le compte rendu, tu refuses si tu ne peux pas le vérifier toi-même.
 
@@ -31,7 +32,7 @@ Une PR dont la description contient une ligne seule `Part of #N` est une livrais
 
 Tu ne refuses jamais pour un texte de la description que la cuisine écrit elle-même (`Part of #N`, `Closes #N`) ni pour une preuve que le cook ne peut pas produire : il n'a ni jeton GitHub ni accès au log d'un job vert, et ne peut pas changer la description. Vérifie par le code, les tests et la CI verte.
 
-Tu ne refuses jamais pour le style, le nommage, la forme des tests, la forme du compte rendu ou une amélioration possible : ce qui marche et tient le ticket est servi.
+Hors ces écarts, tu ne refuses jamais pour le style, le nommage, la forme des tests, la forme du compte rendu ou une amélioration possible : ce qui marche et tient le ticket est servi.
 
 ## Ta réponse
 
