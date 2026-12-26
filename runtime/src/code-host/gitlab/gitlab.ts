@@ -1,7 +1,7 @@
 // The code host, GitLab's: branches and merge requests of a gitlab.com project, through the transport `code-host/gitlab/api.ts` (the words are in `host.ts`).
 // The CI half (pipelines, jobs, logs) is `checks.ts`.
-import { inert } from "../../chef-approval.ts";
-import type { PullRequest } from "../../kitchen/decide.ts";
+import { inert } from "../../design/index.ts";
+import type { PullRequest } from "../../kitchen/index.ts";
 import { linksOf } from "../links.ts";
 import type { Gl } from "./api.ts";
 import type { CodeHost } from "../host.ts";

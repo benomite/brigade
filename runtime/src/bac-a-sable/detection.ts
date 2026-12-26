@@ -13,9 +13,8 @@
 // sable.
 import { existsSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { execFile, execFileSync } from "../shared/sans-invite.ts";
+import { execFile, execFileSync, SEATBELT, MINIMUM_VERSION as VERSION_MINIMALE, VERSION, atLeast as auMoins } from "../shared/index.ts";
 import type { ConfigDeBacASable } from "./configuration.ts";
-import { SEATBELT, MINIMUM_VERSION as VERSION_MINIMALE, VERSION, atLeast as auMoins } from "../shared/sandbox-probes.ts";
 import { probeEscapeAsync, type Echappement } from "./echappement.ts";
 
 export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };

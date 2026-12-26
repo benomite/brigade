@@ -5,8 +5,8 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, writeFi
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { fetchTicket, ticketRef } from "../src/ticket-fetch.ts";
-import { gitCli, limitOf, type Git } from "../src/worktree-git.ts";
+import { fetchTicket, ticketRef } from "../src/repositories/ticket-fetch.ts";
+import { gitCli, limitOf, type Git } from "../src/shared/worktree-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const env = { ...ENV_GIT };

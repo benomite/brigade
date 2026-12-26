@@ -13,7 +13,7 @@ import { Fake } from "./helpers/false-vue.ts";
 
 const NOW = Date.parse("2026-12-23T08:00:00Z");
 const NO_DISPLAY = "No display to render this delivery, so no screenshot was taken; the chef checks it on screen: no X server";
-// A request as the kitchen posts it (runtime/src/chef-approval.ts): with images, or none and why.
+// A request as the kitchen posts it (runtime/src/design/chef-approval.ts): with images, or none and why.
 function asked(pr: number, shown: number | string, author_association = "MEMBER") {
   const request = { kind: "review", pr, head: "a".repeat(40), images: typeof shown === "number" ? "f".repeat(64) : "none", change: "c1", judge: "chef" } as const;
   return { body: `${requestBody(request, { screens: shown, risky: [], release: false })}\n\n${requestMarker(request)}`, created_at: new Date(NOW - 3_600_000).toISOString(), author_association };

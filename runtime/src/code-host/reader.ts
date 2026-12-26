@@ -1,8 +1,8 @@
 // What the ticket store needs of the code host to build the queue: the open deliveries and the epic branches, read on the host the project declares.
 import type { Gh } from "./github/gh.ts";
 import type { Gl } from "./gitlab/api.ts";
-import type { PullRequest } from "../kitchen/decide.ts";
-import { readHost } from "../ticket-store/github/github.ts";
+import type { PullRequest } from "../kitchen/index.ts";
+import { readHost } from "../ticket-store/index.ts";
 import { openDeliveries } from "./gitlab/gitlab.ts";
 
 export type HostReader = () => Promise<{ prs: PullRequest[]; epicBranches: number[] }>;

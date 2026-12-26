@@ -2,9 +2,8 @@
 // answer (ownership, a missing ref, a stopped command) the files of the clone's checkout, which the kitchen keeps equal to it.
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { attempt } from "../read-json.ts";
-import type { Git } from "../worktree-git.ts";
-import type { LocalFiles } from "../code-host/github/head-runs.ts";
+import { attempt, type Git } from "../shared/index.ts";
+import type { LocalFiles } from "../code-host/index.ts";
 
 const DIR = ".github/workflows";
 

@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { gitCli } from "../src/worktree-git.ts";
+import { gitCli } from "../src/shared/worktree-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const env = { ...ENV_GIT };

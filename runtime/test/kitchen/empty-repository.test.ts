@@ -10,7 +10,7 @@ import type { Gh } from "../../src/code-host/github/gh.ts";
 import { takeFailedReason } from "../../src/shared/take-failed.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
-import { ticketCooks } from "../../src/ticket-cook.ts";
+import { ticketCooks } from "../../src/repositories/ticket-cook.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil } from "../support/fake-kitchen.ts";
 
 const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };

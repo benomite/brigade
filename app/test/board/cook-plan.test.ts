@@ -1,4 +1,4 @@
-// A cook's plan on its card (#4052): the kitchen keeps it in one comment of its own on the ticket (runtime/src/cook-plan.ts);
+// A cook's plan on its card (#4052): the kitchen keeps it in one comment of its own on the ticket (runtime/src/kitchen/cook-plan.ts);
 // a Cooking card reads its ticket's comments since the take, and draws the steps: done, in progress, next.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";

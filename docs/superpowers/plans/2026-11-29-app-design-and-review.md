@@ -6,7 +6,7 @@
 
 **Goal:** Make the app its own design reference, and let the chef choose sketches and approve finished screens before the kitchen merges them.
 
-**Architecture:** One pure module reads the review files, computes their hash and reads their markers. The kitchen and the app share it, so both always agree on what was approved. Git checks and kitchen decisions live beside `runtime/src/epics.ts`; `kitchen.ts` only calls them. The app reads images at a fixed commit, records an answer, and never merges.
+**Architecture:** One pure module reads the review files, computes their hash and reads their markers. The kitchen and the app share it, so both always agree on what was approved. Git checks and kitchen decisions live beside `runtime/src/epics/epics.ts`; `kitchen.ts` only calls them. The app reads images at a fixed commit, records an answer, and never merges.
 
 **Tech Stack:** TypeScript on Node 26 (no build), Electron, Capacitor WebView, `gh` and `git` through the kitchen's `Gh` and `Git`, and `scripts/capture-ecran/`.
 
@@ -43,7 +43,7 @@
 | `runtime/src/design/review-file.ts` | Pure: settings, file formats, hashes, markers. No `node:` import, because the phone bundles it |
 | `runtime/src/design/captures.ts` | Git checks on a delivery's captures and sketches |
 | `runtime/src/design/decisions.ts` | Request, approval, send back and sketches, called by `kitchen.ts` |
-| `runtime/src/no-ci.ts` | `warnNoCi` and its constants, moved out of `kitchen.ts` unchanged to make room |
+| `runtime/src/ci/no-ci.ts` | `warnNoCi` and its constants, moved out of `kitchen.ts` unchanged to make room |
 | `agents/kitchen/design-{cook,pass,manager}.md` | Instructions added to a prompt only when `design` is `chef` |
 | `app/src/design-review/read-review.ts`, `answer-design.ts` | Read a request and its images; send the decision |
 | `app/src/board-actions/post-once.ts` | Post a comment at most once, even after a timeout |
@@ -54,7 +54,7 @@
 ## Gate A (the second): before epic 1 is filed
 
 - [x] **#4878 is merged and installed** on the station that cooks Brigade and in the chef's desktop app. The chef confirmed their phone on 30 November.
-- [x] **Names from #4878**, read on `main` on 29 November and used below. Its code is in `runtime/src/chef-approval.ts` (a risk zone):
+- [x] **Names from #4878**, read on `main` on 29 November and used below. Its code is in `runtime/src/design/chef-approval.ts` (a risk zone):
   - `changeOf(git, clone, base, head, zones)` computes the `change` fingerprint; `lastRequest(comments)` finds the standing request and its latest answer; `mergeOrAsk` runs after the pass, and `onChefAnswer` after the chef's answer. Today `onChefAnswer` opens the epic's child, through `openEpicChild(act, epic, title, body, why)`.
   - `inert()` neutralizes every `<!-- brigade:` marker in what the kitchen posts. The only exception is `act.comment(issue, body, marker)`: **a design marker must go through `marker`**, never through `body`.
   - A comment that is not an answer must start with one of the `KITCHEN` prefixes. `Parked for the chef: ` is one of them.
@@ -123,7 +123,7 @@ Depends on Task 1
 ### Task 3: The setting, the files, the hashes and the markers
 
 **Files:**
-- Create: `runtime/src/design/review-file.ts`, `runtime/src/no-ci.ts`
+- Create: `runtime/src/design/review-file.ts`, `runtime/src/ci/no-ci.ts`
 - Modify: `runtime/src/kitchen/main.ts`, `runtime/src/kitchen/kitchen.ts`, `docs/runtime/README.md`
 - Test: `runtime/test/design/review-file.test.ts`, `runtime/test/kitchen/kitchen.test.ts`
 
@@ -178,7 +178,7 @@ Markers: the formats in the spec's sections 8.4 and 8.6, exactly.
   - Kitchen: with `settings: () => null`, no pass starts, nothing merges and an approved ticket stays as it is, while a cook can still start. A pass that was already running when the file became unreadable does not merge: its ticket stays `in-pass` and is judged again once the file can be read. `main.ts` logs the reason once, not at every turn.
   - `main.ts` tells a file that is missing from the base (empty `git ls-tree`, `null`) from a Git command that fails (`unreadable`).
 - [ ] **Step 2:** Run `node --test test/design/review-file.test.ts test/kitchen/kitchen.test.ts` in `runtime/`: FAIL.
-- [ ] **Step 3: Implement.** First move `warnNoCi` and its three `NO_CI_*` constants to `runtime/src/no-ci.ts`, with no change in behavior. In `turn()`, when `settings()` is null, drop the `review` actions and the `take` actions on tickets that have `approved`.
+- [ ] **Step 3: Implement.** First move `warnNoCi` and its three `NO_CI_*` constants to `runtime/src/ci/no-ci.ts`, with no change in behavior. In `turn()`, when `settings()` is null, drop the `review` actions and the `take` actions on tickets that have `approved`.
 - [ ] **Step 4:** Same command: PASS, including the 1,000-line check; `npm --prefix runtime run typecheck` is clean. A test proves `review-file.ts` has no `node:` import.
 - [ ] **Step 5:** Commit.
 
@@ -188,7 +188,7 @@ Depends on Task 3
 
 **Files:**
 - Create: `runtime/src/design/captures.ts`, `agents/kitchen/design-cook.md`, `agents/kitchen/design-pass.md`, `agents/kitchen/design-manager.md`
-- Modify: `runtime/src/kitchen/kitchen.ts`, `agents.ts`, `github.ts` and `decide.ts` (in `runtime/src/kitchen/`); `runtime/src/epics.ts`; `docs/runtime/README.md`
+- Modify: `runtime/src/kitchen/kitchen.ts`, `agents.ts`, `github.ts` and `decide.ts` (in `runtime/src/kitchen/`); `runtime/src/epics/epics.ts`; `docs/runtime/README.md`
 - Test: `runtime/test/design/captures.test.ts` (real git repositories), `runtime/test/kitchen/kitchen.test.ts`, `runtime/test/kitchen/agents.test.ts`, `runtime/test/epics.test.ts`
 
 **Interfaces:**
@@ -242,7 +242,7 @@ Depends on Task 4
 
 **Files:**
 - Create: `runtime/src/design/decisions.ts`
-- Modify: `runtime/src/chef-approval.ts` (from #4878), `runtime/src/kitchen/kitchen.ts`, `runtime/src/epics.ts`, `agents/kitchen/supervisor.md`, `docs/runtime/README.md`
+- Modify: `runtime/src/design/chef-approval.ts` (from #4878), `runtime/src/kitchen/kitchen.ts`, `runtime/src/epics/epics.ts`, `agents/kitchen/supervisor.md`, `docs/runtime/README.md`
 - Test: `runtime/test/design/decisions.test.ts`, `runtime/test/kitchen/kitchen.test.ts`
 
 **Interfaces:**
@@ -284,14 +284,14 @@ Rules:
 Depends on Task 5
 
 **Files:**
-- Modify: `runtime/src/kept-deliveries.ts`, `runtime/src/design/captures.ts`, `runtime/src/design/decisions.ts`, `runtime/src/epics.ts`, `runtime/src/kitchen/kitchen.ts`, the three `agents/kitchen/design-*.md`, `docs/runtime/README.md`
+- Modify: `runtime/src/repositories/kept-deliveries.ts`, `runtime/src/design/captures.ts`, `runtime/src/design/decisions.ts`, `runtime/src/epics/epics.ts`, `runtime/src/kitchen/kitchen.ts`, the three `agents/kitchen/design-*.md`, `docs/runtime/README.md`
 - Test: `runtime/test/design/captures.test.ts`, `runtime/test/design/decisions.test.ts`, `runtime/test/epics.test.ts`, `runtime/test/kitchen/kitchen.test.ts`
 
 **Interfaces:**
 - Produces: `checkSketches(input: { git: Git; cwd: string; head: string; base: string; folder: string }): Promise<{ sketches: Sketches; images: string } | { bad: string }>`, where `folder` is `docs/captures/<n>/sketches`; `countEpicTry(act, epic: Issue, reason: string): Promise<"again" | "parked">` in `epics.ts`.
 
 Rules:
-- **Sketches**: a cook's line `SKETCHES: <question>` counts only in `chef`, and the question must equal the one in `sketches.json`. Every file that differs from the base must be in the sketches folder, except that a new round may replace older sketches. The kitchen pushes the branch, opens no PR, posts the request (first words: `Parked for the chef: choose a direction. `), adds `parked:chef`, then removes `taken`. After a restart, it only finishes what is missing. **Sketches are published through `runtime/src/kept-deliveries.ts` (#4880)**: they are kept on disk as another kind of delivery. A failed push or request is retried without a cook, and after 3 failures in a row the ticket is parked for the supervisor. `bad` is a counted send-back. In `auto`, the line has no effect.
+- **Sketches**: a cook's line `SKETCHES: <question>` counts only in `chef`, and the question must equal the one in `sketches.json`. Every file that differs from the base must be in the sketches folder, except that a new round may replace older sketches. The kitchen pushes the branch, opens no PR, posts the request (first words: `Parked for the chef: choose a direction. `), adds `parked:chef`, then removes `taken`. After a restart, it only finishes what is missing. **Sketches are published through `runtime/src/repositories/kept-deliveries.ts` (#4880)**: they are kept on disk as another kind of delivery. A failed push or request is retried without a cook, and after 3 failures in a row the ticket is parked for the supervisor. `bad` is a counted send-back. In `auto`, the line has no effect.
 - **The answer**: an old or forged answer has no effect. `choose` and `others` change no `try:` label. An answer is delivered to the next cook with the ticket's comments, as today.
 - **After a choice**: a delivery that still has a `sketches/` folder goes back to a cook, and this counts as a try. A further `SKETCHES:` is refused in the same way, unless the latest valid answer is `others`.
 - **In an epic**: the choice ticket delivers `docs/captures/<epic>/direction.md` and `direction.png`, with no `sketches/` folder. `direction.png` follows the image rules. These two files are not captures.

@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { cookPlans, cookText } from "../src/cook-plan.ts";
+import { cookPlans, cookText } from "../src/kitchen/cook-plan.ts";
 import { PLAN_HEAD, planComment, planIn } from "../src/shared/cook-plan.ts";
 import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
 import type { Kind, Run } from "../src/kitchen/runs.ts";

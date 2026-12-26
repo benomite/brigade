@@ -13,9 +13,8 @@
 // Ce que la mise à jour a donné est noté dans son répertoire (`etat.ts`) : la station le relaie au
 // journal de chaque projet, et la file le dit.
 import { existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
-import { sleep } from "../sleep.ts";
+import { sleep, projectsOfTheKitchen } from "../shared/index.ts";
 import { join } from "node:path";
-import { projectsOfTheKitchen } from "../shared/projects.ts";
 import { lireEnService } from "./en-service.ts";
 import { ecrireEtatMiseAJour, lireEtatMiseAJour, noterIssue, PAQUETS, type EtatMiseAJour, type Issue } from "./etat.ts";
 import type { Publication, Publications } from "./publications.ts";

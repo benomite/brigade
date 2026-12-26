@@ -4,8 +4,8 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../src/kitchen/kitchen.ts";
-import { reviewRepos } from "../src/review-repo.ts";
-import { ticketOfWorktree } from "../src/worktree-sweep.ts";
+import { reviewRepos } from "../src/repositories/review-repo.ts";
+import { ticketOfWorktree } from "../src/repositories/worktree-sweep.ts";
 import { origin, sh } from "./support/fake-kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
 

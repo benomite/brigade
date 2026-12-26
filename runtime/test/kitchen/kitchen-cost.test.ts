@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { engine } from "../../src/engine/index.ts";
-import { recordCost, spentLabel, tokensOfLabel } from "../../src/run-cost.ts";
+import { recordCost, spentLabel, tokensOfLabel } from "../../src/kitchen/run-cost.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";

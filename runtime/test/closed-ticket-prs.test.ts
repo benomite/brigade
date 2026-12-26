@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { closedTicketPrs } from "../src/closed-ticket-prs.ts";
+import { closedTicketPrs } from "../src/repositories/closed-ticket-prs.ts";
 import type { PullRequest } from "../src/kitchen/decide.ts";
 import { gestures } from "../src/code-host/registry.ts";
 

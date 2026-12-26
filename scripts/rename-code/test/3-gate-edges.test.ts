@@ -99,3 +99,16 @@ test("a mapping that does not read stops the gate, naming the file, never green"
     rmSync(copy, { recursive: true, force: true });
   }
 }));
+
+test("an export list whose names each end with a comment is read by its names, never by the comment's words (#6443)", inFixture((repo) => {
+  write(repo, "runtime/src/service/index.ts", '// The service: what it offers, en plus.\nexport {\n  openDoor, // Opens one gate, plus the rules that refuse a projet.\n  type Rule, // A rule (see https://example.com/regles).\n} from "./door.ts";\n');
+  write(repo, "runtime/src/service/door.ts", "export const openDoor = 1;\nexport type Rule = number;\n");
+  commit(repo);
+  let r = gate(repo);
+  assert.equal(r.code, 0, r.out);
+  write(repo, "runtime/src/service/index.ts", '// The service.\nexport {\n  openDoor, // Opens one gate.\n  ouvrirPorte, // The same, in French.\n} from "./door.ts";\n');
+  commit(repo);
+  r = gate(repo);
+  assert.equal(r.code, 1, r.out);
+  assert.match(r.out, /runtime\/src\/service\/index\.ts: exported symbol `ouvrirPorte` French word `ouvrir`/);
+}));

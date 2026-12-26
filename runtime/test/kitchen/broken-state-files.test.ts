@@ -10,15 +10,15 @@ import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { listRuns, type Kind, type Run } from "../../src/kitchen/runs.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Gestures } from "../../src/kitchen/gestures.ts";
-import { readState, writeState } from "../../src/read-json.ts";
-import { ciTries } from "../../src/ci-tries.ts";
-import { lostShells } from "../../src/lost-shell.ts";
-import { managerRetries } from "../../src/manager-retries.ts";
-import { mainRerun } from "../../src/main-rerun.ts";
-import { redAgainstBase } from "../../src/red-against-base.ts";
-import { keptAnswers } from "../../src/kept-answers.ts";
-import { cookPlans } from "../../src/cook-plan.ts";
-import { applyManagerEnd } from "../../src/split-replay.ts";
+import { readState, writeState } from "../../src/shared/read-json.ts";
+import { ciTries } from "../../src/ci/ci-tries.ts";
+import { lostShells } from "../../src/kitchen/lost-shell.ts";
+import { managerRetries } from "../../src/kitchen/manager-retries.ts";
+import { mainRerun } from "../../src/ci/main-rerun.ts";
+import { redAgainstBase } from "../../src/ci/red-against-base.ts";
+import { keptAnswers } from "../../src/kitchen/kept-answers.ts";
+import { cookPlans } from "../../src/kitchen/cook-plan.ts";
+import { applyManagerEnd } from "../../src/epics/split-replay.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
@@ -133,12 +133,12 @@ test("a state file written on a full disk is left whole as it was, with nothing 
 // Every module that keeps a state of the kitchen writes it through `writeState` and reads it through `readState`: a plain
 // write leaves half a file on a full disk, and a plain read fails on it every turn. In runs.ts, only the relay's own files
 // (`relay.json`, `end.json`) are read as it writes them; a run's `meta.json` is read through readState.
-const STATE_MODULES = ["failing-steps.ts", "no-ci.ts", "stuck-ci.ts", "ci-tries.ts", "lost-shell.ts", "manager-retries.ts", "main-rerun.ts", "epic-sync.ts", "red-against-base.ts", "kept-deliveries.ts", "kept-answers.ts", "cook-plan.ts", "split-replay.ts", "kitchen/kitchen.ts", "kitchen/runs.ts"];
+const STATE_MODULES = ["supervision/failing-steps.ts", "ci/no-ci.ts", "ci/stuck-ci.ts", "ci/ci-tries.ts", "kitchen/lost-shell.ts", "kitchen/manager-retries.ts", "ci/main-rerun.ts", "epics/epic-sync.ts", "ci/red-against-base.ts", "repositories/kept-deliveries.ts", "kitchen/kept-answers.ts", "kitchen/cook-plan.ts", "epics/split-replay.ts", "kitchen/kitchen.ts", "kitchen/runs.ts"];
 test("the kitchen's state files are written whole and read through readState (#6402)", () => {
   for (const module of STATE_MODULES) {
     const source = readFileSync(join(import.meta.dirname, "../../src", module), "utf8");
-    assert.doesNotMatch(source, /\bwriteFileSync\(/, `${module} writes a file with writeFileSync: write a state file with writeState (runtime/src/read-json.ts), aside then renamed`);
+    assert.doesNotMatch(source, /\bwriteFileSync\(/, `${module} writes a file with writeFileSync: write a state file with writeState (runtime/src/shared/read-json.ts), aside then renamed`);
     if (module === "kitchen/runs.ts") assert.match(source, /readState<RunMeta \| null>\(files\(dir\)\.meta, null, log\)/, "runs.ts reads a run's meta.json with readState, which sets a broken one aside");
-    else assert.doesNotMatch(source, /JSON\.parse\(readFileSync|\breadJson\b/, `${module} reads a state file with JSON.parse or readJson: read it with readState (runtime/src/read-json.ts), which sets a broken one aside`);
+    else assert.doesNotMatch(source, /JSON\.parse\(readFileSync|\breadJson\b/, `${module} reads a state file with JSON.parse or readJson: read it with readState (runtime/src/shared/read-json.ts), which sets a broken one aside`);
   }
 });

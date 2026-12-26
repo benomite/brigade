@@ -4,7 +4,7 @@ import { execFileSync } from "node:child_process";
 import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { SYNC_EVERY_MS, syncEpicBranches, syncTitle } from "../src/epic-sync.ts";
+import { SYNC_EVERY_MS, syncEpicBranches, syncTitle } from "../src/epics/epic-sync.ts";
 import type { Issue } from "../src/kitchen/decide.ts";
 import { githubCodeHost } from "../src/code-host/github/github.ts";
 import type { Gh } from "../src/code-host/github/gh.ts";

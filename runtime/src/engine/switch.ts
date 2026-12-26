@@ -3,7 +3,7 @@
 // once that moment has passed the engine is the choice again, with nothing to do. With no fallback the kitchen waits.
 import { mkdirSync } from "node:fs";
 import { dirname } from "node:path";
-import { readJson, writeState } from "../read-json.ts";
+import { readJson, writeState } from "../shared/index.ts";
 import type { Engine } from "./engine.ts";
 
 export type Choice = { engine: Engine; fallback: boolean; until: number | null } | { waitUntil: number };

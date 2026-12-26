@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
-import { proofRun } from "../../src/bac-a-sable/proof-run.ts";
+import { proofRun } from "../../src/launch/proof-run.ts";
 import { PROOF_DIR } from "../../src/design/proof.ts";
 import { readTools } from "../../src/shared/tools-declaration.ts";
 

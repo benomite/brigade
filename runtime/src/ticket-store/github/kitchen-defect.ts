@@ -1,11 +1,8 @@
 // A defect of the kitchen itself is filed as a `prio:0` ticket on Brigade's own repository, once: the supervisor asks by gesture, the kitchen files, the agent gets no new way out.
-import type { Gh } from "../../code-host/github/gh.ts";
-import { imagesOf } from "../../shared/design/decisions.ts";
-import { visible } from "../../shared/design/limits.ts";
-import { bounded } from "../../bounded.ts";
-import { decided, type KitchenSettings } from "../../shared/design/review-file.ts";
-import { versionDuRuntime } from "../../mise-a-jour/en-service.ts";
-import { LABELS } from "../../shared/labels.ts";
+import type { Gh } from "../../code-host/index.ts";
+import { imagesOf, visible, decided, type KitchenSettings, LABELS } from "../../shared/index.ts";
+import { bounded } from "../../kitchen/index.ts";
+import { runtimeVersion } from "../../mise-a-jour/index.ts";
 import { githubTicketStore, saidSince } from "./github.ts";
 
 export const BRIGADE_REPO = "benomite/brigade";
@@ -27,7 +24,7 @@ export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: s
 }
 
 // When the running code was built: the commit time its package's version carries (0.<YYYYMMDD>.<HHMMSS>+g<commit>), else, out of a package, when this process started.
-export function builtAt(version = versionDuRuntime()): number {
+export function builtAt(version = runtimeVersion()): number {
   const at = /^0\.(\d{4})(\d\d)(\d\d)\.(\d\d)(\d\d)(\d\d)\+g/.exec(version)?.slice(1).map(Number);
   return at === undefined ? performance.timeOrigin : Date.UTC(at[0] as number, (at[1] as number) - 1, at[2], at[3], at[4], at[5]);
 }
@@ -50,7 +47,7 @@ async function fileForThePass(gh: Gh, repo: string, title: string, body: string,
 }
 
 // Where the pass files the repair of its own proof folder, with the project's name, `null` when it is private: nothing of it goes on Brigade's rail then (#6247).
-export const brigadeRail = (gh: Gh, project: string, repo = BRIGADE_REPO, version = versionDuRuntime()) => ({
+export const brigadeRail = (gh: Gh, project: string, repo = BRIGADE_REPO, version = runtimeVersion()) => ({
   repo, file: (title: string, body: string) => fileForThePass(gh, repo, title, body, builtAt(version), version),
   project: () => gh(["api", `repos/${project}`, "--jq", ".private"]).then((text) => (text.trim() === "false" ? project : null), () => null),
 });

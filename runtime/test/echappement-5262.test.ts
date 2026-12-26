@@ -8,8 +8,8 @@ import { WHAT_CLOSES_IT, probeEscapeAsync } from "../src/bac-a-sable/echappement
 import { configurer } from "../src/bac-a-sable/configuration.ts";
 import { verifier, type Lieux } from "../src/bac-a-sable/local.ts";
 import type { Sondes } from "../src/bac-a-sable/detection.ts";
-import { quietFolder, pidsOf } from "../src/ticket-quiet.ts";
-import { Undecided } from "../src/worktree-git.ts";
+import { quietFolder, pidsOf } from "../src/repositories/ticket-quiet.ts";
+import { Undecided } from "../src/shared/worktree-git.ts";
 import { posixOnly } from "./support/plateforme.ts";
 
 const mac = { skip: posixOnly("the probe and the Mac sandbox check build POSIX paths and `sh` scripts") };

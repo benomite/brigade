@@ -5,8 +5,8 @@ import { createServer as serveurHttp, request } from "node:http";
 import { connect, createServer, Socket, type AddressInfo, type Server } from "node:net";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { AUTRES_HOTES, compterLesRefus, ENTETE_DE_REFUS, garderLaListe, ouvrirPorte } from "../src/porte.ts";
-import { autorise, reglesDuProjet } from "../src/reseau.ts";
+import { AUTRES_HOTES, compterLesRefus, ENTETE_DE_REFUS, garderLaListe, ouvrirPorte } from "../src/station/porte.ts";
+import { autorise, reglesDuProjet } from "../src/bac-a-sable/reseau.ts";
 import { jusqua } from "./outils.ts";
 
 const ecouter = (serveur: Server) => new Promise<number>((resoudre) => serveur.listen(0, "127.0.0.1", () => resoudre((serveur.address() as AddressInfo).port)));

@@ -7,7 +7,7 @@ import { cardOfChefOfTodo } from "../../src/card-todo.ts";
 import { requestBody } from "../../../runtime/src/shared/design/decisions.ts";
 
 const said = (body: string, id = 1) => ({ id, body, author_association: "OWNER", created_at: "2026-11-29T10:00:00Z" });
-const WHY = "The pass approves PR #100, but it touches a risk zone (runtime/src/chef-approval.ts): it waits for the chef.";
+const WHY = "The pass approves PR #100, but it touches a risk zone (runtime/src/design/chef-approval.ts): it waits for the chef.";
 const OLD = `${WHY}\n\n<!-- brigade:merge-request pr=100 change=a777c7bb1475c354ebcdda84578a79d6c0b23118 -->`;
 const marker = (judge: string, images: string) => `<!-- brigade:review-request judge=${judge} pr=100 head=${"a".repeat(40)} images=${images} change=a777c7bb1475c354ebcdda84578a79d6c0b23118 -->`;
 

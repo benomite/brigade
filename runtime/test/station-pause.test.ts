@@ -3,8 +3,8 @@
 // a ticket parked after three tries, a false repair ticket). Here: the station's pauses, and the limits that do not count them.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { afterAwake, awakeSince, SLEPT_MS, station, stationPauses } from "../src/station-pause.ts";
-import { projectTurns, TURN_LIMIT_MS } from "../src/project-turns.ts";
+import { afterAwake, awakeSince, SLEPT_MS, station, stationPauses } from "../src/supervision/station-pause.ts";
+import { projectTurns, TURN_LIMIT_MS } from "../src/kitchen/project-turns.ts";
 
 const MINUTE = 60_000, at = (ms: number) => new Date(ms).toISOString();
 

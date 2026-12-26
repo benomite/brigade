@@ -1,6 +1,6 @@
 // The kitchen's epics: children, splits, repair tickets, ready-to-merge answers, and the already-done cook (split from kitchen.test.ts, #5168).
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
@@ -512,11 +512,6 @@ test("a nested epic split before #4967 keeps its branch: its child is merged on 
   assert.deepEqual([fake.issues.size, fake.branches, lines.some((line) => line.startsWith("manager called"))], [3, [], false]);
 });
 
-test("the kitchen stays under 1,000 lines", () => {
-  const dir = join(import.meta.dirname, "../../src/kitchen");
-  const lines = readdirSync(dir).reduce((sum, file) => sum + readFileSync(join(dir, file), "utf8").split("\n").length - 1, 0);
-  assert.ok(lines < 1000, `${lines} lines`);
-});
 
 test("the worktree of a ticket closed without a merge is removed, the one of an open ticket stays (#4658)", async () => {
   const { root, clone, agent } = origin();

@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/chef-approval.ts";
+import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/design/chef-approval.ts";
 import { OPENING, requestBody, reviewState, reviewWords, standingReview, type Said } from "../src/shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
 import { readGeneratedFiles } from "../src/shared/generated-files.ts";
@@ -261,7 +261,7 @@ test("a marker in a text an agent wrote is inert, and an agent's comment is neve
 test("the rules of the chef's approval are a risk zone of the repository (#4878, 12)", () => {
   const declared = JSON.parse(readFileSync(join(import.meta.dirname, "../../.brigade/kitchen.json"), "utf8")) as { reviews: { paths: string[]; judge: string; proof: string | null }[] };
   const risk = declared.reviews.filter((r) => r.proof === null && r.judge === "chef").flatMap((r) => r.paths);
-  assert.ok(risk.some((zone) => "runtime/src/chef-approval.ts".startsWith(zone)), risk.join(", "));
+  assert.ok(risk.some((zone) => "runtime/src/design/chef-approval.ts".startsWith(zone)), risk.join(", "));
 });
 
 test(".github/ is a risk zone of the repository: a file there is named as risky, a delivery elsewhere is not (#5200, 1, 2, 3)", async () => {

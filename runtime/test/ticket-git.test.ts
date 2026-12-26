@@ -5,10 +5,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { GitTimeout } from "../src/worktree-git.ts";
-import { configCloison } from "../src/cloison.ts";
-import { programSettings } from "../src/bac-a-sable/ticket-config.ts";
-import { bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "../src/bac-a-sable/ticket-git.ts";
+import { GitTimeout } from "../src/shared/worktree-git.ts";
+import { configCloison } from "../src/launch/cloison.ts";
+import { programSettings } from "../src/launch/ticket-config.ts";
+import { bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "../src/launch/ticket-git.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const mac = process.platform === "darwin";

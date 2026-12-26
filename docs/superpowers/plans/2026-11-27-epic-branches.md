@@ -7,7 +7,7 @@
 entry; a lone ticket still reaches `main` and ships at once.
 
 **Architecture:** The kitchen gets a base per ticket (`epic/<n>` for a child, `main` for a lone ticket). Epic logic
-lives in `runtime/src/epics.ts`, beside the kitchen, which only calls it. Publication stays "on push to `main`";
+lives in `runtime/src/epics/epics.ts`, beside the kitchen, which only calls it. Publication stays "on push to `main`";
 `main` receives fewer, larger pushes.
 
 **Tech Stack:** TypeScript on Node 26 (no build), `gh` and `git` through the kitchen's `Gh`/`Git`, GitHub Actions.
@@ -17,7 +17,7 @@ lives in `runtime/src/epics.ts`, beside the kitchen, which only calls it. Public
 ## Global Constraints
 
 - `runtime/src/kitchen/` stays under 1,000 lines (`runtime/test/kitchen/kitchen.test.ts`; 987 on 27 Nov.). New logic
-  goes in `runtime/src/epics.ts`; `kitchen.ts` and `decide.ts` only call it.
+  goes in `runtime/src/epics/epics.ts`; `kitchen.ts` and `decide.ts` only call it.
 - `decide.ts` stays a pure function of GitHub's state and the running agents.
 - Trusted authors only; no safeguard loosened (risk zones are judged at the epic PR, never skipped).
 - Branch names: an epic's branch is `epic/<n>`; a ticket's is `cook/<n>-github` (unchanged).
@@ -42,7 +42,7 @@ lives in `runtime/src/epics.ts`, beside the kitchen, which only calls it. Public
 
 **Files:**
 - Modify: `runtime/src/kitchen/github.ts` (query, `issueOfBranch`, `readState`), `runtime/src/kitchen/decide.ts` (`Issue`)
-- Create: `runtime/src/epics.ts` additions (keep `closeFinishedEpics`)
+- Create: `runtime/src/epics/epics.ts` additions (keep `closeFinishedEpics`)
 - Test: `runtime/test/kitchen/github.test.ts`, `runtime/test/epics.test.ts`
 
 **Interfaces:**
@@ -51,7 +51,7 @@ lives in `runtime/src/epics.ts`, beside the kitchen, which only calls it. Public
   the same GraphQL query with `refs(refPrefix: "refs/heads/epic/")`);
   `issueOfBranch("epic/12") === "12"` beside `cook/12-github`;
   `epicBranch(epic: number): string` → `"epic/<n>"` and `baseOf(issue: Issue, base: string): string` → `epicBranch(issue.epic)`
-  when `issue.epic` is set, else `base` (both exported from `runtime/src/epics.ts`).
+  when `issue.epic` is set, else `base` (both exported from `runtime/src/epics/epics.ts`).
 
 - [ ] **Step 1:** Tests: `baseOf({ ..., epic: 7 }, "main") === "epic/7"`, `baseOf({ ... }, "main") === "main"`;
   `readState` on a fake GraphQL answer with an `epic` issue whose last comments hold `Split by the manager into #8.`
@@ -65,13 +65,13 @@ lives in `runtime/src/epics.ts`, beside the kitchen, which only calls it. Public
 
 **Files:**
 - Modify: `runtime/src/kitchen/kitchen.ts` (`prepare`, `onCookEnd`, `onPassEnd`, `merge`, the cook/pass prompts' `base`),
-  `runtime/src/epics.ts`, `.github/workflows/tests.yml` and `.github/workflows/identifier-language.yml`
+  `runtime/src/epics/epics.ts`, `.github/workflows/tests.yml` and `.github/workflows/identifier-language.yml`
   (`pull_request.branches: [main, "epic/**"]`), `docs/runtime/README.md`
 - Test: `runtime/test/kitchen/kitchen.test.ts`
 
 **Interfaces:**
 - Consumes: `baseOf`, `epicBranch` (Task 1).
-- Produces: `closeMergedChild(act: Pick<Gestures, "close">, issue: Issue): Promise<void>` in `runtime/src/epics.ts`.
+- Produces: `closeMergedChild(act: Pick<Gestures, "close">, issue: Issue): Promise<void>` in `runtime/src/epics/epics.ts`.
 
 - [ ] **Step 1:** Kitchen test (fake `gh`, real git origin with a branch `epic/7`): a ready ticket whose body has
   `Epic: #7` is cooked in a worktree from `origin/epic/7`, its PR's `--base` is `epic/7`, and after the pass's
@@ -115,13 +115,13 @@ Depends on Task 1.
 Depends on Task 2 and Task 3.
 
 **Files:**
-- Modify: `runtime/src/epics.ts`, `runtime/src/kitchen/decide.ts` (pass loop for epics), `runtime/src/kitchen/kitchen.ts`
+- Modify: `runtime/src/epics/epics.ts`, `runtime/src/kitchen/decide.ts` (pass loop for epics), `runtime/src/kitchen/kitchen.ts`
   (calls), `runtime/src/kitchen/github.ts` (`openEpicPr`), `docs/runtime/README.md`
 - Test: `runtime/test/epics.test.ts`, `runtime/test/kitchen/kitchen.test.ts`
 
 **Interfaces:**
 - Consumes: `epicBranches`, `split` (Task 1), `closeMergedChild` (Task 2).
-- Produces: `openFinishedEpics(...)` in `runtime/src/epics.ts`: for each open epic with a branch, no open child, no open
+- Produces: `openFinishedEpics(...)` in `runtime/src/epics/epics.ts`: for each open epic with a branch, no open child, no open
   PR from `epic/<n>`, and the branch ahead of `main`: merge `origin/main` into the branch in a worktree; clean → push and
   open the PR (`--head epic/<n>`, title `#<n> — <epic title>`, body `Closes #<n>`, the epic's Done when, the list of its
   children `#c — title`), label the epic `in-pass`; conflict → open a child `Epic #<n>: merge main into epic/<n>`
@@ -142,7 +142,7 @@ Depends on Task 4.
 
 **Files:**
 - Modify: `agents/kitchen/pass.md`, `runtime/src/kitchen/kitchen.ts` (`onPassEnd`), `runtime/src/kitchen/main.ts`
-  (read `release` beside `risk`; risk zone: the chef merges this PR), `runtime/src/epics.ts`, `docs/runtime/README.md`
+  (read `release` beside `risk`; risk zone: the chef merges this PR), `runtime/src/epics/epics.ts`, `docs/runtime/README.md`
 - Test: `runtime/test/kitchen/kitchen.test.ts`
 
 **Interfaces:**

@@ -12,7 +12,7 @@ import { shapeOfChef } from "../../../app/src/board/todo-github.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
-import { answeredBlock } from "../../src/ask-chef.ts";
+import { answeredBlock } from "../../src/kitchen/ask-chef.ts";
 import { applyAgentActions } from "../../src/kitchen/agents.ts";
 import { mainFacts, type Gestures } from "../../src/kitchen/gestures.ts"; import { type Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";

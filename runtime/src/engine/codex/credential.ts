@@ -3,8 +3,8 @@
 // a login as the `auth.json` of a private `CODEX_HOME` under the agent's own temporary root.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readText } from "../../read-json.ts";
-import { retenirJeton } from "../../identifiants.ts";
+import { readText } from "../../shared/index.ts";
+import { holdToken } from "../../relay/index.ts";
 import { KEY_VARIABLES, rulesFile } from "./launch.ts";
 
 export const CREDENTIAL_FILE = "BRIGADE_CODEX_CREDENTIAL_FILE";
@@ -14,13 +14,13 @@ const read = (file: string | undefined): string | null => (file ? readText(file)
 
 // What the file holds is retained (masked everywhere), and for a login each secret field of the JSON too.
 export function retain(env: Record<string, string | undefined>): void {
-  for (const name of KEY_VARIABLES) retenirJeton(env[name]);
+  for (const name of KEY_VARIABLES) holdToken(env[name]);
   const value = read(env[CREDENTIAL_FILE]);
   if (value === null) return;
-  retenirJeton(value);
+  holdToken(value);
   try {
     const walk = (node: unknown): void => {
-      if (typeof node === "string") retenirJeton(node);
+      if (typeof node === "string") holdToken(node);
       else if (node !== null && typeof node === "object") Object.values(node).forEach(walk);
     };
     walk(JSON.parse(value));

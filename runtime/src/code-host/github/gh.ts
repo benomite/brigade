@@ -1,5 +1,5 @@
 // The `gh` transport: how the kitchen talks to GitHub.
-import { execFile } from "../../shared/sans-invite.ts";
+import { execFile } from "../../shared/index.ts";
 export type Gh = (args: string[], input?: string) => Promise<string>;
 // A `gh` that never answers would stop the whole turn, silently, for every project after it: it is stopped after two minutes
 // (`BRIGADE_GH_LIMIT_SECONDS`, a test's) and fails as a temporary error, which decides nothing (#5977).

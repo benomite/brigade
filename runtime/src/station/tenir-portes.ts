@@ -2,8 +2,8 @@
 // Un process, hors du filtre réseau de l'unité de la station — c'est lui, la sortie —, qui tient la porte
 // de la station et celle de chaque projet de sa configuration (`portes.ts`). Il ne lance ni `claude`, ni `git`, ni le code d'un projet.
 import { resolve } from "node:path";
-import { InvalidConfig } from "../invalid-config.ts";
-import { configPortes, tenirPortes, VARIABLE_PORTES } from "./portes.ts";
+import { InvalidConfig } from "../shared/index.ts";
+import { doorsFile, holdDoors, DOORS_VARIABLE } from "./index.ts";
 
 const REFUS = 2;
 
@@ -15,14 +15,14 @@ function refuser(motif: string): never {
 const racine = resolve(process.env.BRIGADE_STATION_DIR || refuser("BRIGADE_STATION_DIR n'est pas défini"));
 let fichier: string | null;
 try {
-  fichier = configPortes(process.env);
+  fichier = doorsFile(process.env);
 } catch (erreur) {
   if (erreur instanceof InvalidConfig) refuser(erreur.message);
   throw erreur;
 }
-if (fichier === null) refuser(`${VARIABLE_PORTES} n'est pas défini`);
+if (fichier === null) refuser(`${DOORS_VARIABLE} n'est pas défini`);
 
-const tenues = await tenirPortes({ racine, fichier, dire: (ligne) => console.log(ligne) });
+const tenues = await holdDoors({ racine, fichier, dire: (ligne) => console.log(ligne) });
 for (const signal of ["SIGTERM", "SIGINT"] as const) {
   process.on(signal, () => {
     void tenues.arreter().then(() => {

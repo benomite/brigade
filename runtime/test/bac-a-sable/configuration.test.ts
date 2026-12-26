@@ -13,8 +13,8 @@ import { test } from "node:test";
 import { argumentsDuBacASable, BacASableInvalide, CONSIGNE_DE_REFUS, configurer, LECTURES_INTERDITES, type Cook } from "../../src/bac-a-sable/configuration.ts";
 import { DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
 import { estUneVerification, viseUneVerification } from "../../src/bac-a-sable/verification.ts";
-import { droitsDInstallation } from "../../src/sandbox/installation.ts";
-import { reglesDuProjet, type Regle } from "../../src/reseau.ts";
+import { droitsDInstallation } from "../../src/bac-a-sable/installation.ts";
+import { reglesDuProjet, type Regle } from "../../src/bac-a-sable/reseau.ts";
 import { CACHE_DE_COMPILATION } from "../outils.ts";
 
 const HOME = "/Users/chef";

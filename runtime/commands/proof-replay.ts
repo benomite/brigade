@@ -11,19 +11,19 @@
 // `BRIGADE_STATION_DIR` names. It is no part of the kitchen: nothing in runtime/src runs it.
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { proofRun } from "../src/bac-a-sable/proof-run.ts";
+import { proofRun } from "../src/launch/proof-run.ts";
 import { branchOf } from "../src/code-host/github/github.ts";
 import { coveredTool, NO_DISPLAY, outputsOf, PROOF_DIR, type ProofRun } from "../src/design/proof.ts";
 import { settingsOfBase } from "../src/design/settings-of-base.ts";
-import { reviewRepos } from "../src/review-repo.ts";
+import { reviewRepos } from "../src/repositories/review-repo.ts";
 import type { KitchenSettings } from "../src/shared/design/review-file.ts";
 import { projectsOfTheKitchen, worktreesOf } from "../src/shared/projects.ts";
 import { spawnSync } from "../src/shared/sans-invite.ts";
 import type { Tool } from "../src/shared/tools-declaration.ts";
 import { lirePortes } from "../src/station/portes.ts";
-import { SYSTEMD_PATH } from "../src/systemd-path.ts";
-import { declaredTools } from "../src/ticket-tools.ts";
-import { gitCli, type Git } from "../src/worktree-git.ts";
+import { SYSTEMD_PATH } from "../src/connexion-max/systemd-path.ts";
+import { declaredTools } from "../src/tools/ticket-tools.ts";
+import { gitCli, type Git } from "../src/shared/worktree-git.ts";
 
 // The step a failure belongs to: the tool says its own first, the pass says the others in its own words (proof-run.ts, `outputsOf`).
 export function stepOf(said: string): string {

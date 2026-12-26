@@ -10,7 +10,7 @@
 //               quoi revenir en arrière sans rien télécharger.
 import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { readJson, writeWhole } from "../read-json.ts";
+import { readJson, writeWhole } from "../shared/index.ts";
 
 export const ETAT = "etat.json", ISSUES = "issues", PAQUETS = "paquets";
 

@@ -1,15 +1,11 @@
 // The ticket store, GitHub's: issues, labels and comments, through `gh`; the turn's state is one paged GraphQL query (it answers the code host's
 // open pull requests too). Only text from trusted authors leaves this module; every text it posts has its markers made inert.
-import { inert } from "../../chef-approval.ts";
-import { deliveriesOf, OPEN_PRS_QUERY, type RawPr } from "../../code-host/github/github.ts";
-import { toolsOf } from "../../ticket-tools.ts";
-import { zonesOf } from "../../epic-places.ts";
-import type { Gh } from "../../code-host/github/gh.ts";
-import type { Issue, PullRequest } from "../../kitchen/decide.ts";
-import { isClosing } from "../../shared/closing.ts";
-import { dependenciesOf } from "../../shared/dependencies.ts";
-import { TRUSTED, trustedIssue } from "../../shared/trust.ts";
-import type { HostReader } from "../../code-host/reader.ts";
+import { inert } from "../../design/index.ts";
+import { deliveriesOf, OPEN_PRS_QUERY, type RawPr, type Gh, type HostReader } from "../../code-host/index.ts";
+import { toolsOf } from "../../tools/index.ts";
+import { zonesOf } from "../../epics/index.ts";
+import type { Issue, PullRequest } from "../../kitchen/index.ts";
+import { isClosing, dependenciesOf, TRUSTED, trustedIssue } from "../../shared/index.ts";
 import type { TicketStore } from "../store.ts";
 
 const query = (host: boolean) => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body createdAt } } } } ${host ? "" : `refs(refPrefix: "refs/heads/epic/", first: 100) { pageInfo { hasNextPage endCursor } nodes { name } } ${OPEN_PRS_QUERY}`} } }`;
