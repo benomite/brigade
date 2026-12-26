@@ -8,6 +8,6 @@ export const ecran: Ecran = {
   dit: "L'écran des esquisses sur le téléphone : une esquisse à la fois, B choisie",
   largeur: 390,
   hauteur: HAUTEUR,
-  etapes: [{ cliquer: "#tous .board-card-action" }, { cliquer: "#question-ouverte button.recommande" }, { cliquer: '.revue-pages button:last-child' }],
+  etapes: [{ cliquer: "#tous .entree-du-todo button.recommande" }, { cliquer: '.revue-pages button:last-child' }],
   donnees: donnees(sketches, true),
 };

@@ -104,8 +104,8 @@ function line(doc, project, actions) {
   if (project.attend !== undefined && project.attend > 0) {
     const awaiting = doc.createElement("span");
     awaiting.className = "attend";
-    awaiting.textContent = String(project.attend);
-    awaiting.ariaLabel = `${project.attend} ${AWAITING}`;
+    // The count says what it counts, never a bare number.
+    awaiting.textContent = `${project.attend} ${AWAITING}`;
     root.append(awaiting);
   }
   if (project.servis !== undefined) root.append(Object.assign(doc.createElement("span"), { className: "servis", textContent: `${project.servis} served in 24 h` }));

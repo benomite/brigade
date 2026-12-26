@@ -413,8 +413,8 @@ main > header,
 #rail .colonne h4 { position: sticky; top: 0; z-index: 1; background: var(--surface-raised); }
 #rail h4 > span:last-child,
 #rail .colonne > p { font-size: var(--taille-corps); font-weight: 400; color: var(--text-muted); }
-#rail .todo-du-rail { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pas-2); }
-#rail .todo-du-rail > * { flex: 1 1 100%; }
+:is(#rail, #tous) .todo-du-rail { display: flex; flex-wrap: wrap; align-items: flex-start; gap: var(--pas-2); }
+:is(#rail, #tous) .todo-du-rail > * { flex: 1 1 100%; }
 #etiquette-de-station { flex: none; margin: 0 var(--pas-3); font-size: var(--taille-meta); color: var(--text-muted); }
 #rail .replie.autres > ol { margin-top: var(--pas-2); }
 #rail .replie.autres .qui { margin: var(--pas-1) 0 0; font-size: var(--taille-corps); color: var(--text-muted); overflow-wrap: anywhere; }

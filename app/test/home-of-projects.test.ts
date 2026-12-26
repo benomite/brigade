@@ -9,7 +9,7 @@ import { KITCHEN_STOPPED, START_IT_AGAIN } from "../src/vue/components/kitchen-s
 import { holdTheDemo } from "../src/vue/demo/demo.js";
 
 type Row = { nom: string; couleurs?: { accent?: string; onglet?: string }; ici?: true; sansStation?: true; cuisineArretee?: string };
-const rig = ({ projets = [] as Row[], phone = undefined as unknown, home = undefined as unknown, demo = (() => undefined) as (doc: never, noProject: boolean, stopped: { why: string } | undefined) => unknown, brigade = {} as unknown } = {}) => {
+const rig = ({ projets = [] as Row[], phone = undefined as unknown, home = undefined as unknown, narrow = false, demo = (() => undefined) as (doc: never, noProject: boolean, stopped: { why: string } | undefined) => unknown, brigade = {} as unknown } = {}) => {
   const calls: string[] = [];
   const headOfTheHome = new Fake("section");
   const projectsOfTheHome = new Fake("section");
@@ -26,16 +26,18 @@ const rig = ({ projets = [] as Row[], phone = undefined as unknown, home = undef
     stationsViews: () => undefined,
     phoneSeen: () => phone as never,
     serverOf: () => undefined,
-    narrow: () => false,
-    theCardsOfChef: () => [],
-    answerAtTheCard: () => undefined,
-    openIssue: () => undefined,
+    narrow: () => narrow,
+    stateOfTheCard: () => ({ etape: "repos" }),
+    answerAtTheCard: (project, ticket, answer) => void calls.push(`answer ${project.nom}#${ticket}: ${JSON.stringify(answer)}`),
+    foldsOfTodo: new Map(),
+    openCard: (project, card) => void calls.push(`card ${project.nom}#${card.ticket}`),
+    openDesign: (project, ticket) => void calls.push(`design ${project.nom}#${ticket}`),
     open: (project) => void calls.push(`open ${project.nom}`),
     openAddition: () => void calls.push("addition"),
     demo: demo as never,
     restartTheKitchen: () => void calls.push("restart"),
     pill: () => new Fake("span") as never,
-    ask: () => undefined,
+    ask: (one) => void calls.push(`ask ${one.projet}#${one.ticket}`),
     mark: () => undefined,
     renderTheQuestion: () => void calls.push("question"),
     forgetThePhone: () => undefined,
@@ -142,5 +144,86 @@ describe("the cards to look at on the home", () => {
     assert.equal(summaries.length, 1);
     assert.match(summaries[0]!.textContent, /^alpha — 1 screen change merged/);
     assert.equal(summaries[0]!.parentElement?.children[0], summaries[0]);
+  });
+});
+
+// #6432: the home lists every TODO card of every project, as at the top of the project, and its rows never contradict its head.
+const asking = (ticket: number, question: string, extra: object = {}) => ({ ticket, titre: `Ticket ${ticket}`, parque: { chef: true, qui: "the chef", quoi: question, jusqua: null }, todo: { sorte: "product-question", question, choix: [{ texte: "Yes" }, { texte: "No" }], recommandation: { rang: 2 }, prixDuTexte: "" }, ...extra });
+const read = (cooks: number, cards: object[], extra: object = {}) => ({ tableau: { haut: { ligne: { cooks, readAt: 1 } }, compteurs: [], rail: { colonnes: [{ nom: "On the rail", ton: "gris", compte: String(cards.length), cartes: cards }] }, ...extra } }) as never;
+const entries = (root: Fake) => root.descendants().filter(({ className }) => className === "entree-du-todo");
+const named = (root: Fake, label: string) => root.dessous("button").find(({ textContent }) => textContent === label) ?? assert.fail(`no ${label}`);
+
+describe("what awaits the chef on the home (#6432)", () => {
+  it("lists every TODO card of every project, each with its project, its ticket, its question and its buttons, all unfolded", () => {
+    const { setHome, headOfTheHome, heldOnes, calls } = rig({ projets: [{ nom: "alpha", couleurs: { accent: "#111" } }, { nom: "beta" }] });
+    heldOnes.set("alpha", read(1, [asking(3, "Which format?"), asking(4, "Ship it?")]));
+    heldOnes.set("beta", read(0, [asking(7, "Keep the old page?")]));
+    setHome();
+    const blocks = headOfTheHome.children.filter(({ className }) => className === "todo-de-l-accueil");
+    assert.deepEqual(blocks.map(({ ariaLabel }) => ariaLabel), ["What awaits you on alpha", "What awaits you on beta"]);
+    assert.match(blocks[0]!.children[0]!.textContent, /^alpha$/);
+    assert.deepEqual(entries(headOfTheHome).map(({ dataset }) => dataset.ticket), ["3", "4", "7"]);
+    assert.match(entries(blocks[1]!)[0]!.textContent, /#7 Ticket 7.*Keep the old page\?.*Yes.*No/);
+    assert.equal("autres" in blocks[0]!.children[1]!.dataset, true, "the second card of alpha is unfolded, not hidden under a line");
+    named(entries(blocks[1]!)[0]!, "Yes").click();
+    assert.deepEqual(calls.filter((call) => call.startsWith("answer")), ['answer beta#7: {"question":"Keep the old page?","choix":1}']);
+    assert.match(headOfTheHome.textContent, /3 tickets need a human/);
+  });
+
+  it("a card's number opens the project and its sheet; on a narrow window it opens full screen; a design review opens its view", () => {
+    const wide = rig({ projets: [{ nom: "alpha" }] });
+    wide.heldOnes.set("alpha", read(0, [asking(3, "Which format?"), asking(5, "", { todo: { sorte: "design", question: null, choix: [], design: "review", prixDuTexte: "" } })]));
+    wide.setHome();
+    named(wide.headOfTheHome, "#3 Ticket 3").click();
+    named(wide.headOfTheHome, "#5 Ticket 5").click();
+    assert.deepEqual(wide.calls.filter((call) => /^(card|design|ask)/.test(call)), ["card alpha#3", "design alpha#5"]);
+    const narrow = rig({ projets: [{ nom: "alpha" }], narrow: true });
+    narrow.heldOnes.set("alpha", read(0, [asking(3, "Which format?")]));
+    narrow.setHome();
+    named(narrow.headOfTheHome, "#3 Ticket 3").click();
+    assert.deepEqual(narrow.calls.filter((call) => /^(card|ask)/.test(call)), ["ask alpha#3"]);
+  });
+
+  it("a project read only shows its cards without a button", () => {
+    const { setHome, headOfTheHome, heldOnes } = rig({ projets: [{ nom: "alpha" }] });
+    heldOnes.set("alpha", read(0, [asking(3, "Which format?")], { lectureSeule: "you cannot write to it" }));
+    setHome();
+    assert.match(entries(headOfTheHome)[0]!.textContent, /Which format\?/);
+    assert.equal(entries(headOfTheHome)[0]!.dessous("button").some(({ textContent }) => textContent === "Yes"), false);
+  });
+
+  it("with nothing waiting anywhere, one line says so and no TODO is drawn", () => {
+    const { setHome, headOfTheHome, heldOnes } = rig({ projets: [{ nom: "alpha" }, { nom: "beta" }] });
+    heldOnes.set("alpha", read(1, []));
+    heldOnes.set("beta", read(0, []));
+    setHome();
+    assert.deepEqual(headOfTheHome.children.map(({ textContent }) => textContent), ["1 cook at work on 1 project", "No ticket needs a human"]);
+  });
+});
+
+describe("the rows and the head of the home never contradict (#6432)", () => {
+  const rowOf = (root: Fake, name: string) => root.children.find(({ ariaLabel }) => ariaLabel?.startsWith(`${name} — `)) ?? assert.fail(`no row ${name}`);
+  it("a project with a cook at work is not idle, whether the main process has not told its row yet or told it quiet", () => {
+    const quiet = { nom: "beta", ton: "vert", dit: "nothing cooking, nothing waits for you", survol: "" };
+    const { setHome, headOfTheHome, projectsOfTheHome, heldOnes } = rig({ projets: [{ nom: "alpha" }, { nom: "beta" }, { nom: "gamma" }], home: { projets: [quiet, { ...quiet, nom: "gamma" }] } });
+    heldOnes.set("alpha", read(1, [asking(3, "Which format?")]));
+    heldOnes.set("beta", read(2, []));
+    heldOnes.set("gamma", read(0, []));
+    setHome();
+    assert.equal(headOfTheHome.children[0]?.textContent, "3 cooks at work on 2 projects");
+    assert.match(rowOf(projectsOfTheHome, "alpha").ariaLabel ?? "", /^alpha — waiting for the chef/);
+    assert.match(rowOf(projectsOfTheHome, "alpha").textContent, /1 decision awaits you · 1 cooking/);
+    assert.doesNotMatch(rowOf(projectsOfTheHome, "alpha").textContent, /first read in progress/);
+    assert.match(rowOf(projectsOfTheHome, "beta").ariaLabel ?? "", /^beta — cooking/);
+    assert.match(rowOf(projectsOfTheHome, "beta").textContent, /2 cooking/);
+    assert.match(rowOf(projectsOfTheHome, "gamma").ariaLabel ?? "", /^gamma — idle/);
+  });
+
+  it("the count next to a project says what it counts", () => {
+    const { setHome, projectsOfTheHome, heldOnes } = rig({ projets: [{ nom: "alpha" }] });
+    heldOnes.set("alpha", read(0, [asking(3, "Which format?"), asking(4, "Ship it?")]));
+    setHome();
+    const count = projectsOfTheHome.descendants().find(({ className }) => className === "attend") ?? assert.fail("no count");
+    assert.equal(count.textContent, "2 awaiting you");
   });
 });

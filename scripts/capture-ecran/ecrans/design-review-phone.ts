@@ -7,6 +7,6 @@ export const ecran: Ecran = {
   dit: "La revue du design sur le téléphone : une image à la fois, Before et After",
   largeur: 390,
   hauteur: HAUTEUR,
-  etapes: [{ cliquer: "#tous .board-card-action" }, { cliquer: "#question-ouverte button.recommande" }],
+  etapes: [{ cliquer: "#tous .entree-du-todo button.recommande" }],
   donnees: donnees(seen(), true),
 };

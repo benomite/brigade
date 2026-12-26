@@ -2,7 +2,7 @@
 import { donnees, seen } from "./design-review-commun.ts";
 import type { Ecran } from "./commun.ts";
 
-export const OUVRIR = [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: ".avis-du-todo button.recommande" }];
+export const OUVRIR = [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: "#rail .avis-du-todo button.recommande" }];
 
 export const ecran: Ecran = {
   dit: "La revue du design sur le bureau : « Review » ouvert, avant et après côte à côte",
