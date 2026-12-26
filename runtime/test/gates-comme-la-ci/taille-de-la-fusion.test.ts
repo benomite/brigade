@@ -76,7 +76,7 @@ test("--compte lists only the tests that count a changed file", (t) => {
   assert.deepEqual(selection(racine, ["docs/app.md"], "--compte"), []);
 });
 
-test("two branches that each respect a limit and break it together turn the check red (app/src, 46,450 lines)", (t) => {
+test("two branches that each respect a limit and break it together turn the check red (app/src, 46,550 lines)", (t) => {
   const racine = projet(t);
   livrer(racine, "a", "app/src/a-big.ts", 23_300);
   livrer(racine, "b", "app/src/b-big.ts", 23_300);

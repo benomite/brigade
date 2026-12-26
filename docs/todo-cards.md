@@ -7,6 +7,7 @@ A TODO card asks the chef a question (`Awaiting you`, in the words of [the gloss
 Rule 13 of [the simplified process](superpowers/specs/2026-11-24-simplified-process.md): a ticket that waits for someone is **parked** — who, for what, until when. The chef's TODO is **exactly the tickets parked for the chef**: on GitHub, the open issues labelled `parked:chef` (`app/src/board/wait-of-chef.ts`, `app/src/board/parked-chef-github.ts`). Not in the TODO:
 
 - a ticket parked for someone else (`parked`), even when the queue names it, or `Awaiting others`.
+- a ticket parked for the chef that asks nothing (#6433): its trusted comments hold no request to the chef (no `Parked for the chef…: <words>`, no review or sketches request), though it has some (`asksTheChef`, `runtime/src/shared/design/decisions.ts`). That is the kitchen's failure, never a card to answer: it is not counted in `TODO (N)` nor on Home, and has no answer button. Where the TODO sits, an error line says `#N <title> · The kitchen failed to ask you a question here: there is nothing to answer.`, then `The kitchen puts it back on the rail, or asks you the real question, on its own within 15 minutes.` (`app/src/vue/todo/not-asked.js`); its board card is medium, with no action and the yellow tag `No question asked`. The supervisor reads it among the parked tickets, its line starting with `NO QUESTION` (`runtime/src/kitchen/gestures.ts`), and in that pass puts it back on the rail (`unpark`) or asks the chef the real question (`chef`). An issue with no comment at all (an alert the kitchen opened parked, a label set by hand) asks by its own text, and stays a card.
 
 ### The long-term question card (#6386)
 
@@ -21,7 +22,7 @@ The kitchen (`runtime/src/kitchen/`) parks a ticket for the chef with a comment 
 Above the columns, `TODO (N)`, then one entry per ticket parked for the chef (`setTheTodo` in `app/src/vue/kitchen/kitchen.js`):
 
 1. its number and title — a click opens its card, where its answer field and `ask the second` are;
-2. what is asked — the last `Parked for the chef` comment of the kitchen, as it is. With no such comment (the label set by hand), the card says so and asks anyway.
+2. what is asked — the last `Parked for the chef` comment of the kitchen, as it is. On an issue with no comment at all (the label set by hand on a new issue, an alert the kitchen opened), the card says so and asks anyway; an issue with comments but no request to the chef asks nothing, and is not an entry (above).
 
 A `parked:chef` card is answered only in words: its entry has one button, `Answer`, which opens its card and its field, like its number (`actionsOfTodo`). On a project in read-only (#3163), the entries say what is asked, with no button.
 
