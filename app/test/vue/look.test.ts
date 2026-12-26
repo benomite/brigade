@@ -2,7 +2,7 @@
 // that can be sent again after a failure.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { setTheLooks, DISMISS, SEND_REMARK } from "../../src/vue/todo/look.js";
+import { setTheLooks, summaryOf, EXPLAIN, DISMISS, SEND_REMARK } from "../../src/vue/todo/look.js";
 import { RETRY } from "../../src/vue/lexicon.js";
 import { documentOfFakes } from "../helpers/document-of-fakes.ts";
 import type { Fake } from "../helpers/false-vue.ts";
@@ -36,7 +36,7 @@ describe("the cards to look at, drawn", () => {
     const { section } = draw();
     await tick();
     const text = section.textContent;
-    assert.match(text, /To look at \(1\)/);
+    assert.match(text, /1 screen change merged — look at it when you want; nothing waits for you/);
     assert.ok(text.includes("#41") && text.includes("Recolor the Home header") && text.includes("PR #70") && text.includes("merged"));
     const links = all(section).filter((one) => one.balise === "a") as unknown as { href: string }[];
     assert.deepEqual(links.map(({ href }) => href), [card.url, card.prUrl]);
@@ -82,5 +82,26 @@ describe("the cards to look at, drawn", () => {
     named(section, SEND_REMARK).click();
     await tick();
     assert.deepEqual(calls.filter((one) => one.startsWith("remark")), []);
+  });
+
+  test("folded by default on one line that says nothing waits; the sentence above the cards says it is merged", () => {
+    const { section } = draw();
+    const fold = section as unknown as { balise: string; open?: boolean };
+    assert.equal(fold.balise, "details");
+    assert.notEqual(fold.open, true);
+    const summary = all(section).find((one) => one.balise === "summary") as Fake;
+    assert.equal(summary.textContent, summaryOf(1));
+    assert.match(summaryOf(3), /^3 screen changes merged — look at them when you want; nothing waits for you$/);
+    assert.match(EXPLAIN, /already merged.*Dismiss means “seen, fine”.*remark files a new ticket/i);
+    assert.ok(all(section).some((one) => one.balise === "p" && one.textContent === EXPLAIN));
+  });
+
+  test("the fold is kept: opened, it reports it, and a redraw starts open", () => {
+    const seenOpen: boolean[] = [];
+    const { section } = draw({ deplier: (opened) => void seenOpen.push(opened) });
+    (section as unknown as { open: boolean }).open = true;
+    section.declencher("toggle");
+    assert.deepEqual(seenOpen, [true]);
+    assert.equal((draw({ deplie: true }).section as unknown as { open?: boolean }).open, true);
   });
 });
