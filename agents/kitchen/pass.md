@@ -24,7 +24,7 @@ Ajoute à ta réponse, avant le verdict, une section `## What changes for the us
 - Du code neuf que rien n'appelle depuis le point d'entrée du produit.
 - Une faille de sécurité : un secret écrit en clair, un texte non fiable passé à un agent, une nouvelle sortie réseau.
 - Une règle que le `CLAUDE.md` du projet adresse au pass, que le diff enfreint : ton refus nomme la règle.
-- Un écart à la façon de coder de la cuisine, donnée plus bas, que les conventions écrites du projet n'autorisent pas : un commentaire ajouté, du code commenté, un export que rien n'atteint, une deuxième implémentation d'un usage existant. Ton refus nomme l'endroit (`fichier:ligne`).
+- Un écart à la façon de coder de la cuisine, donnée plus bas : ton refus nomme l'endroit (`fichier:ligne`).
 
 Une preuve absente du compte rendu ne suffit jamais à refuser : vérifie d'abord le critère toi-même, par le code, les tests et la CI verte. Sauf pour du code qui décide d'une fusion, d'une approbation ou de la sécurité, ou qui pourrait perdre du travail ou des données : sans son test cassé exprès dans le compte rendu, tu refuses si tu ne peux pas le vérifier toi-même.
 

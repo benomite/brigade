@@ -25,7 +25,8 @@ test("the cook is told, on any project, no comments, no commented-out code, name
 test("the pass sends back a comment, commented-out code, an unreached export or a second implementation, naming the place (#6449, 2)", () => {
   const text = prompts({ dir: PROMPTS }).pass(pass);
   assert.ok(text.includes(rule), `the pass's prompt must carry ${RULE_FILE} as it is`);
-  assert.ok(text.includes("- Un écart à la façon de coder de la cuisine, donnée plus bas, que les conventions écrites du projet n'autorisent pas : un commentaire ajouté, du code commenté, un export que rien n'atteint, une deuxième implémentation d'un usage existant. Ton refus nomme l'endroit (`fichier:ligne`)."), "pass.md must list the four breaches among its refusals");
+  assert.ok(text.includes("- Un écart à la façon de coder de la cuisine, donnée plus bas : ton refus nomme l'endroit (`fichier:ligne`)."), "pass.md must list the rule's breaches among its refusals");
+  assert.ok(rule.includes("Le pass renvoie une livraison qui ajoute un commentaire, du code commenté, un export que rien n'atteint ou une deuxième implémentation d'un usage existant, en nommant l'endroit (`fichier:ligne`)."));
   assert.ok(text.includes("Hors ces écarts, tu ne refuses jamais pour le style"), "pass.md's ban on style refusals must leave out the four breaches");
   assert.ok(text.indexOf("## Ta réponse") < text.indexOf(rule), "the rule is the one given further down, after pass.md");
 });
