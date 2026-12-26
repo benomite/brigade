@@ -8,8 +8,9 @@
 //               ajout seul — la station les relaie au journal de chaque projet ;
 //   paquets/    le paquet de la version installée et de la précédente : de
 //               quoi revenir en arrière sans rien télécharger.
-import { appendFileSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
+import { readJson, writeWhole } from "../read-json.ts";
 
 export const ETAT = "etat.json", ISSUES = "issues", PAQUETS = "paquets";
 
@@ -43,19 +44,11 @@ export type EtatMiseAJour = {
   essai?: { visee: string; depuis: string; servis: string[] } | null;
 };
 
-export function lireEtatMiseAJour(dossier: string): EtatMiseAJour | null {
-  try {
-    return JSON.parse(readFileSync(join(dossier, ETAT), "utf8")) as EtatMiseAJour;
-  } catch {
-    return null;
-  }
-}
+export const lireEtatMiseAJour = (dossier: string): EtatMiseAJour | null => readJson(join(dossier, ETAT), null);
 
 export function ecrireEtatMiseAJour(dossier: string, etat: EtatMiseAJour): void {
   mkdirSync(dossier, { recursive: true, mode: 0o755 });
-  const fichier = join(dossier, ETAT);
-  writeFileSync(`${fichier}.tmp`, `${JSON.stringify(etat, null, 2)}\n`, { mode: 0o644 });
-  renameSync(`${fichier}.tmp`, fichier);
+  writeWhole(join(dossier, ETAT), `${JSON.stringify(etat, null, 2)}\n`, 0o644);
 }
 
 export function noterIssue(dossier: string, issue: Issue): void {

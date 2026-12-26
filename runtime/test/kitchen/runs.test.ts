@@ -19,7 +19,7 @@ test("a relay not yet exec'd, whose cmdline is still the kitchen's, is running; 
   // This process stands for the relay between spawn and exec: its cmdline is the kitchen's (this test's) own.
   run(root, "cook-1", process.pid);
   run(root, "cook-2", 2 ** 22 + 7);
-  const { running, finished } = listRuns(root);
+  const { running, finished } = listRuns(root, () => {});
   assert.deepEqual(running.map((one) => one.name), ["cook-1"]);
   assert.deepEqual(finished.map((one) => [one.name, one.end.erreur]), [["cook-2", "its relay is gone"]]);
 });
@@ -28,7 +28,7 @@ test("a finished run is put away even when an older copy of it is already in don
   const root = mkdtempSync(join(tmpdir(), "runs-"));
   const runs = join(root, "runs");
   run(runs, "cook-3", 2 ** 22 + 7);
-  const finished = listRuns(runs).finished[0];
+  const finished = listRuns(runs, () => {}).finished[0];
   assert.ok(finished);
   const old = join(root, "done", `${finished.started}-cook-3`);
   mkdirSync(join(old, "inside"), { recursive: true });

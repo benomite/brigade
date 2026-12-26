@@ -31,15 +31,30 @@ jobs:
           set -euo pipefail
           jobs=$(gh api "repos/$GH_REPO/actions/runs/$RUN_ID/attempts/$ATTEMPT/jobs?per_page=100")
           sans_runner=$(jq '[.jobs[] | select(.conclusion == "cancelled" and ((.runner_name // "") == ""))] | length' <<< "$jobs")
+          # Un run déjà relancé par ailleurs (en file ou en cours) : rien à faire, le job réussit.
+          # Tout autre refus reste un échec.
+          lancer() {
+            if sortie=$("$@" 2>&1); then
+              return 0
+            fi
+            if grep -qi 'already running' <<< "$sortie"; then
+              echo "Nothing to do: the run is already queued or running again ($sortie)." >> "$GITHUB_STEP_SUMMARY"
+              return 1
+            fi
+            echo "$sortie" >&2
+            exit 1
+          }
           # Ne jamais relancer un run plus vieux que le dernier de la branche.
           dernier_sha=$(gh run list --workflow ticket-git-macos.yml --branch "$RUN_BRANCH" --limit 1 --json headSha --jq '.[0].headSha // empty')
           if [ "$sans_runner" -gt 0 ] && [ "$dernier_sha" = "$RUN_SHA" ]; then
             if [ "$ATTEMPT" -lt 3 ]; then
-              gh run rerun "$RUN_ID" --failed
-              echo "No runner was assigned to a job: rerun of run $RUN_ID requested." >> "$GITHUB_STEP_SUMMARY"
+              if lancer gh run rerun "$RUN_ID" --failed; then
+                echo "No runner was assigned to a job: rerun of run $RUN_ID requested." >> "$GITHUB_STEP_SUMMARY"
+              fi
             elif [ "$RUN_EVENT" = "push" ]; then
-              gh workflow run ticket-git-macos.yml --ref "$RUN_BRANCH"
-              echo "No runner after $ATTEMPT attempts: a fresh run was requested on $RUN_BRANCH." >> "$GITHUB_STEP_SUMMARY"
+              if lancer gh workflow run ticket-git-macos.yml --ref "$RUN_BRANCH"; then
+                echo "No runner after $ATTEMPT attempts: a fresh run was requested on $RUN_BRANCH." >> "$GITHUB_STEP_SUMMARY"
+              fi
             else
               echo "No runner after $ATTEMPT attempts, and the run is not a push run: left as is." >> "$GITHUB_STEP_SUMMARY"
             fi

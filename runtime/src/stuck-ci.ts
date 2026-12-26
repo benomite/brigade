@@ -6,8 +6,7 @@
 // no run by itself, #5824); if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor
 // with the cause, never left in pass. When every run of the head is over yet the PR still reads pending or has no check
 // (a stale suite no restart can end), the verdict is the runs'. The parking comment names the runs and their states.
-import { writeFileSync } from "node:fs";
-import { readJson } from "./read-json.ts";
+import { readState, writeState } from "./read-json.ts";
 import { LABELS, type Issue, type PullRequest } from "./kitchen/decide.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
 import { parkForSupervisor } from "./ask-chef.ts";
@@ -20,7 +19,7 @@ type Deps = { file: string; act: Pick<Gestures, "labels" | "comment" | "runs" | 
 
 export function stuckCiWatch({ file, act, now, log }: Deps) {
   return async function unstick({ issues, prs }: { issues: Issue[]; prs: PullRequest[] }) {
-    const before: Memory = readJson(file, {}), memory: Memory = {}, at = now();
+    const before: Memory = readState(file, {}, log), memory: Memory = {}, at = now();
     for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && (prs.some((other) => other.checks !== "none") || issues.some((it) => it.number === one.issue && it.labels.includes(LABELS.inPass))))) && !one.conflicting)) {
       const head = pr.head ?? "", last = before[pr.number];
       // The head our own update made is new: the restart and update stay remembered, or the cycle would never end (#5837).
@@ -38,7 +37,7 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
       }
       if (entry.retriggered === undefined) {
         entry.retriggered = at;
-        writeFileSync(file, JSON.stringify({ ...before, ...memory }));
+        writeState(file, { ...before, ...memory });
         for (const run of runs) await act.cancelRun(run.id);
         await act.restartPr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be closed to start its CI again — ${error.message}`));
         log(`PR #${pr.number} has had ${pr.checks === "none" ? "no CI run" : "its CI pending"} for ${minutes} minutes (${runs.length} unfinished run${runs.length === 1 ? "" : "s"}): cancelled, the pull request closed and reopened to start it again`);
@@ -53,6 +52,6 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
         delete memory[pr.number];
       }
     }
-    writeFileSync(file, JSON.stringify(memory));
+    writeState(file, memory);
   };
 }

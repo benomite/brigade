@@ -1,10 +1,10 @@
 // The kitchen's takes: a ready ticket taken despite a failing step, a take that fails every turn, a pass beside a running cook (split from kitchen.test.ts, #6304).
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
-import { openKitchen } from "../support/plain-kitchen.ts";
+import { openKitchen, ROOMY } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { GitTimeout } from "../../src/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
@@ -20,18 +20,17 @@ const kitchenOn = (on: { gh: Gh; root: string; clone: string; agent: string; env
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => on.lines.push(line), ...more,
   });
 
-test("a step before the decision that throws every turn (an unreadable no-ci.json) is logged and never keeps a ready ticket from being taken (#5915)", async () => {
+// An unreadable state file no longer throws (#6402, broken-state-files.test.ts): the step that throws here is the disk's watch.
+test("a step before the decision that throws every turn (a disk that cannot be read) is logged and never keeps a ready ticket from being taken (#5915)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines });
-  mkdirSync(join(root, "state"), { recursive: true });
-  writeFileSync(join(root, "state", "no-ci.json"), "{ not json");
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env, lines }, { disk: { ...ROOMY, space: () => { throw new Error("statfs: EIO"); } } });
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
-  assert.ok(lines.some((line) => /^the pull requests without a CI could not be watched — /.test(line)), lines.join("\n"));
+  assert.ok(lines.some((line) => /^the station's disk could not be watched — statfs: EIO$/.test(line)), lines.join("\n"));
 });
 
 test("eight open unparked fire + prio:2 + triage tickets with model, effort and spent labels, no agent, no open PR: a cook is launched on the first (#5925)", async () => {

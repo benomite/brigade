@@ -2,8 +2,7 @@
 // test that passes on rerun never holds the kitchen until a person reruns it. The commits already rerun are kept in
 // `main-reruns.json` in the project's state, so a restart does not rerun one twice; a rerun that is red again is left to
 // the supervisor's reading of the base.
-import { writeFileSync } from "node:fs";
-import { readJson } from "./read-json.ts";
+import { readState, writeState } from "./read-json.ts";
 import type { Gestures } from "./kitchen/gestures.ts";
 
 const RED = new Set(["failure", "timed_out"]);
@@ -13,7 +12,7 @@ export function mainRerun({ file, head, act, log }: Deps) {
   return async function rerunRedMain(): Promise<void> {
     const sha = await head();
     if (sha === undefined) return;
-    const done: string[] = readJson(file, []);
+    const done: string[] = readState(file, [], log);
     if (done.includes(sha)) return;
     const runs = await act.runs(sha);
     // Still running, or green: nothing to rerun yet. Only the latest run of each workflow counts.
@@ -21,7 +20,7 @@ export function mainRerun({ file, head, act, log }: Deps) {
     const latest = [...new Map([...runs].sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
     const red = latest.filter((run) => RED.has(run.conclusion ?? ""));
     if (red.length === 0) return;
-    writeFileSync(file, JSON.stringify([...done, sha].slice(-20)));
+    writeState(file, [...done, sha].slice(-20));
     for (const run of red) await act.rerunFailed(run.id);
     log(`main is red on ${sha.slice(0, 7)} (${red.map((run) => run.name).join(", ")}): its failed jobs run again once`);
   };

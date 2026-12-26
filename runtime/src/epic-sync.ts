@@ -5,9 +5,8 @@
 // An epic whose final pull request is at the pass or waits for the chef is not changed, unless it conflicts.
 // A `parked` epic is not looked at (nor its look written): it is brought up to date once unparked.
 // A ticket's branch is never touched: it takes the epic's branch in at its own next step (`prepare`), no try counted.
-import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { readJson } from "./read-json.ts";
+import { readState, writeState } from "./read-json.ts";
 import { bringBaseIn } from "./code-host/host.ts";
 import { repairTitle } from "./epic-ci.ts";
 import { epicBranch, openEpicChild } from "./epics.ts";
@@ -25,7 +24,7 @@ export const STALE_AFTER_MS = 15 * 60_000;
 type Stale = { sha: string; since: number; tried: boolean; logged: boolean };
 export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ issue: number }>; epicBranches: number[] }, deps: Deps): Promise<void> {
   const { act, git, clone, base, log } = deps;
-  const read = <T>(name: string) => readJson<Record<number, T>>(join(deps.state, name), {});
+  const read = <T>(name: string) => readState<Record<number, T>>(join(deps.state, name), {}, log);
   const looks = read<Look>("epic-sync.json");
   const stale = read<Stale>("epic-stale.json");
   const epics = state.issues.filter((one) => one.trusted && one.labels.includes("epic") && state.epicBranches.includes(one.number));
@@ -86,7 +85,7 @@ export async function syncEpicBranches(state: { issues: Issue[]; prs: Array<{ is
   } catch (error) {
     log(`epic branches not brought up to date — ${(error as Error).message}`);
   } finally {
-    writeFileSync(join(deps.state, "epic-sync.json"), JSON.stringify(looks));
-    writeFileSync(join(deps.state, "epic-stale.json"), JSON.stringify(stale));
+    writeState(join(deps.state, "epic-sync.json"), looks);
+    writeState(join(deps.state, "epic-stale.json"), stale);
   }
 }
