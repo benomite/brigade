@@ -1,9 +1,10 @@
 // @ts-check
 // « To look at (N) » next to the TODO, outside the columns: what the pass merged on its proof, which the chef looks at afterwards
 // (board/look-github.ts). A card blocks nothing and is counted nowhere: the ticket and the merged delivery as links, the screens before
-// and after, `Dismiss` (one gesture) and a remark field that files a new ticket. Text is set as text, never as HTML. This module does
+// and after (components/screen-change/, as the design review shows them), `Dismiss` (one gesture) and a remark field that files a new ticket. Text is set as text, never as HTML. This module does
 // not touch `document`: it receives what creates an element; the screens are read once per card and kept.
 import { button } from "../components/button/button.js";
+import { screenChange } from "../components/screen-change/screen-change.js";
 import { RETRY } from "../lexicon.js";
 
 /** @typedef {import("../../../../runtime/src/shared/to-look-at.ts").ToLookAt} ToLookAt */
@@ -31,20 +32,11 @@ function link(doc, address, text) {
   return one;
 }
 
-/** @param {any} doc @param {ToLookAt} card @param {Seen} seen */
-function screensOf(doc, card, seen) {
+/** @param {any} doc @param {ToLookAt} card @param {Seen} seen @param {boolean} phone */
+function screensOf(doc, card, seen, phone) {
   const gallery = made(doc, "div", { className: "a-regarder-images" });
   const screens = "refused" in seen || seen.kind !== "review" ? [] : seen.screens;
-  for (const screen of screens) {
-    const box = made(doc, "figure", { className: "a-regarder-ecran" });
-    box.append(made(doc, "figcaption", { className: "" }, screen.name));
-    for (const [role, picture] of /** @type {const} */ ([["before", screen.before], ["after", screen.after]])) {
-      if (picture === null) continue;
-      if ("data" in picture) box.append(Object.assign(made(doc, "img", { className: "a-regarder-image" }), { src: picture.data, alt: `${screen.name}, ${role}` }));
-      else box.append(made(doc, "p", { className: "a-regarder-image-illisible" }, picture.error));
-    }
-    gallery.append(box);
-  }
+  for (const screen of screens) gallery.append(screenChange(doc, { screen, phone }));
   // The screens could not be read from the repository: the images the kitchen's comment shows are links, and the reason is said.
   if (screens.length === 0) {
     if ("refused" in seen) gallery.append(made(doc, "p", { className: "a-regarder-image-illisible" }, `The screens were not read: ${seen.refused}`));
@@ -55,12 +47,13 @@ function screensOf(doc, card, seen) {
 
 /**
  * @param {any} doc
- * @param {{ cartes: readonly ToLookAt[], projet: string, lire: (ticket: number) => Promise<Seen>, ecarter: (ticket: number) => Promise<LookSent>, remarquer: (ticket: number, remark: string) => Promise<LookSent>, brouillons: Map<string, string>, deplie?: boolean, deplier?: (opened: boolean) => void }} options
+ * @param {{ cartes: readonly ToLookAt[], projet: string, lire: (ticket: number) => Promise<Seen>, ecarter: (ticket: number) => Promise<LookSent>, remarquer: (ticket: number, remark: string) => Promise<LookSent>, brouillons: Map<string, string>, deplie?: boolean, deplier?: (opened: boolean) => void, telephone?: boolean }} options
  * `deplie` : the chef unfolded it (folded by default, and the next reading keeps it so); `deplier` : he opens or folds it.
+ * `telephone` : a phone, or a narrow window: each screen shows one image at a time.
  * `projet` : the project's name, which keys the drafts and the screens kept; `brouillons` : the remarks typed and not yet sent.
  * @returns {HTMLElement | undefined}
  */
-export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, ecarter: dismiss, remarquer: remark, brouillons: drafts, deplie: unfolded = false, deplier: unfold }) {
+export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, ecarter: dismiss, remarquer: remark, brouillons: drafts, deplie: unfolded = false, deplier: unfold, telephone: phone = false }) {
   if (cards.length === 0) return undefined;
   const section = made(doc, "details", { className: "replie a-regarder" });
   if (unfolded) section.open = true;
@@ -78,7 +71,7 @@ export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, e
     const reading = screensKept.get(kept) ?? screensKept.set(kept, read(card.ticket).catch((error) => ({ refused: error instanceof Error ? error.message : String(error) }))).get(kept);
     void reading?.then((seen) => {
       if ("refused" in seen) screensKept.delete(kept);
-      screens.replaceChildren(screensOf(doc, card, seen));
+      screens.replaceChildren(screensOf(doc, card, seen, phone));
     });
     const state = made(doc, "p", { className: "a-regarder-etat" });
     state.setAttribute("role", "status");

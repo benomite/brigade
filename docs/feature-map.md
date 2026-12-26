@@ -107,8 +107,8 @@ A question or a merge for the chef: choose, write, send; what was sent and where
 A screen change the pass merged on its proof, which the chef looks at afterwards: the ticket, the merged PR, the screens before and after, `Dismiss`, or a remark that files a new ticket. It blocks nothing and is not counted as waiting.
 
 - Reach: the `To look at` list next to a project's TODO, and under the questions on Home.
-- Screens: `to-look-at`
-- Tests: `app/test/board/look-todo.test.ts`, `app/test/vue/look.test.ts`
+- Screens: `to-look-at`, `to-look-at-open`, `to-look-at-phone`
+- Tests: `app/test/board/look-todo.test.ts`, `app/test/vue/look.test.ts`, `app/test/vue/components/screen-change.test.ts`
 
 ## Design review
 
