@@ -75,7 +75,7 @@ export type Bridge = {
   finDuSilence?(): Promise<number | null>;
   // L'app Android seule : la liste des projets vient d'être lue sur GitHub, ou ne l'a pas été — `liste` dit laquelle. Les projets eux-mêmes arrivent par `surConfiguration`.
   surTelephone?(receive: (phone: Phone) => void): void;
-  // The phone's Second screen (#6407): the project whose screen is shown (nothing: it is left), the chef's message sent to the channel, what the channel says of a project, and a link of an answer opened in the phone's browser.
+  // The phone's Second screen: the project whose screen is shown (nothing: it is left), the chef's message sent to the channel, what the channel says of a project, and a link of an answer opened in the phone's browser.
   regarderLeSecond?(project: string | undefined): Promise<void>;
   envoyerAuSecond?(project: string, text: string): Promise<SecondOfPhone>;
   surSecond?(receive: (project: string, second: SecondOfPhone) => void): void;
