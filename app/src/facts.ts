@@ -51,6 +51,7 @@ export type Facts = {
   quotaGithub?: QuotaGithub;
   // Le dépôt du projet, quand le compte GitHub de l'app ne peut pas y écrire (board/read.ts, `lectureSeule`) ; absent sinon, et quand GitHub ne l'a pas dit.
   lectureSeule?: { depot: string };
+  questionDeDirection?: { question: string; derniere: string | null };
   kitchenBoard?: KitchenBoard;
   compteurs: { rail: number; auTravail: number; aLaPass: number; attend: number; livres24h: number };
   // Ce qui attend le chef, une entrée par ticket (board/wait-of-chef.ts) ; absent, la liste n'est pas lue.
@@ -86,6 +87,8 @@ export type Board = {
   // Le dépôt du projet quand le compte GitHub de l'app ne peut pas y écrire : la vue l'ouvre en lecture seule, sans geste, et une ligne
   // en tête le dit. Absent : la vue ordinaire.
   lectureSeule?: { depot: string };
+  // The long-term question of a project with no work (board/direction-card.ts); absent otherwise.
+  questionDeDirection?: { question: string; derniere: string | null };
   quotaGithub?: QuotaGithub;
 };
 
@@ -111,6 +114,12 @@ function readOnlyRead(value: unknown): { lectureSeule?: { depot: string } } {
   if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
   const { depot: repository } = value as Record<string, unknown>;
   return typeof repository === "string" && repository !== "" ? { lectureSeule: { depot: repository } } : {};
+}
+
+function directionRead(value: unknown): { questionDeDirection?: { question: string; derniere: string | null } } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const { question, derniere } = value as Record<string, unknown>;
+  return typeof question === "string" && question !== "" ? { questionDeDirection: { question, derniere: typeof derniere === "string" ? derniere : null } } : {};
 }
 
 function expectedRead(readOne: Record<string, unknown>, which: string): Expected {
@@ -147,6 +156,7 @@ export function understand(output: string): Facts | { informe: string } {
       lu: hour(root.lu, "lu"),
       ...quotaRead(root.quotaGithub),
       ...readOnlyRead(root.lectureSeule),
+      ...directionRead(root.questionDeDirection),
       ...boardOfFacts(root.kitchenBoard),
       compteurs: {
         rail: whole(counters.rail, "compteurs.rail"),
@@ -305,6 +315,7 @@ export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; m
     rail: rail(facts, awaiting),
     ...(facts.toLookAt === undefined ? {} : { toLookAt: facts.toLookAt }),
     ...(facts.lectureSeule === undefined ? {} : { lectureSeule: facts.lectureSeule }),
+    ...(facts.questionDeDirection === undefined ? {} : { questionDeDirection: facts.questionDeDirection }),
     ...(facts.quotaGithub === undefined ? {} : { quotaGithub: facts.quotaGithub }),
     ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat, read?.images) } }),
   };
