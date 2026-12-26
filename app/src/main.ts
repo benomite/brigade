@@ -1,4 +1,6 @@
 // L'app : une fenêtre, et le process qui tient les terminaux, la veille des box et le suivi du fichier des projets.
+import { watchTheSeconds } from "./second/relay.ts";
+import { channelOf, readState, writeState } from "./second/conversation.ts";
 import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
@@ -248,6 +250,14 @@ const accountConnected = holdTheLogin(() => readTheAccountGitHub({ gh: process.e
 // Un rail inchangé est un 304 que GitHub ne compte pas (budget-github.ts) ; toutes les lectures s'arrêtent quand GitHub dit le budget presque épuisé ou refuse pour dépassement, jusqu'à l'heure où il se remplit.
 const budgetGitHub = holdTheBudgetGitHub();
 const callUnderBudget = budgetGitHub.appeler(callGitHub);
+// A message waiting in the project's conversation channel is answered by the computer's second when it is open (second/relay.ts).
+watchTheSeconds({
+  opened: () => terminals.secondsOuverts(),
+  channelOf: (second) => channelOf({ gh: process.env.BRIGADE_GH_BIN || "gh", target: second.cible, folder: second.dossier, quotaPause: () => budgetGitHub.enPauseJusqua() !== null }),
+  free: (project) => terminals.secondLibre(project),
+  write: (project, text) => terminals.ecrireMessage(project, text),
+  state: { get: (project) => readState(project), set: (project, state) => writeState(project, state) },
+});
 // Le quota du compte, pour la jauge de l'onglet Stations : lu par `/rate_limit`, hors du budget — GitHub ne le compte pas, et la pause ne le retient pas.
 const quotaOfAccount = holdTheQuotaGitHub({ appeler: callGitHub });
 // What a ticket's sheet reads when it opens (details-github.ts): kept until the board's key for the ticket changes, nothing during a pause.

@@ -376,6 +376,24 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
 - **Hooks** the app gives it at each start: the chef's queue read from GitHub (`app/src/second/file.ts`), the command that
   parks or unparks a ticket (`app/src/second/parking.ts`), and the project's view when a message asks why things are blocked
   (`app/src/second/blockage-of-second.ts`).
+- **One conversation with the phone and the stations.** The chef talks to the same second on the computer and on the phone; the
+  project's conversation channel ([docs/runtime/conversation-channel.md](runtime/conversation-channel.md)) holds it, and the
+  computer's second stays the terminal. The app does not read the terminal: it uses two hooks of the second
+  (`app/src/second/hook-of-conversation.ts`, `app/src/second/conversation.ts`) and what `claude` records.
+  - `UserPromptSubmit` publishes the chef's message (author `chef`, written on `computer`) and takes it under the claim of the
+    station ID `computer`, so no station answers it too. It also returns, as additional context, what the phone said and what a
+    station answered since the last turn (at most 20 entries, none twice), so the second can be asked about it.
+  - `Stop` reads the transcript `claude` records for the conversation (`transcript_path`), takes the text of the turn's last
+    answer and publishes it (author `second`, written on `computer`, `replyTo` the chef message). A turn with no text is failed
+    with its reason.
+  - **A message answered once.** While the app runs and the second is open for the project (running, at its prompt, input empty),
+    the app takes a chef message that waits in the channel (said on the phone) with the same claim a station uses
+    (`app/src/second/relay.ts`, every 15 seconds): the earliest claim wins, so the computer's second or a station answers,
+    never both. The app writes the message into the second and presses Enter — a message from the phone, not a button — and
+    the hooks publish the answer. A second that is busy, mid-typing or closed is never written into: the message is not taken
+    and a station answers it. A message the computer took but could not write is failed with its reason. If a turn lasts over
+    ten minutes the claim goes stale and a station may answer too (the channel's rule). Nothing of the panel or its buttons
+    changes.
 - **The direction.** The product doc declared in the project's bindings holds a `## Direction` section: where the project is
   going, `### Next milestones` (ordered) and `### Out of scope`. The second writes it when it is missing and updates it with
   each of the chef's answers, in the same turn. On opening, when the rail and the backlog (open issues without `idea`)
