@@ -32,7 +32,6 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/account/board/client.ts": [1, GUARD],
   "app/src/second/conversation.ts": [1, "the claim of a message settles for a moment before the turn runs: a claim written on GitHub sends no event"],
   "app/src/second/relay.ts": [1, `${POLL}; a message of the phone sends no event to the computer`],
-  "runtime/src/shared/conversation-channel.ts": [1, "the claim settles for a moment before it is read again: a claim written on GitHub sends no event"],
   "app/src/account/read-github-phone.ts": [1, "debounces the reads of the phone"],
   "app/src/station-background/host.ts": [2, "the heartbeat that keeps the station held, and the line the icon reads"],
   "app/src/station-process/supervisor.ts": [3, `${WATCH}; ${POLL}`],
