@@ -28,7 +28,7 @@ export function ecranDeLaCarte({ dit, carte, etapes = [], repondre, conversation
     largeur: taille[0],
     hauteur: taille[1],
     // La case de parade, la carte de #12 ouverte depuis le TODO, puis le geste.
-    etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: '.entree-du-todo button[title^="open #12"]' }, ...etapes],
+    etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: '#rail .entree-du-todo button[title^="open #12"]' }, ...etapes],
     donnees: () => ({
       maintenant: MAINTENANT,
       reponses: { demarrage: demarrage(configuration(PROJETS)), espace: [SECOND], gestesDeFiche: actionsOfCard({ ...carteDe(rendu, "parade", 12), attendu: false }), ...(repondre === undefined ? {} : { repondreCarte: repondre }), ...(conversation === undefined ? {} : { lireConversationDeCarte: conversation }) },
