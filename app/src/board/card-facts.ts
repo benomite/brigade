@@ -61,5 +61,8 @@ export function withFacts(columns: readonly BoardColumn[], today: ReadonlySet<nu
 // The chef's design requests name their action; a card assigned to someone else is small, with no action and the fact it
 // has without one (its median alert is not recomputed: it never had a chance at one while it waited for a human).
 const awayCard = ({ action: _action, fact: _old, facts: _tags, ...card }: BoardCard, column: BoardColumn["key"]): BoardCard => { const fact = factOf(card, column, null); return { ...card, size: "small", facts: tagsOf(card, column, null), ...(fact === undefined ? {} : { fact }) }; };
-export const withDesigns = (columns: readonly BoardColumn[], designs: ReadonlyMap<number, "review" | "sketches">, away: ReadonlySet<number>): BoardColumn[] =>
-  inOrder(columns.map((column) => ({ ...column, cards: column.cards.map((card) => (away.has(card.ticket) ? awayCard(card, column.key) : { ...card, ...(card.action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? card.action : designs.get(card.ticket) === "review" ? "Review" as const : "Choose a direction" as const }) })) })));
+// A card parked for the chef that asks nothing is no human's to act on: medium, no action, the kitchen's failure as its yellow fact.
+export const NOT_ASKED_FACT = "No question asked";
+const unaskedCard = (card: BoardCard, column: BoardColumn["key"]): BoardCard => { const fact = { text: NOT_ASKED_FACT, yellow: true as const }, away = awayCard(card, column); return { ...away, size: "medium", fact, facts: [fact, ...(away.facts ?? [])] }; };
+export const withDesigns = (columns: readonly BoardColumn[], designs: ReadonlyMap<number, "review" | "sketches">, away: ReadonlySet<number>, unasked: ReadonlySet<number> = new Set()): BoardColumn[] =>
+  inOrder(columns.map((column) => ({ ...column, cards: column.cards.map((card) => (unasked.has(card.ticket) ? unaskedCard(card, column.key) : away.has(card.ticket) ? awayCard(card, column.key) : { ...card, ...(card.action === undefined ? {} : { action: designs.get(card.ticket) === undefined ? card.action : designs.get(card.ticket) === "review" ? "Review" as const : "Choose a direction" as const }) })) })));

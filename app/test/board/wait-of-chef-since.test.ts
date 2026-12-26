@@ -76,18 +76,18 @@ describe("the wait of a card starts with the request now waiting for the chef (#
   });
 });
 
-describe("a label put by hand, with no request of the kitchen (#4951)", () => {
+describe("a label put by hand, with no request of the kitchen (#4951): it asks nothing, the kitchen's failure (#6433)", () => {
   const BY_HAND = { 30: { created_at: "2026-11-01T00:00:00Z", labels: ["parked:chef"], comments: [{ body: "Chef, look at this", created_at: "2026-11-30T11:00:00Z", author_association: "OWNER" }], labelled: "2026-11-30T11:40:00Z" } };
 
   test("the board read when `parked:chef` was put: the time starts there", async () => {
-    assert.deepEqual(await block(BY_HAND, "2026-11-30T12:00:00Z"), ["awaiting   1 decision awaits the chef — for 20 min", "  #30  for 20 min  Parked for the chef, with no kitchen comment that says why: read the issue, then answer. — on its Todo card: Answer, in your own words — the ticket goes back on the rail  Ticket 30"]);
+    assert.deepEqual(await block(BY_HAND, "2026-11-30T12:00:00Z"), ["awaiting   1 decision awaits the chef — for 20 min", "  #30  for 20 min  The kitchen failed to ask you a question here: there is nothing to answer. The kitchen puts it back on the rail, or asks you the real question, on its own within 15 minutes.  Ticket 30"]);
   });
 
   test("not known without another read: no time — never the age of the issue", async () => {
     const reading = await readWhatAwaitingTheChef({ depot: REPOSITORY, appeler: github(BY_HAND), maintenant: () => new Date("2026-11-30T12:00:00Z") });
     assert.ok(reading.lue);
     assert.equal(reading.attentes[0]?.depuis, null);
-    assert.deepEqual(blockOfChef(reading).slice(0, 2), ["awaiting   1 decision awaits the chef", "  #30  Parked for the chef, with no kitchen comment that says why: read the issue, then answer. — on its Todo card: Answer, in your own words — the ticket goes back on the rail  Ticket 30"]);
+    assert.deepEqual(blockOfChef(reading).slice(0, 2), ["awaiting   1 decision awaits the chef", "  #30  The kitchen failed to ask you a question here: there is nothing to answer. The kitchen puts it back on the rail, or asks you the real question, on its own within 15 minutes.  Ticket 30"]);
   });
 
   test("the order of the cards uses the same date, and a card with no known time comes last", async () => {

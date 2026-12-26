@@ -7,7 +7,8 @@
 // Ce que la vue pose sur une carte du chef : la sorte et le texte du commentaire.
 export type FileAsked = { chemin: string; quoi: string };
 // `branche`, `fichiers`: the files the park asks for (`<!-- brigade:files branch=<branch> -->`, then a `- \`<path>\` — <what>` line each), absent when it asks for none.
-export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches"; juge?: string; tache?: true; branche?: string; fichiers?: FileAsked[] };
+// `unasked`: parked for the chef, but asking nothing (`asksTheChef`): the kitchen's failure, never a card to answer.
+export type CardOfChef = { sorte: string; texte: string; design?: "review" | "sketches"; juge?: string; tache?: true; branche?: string; fichiers?: FileAsked[]; unasked?: true };
 const FILES_MARKER = /^[ \t]*<!-- brigade:files branch=(\S+) -->[ \t]*$/m;
 const FILE_LINE = /^[ \t]*[-*][ \t]+`([^`\n]+)`[ \t]*—[ \t]*(.*)$/;
 // The marker of a park comment and the file lines after it: the branch and the files asked; null when the comment has no marker.
