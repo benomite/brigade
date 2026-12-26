@@ -138,7 +138,7 @@ test("an approved ticket stays as it is while kitchen.json is unreadable, and is
 });
 
 // An epic whose branch holds its own work and has one child open (so its PR is not opened): `result` plays the CI of a head commit (#4923).
-function redEpic() {
+function redEpic(places = 0) {
   const { root, clone, agent, seed } = origin();
   const fake = fakeGh();
   fake.options.origin = join(root, "origin.git");
@@ -153,7 +153,7 @@ function redEpic() {
   const result = (branch: string, conclusion: string) => fake.options.results.set(branch, { sha: sh(join(root, "origin.git"), "rev-parse", `refs/heads/${branch}`).trim(), conclusion });
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [];
-  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => 0, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
+  const restart = () => openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: agent, args: [], input, cwd, env, secrets: {} }), places: () => places, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line) });
   const repairs = () => [...fake.issues.values()].filter((one) => one.title.includes("repair the red branch"));
   return { fake, epic, seed, root, result, kitchen: restart(), restart, lines, repairs, main: () => sh(join(root, "origin.git"), "rev-parse", "refs/heads/main").trim() };
 }
@@ -172,6 +172,18 @@ test("a red epic branch on a green main opens one repair ticket at prio:0, a chi
   // The last lines of the failing step, none chosen for what it says (#6330): the duration guard's, the slow test and the limit (#5088).
   assert.match(ticket.body, /✖ garde de durée \(#2129\)[^\n]*\n[^\n]*le test « slow » dure 3010 ms, la limite est 2000 ms/);
   assert.ok(fake.issues.get(epic)?.comments.some((one) => one.includes(`Child #${ticket.number} is opened`)));
+});
+
+test("the cook of a repair ticket works on a branch that starts from epic/<n>, which its folder holds by name (#6361)", async () => {
+  const { fake, epic, result, kitchen, repairs, root, seed, lines } = redEpic(2);
+  (fake.issues.get(epic + 1) as FakeIssue).closed = true; // the epic's own child is done: only the repair is left to take
+  result("main", "success");
+  result("epic/" + epic, "failure");
+  await turnsUntil(() => lines.some((line) => line.endsWith(" taken")), kitchen.turn);
+  const folder = join(root, "wt", String(repairs()[0]?.number), "");
+  assert.equal(sh(folder, "rev-parse", `origin/epic/${epic}`), sh(seed, "rev-parse", `epic/${epic}`));
+  assert.equal(sh(folder, "rev-parse", `epic/${epic}`), sh(seed, "rev-parse", `epic/${epic}`));
+  assert.equal(readFileSync(join(folder, "feature.txt"), "utf8"), "epic work");
 });
 
 test("a second red result opens no second ticket while the first is open; a new red one opens another once it is closed (#4923, 2)", async () => {
