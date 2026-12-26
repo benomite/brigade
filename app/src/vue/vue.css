@@ -330,7 +330,7 @@ main > header,
 #avis button { margin-top: var(--pas-2); }
 .carte { display: flex; flex-direction: column; gap: var(--pas-3); padding: var(--pas-4) var(--pas-4); }
 .carte > p { margin: 0; font-weight: 400; color: var(--text-muted); }
-#rail { flex: 1 1 0; min-height: 0; overflow-y: auto; user-select: text; display: flex; flex-direction: column; border-top: 2px solid transparent; }
+#rail { container: rail / inline-size; flex: 1 1 0; min-height: 0; overflow-y: auto; user-select: text; display: flex; flex-direction: column; border-top: 2px solid transparent; }
 #rail > * { flex: none; }
 #rail > .colonnes { flex: 1 1 auto; min-height: 320px; }
 #rail h3 { padding: var(--pas-3) var(--pas-4) 0; font-size: var(--taille-corps); color: var(--text-muted); }
@@ -344,9 +344,14 @@ main > header,
 }
 #rail .colonnes {
   display: grid;
-  /* Autant de pistes que de colonnes, quel qu'en soit le nombre : jamais de deuxième ligne. Six colonnes de 206px (un titre sur trois lignes y est lisible) tiennent dès 1440px, le second replié ; ouvert, la rangée défile de côté. */
+  /* Autant de pistes que de colonnes, quel qu'en soit le nombre : jamais de deuxième ligne. Six colonnes de 206px (un titre sur trois lignes y est lisible) tiennent dès 1440px, le second replié ; ouvert, la rangée défile de côté.
+     La vue montre des colonnes entières, jamais une coupée au bord : autant qu'il en tient de 206px au moins dans la largeur
+     du rail (100cqw, entre 1 et 6), qui se partagent la rangée, la suivante commençant au bord même de la rangée ; et le
+     défilement s'arrête au début d'une colonne. */
   grid-auto-flow: column;
-  grid-auto-columns: minmax(206px, 1fr);
+  grid-auto-columns: calc((100% + var(--pas-4)) / clamp(1, round(down, (100cqw - 2 * var(--pas-4) + var(--pas-2)) / (206px + var(--pas-2)), 1), 6) - var(--pas-2));
+  scroll-snap-type: x mandatory;
+  scroll-padding-inline: var(--pas-4);
   /* Chaque colonne descend jusqu'en bas du rail, sous la bande : aucun vide sous une colonne courte. */
   align-items: stretch;
   gap: var(--pas-2);
@@ -391,7 +396,11 @@ main > header,
 }
 #rail .alerte-de-cuisine > span { flex: 1 1 auto; min-width: 0; }
 #rail .alerte-de-cuisine > .lien { flex: none; }
-#rail .colonne { min-width: 0; padding: var(--pas-2); background: var(--surface-raised); border: 1px solid var(--line-list); border-radius: var(--radius-card); }
+#rail .colonnes-cachees { display: flex; gap: var(--pas-3); padding: var(--pas-2) var(--pas-4) 0; }
+#rail .colonnes-cachees[hidden],
+#rail .colonnes-cachees > [hidden] { display: none; }
+#rail .colonnes-cachees > .apres { margin-left: auto; }
+#rail .colonne { scroll-snap-align: start; min-width: 0; padding: var(--pas-2); background: var(--surface-raised); border: 1px solid var(--line-list); border-radius: var(--radius-card); }
 #rail h4 {
   display: flex;
   justify-content: space-between;

@@ -235,6 +235,11 @@ conditional reads (`app/src/board/read.ts`, `app/src/board/kitchen-board.ts`). I
 Parked and counted there, wherever it is parked: a lone ticket, an epic's child, an epic itself, for the chef or not. Each column is in the
 kitchen's order, priority then age, large cards first (see below). **The columns have no color**: six columns of equal width
 (206px at least, #5319: a three-line title reads in it; at 1440px they fit with the second folded, and the row scrolls sideways when it is open).
+**Every view of a project draws these six, in this order, under these names** (#6434; `columnsOf` in `app/src/vue/kitchen-board/kitchen-board.js`):
+a column the board lacks is drawn empty, a title it gives is not read. **The row shows whole columns only**: as many as fit at 206px share its
+width, the next one starting right at its edge, and its scroll stops at a column's start; on opening a project it starts at Backlog, and a reading
+that follows keeps the chef's scroll. Too narrow for the six, a line above the row names what it hides on each side (`2 more columns: Parked, Served ›`,
+`‹ 1 more column: Backlog`), and a click on one brings them in view (`app/src/vue/kitchen-board/hidden-columns.js`).
 **A card is one component in three sizes** (`app/src/vue/components/card/`; the view only places what the main process gave):
 **large** is cream (`--human`, ink `--human-ink`) with its full title (15px, semibold), its summary, its tags and its action, a button
 that leads to the question at the top of the project and never repeats the answer buttons; **medium** is the card surface with a
