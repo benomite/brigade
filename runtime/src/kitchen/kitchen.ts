@@ -362,6 +362,8 @@ export function openKitchen(options: KitchenOptions) {
       return !skipped;
     });
     if (options.quotaWait?.() == null) waitedQuota = false;
+    // The tickets as they are now: an upkeep above may have opened one (an epic's repair) that the take below must read with its epic (#6361).
+    for (const issue of state.issues) issues.set(issue.number, issue);
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
     for (const action of actions) { if (superseded()) return; if (action.kind === "review" && live().filter(going("pass")).length >= (options.passPlaces ?? 2)) continue;
       try {
