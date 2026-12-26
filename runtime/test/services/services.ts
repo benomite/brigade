@@ -22,7 +22,7 @@ export const serviceOf = (file: string): string | null => (file.includes("/") ? 
 
 // What a file imports from runtime/src, named from `src`: its `import … from`, `export … from` and `import(…)` of a relative path.
 export function importsOf(src: string, file: string, source = readFileSync(join(src, file), "utf8")): string[] {
-  // Without its line comments, which an interface writes inside its export lists (a `//` after a `:` is a URL, kept).
+  // Without its line comments, where an import may be quoted (a `//` after a `:` is a URL, kept).
   const text = source.replace(/(^|[\s,{(])\/\/[^\n]*/g, "$1");
   const specs = [...text.matchAll(/(?:^|[;\n])\s*(?:import|export)\s+(?:type\s+)?(?:[\w*\s,{}$]*?\s+from\s+)?["'](\.[^"']+)["']|\bimport\(\s*["'](\.[^"']+)["']\s*\)/g)].map((m) => (m[1] ?? m[2]) as string);
   return specs.map((spec) => resolve(dirname(join(src, file)), spec)).filter((target) => target.startsWith(src + sep)).map((target) => slashed(relative(src, target)));
@@ -61,7 +61,7 @@ export function boundaryBreaches(src: string, entries: readonly string[] = []): 
     for (const target of importsOf(src, file)) {
       const service = serviceOf(target);
       if (service === null || target === `${service}/${INTERFACE}`) continue;
-      if (service !== own) breaches.push(`${file} imports ${target}, internal to the service ${service}: import it from ${service}/${INTERFACE}, where each export has one line saying what it does`);
+      if (service !== own) breaches.push(`${file} imports ${target}, internal to the service ${service}: import it from ${service}/${INTERFACE}`);
       else if (entries.includes(file)) breaches.push(`${file} is an entry point and imports ${target}: an entry point calls services by their interface only, so import it from ${service}/${INTERFACE}`);
     }
   }
@@ -69,25 +69,22 @@ export function boundaryBreaches(src: string, entries: readonly string[] = []): 
 }
 
 // What is wrong with the services' layout and interfaces: a file loose at the root, a service with no interface, an interface
-// that holds code, re-exports from another service, or names an export with no line saying what it does.
+// that holds a comment, code, or a re-export from another service: it says what the service offers by its names and types alone.
 export function interfaceProblems(src: string): string[] {
   const problems = readdirSync(src, { withFileTypes: true }).filter((entry) => entry.isFile()).map((entry) => `${entry.name} is loose at the root of runtime/src: move it into the folder of its service`);
   for (const service of servicesOf(src)) {
     const file = `${service}/${INTERFACE}`;
     if (!existsSync(join(src, file))) {
-      problems.push(`the service ${service} has no interface: write ${file}, one line per export saying what it does`);
+      problems.push(`the service ${service} has no interface: write ${file}, the exports of its files that other services use`);
       continue;
     }
-    const lines = readFileSync(join(src, file), "utf8").split("\n");
-    if (!/^\/\/ \S/.test(lines[0] ?? "")) problems.push(`${file} does not open with what the service offers, in a comment`);
     let open = false;
-    for (const line of lines) {
-      if (line.trim() === "" || /^\/\//.test(line)) continue;
-      if (!open && /^export (?:type )?\{$/.test(line)) open = true;
+    for (const line of readFileSync(join(src, file), "utf8").split("\n")) {
+      if (line.trim() === "") continue;
+      if (line.includes("//") || line.includes("/*")) problems.push(`${file} holds a comment: ${line.trim()} — an interface says what its service offers by its names and types alone: rename what the comment explains`);
+      else if (!open && /^export (?:type )?\{$/.test(line)) open = true;
       else if (open && /^\} from "\.\/[^"]+\.ts";$/.test(line) && !line.includes("..")) open = false;
-      else if (open && /^ {2}(?:type )?[\w$]+(?: as [\w$]+)?,/.test(line)) {
-        if (!/,\s*\/\/\s*\S.{8,}/.test(line)) problems.push(`${file}: ${line.trim()} has no line saying what it does: write it after the export, as a comment`);
-      } else problems.push(`${file} holds more than its exports: ${line.trim()} — an interface only re-exports its service's files (\`export { a, // what a does\` … \`} from "./file.ts";\`)`);
+      else if (!(open && /^ {2}(?:type )?[\w$]+(?: as [\w$]+)?,$/.test(line))) problems.push(`${file} holds more than its exports: ${line.trim()} — an interface only re-exports its service's files (\`export {\` … \`} from "./file.ts";\`)`);
     }
   }
   return problems;

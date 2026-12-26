@@ -18,7 +18,8 @@ dependency. Design and reasons: [`2026-11-26-agents-in-prompts.md`](../superpowe
 ## The services
 
 `runtime/src` is one folder per service, and nothing loose at its root. Each service has one interface,
-`<service>/index.ts`: what it offers, each export with one line saying what it does; its other files are internal.
+`<service>/index.ts`: what it offers, said by the names and types of its exports alone, with no comment; its other files
+are internal.
 **Read an entry point and the interfaces it names first** (`kitchen/main.ts` for the kitchen, the table of entry
 points below for the other programs): an entry point imports interfaces only, so that reading tells how the program
 works. Open a service's internal files only when your ticket touches that service.
@@ -46,7 +47,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `shared/` | What every service uses and the app reads alike: launching with no prompt, the kitchen's git, state files, projects, labels, trust, the design review's files |
 
 `runtime/test/services/services.test.ts` fails, naming the file, when a file sits loose at the root, a service has no
-interface, an interface export has no line saying what it does or an interface holds code, a service imports another
+interface, an interface holds a comment or code, a service imports another
 service's internal file, or an entry point imports anything but interfaces. A service that a small program loads (the
 gates, the update, the hooks) never imports the kitchen's services: its program would load the whole kitchen.
 

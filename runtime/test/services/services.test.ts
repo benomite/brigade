@@ -1,5 +1,5 @@
-// runtime/src reads like a wiki (#6443): one folder per service, one interface per service (`<service>/index.ts`, each export
-// with one line saying what it does), no service importing another's internal files, and entry points that call services by
+// runtime/src reads like a wiki (#6443): one folder per service, one interface per service (`<service>/index.ts`, its exports
+// named alone, no comment), no service importing another's internal files, and entry points that call services by
 // their interface only, so a cook reads the entry point and the interfaces it names to know how the program works.
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
@@ -17,7 +17,7 @@ function tree(files: Record<string, string>): string {
   return src;
 }
 
-const INTERFACE_OF_A = '// The service a.\nexport {\n  one, // What one does, in a line.\n} from "./one.ts";\n';
+const INTERFACE_OF_A = 'export {\n  one,\n} from "./one.ts";\n';
 
 test("runtime/src holds one folder per service, each with its interface, and no file loose at its root", () => {
   assert.ok(servicesOf(SRC).length >= 10, servicesOf(SRC).join(", "));
@@ -42,13 +42,13 @@ test("the station's other programs (gates, update, hooks, relay, Max connection)
 });
 
 test("what a program loads skips the imports of types only, which nothing loads", () => {
-  const src = tree({ "a/main.ts": 'import type { T } from "../b/index.ts";\nimport { u } from "../c/index.ts";\n', "b/index.ts": "", "c/index.ts": '// The service c.\nexport type {\n  V, // The kitchen\'s "V", a type.\n} from "./v.ts";\nexport {\n  u, // The kitchen\'s "u": see https://example.com.\n} from "./u.ts";\n', "c/u.ts": "", "c/v.ts": "" });
+  const src = tree({ "a/main.ts": 'import type { T } from "../b/index.ts";\nimport { u } from "../c/index.ts";\n', "b/index.ts": "", "c/index.ts": 'export type {\n  V,\n} from "./v.ts";\nexport {\n  u,\n} from "./u.ts";\n', "c/u.ts": "", "c/v.ts": "" });
   assert.deepEqual(loadedBy(src, "a/main.ts"), ["a/main.ts", "c/index.ts", "c/u.ts"]);
 });
 
 test("a service importing another's internal file fails, naming the file, the import and how to fix it", () => {
-  const src = tree({ "a/index.ts": INTERFACE_OF_A, "a/one.ts": "export const one = 1;\n", "b/index.ts": '// The service b.\nexport {\n  two, // What two does, in a line.\n} from "./two.ts";\n', "b/two.ts": 'import { one } from "../a/one.ts";\nimport { type X } from "../a/index.ts";\nexport const two = one;\n' });
-  assert.deepEqual(boundaryBreaches(src), ["b/two.ts imports a/one.ts, internal to the service a: import it from a/index.ts, where each export has one line saying what it does"]);
+  const src = tree({ "a/index.ts": INTERFACE_OF_A, "a/one.ts": "export const one = 1;\n", "b/index.ts": 'export {\n  two,\n} from "./two.ts";\n', "b/two.ts": 'import { one } from "../a/one.ts";\nimport { type X } from "../a/index.ts";\nexport const two = one;\n' });
+  assert.deepEqual(boundaryBreaches(src), ["b/two.ts imports a/one.ts, internal to the service a: import it from a/index.ts"]);
   writeFileSync(join(src, "b/two.ts"), 'import { one } from "../a/index.ts";\nexport const two = one;\n');
   assert.deepEqual(boundaryBreaches(src), []);
 });
@@ -59,15 +59,17 @@ test("an entry point that imports an internal file, even of its own service, fai
   assert.deepEqual(boundaryBreaches(src), [], "another file of the service imports its internals freely");
 });
 
-test("a loose file, a service without its interface, an export with no line and code in an interface fail, each named", () => {
-  const src = tree({ "loose.ts": "", "a/index.ts": '// The service a.\nexport {\n  one,\n  two, // What two does, in a line.\n} from "./one.ts";\nexport const three = 3;\n', "a/one.ts": "export const one = 1, two = 2;\n", "b/two.ts": "" });
+test("a loose file, a service without its interface, a comment and code in an interface fail, each named", () => {
+  const src = tree({ "loose.ts": "", "a/index.ts": '// The service a.\nexport {\n  one,\n  two, // What two does.\n} from "./one.ts";\nexport const three = 3;\n', "a/one.ts": "export const one = 1, two = 2;\n", "b/two.ts": "" });
   assert.deepEqual(interfaceProblems(src), [
     "loose.ts is loose at the root of runtime/src: move it into the folder of its service",
-    "a/index.ts: one, has no line saying what it does: write it after the export, as a comment",
-    "a/index.ts holds more than its exports: export const three = 3; — an interface only re-exports its service's files (`export { a, // what a does` … `} from \"./file.ts\";`)",
-    "the service b has no interface: write b/index.ts, one line per export saying what it does",
+    "a/index.ts holds a comment: // The service a. — an interface says what its service offers by its names and types alone: rename what the comment explains",
+    "a/index.ts holds a comment: two, // What two does. — an interface says what its service offers by its names and types alone: rename what the comment explains",
+    "a/index.ts holds more than its exports: export const three = 3; — an interface only re-exports its service's files (`export {` … `} from \"./file.ts\";`)",
+    "the service b has no interface: write b/index.ts, the exports of its files that other services use",
   ]);
-  assert.deepEqual(interfaceProblems(tree({ "a/index.ts": '// The service a.\nexport {\n  one, // What one does, in a line.\n} from "../b/one.ts";\n' })), ['a/index.ts holds more than its exports: } from "../b/one.ts"; — an interface only re-exports its service\'s files (`export { a, // what a does` … `} from "./file.ts";`)']);
+  assert.deepEqual(interfaceProblems(tree({ "a/index.ts": 'export {\n  one,\n} from "../b/one.ts";\n' })), ['a/index.ts holds more than its exports: } from "../b/one.ts"; — an interface only re-exports its service\'s files (`export {` … `} from "./file.ts";`)']);
+  assert.deepEqual(interfaceProblems(tree({ "a/index.ts": INTERFACE_OF_A, "a/one.ts": "" })), []);
 });
 
 test("the imports read are the static ones, the re-exports and the dynamic ones, of relative paths only", () => {
