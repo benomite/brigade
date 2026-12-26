@@ -53,8 +53,13 @@ const field = (view: Fake) => view.dessous("textarea")[0] ?? assert.fail("no fie
 const type = (view: Fake, text: string) => ((field(view).value = text), field(view).declencher("input"));
 const key = (view: Fake, name: string, target?: Fake) => view.declencher("keydown", { key: name, target: target ?? view });
 const stage = (view: Fake) => view.descendants().find((one) => one.className === "revue-scene") ?? assert.fail("no stage");
-const shown = (view: Fake) => view.dessous("figure").filter((one) => !one.hidden);
-const visible = (view: Fake) => view.dessous("h2").find((one) => one.textContent !== "What was asked" && !one.hidden)?.textContent;
+// On screen: neither the element nor any of its parents is hidden (each screen change is one block, hidden as a whole).
+const onScreen = (one: Fake) => {
+  for (let up: Fake | null = one; up !== null; up = up.parentElement) if (up.hidden) return false;
+  return true;
+};
+const shown = (view: Fake) => view.dessous("figure").filter(onScreen);
+const visible = (view: Fake) => view.dessous("h3").find(onScreen)?.textContent;
 
 describe("approve and send back", () => {
   test("Approve is off while an image is missing or failed, on once all are loaded", () => {

@@ -9,6 +9,7 @@
 
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
+import { BADGES, IMAGE_FAILED, kindOfChange, screenChange } from "../components/screen-change/screen-change.js";
 import { CANCEL, READING, RETRY } from "../lexicon.js";
 
 /** @typedef {{ createElement(tag: string): any }} Fabrique */
@@ -27,11 +28,6 @@ const HOW_TO_CHOOSE = "Click a sketch to choose it.";
 const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
-const BADGES = { changed: "Changed", new: "New screen", removed: "Removed", proof: "To check" };
-const ONLY = { new: "New screen: there is no earlier image.", removed: "Removed screen: there is no new image.", proof: "" };
-const ROLES = { before: "Before", after: "After" };
-const MODES = [["side", "Side by side"], ...Object.entries(ROLES)];
-const IMAGE_FAILED = "This image could not be read.";
 const MOST = 6;
 const LINES = {
   changed: "The delivery changed while you were looking. Here is the new version.",
@@ -39,9 +35,6 @@ const LINES = {
   unknown: "GitHub did not confirm your answer. It may have been sent.",
 };
 const TYPING = ["INPUT", "TEXTAREA"];
-
-/** @param {Review["screens"][number]} screen */
-const kindOf = ({ before, after }) => (before === null && after === null ? "proof" : before === null ? "new" : after === null ? "removed" : "changed");
 
 /** @param {number} n */
 const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
@@ -67,8 +60,11 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   let last = null;
   /** @type {DesignAnswer["decision"] | null} */
   let done = null;
-  /** @type {{ index: number, role: string, pane: any, state: string, letter?: string, pick?: any }[]} */
+  /** @type {{ index: number, pane: any, state: string, letter: string, pick?: any }[]} */
   let panes = [];
+  // One screen change each (components/screen-change/), all kept in the stage: the redraw only shows the current one.
+  /** @type {any[]} */
+  let changes = [];
   /** @type {any[]} */
   let rows = [];
   /** @type {any[]} */
@@ -121,17 +117,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const list = el("nav", "revue-ecrans");
   list.ariaLabel = "Screens";
   const shell = el("div", "revue-vue");
-  const screenName = el("h2");
-  const badge = el("span", "revue-badge");
-  const note = el("p", "revue-note");
-  const why = el("p", "revue-pourquoi");
-  const tabs = el("div", "revue-onglets");
-  const tabKeys = MODES.filter(([id]) => !phone || id !== "side").map(([id, text]) => {
-    const tab = key(String(text), () => ((mode = String(id)), draw()));
-    tab.dataset.mode = String(id);
-    return tab;
-  });
-  tabs.append(...tabKeys);
   const stage = el("div", "revue-scene");
   stage.tabIndex = 0;
   stage.role = "group";
@@ -141,12 +126,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const pager = el("div", "revue-pages");
   const count = el("span", "revue-compte");
   pager.append(key("Previous", () => go(at - 1)), count, key("Next", () => go(at + 1)));
-  const line = el("div", "revue-ligne");
-  line.append(screenName, badge);
-  line.hidden = note.hidden = tabs.hidden = sketch;
   // What a screen shows besides its images: an audio sample with its player, a build to try.
   const proofs = el("div", "revue-preuves");
-  shell.append(line, note, why, tabs, stage, proofs, tools, pager);
+  shell.append(stage, proofs, tools, pager);
   const body = el("div", "revue-corps");
   body.append(list, shell);
 
@@ -199,20 +181,21 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
 
-  // One pane per image, all kept in the stage: the redraw only shows the ones of the screen and the view.
-  /** @param {number} index @param {string} role @param {import("../../design-review/read-review.ts").Picture} picture @param {string} alt @param {any} caption @param {string} [letter] */
-  function addPane(index, role, picture, alt, caption, letter) {
-    const pane = el("figure", "revue-volet");
-    const box = el("div", "revue-image");
-    const one = { index, role, pane, state: "loading", letter, pick: undefined };
+  // One pane per sketch, all kept in the stage: on a phone the redraw only shows the current one.
+  /** @param {number} index @param {import("../../design-review/read-review.ts").Picture} picture @param {string} alt @param {any} caption @param {string} letter */
+  function addPane(index, picture, alt, caption, letter) {
+    // A sketch lies on the stage as a screen change's image does (components/screen-change/), with its caption.
+    const pane = el("figure", "revue-volet changement-volet");
+    const box = el("div", "changement-image");
+    const one = { index, pane, state: "loading", letter, pick: undefined };
     /** @param {string} why */
     const fail = (why) => {
       one.state = "failed";
-      if (letter !== undefined && picked === letter) picked = null;
+      if (picked === letter) picked = null;
       box.replaceChildren(lineError(doc, IMAGE_FAILED, why), key(RETRY, () => retry()));
       draw();
     };
-    box.append(el("span", "revue-attente", READING));
+    box.append(el("span", "changement-attente", READING));
     if ("error" in picture) fail(picture.error);
     else {
       const img = el("img");
@@ -228,12 +211,11 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       box.append(img);
     }
     // A click on the image chooses its sketch, unless the press became a drag or a pinch (see `dragged`).
-    if (letter !== undefined)
-      box.addEventListener("click", () => {
-        if (dragged || one.state === "failed" || locked()) return;
-        picked = /** @type {"A" | "B" | "C"} */ (letter);
-        draw();
-      });
+    box.addEventListener("click", () => {
+      if (dragged || one.state === "failed" || locked()) return;
+      picked = /** @type {"A" | "B" | "C"} */ (letter);
+      draw();
+    });
     pane.append(caption, box);
     panes.push(one);
     stage.append(pane);
@@ -266,6 +248,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   function build() {
     panes = [];
+    changes = [];
     stage.replaceChildren();
     if (seen.kind === "sketches") {
       rows = [];
@@ -273,7 +256,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
         const caption = el("figcaption");
         const pick = key(`${letter}. ${name}`, () => ((picked = letter), draw()));
         caption.append(pick, el("p", undefined, reason), ...(recommended ? [el("span", "revue-badge", RECOMMENDED)] : []));
-        addPane(index, "image", image, `${letter}, ${name}`, caption, letter).pick = pick;
+        addPane(index, image, `${letter}, ${name}`, caption, letter).pick = pick;
       });
     } else {
       extras = seen.screens.map(addExtras);
@@ -281,35 +264,25 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
         const row = el("button", "revue-ecran");
         row.type = "button";
         if (phone) row.dataset.taille = "grand";
-        row.append(el("span", undefined, screen.name), el("span", "revue-badge", BADGES[kindOf(screen)]));
+        row.append(el("span", undefined, screen.name), el("span", "revue-badge", BADGES[kindOfChange(screen)]));
         row.addEventListener("click", () => go(index));
-        for (const role of /** @type {const} */ (["before", "after"])) {
-          const picture = screen[role];
-          if (picture !== null) addPane(index, role, picture, `${screen.name}, ${ROLES[role].toLowerCase()}`, el("figcaption", undefined, ROLES[role]));
-        }
-        if (screen.reference != null) addPane(index, "reference", screen.reference, `${screen.name}, reference`, el("figcaption", undefined, "Reference"));
+        // The tab a screen change gives is the review's own: before, after or both stay chosen from one screen to the next.
+        changes.push(screenChange(doc, { screen, phone, retry, changed: (next) => ((mode = next), draw()) }));
         return row;
       });
     }
+    stage.append(...changes);
     list.replaceChildren(...rows);
     proofs.replaceChildren(...extras);
   }
 
-  const ready = () => panes.every(({ state }) => state === "ready");
+  const ready = () => panes.every(({ state }) => state === "ready") && changes.every((one) => one.ready());
   const locked = () => sending || (notice !== null && notice.kind !== "changed");
 
   function draw() {
-    const screen = seen.kind === "review" ? seen.screens[at] : undefined;
     // A review whose proof is the change alone has no screen: only its text and its answer.
     const bare = seen.kind === "review" && seen.screens.length === 0;
     if (pages()[at] === undefined && !bare) return;
-    const kind = screen === undefined ? "changed" : kindOf(screen);
-    const pair = kind === "changed";
-    screenName.textContent = screen?.name ?? "";
-    badge.textContent = BADGES[kind];
-    note.textContent = screen?.note ?? "";
-    why.textContent = pair ? "" : ONLY[kind];
-    why.hidden = pair;
     count.textContent = `${at + 1} of ${pages().length}`;
     tools.hidden = phone;
     list.hidden = phone || sketch || bare;
@@ -317,12 +290,12 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     shell.hidden = bare;
     extras.forEach((one, index) => (one.hidden = index !== at));
     rows.forEach((row, index) => (row.ariaCurrent = index === at ? "true" : "false"));
-    for (const tab of tabKeys) {
-      tab.hidden = !pair;
-      tab.ariaPressed = String(tab.dataset.mode === mode);
-    }
+    changes.forEach((one, index) => {
+      one.hidden = index !== at;
+      one.show(mode);
+    });
     for (const one of panes) {
-      one.pane.hidden = sketch ? phone && one.index !== at : one.index !== at || (pair && one.role !== "reference" && mode !== "side" && mode !== one.role);
+      one.pane.hidden = phone && one.index !== at;
       if (one.pick !== undefined) {
         one.pick.ariaPressed = String(one.letter === picked);
         one.pick.disabled = locked() || one.state === "failed";
