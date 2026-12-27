@@ -15,14 +15,13 @@ import { playParking } from "../src/shared/second/parking-command.ts";
 import { brandOfWait } from "../src/shared/second/parking-words.ts";
 import { park, unpark } from "../src/shared/second/parking-writes.ts";
 import { blockAwaiting } from "../src/shared/second/block-awaiting.ts";
-import { depositHosting, hostingFileOf, takeHosting, ticketingOf, type Hosting } from "../src/second/hosting.ts";
-import { contextOfTheFile, readTheFile } from "../src/second/station-file.ts";
-import { playTickets } from "../src/second/station-tickets.ts";
+import { applyActions, ticketingOf } from "../src/second/station-actions.ts";
+import { queueOf } from "../src/second/station-file.ts";
 import { viewOfIssues } from "../src/second/station-view.ts";
 import { gistTransport } from "../src/shared/code-host/github/gist-transport.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
-const HOSTING: Hosting = { providers: { ticketStore: "github", codeHost: "github" }, repo: "o/r", ticketsRepo: "o/r", gh: "gh" };
+const GITHUB_TICKETS = ["github", "o/r"] as const;
 
 test("the second's role and hooks have one source, in the runtime: the app keeps no copy of them", () => {
   assert.equal(ROLE_OF_SECOND, join(ROOT, "runtime/src/shared/second/role.md"));
@@ -34,7 +33,7 @@ test("the second's role and hooks have one source, in the runtime: the app keeps
 const REQUEST = { role: "second", calibration: { model: "opus", effort: "medium" }, input: "hello", cwd: "/w", write: false, environment: {}, relay: {}, sandbox: (command: string, args: string[]) => ({ commande: command, args }) } as const;
 
 test("the engine renders the second's role and hooks, and nothing else of a cook's launch changes", () => {
-  const settings = settingsOfSecond(hooksOfTheFile({ node: "/n", gh: "gh", cible: { nom: "p", depot: "o/r" }, script: "/s/station-file.ts" }), hooksOfBlockage({ node: "/n", cible: { nom: "p" }, views: "/v" }), hooksOfParking({ node: "/n", cible: { nom: "p", depot: "o/r" }, script: "/s/station-parking.ts" }));
+  const settings = settingsOfSecond(hooksOfTheFile({ node: "/n", gh: "gh", cible: { nom: "p", depot: "o/r" }, script: "/s/file.ts" }), hooksOfBlockage({ node: "/n", cible: { nom: "p" }, views: "/v" }), hooksOfParking({ node: "/n", cible: { nom: "p", depot: "o/r" }, script: "/s/parking.ts" }));
   const launch = claude.start("claude", { ...REQUEST, second: { role: ROLE_OF_SECOND, settings } });
   const args = launch.args;
   assert.equal(args[args.indexOf("--append-system-prompt-file") + 1], ROLE_OF_SECOND);
@@ -65,18 +64,18 @@ test("the station parks and unparks with the comment and the labels the app writ
     },
   };
   const input = { quoi: "the client's answer", qui: "the client", relance: "2027-01-15" };
-  const written = await park(ticketingOf(store, HOSTING), 12, input);
+  const written = await park(ticketingOf(store, ...GITHUB_TICKETS), 12, input);
   assert.ok("fait" in written);
   assert.equal(calls[0], `comment 12 ${JSON.stringify(["", brandOfWait(input, new Date(2027, 0, 15))])}`);
   assert.match(brandOfWait(input, new Date(2027, 0, 15)), /^<!-- brigade:parked /);
   assert.equal(calls[1], "labels 12 +parked -");
   calls.length = 0;
-  const back = await unpark(ticketingOf(store, HOSTING), 12);
+  const back = await unpark(ticketingOf(store, ...GITHUB_TICKETS), 12);
   assert.ok("fait" in back && /no longer carries `parked`/.test(back.fait), JSON.stringify(back));
   assert.deepEqual(calls, ["labels 12 + -parked", "labels 12 + -parked:chef", "labels 12 + -waiting", "labels 12 + -blocked-on-human"]);
-  const refused = await park(ticketingOf({ ...store, comment: async () => { throw new Error("HTTP 403"); } }, HOSTING), 12, input);
+  const refused = await park(ticketingOf({ ...store, comment: async () => { throw new Error("HTTP 403"); } }, ...GITHUB_TICKETS), 12, input);
   assert.ok("refus" in refused && /nothing was changed/.test(refused.refus));
-  const stuck = await unpark(ticketingOf({ ...store, labels: async () => { throw new Error("HTTP 403"); } }, HOSTING), 12);
+  const stuck = await unpark(ticketingOf({ ...store, labels: async () => { throw new Error("HTTP 403"); } }, ...GITHUB_TICKETS), 12);
   assert.ok("refus" in stuck && /nothing was changed: GitHub did not remove `parked`/.test(stuck.refus));
 });
 
@@ -91,16 +90,13 @@ test("the parking command is the computer's: same usage, same checks, same exit 
   assert.match(said.find((one) => one.startsWith("err nothing is written"))!, /not after today/);
 });
 
-test("the station's queue says what awaits the chef, between the same edges as the computer's", async () => {
+test("the station reads the queue before the turn: what awaits the chef, between the same edges as the computer's", async () => {
   assert.equal(blockAwaiting({ file: [], bilans: [], lu: "2026-12-26T10:00:00Z" }).join("\n").trimEnd(), "awaiting   nothing awaits the chef\nend awaiting");
   const labelled = async (label: string) => (label === "parked:chef" ? [{ number: 9, title: "Pick\na name", open: true }] : [{ number: 4, title: "Sign the form", open: true }]);
-  const read = await readTheFile({ labelled });
-  assert.ok("block" in read);
-  const context = contextOfTheFile({ nom: "p" }, read, "node tickets");
+  const context = await queueOf({ labelled });
   assert.match(context, /awaiting   2 decisions await the chef\n  #4  a human task[^\n]*Sign the form\n  #9  parked for the chef[^\n]*Pick a name\nend awaiting/);
-  assert.match(context, /node tickets open --title/);
   assert.doesNotMatch(context, /gh issue/);
-  const failed = contextOfTheFile({ nom: "p" }, await readTheFile({ labelled: async () => { throw new Error("gh: no network"); } }), "node tickets");
+  const failed = await queueOf({ labelled: async () => { throw new Error("gh: no network"); } });
   assert.match(failed, /file non lue : the project's tickets did not say what awaits the chef\ngh: no network/);
 });
 
@@ -128,26 +124,25 @@ test("the station's gist transport gives every file whole (a cut file is read fr
   assert.deepEqual(calls[1]!.slice(0, 2), ["-H", 'If-None-Match: W/"abc"']);
 });
 
-test("the hosting file tells the station's commands which services hold the project's tickets: a GitLab project is parked on GitLab", async () => {
-  const views = mkdtempSync(join(tmpdir(), "second-hosting-"));
-  const hosting: Hosting = { providers: { ticketStore: "gitlab", codeHost: "github" }, repo: "o/code", ticketsRepo: "group/sub/tickets", gh: "gh" };
-  depositHosting(views, hosting);
-  const taken = takeHosting(["--hosting", hostingFileOf(views), "park", "x"]);
-  assert.deepEqual(taken, { hosting, file: hostingFileOf(views), rest: ["park", "x"] });
-  assert.throws(() => takeHosting(["park"]), /no --hosting file/);
-  const written = await unpark(ticketingOf({ comment: async () => "", labels: async () => {} }, hosting), 5);
-  assert.ok("fait" in written && /on GitLab/.test(written.fait) && written.detail === "https://gitlab.com/group/sub/tickets/-/issues/5", JSON.stringify(written));
-});
-
-test("the station files and labels tickets with its own command, on whatever store the project uses", async () => {
+test("the second's gestures in its answer are applied by the station on the project's store: tickets filed, labelled, parked, unparked; a GitLab project is parked on GitLab", async () => {
   const calls: string[] = [];
-  const store = { open: async (title: string, body: string, labels: string[] = []) => { calls.push(`open ${title}|${body}|${labels}`); return 31; }, labels: async (ticket: number, add: string[], remove: string[] = []) => { calls.push(`labels ${ticket} +${add} -${remove}`); } };
-  const said: string[] = [];
-  assert.equal(await playTickets(["open", "--title", "A bug", "--body", "It breaks", "--label", "product", "--label", "prio:2"], store, (line) => said.push(line)), 0);
-  assert.equal(await playTickets(["label", "31", "--add", "idea", "--remove", "triage"], store, (line) => said.push(line)), 0);
-  assert.equal(await playTickets(["open", "--title", "no body"], store, (line) => said.push(line)), 2);
-  assert.equal(await playTickets(["open", "--title", "t", "--body", "b"], { ...store, open: async () => { throw new Error("HTTP 403"); } }, (line) => said.push(line)), 1);
-  assert.deepEqual(calls, ["open A bug|It breaks|product,prio:2", "labels 31 +idea -triage"]);
-  assert.deepEqual(said.slice(0, 2), ["filed #31", "#31 labelled"]);
-  assert.match(said.at(-1)!, /nothing was written: HTTP 403/);
+  const store = {
+    open: async (title: string, body: string, labels: string[] = []) => { calls.push(`open ${title}|${body}|${labels}`); return 31; },
+    comment: async (ticket: number) => { calls.push(`comment ${ticket}`); return ""; },
+    labels: async (ticket: number, add: string[], remove: string[] = []) => { calls.push(`labels ${ticket} +${add} -${remove}`); },
+  };
+  const tickets = ticketingOf(store, "gitlab", "group/sub/tickets");
+  const actions = [{ open: { title: "A bug", body: "It breaks", labels: ["product"] } }, { labels: 31, add: ["idea"], remove: ["triage"] }, { park: 5, who: "the client", what: "an answer", until: "2027-01-02" }, { unpark: 6 }, { labels: 7, add: ["parked"] }, { open: { title: "", body: "x" } }, { park: 5, who: "the client", what: "an answer", until: "2026-01-02" }];
+  const answer = await applyActions(`Done, chef.\n\n\`\`\`json\n${JSON.stringify({ actions })}\n\`\`\``, store, tickets, new Date(2026, 11, 26));
+  assert.match(answer, /^Done, chef\.\n\n- filed #31\n- #31 labelled\n- in WAITING on GitLab: #5 awaits the client/);
+  assert.match(answer, /back to the kitchen on GitLab: #6/);
+  assert.match(answer, /park a ticket with a `park` action/);
+  assert.match(answer, /a ticket to file needs a title and a body/);
+  assert.match(answer, /not after today/);
+  assert.doesNotMatch(answer, /```/);
+  assert.equal(calls[0], "open A bug|It breaks|product");
+  assert.equal(calls[1], "labels 31 +idea -triage");
+  assert.equal(await applyActions("no gesture here", store, tickets), "no gesture here");
+  const refused = await applyActions(`ok\n\`\`\`json\n{"actions":[{"open":{"title":"t","body":"b"}}]}\n\`\`\``, { ...store, open: async () => { throw new Error("HTTP 403"); } }, tickets);
+  assert.match(refused, /- nothing was written: HTTP 403/);
 });

@@ -1,9 +1,9 @@
-import { fileURLToPath } from "node:url";
 import { gestures } from "../code-host/index.ts";
 import { GITHUB, stationChannel, turnOfSecond } from "../shared/index.ts";
 import { stationId } from "../lock/index.ts";
 import type { KitchenOptions } from "../kitchen/index.ts";
-import { depositHosting, hostingFileOf } from "./hosting.ts";
+import { applyActions, ticketingOf } from "./station-actions.ts";
+import { queueOf } from "./station-file.ts";
 import { depositView } from "./station-view.ts";
 import { stationSecond, viewsOf } from "./station-second.ts";
 
@@ -11,14 +11,16 @@ export function secondOfProject(options: Pick<KitchenOptions, "repo" | "ticketsR
   const { state, repo } = options;
   const ticketsRepo = options.ticketsRepo ?? repo;
   const providers = () => options.settings()?.providers ?? GITHUB;
+  const tickets = gestures(options.gh, repo, providers, undefined, undefined, ticketsRepo);
   let channel: Awaited<ReturnType<typeof stationChannel>> | undefined;
   const second = stationSecond({
     ...options,
-    turn: turnOfSecond({ node: process.execPath, cible: { nom: options.name, depot: ticketsRepo, hosting: hostingFileOf(viewsOf(state)) }, views: viewsOf(state), scripts: { file: fileURLToPath(new URL("./station-file.ts", import.meta.url)), parking: fileURLToPath(new URL("./station-parking.ts", import.meta.url)) } }),
+    turn: turnOfSecond({ node: process.execPath, cible: { nom: options.name }, views: viewsOf(state) }),
     deposit: async (views) => {
-      depositHosting(views, { providers: providers(), repo, ticketsRepo, gh: options.ghBin });
-      await depositView(gestures(options.gh, repo, providers, undefined, undefined, ticketsRepo), options.name, views);
+      await depositView(tickets, options.name, views);
     },
+    queue: () => queueOf(tickets),
+    apply: (answer) => applyActions(answer, tickets, ticketingOf(tickets, providers().ticketStore, ticketsRepo)),
     channel: async () => (channel ??= await stationChannel({ gh: options.ghBin, env: process.env, repository: repo, station: stationId(options.root), quotaPause: () => options.quotaWait() !== null })),
   });
   return { turn: () => second.turn().catch((error: Error) => options.log(`second: turn failed — ${error.message}`)) };

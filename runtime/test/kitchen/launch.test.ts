@@ -352,7 +352,7 @@ test("GITLAB_TOKEN in the station's environment is one of the kitchen's secrets 
   assert.equal(secretsOf(env).GITLAB_TOKEN, "gitlab-secret");
   const launcher = launcherOf({ ...place(mac()), env });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
-  for (const kind of ["cook", "pass", "manager"] as const) {
+  for (const kind of ["cook", "pass", "manager", "second"] as const) {
     const launch = launcher.launch(kind, posix.join(worktrees, "7"), kind === "cook", CALIBRATION, "ticket");
     for (const name of ["GH_TOKEN", "GITHUB_TOKEN", "GITLAB_TOKEN"]) assert.equal(launch.env[name], undefined, `${kind} got ${name}`);
     assert.ok(!JSON.stringify(launch).includes("gitlab-secret"));

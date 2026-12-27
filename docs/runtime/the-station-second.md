@@ -4,8 +4,7 @@ A station that serves a project has a **second** of its own: the one that answer
 off. The chef talks to it through the project's [conversation channel](conversation-channel.md) (one secret gist, read
 alike by the phone, the computer and the station). The station never names a project, an engine or a code host.
 
-Code: `runtime/src/second/station-second.ts` (the loop), `runtime/src/shared/code-host/github/gist-transport.ts` (the one `gh` transport of a gist, the computer's shared list too), `runtime/src/second/station-file.ts`, `station-parking.ts`, `station-tickets.ts`, `hosting.ts` and `station-view.ts` (the
-station's hooks and the file that tells them where the tickets are), wired by `kitchen/main.ts`. Tests: `runtime/test/station-second.test.ts` (a stand-in engine, a fake
+Code: `runtime/src/second/station-second.ts` (the loop), `runtime/src/shared/code-host/github/gist-transport.ts` (the one `gh` transport of a gist, the computer's shared list too), `runtime/src/second/station-file.ts` (the queue), `station-actions.ts` (the gestures it applies) and `station-view.ts` (the rail's cards), wired by `kitchen/main.ts`. Tests: `runtime/test/station-second.test.ts` (a stand-in engine, a fake
 GitHub, a real git repository) and `runtime/test/second-of-the-station.test.ts`.
 
 ## One turn of the station
@@ -37,11 +36,11 @@ minutes run out and another station may take the message.
   app's packages carry `runtime/src/`): there is no second copy to drift. The engine adapter renders them (`second` of
   `StartRequest`): Claude as `--append-system-prompt-file` and `--settings`; Codex has no hooks here, so the role leads
   its input. On macOS the sandbox's own settings and the hooks are merged into the one `--settings` Claude Code takes.
-- **The same three hooks as on the computer.** The chef's queue at the start of a session (`station-file.ts`: the open
-  tickets labelled `parked:chef` or `human`, in the very `awaiting` block the app writes, `shared/second/block-awaiting.ts`),
-  the command that parks or unparks a ticket (`station-parking.ts`: the same command line, checks and exit codes, and the
-  very writes of the app, `shared/second/parking-writes.ts`), and why things are blocked (the hook of `blockage-of-second.ts`, which reads the rail's cards the station
-  puts in the copy before each turn, `station-view.ts`).
+- **The computer's three things, without the hooks that write.** The chef's queue (the open tickets labelled `parked:chef`
+  or `human`, in the very `awaiting` block the app writes, `shared/second/block-awaiting.ts`) is read by the station
+  before the turn (`station-file.ts`) and leads the turn's input. Why things are blocked is the computer's hook
+  (`blockage-of-second.ts`), which reads the rail's cards the station puts in the copy before each turn (`station-view.ts`).
+  Parking and unparking a ticket are gestures (below), made with the very writes of the app (`shared/second/parking-writes.ts`).
 - **Its conversation continues from one message to the next**: the id of the session of its last answered turn is kept,
   and the next turn resumes it. The channel's messages the session has not seen (the chef's, and the second's own that were
   written on the computer) lead the input, oldest first; what the session already holds is not told again.
@@ -50,20 +49,18 @@ minutes run out and another station may take the message.
 
 ## Directions become tickets
 
-The station's second files tickets and comments with the station's **own access to the code host**: it is the one agent
-that keeps `GH_TOKEN`, `GITHUB_TOKEN` and `GITLAB_TOKEN` of the station's environment (a cook, the pass, the manager and
-the supervisor get none: `bac-a-sable/kitchen-launch.ts`). What it reads comes only from the chef's own channel and the
-project's trusted tickets, as on the computer. It still runs in the project's enclosure, behind the project's network
-gate. Which tickets it files, and how, is its role's, the same as on the computer; it files and labels them with
-`station-tickets.ts` (`open`, `label`), which its queue hook gives it word for word, through the project's ticket store.
+The second holds **no access to the code host**: like every agent, it is launched without `GH_TOKEN`, `GITHUB_TOKEN` and
+`GITLAB_TOKEN` (`launch/kitchen-launch.ts`). To file a ticket, label one, park or unpark one, it ends its answer with one
+```json block `{"actions": [{"open": {"title", "body", "labels"}}, {"labels": n, "add", "remove"}, {"park": n, "who", "what",
+"until"}, {"unpark": n}]}`, read the way the kitchen reads an agent's actions (`parseActions`). After the turn the station
+applies them (20 at most) with **its own access**, through the project's ticket store (`station-actions.ts`), takes the block
+out of the answer and writes under it one line per action: what was done, or why nothing was. A project whose tickets are on
+GitLab is filed and parked there. Which tickets it files is its role's, the same as on the computer.
 
 The channel is read from the gists of the account the station's `gh` is signed in as (a secret gist belongs to an
 account): the computer and the station of one chef are signed in as the same account.
 
 ## Limits
 
-- The station's hooks name no code host. Before each turn the station writes `hosting.json` in the copy (`hosting.ts`: the
-  services the project declares, its repositories, the station's `gh`); each hook is given its path (`--hosting`) and
-  builds the project's ticket store from it, as the kitchen does. A project whose tickets are on GitLab is parked, filed
-  and read there.
+- The station's second names no code host: the services come from the project's declaration, as for the kitchen.
 - A claim is not renewed: a turn is stopped before it runs out (above).

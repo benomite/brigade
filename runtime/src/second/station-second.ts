@@ -1,6 +1,7 @@
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readText, type stationChannel, type Git, type SecondTurn } from "../shared/index.ts";
+import { ACTIONS_WORDS } from "./station-actions.ts";
 import { forget, listRuns, sessionOf, startRun, type KitchenOptions, type Launch } from "../kitchen/index.ts";
 
 type Finished = Parameters<NonNullable<KitchenOptions["finished"]>>[0];
@@ -23,6 +24,8 @@ export type Options = {
   quotaWait: () => number | null;
   turn: SecondTurn;
   deposit?: (dir: string) => Promise<void>;
+  queue: () => Promise<string>;
+  apply: (answer: string) => Promise<string>;
   now?: () => number;
   log: (line: string) => void;
 };
@@ -41,7 +44,7 @@ export function unseen(conversation: Conversation, message: string, seen: Readon
   return { target, before: conversation.entries.filter((entry) => entry.message.id !== message && !seen.has(entry.message.id) && Date.parse(entry.message.at) <= at) };
 }
 
-export function inputOf(conversation: Conversation, message: string, seen: ReadonlySet<string>): string {
+export function inputOf(conversation: Conversation, message: string, seen: ReadonlySet<string>, queue: string): string {
   const line = (entry: Entry) => {
     const { author, where, at, text, files, id } = entry.message;
     const attached = files.map((file, index) => `  file: ${pathOfAttachment(id, index, file.name)} (${file.type}, ${file.bytes} bytes, named ${file.name})`);
@@ -50,6 +53,10 @@ export function inputOf(conversation: Conversation, message: string, seen: Reado
   const { target, before } = unseen(conversation, message, seen);
   return [
     "You are answering the chef on the project's conversation channel, from the station: the computer may be off. Your answer is what the chef reads, in French. The files a message carried are in your working folder, at the paths given.",
+    "",
+    queue,
+    "",
+    ACTIONS_WORDS,
     ...(before.length === 0 ? [] : ["", "What was said in the channel since your last turn (on the phone, the computer or the station):", ...before.map(line)]),
     "",
     "The chef's message, to answer now:",
@@ -99,12 +106,12 @@ export function stationSecond(options: Options) {
     const current = state.current!;
     try { options.finished?.(run); } catch (error) { options.log(`second: its quota could not be read — ${(error as Error).message}`); }
     const session = sessionOf(join(run.dir, "stream.jsonl"));
-    const answer = run.result.trim();
+    const said = run.result.trim();
     forget(run);
     const next: State = { ...state, current: undefined };
     try {
-      if (current.stopped !== true && run.end.code === 0 && run.end.erreur === null && answer !== "") {
-        const written = await channel.answer(current.message, { text: answer });
+      if (current.stopped !== true && run.end.code === 0 && run.end.erreur === null && said !== "") {
+        const written = await channel.answer(current.message, { text: await options.apply(said) });
         next.seen = [...state.seen, ...current.seen, current.message, written];
         if (session !== undefined) next.session = session;
         options.log(`second: answered ${current.message}`);
@@ -122,7 +129,7 @@ export function stationSecond(options: Options) {
   async function begin(channel: Channel, state: State, message: string): Promise<void> {
     const conversation = await channel.current();
     const seen = new Set(state.seen);
-    const input = inputOf(conversation, message, seen);
+    const input = inputOf(conversation, message, seen, await options.queue());
     const { before } = unseen(conversation, message, seen);
     const included = [...before.map((entry) => entry.message.id), message];
     await prepare();

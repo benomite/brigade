@@ -32,11 +32,10 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       const missing = missingSafeguard(engine);
       if (missing !== null) throw new Error(`no agent launched: ${missing}`);
       const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...withoutTokens } = place.env;
-      const environment = kind === "second" ? place.env : withoutTokens;
       const port = place.portOf();
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
-      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : proxyVariables(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }), ...(second === undefined ? {} : { second }) }), engine: engine.id };
+      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment: withoutTokens, relay: port === null ? {} : proxyVariables(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }), ...(second === undefined ? {} : { second }) }), engine: engine.id };
     },
   };
 }

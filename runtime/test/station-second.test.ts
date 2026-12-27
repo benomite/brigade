@@ -79,7 +79,7 @@ function world(t: TestContext) {
     const channel = conversationChannel({ transport: gh.transport, project: "4242", where: "station", station: name, now: () => (clock.t += 1000), quotaPause: () => false, random: () => Math.random().toString(36).slice(2, 10).padEnd(4, "0"), sleep: async () => {} });
     const turn: SecondTurn = { role: "/role.md", settings: { hooks: { SessionStart: [] } } };
     return stationSecond({
-      state, clone, base: "main", git: gitCli(env, clone), channel: async () => channel, quotaWait: () => null, log: (line) => { if (process.env.SECOND_DEBUG) console.log(line); }, turn,
+      state, clone, base: "main", git: gitCli(env, clone), channel: async () => channel, quotaWait: () => null, queue: async () => "THE QUEUE", apply: async (answer) => answer, log: (line) => { if (process.env.SECOND_DEBUG) console.log(line); }, turn,
       launch: (_kind, cwd, _write, _calibration, input, _brigade, resume, second) => {
         launched.push({ cwd, input, resume, second });
         return { command: process.execPath, args: [script], input, cwd, env: { ...env, FAKE_FAIL: failing ? "1" : "0" }, secrets: {} };
@@ -112,6 +112,8 @@ test("a message posted in the channel is answered from the station, in a copy of
   assert.match(w.launched[0]!.cwd, /second[\\/]copy$/);
   assert.equal(readFileSync(join(w.launched[0]!.cwd, "README.md"), "utf8"), "the project\n");
   assert.equal(w.launched[0]!.second?.role, "/role.md");
+  assert.match(w.launched[0]!.input, /THE QUEUE/);
+  assert.match(w.launched[0]!.input, /\{"actions": \[/);
 });
 
 test("the station's second continues its own conversation and is told what was said since its last turn, on the computer too", async (t) => {

@@ -3,21 +3,20 @@ import { conversationChannel } from "../conversation-channel.ts";
 import { MAX_TEXT_BYTES } from "../conversation.ts";
 import { sleep } from "../sleep.ts";
 import { hooksOfBlockage } from "./hook-of-blockage.ts";
-import { hooksOfParking } from "./hook-of-parking.ts";
-import { hooksOfTheFile, type Target } from "./hook-of-the-file.ts";
+import type { Target } from "./hook-of-the-file.ts";
 import { ROLE_OF_SECOND, settingsOfSecond, type SecondTurn } from "./launch.ts";
 
 export { vueOf } from "./blockage-of-second.ts";
 export type { CardOfTheVue, VueOfProject } from "./context-of-blockage.ts";
-export { EVENT, type Target } from "./hook-of-the-file.ts";
+export type { Target } from "./hook-of-the-file.ts";
 export { blockAwaiting } from "./block-awaiting.ts";
-export { context as contextOfParking, playParking } from "./parking-command.ts";
 export { park, unpark, type Ticketing } from "./parking-writes.ts";
+export { inputRead } from "./parking-words.ts";
 export type { SecondTurn } from "./launch.ts";
 
-export function turnOfSecond(options: { node: string; cible: Target; views: string; scripts: { file: string; parking: string } }): SecondTurn {
-  const { node, cible, views, scripts } = options;
-  return { role: ROLE_OF_SECOND, settings: settingsOfSecond(hooksOfTheFile({ node, gh: "gh", cible, script: scripts.file }), hooksOfBlockage({ node, cible, views }), hooksOfParking({ node, cible, script: scripts.parking })) };
+export function turnOfSecond(options: { node: string; cible: Target; views: string }): SecondTurn {
+  const { node, cible, views } = options;
+  return { role: ROLE_OF_SECOND, settings: settingsOfSecond(hooksOfBlockage({ node, cible, views })) };
 }
 
 export const fit = (text: string): string => {
