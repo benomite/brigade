@@ -197,7 +197,27 @@ test("no agent gesture adds or removes `approved`, nor unparks or closes a PR ap
       { unpark: 6 },
     ], { act, issues, log: () => {}, who });
   }
-  assert.deepEqual(done, ["labels #5 +prio:1 -", "labels #6 + -parked:chef,parked", "labels #5 +prio:1 -", "labels #6 + -parked:chef,parked"]);
+  assert.deepEqual(done, ["comment #5: The kitchen's supervisor: close refused: it carries `approved` and `parked:chef`: it waits for the chef's merge. The ticket stays open.", "labels #5 +prio:1 -", "labels #6 + -parked:chef,parked", "comment #5: The kitchen's manager: close refused: it carries `approved` and `parked:chef`: it waits for the chef's merge. The ticket stays open.", "labels #5 +prio:1 -", "labels #6 + -parked:chef,parked"]);
+});
+
+test("a close gesture on a parked ticket carrying fire and prio labels closes it, with or without a reason; a refused one says why on the ticket, once (#6467)", async () => {
+  const { act, done } = recorder();
+  const log: string[] = [];
+  const issues = new Map([
+    [5, { number: 5, title: "t", labels: ["parked", "fire", "prio:0"], trusted: true, dependsOn: [] }],
+    [6, { number: 6, title: "u", labels: ["parked", "fire", "prio:1"], trusted: false, dependsOn: [] }],
+  ]);
+  await applyAgentActions([{ close: 5 } as never, { close: 6, reason: "merged in #9" }], { act, issues, log: (line) => log.push(line), who: "supervisor" });
+  assert.deepEqual(done, [
+    "close #5: The kitchen's supervisor: Closed: its work is done.",
+    "comment #6: The kitchen's supervisor: close refused: its author is not trusted: a writer labels it `accepted` for the kitchen to move it. The ticket stays open.",
+  ]);
+  assert.deepEqual(log, ["supervisor: #5 closed", "supervisor: #6 close refused, its author is not trusted: a writer labels it `accepted` for the kitchen to move it"]);
+  const said = done[1]?.replace(/^comment #6: /, "") as string;
+  const again = { ...act, comments: async () => [{ body: said }] } as unknown as Gestures;
+  done.length = 0;
+  await applyAgentActions([{ close: 6, reason: "merged in #9" }], { act: again, issues, log: () => {}, who: "supervisor" });
+  assert.deepEqual(done, []);
 });
 
 test("a refused label change is logged with its ticket and label, never as an empty `labels + -`; the allowed labels of the request still change (#5175, 2)", async () => {

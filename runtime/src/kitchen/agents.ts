@@ -100,8 +100,13 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         const [add, remove] = [allowed(action.add), allowed(action.remove)];
         if (add.length + remove.length > 0) { await act.labels(action.labels, add, remove); log(`${who}: #${action.labels} labels +${add.join(",")} -${remove.join(",")}`); }
         if (refusedOf(action).length > 0) log(`${who}: #${action.labels} label change refused, the kitchen keeps ${refusedOf(action).join(", ")}`);
-      } else if ("close" in action && movable(action.close) && typeof action.reason === "string") {
-        await act.close(action.close, `${says}Closed: ${action.reason}`); did(action.close, "closed");
+      } else if ("close" in action && movable(action.close)) {
+        await act.close(action.close, `${says}Closed: ${typeof action.reason === "string" && action.reason.trim() !== "" ? action.reason : "its work is done."}`); did(action.close, "closed");
+      } else if ("close" in action && typeof action.close === "number" && issues.has(action.close)) {
+        const why = held(action.close) ? "it carries `approved` and `parked:chef`: it waits for the chef's merge" : "its author is not trusted: a writer labels it `accepted` for the kitchen to move it";
+        const refusal = `${says}close refused: ${why}. The ticket stays open.`;
+        if (!(await act.comments(action.close)).some((one) => one.body === refusal)) await act.comment(action.close, refusal);
+        log(`${who}: #${action.close} close refused, ${why}`);
       } else if ("comment" in action && refused.has(action.comment)) {
         log(`${who}: #${action.comment} comment not posted, its ${splitRefused(actions.find((one) => "split" in one && one.split === action.comment) as AgentAction) ? "split" : "label change"} was refused`);
       } else if ("comment" in action && known(action.comment) && typeof action.body === "string") {
