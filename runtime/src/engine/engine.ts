@@ -18,6 +18,7 @@ export type StartRequest = {
   sandbox: (command: string, args: string[], cwd: string, write: boolean, brigade?: boolean) => { commande: string; args: string[] };
   privateTemp?: string;
   resume?: string;
+  second?: { role: string; settings: { hooks?: Record<string, unknown[]> } };
   denied?: readonly string[];
 };
 

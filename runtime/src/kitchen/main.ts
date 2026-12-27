@@ -12,6 +12,7 @@ import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools
 import { secretsOf, openKitchen, projectTurns } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
 import { stationId, projectLock } from "../lock/index.ts";
+import { secondOfProject } from "../second/index.ts";
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
@@ -30,21 +31,32 @@ function kitchenOf(project: KitchenProject) {
   let hosts: HostRule[] = BASE_RULES;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
+  const quotaWait = () => { const chosen = engines.choose(); return "waitUntil" in chosen ? chosen.waitUntil : null; };
+  const ghBin = process.env.BRIGADE_GH_BIN || "gh";
+  const options = {
+    repo: project.repo,
+    ticketsRepo: project.ticketsRepo,
+    base: project.base,
+    clone: project.clone,
+    worktrees: worktreesOf(project),
+    state,
+    gh: footing.guarded(ghCli(ghBin, process.env)),
+    git,
+    settings: watched.settings,
+    log: log(project.name),
+    launch: footing.guarded(launcher.launch),
+    finished: launcher.finished,
+    quotaWait,
+  };
   return {
+    second: secondOfProject({ ...options, name: project.name, root, ghBin }),
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
     readBase: async () => {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
     },
     kitchen: openKitchen({
-      repo: project.repo,
-      ticketsRepo: project.ticketsRepo,
-      base: project.base,
-      clone: project.clone,
-      worktrees: worktreesOf(project),
-      state,
-      gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
-      git,
+      ...options,
       tools: {
         station: () => ({ name: stationId(root), capabilities: capabilitiesOf(process.env), secrets: secretNames(process.env.BRIGADE_SECRETS_FILE) }),
         declared: () => declaredTools(git, project.clone, project.base),
@@ -52,12 +64,7 @@ function kitchenOf(project: KitchenProject) {
       sandbox: ticketSandbox(project.clone, process.env),
       proof: proofRun(project.clone, process.env, process.platform, portOf),
       places: () => project.places,
-      settings: watched.settings,
       secrets: secretsOf(process.env),
-      log: log(project.name),
-      launch: footing.guarded(launcher.launch),
-      finished: launcher.finished,
-      quotaWait: () => { const chosen = engines.choose(); return "waitUntil" in chosen ? chosen.waitUntil : null; },
       moveTickets: true,
     }),
   };
@@ -83,6 +90,7 @@ if (import.meta.main) {
     try {
       await served.lock.check(); await served.readBase();
       await served.kitchen.turn(); failures.delete(name);
+      await served.second.turn();
     } catch (error) {
       const message = (error as Error).message, turns = (failures.get(name)?.message === message ? failures.get(name)!.turns : 0) + 1;
       log(name)(`turn failed — ${message}`); failures.set(name, { message, turns });

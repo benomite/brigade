@@ -1,6 +1,3 @@
-// Le contexte du second pour « pourquoi on est bloqués ? » / « what is happening » : l'état de la vue du
-// projet d'abord — chaque bandeau, chaque carte du rail avec son état affiché et son état réel —, les tickets hors
-// de la vue ensuite, et le geste qui débloque en dernier. Le module ne lit rien : il met en texte la vue qu'on lui donne.
 export type BannerOfTheVue = { label: string; waitsFor: string; waitsOn: string };
 export type CardOfTheVue = { number: number; title: string; displayed: string; real: string; waitsOn: string };
 export type VueOfProject = {

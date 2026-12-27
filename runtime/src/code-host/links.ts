@@ -9,4 +9,3 @@ export const linksOf = (host: HostName, repo: string): Links => {
   return { issue: (n) => at(one.issue, n), delivery: (n) => at(one.delivery, n), commit: (sha) => at(one.commit, sha), branch: (name) => at(one.branch, name.split("/").map(encodeURIComponent).join("/")), image: (sha, path) => `${at(one.image, `${sha}/${path}`)}${host === "github" ? "?raw=true" : ""}` };
 };
 export const issuesUrlOf = (host: HostName, repo: string): string => linksOf(host, repo).issue(0).replace(/0$/, "");
-export const brigadeLinks = (repo: string): Links => linksOf("github", repo);

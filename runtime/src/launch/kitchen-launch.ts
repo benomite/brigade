@@ -25,17 +25,17 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const temporary = place.probes.plateforme === LOCAL_PLATFORM ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
     finished: (run) => place.switch?.observe(run.engine, readText(join(run.dir, "stream.jsonl"))),
-    launch: (kind, cwd, write, calibration, input, brigade, resume) => {
+    launch: (kind, cwd, write, calibration, input, brigade, resume, second) => {
       const chosen = place.switch?.choose() ?? { engine: (place.engines ?? ENGINES)[0] as Engine, fallback: false, until: null };
       if ("waitUntil" in chosen) throw new Error(`no agent launched: the engine's quota is used up until ${new Date(chosen.waitUntil).toISOString()} and no fallback engine is set`);
       const engine = stationed(chosen.engine);
       const missing = missingSafeguard(engine);
       if (missing !== null) throw new Error(`no agent launched: ${missing}`);
-      const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...environment } = place.env;
+      const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...withoutTokens } = place.env;
       const port = place.portOf();
       if (place.portsFile && port === null) throw new Error(`no network gate is open for ${place.project}: no agent leaves without one`);
       const privateTemp = temporary === null ? undefined : agentTemp(temporary, kind, cwd);
-      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment, relay: port === null ? {} : proxyVariables(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }) }), engine: engine.id };
+      return { ...startAgent(engine, binaryOfEngine(engine, place.env, place.binary), { role: kind, calibration, input, cwd, write, ...(brigade === true ? { brigade } : {}), environment: withoutTokens, relay: port === null ? {} : proxyVariables(port), sandbox: enclosure.wrap, denied: place.denied?.(), ...(privateTemp === undefined ? {} : { privateTemp }), ...(resume === undefined ? {} : { resume }), ...(second === undefined ? {} : { second }) }), engine: engine.id };
     },
   };
 }

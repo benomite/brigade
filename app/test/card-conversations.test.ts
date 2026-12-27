@@ -1,10 +1,11 @@
 // #5402 — les conversations des cartes : rien ne part avant le premier message, la reprise porte le numéro de session, deux cartes sont
 // deux conversations, une erreur reste dite et le message suivant réessaie, et un registre neuf n'a rien.
 import assert from "node:assert/strict";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { openCardConversations, type Run } from "../src/card-conversations.ts";
 import { argumentsOfCard } from "../src/engine/claude.ts";
-import { hooksOfParking } from "../src/second/hook-of-parking.ts";
+import { hooksOfParking } from "../../runtime/src/shared/second/hook-of-parking.ts";
 
 const ok = (session: string, result: string): Run => ({ code: 0, sortie: [{ type: "system", session_id: session }, { type: "result", result, is_error: false, session_id: session }].map((e) => JSON.stringify(e)).join("\n") });
 const card = (numero: number) => ({ depot: "o/r", numero, dossier: "/p" });
@@ -26,7 +27,7 @@ describe("les conversations des cartes", () => {
     const { calls, registry } = setup([ok("S1", "hello"), ok("S1", "again")]);
     await registry.envoyer("p", card(7), "hi");
     assert.equal(calls.length, 1);
-    const own = argumentsOfCard({ node: "node", depot: "o/r", numero: 7, reprise: false, others: [hooksOfParking({ node: "node", cible: { nom: "o/r", depot: "o/r" } })] });
+    const own = argumentsOfCard({ node: "node", depot: "o/r", numero: 7, reprise: false, others: [hooksOfParking({ node: "node", script: join(import.meta.dirname, "../src/second/parking.ts"), cible: { nom: "o/r", depot: "o/r" } })] });
     assert.deepEqual(calls[0]?.slice(0, own.length), own);
     assert.ok(calls[0]?.includes("-p") && calls[0].includes("hi") && calls[0].includes("stream-json") && !calls[0].includes("--resume"));
     await registry.envoyer("p", card(7), "more");

@@ -10,7 +10,7 @@ import { blockOfChef, readWhatAwaitingTheChef } from "../board/wait-of-chef.ts";
 import { callByGh } from "../account/call-by-gh.ts";
 import type { CallGitHub } from "../account/board/client.ts";
 import { writingOnTheRepository } from "../board/writing.ts";
-import { EVENT, type Target } from "./hook-of-the-file.ts";
+import { EVENT, type Target } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
 
 // Ce que la lecture entière a pour se faire, toutes ses vagues d'appels comprises — sous le délai du crochet
 // (hook-of-the-file.ts) : passé, `claude` tue le crochet, et le second n'aurait rien, pas même « file non lue ».

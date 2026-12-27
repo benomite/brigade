@@ -5,7 +5,7 @@
 // l'entrée standard ; `node guard.ts context <depot> <n>` rend, à l'ouverture de la session, ce qui dit au second sa carte.
 // Le crochet est un garde-fou, pas une cellule : il lit la commande, il ne l'exécute pas.
 import { join } from "node:path";
-import { EVENT } from "../hook-of-the-file.ts";
+import { EVENT } from "../../../../runtime/src/shared/second/hook-of-the-file.ts";
 import { commandOf } from "../../gestures/context.ts";
 import { wordsOf } from "../../gestures/words.ts";
 // `ticketStore`: where the card lives; absent means GitHub (a GitHub project's second is unchanged).

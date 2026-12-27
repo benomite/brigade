@@ -1,41 +1,27 @@
-// A project's conversation gist over a transport the caller injects: the station's, the computer's and the phone's differ, the
-// rules do not (docs/runtime/conversation-channel.md). No `node:` module, so the phone can bundle it.
 import { FILE_MAIN, MAX_FILES, Refused, addMessage, attachmentFile, checkedProject, checkedStation, chooseGist, claimFile, claimWinner, claimsOf, isId, markAnswered, markFailed, newId, parseMain, readConversation, serializeClaim, serializeMain, type Conversation, type Entry, type NewMessage, type Offered, type Where } from "./conversation.ts";
 
 export type GistSummary = { id: string; createdAt: string; fileNames: string[] };
-// `files` holds every file's whole content: the transport follows a file's `raw_url` when GitHub cuts its content (an attachment
-// is megabytes). `truncated` is GitHub's top-level flag: the gist holds more than 300 files and only the first were returned.
 export type Reading = { notModified: true } | { notModified?: false; files: Record<string, string>; etag: string | null; truncated?: boolean };
 export type Transport = {
   list(): Promise<GistSummary[]>;
-  // `null`: the gist is gone. With an ETag, a 304 answers `notModified` and costs no quota.
   read(id: string, etag: string | null): Promise<Reading | null>;
-  // A secret gist, never a public one.
   create(files: Record<string, string>): Promise<string>;
-  // Only the files named; there is no way to delete one.
   update(id: string, files: Record<string, string>): Promise<void>;
 };
 
 export type Settings = {
   transport: Transport;
-  // The numeric ID of the project's repository, whatever the code host.
   project: string;
   where: Where;
   now: () => number;
-  // True during a quota pause: nothing is read.
   quotaPause: () => boolean;
-  // The writer's own random part of an ID (4 to 12 letters or digits).
   random: () => string;
-  // A claim is read back after this wait, so a claim written at the same time by another station is seen.
   sleep: (ms: number) => Promise<void>;
-  // The station's ID, for a station only.
   station?: string;
 };
 
 export const READ_EVERY_MS = 60_000;
-// While an answer is awaited the gist is read this often: a 304 costs no quota, and nothing is read during a quota pause.
 export const AWAITING_EVERY_MS = 15_000;
-// An answer is awaited for this long after the chef writes, then the reading goes back to once a minute.
 export const AWAITING_FOR_MS = 10 * 60_000;
 export const SETTLE_MS = 2_000;
 
@@ -53,7 +39,6 @@ export function conversationChannel(settings: Settings) {
   const newMessageId = (): string => newId(settings.now(), settings.random());
   const at = (): string => new Date(settings.now()).toISOString();
 
-  // The gists that carry this project's marker, then the rule for several: the oldest, then the lowest ID.
   async function find(): Promise<string | null> {
     const live: Array<{ id: string; createdAt: string }> = [];
     for (const gist of await transport.list()) {
@@ -66,7 +51,6 @@ export function conversationChannel(settings: Settings) {
     return chooseGist(live)?.id ?? null;
   }
 
-  // The gist to write to: found, or created now (only a write needs one), then found again in case another device created one too.
   async function forWriting(): Promise<string> {
     if (id === null) {
       let found = await find();
@@ -85,7 +69,6 @@ export function conversationChannel(settings: Settings) {
     cache = null;
   }
 
-  // With files missing, a result would look absent and an answered message would wait again: nothing is judged on such a reading.
   function refuseTruncated(reading: { truncated?: boolean }): void {
     if (reading.truncated === true) throw new Error(`the conversation gist holds more than ${MAX_FILES} files and GitHub returned only the first ones: it needs a rotation, and nothing is read or answered from it`);
   }
@@ -109,19 +92,16 @@ export function conversationChannel(settings: Settings) {
     refuseTruncated(reading);
     const conversation = readConversation(reading.files);
     if (conversation === null || conversation.project !== project) {
-      // Replaced, or not this project's: look again at the next reading.
       id = null;
       cache = null;
       return { status: "no-gist", conversation: null };
     }
     cache = { etag: reading.etag, conversation, files: reading.files };
-    // An answer is awaited while a chef message waits and is younger than AWAITING_FOR_MS.
     const waitingSince = conversation.entries.filter((one) => one.state?.state === "waiting").map((one) => Date.parse(one.message.at) + AWAITING_FOR_MS);
     awaitingUntil = waitingSince.length === 0 ? -Infinity : Math.max(...waitingSince);
     return { status: "fresh", conversation };
   }
 
-  // The files of the gist now, never from the cache: a claim is judged on what was written, not on what was read a minute ago.
   async function freshFiles(): Promise<Record<string, string>> {
     const reading = await transport.read(await forWriting(), null);
     if (reading === null || reading.notModified === true) throw new Error("the conversation gist is no longer on GitHub");
@@ -140,12 +120,10 @@ export function conversationChannel(settings: Settings) {
   return {
     find,
 
-    // Reading once a minute, with the ETag; every `AWAITING_EVERY_MS` while an answer is awaited; never during a quota pause.
     async read(): Promise<ReadResult> {
       const every = settings.now() < awaitingUntil ? AWAITING_EVERY_MS : READ_EVERY_MS;
       const status = settings.quotaPause() ? "paused" : settings.now() - lastRead < every ? "throttled" : null;
       if (status !== null) {
-        // The last real reading, whichever reader made it: its error is shown to every reader.
         if (lastError !== null) throw lastError;
         return { status, conversation: cache?.conversation ?? null };
       }
@@ -159,7 +137,6 @@ export function conversationChannel(settings: Settings) {
       }
     },
 
-    // The chef writes: the message waits until a station answers it. Throws `Refused` for a text or a file over the limit.
     async post(input: { text: string; offered?: Offered[] }): Promise<string> {
       const message = newMessageId();
       const files = addMessage({ id: message, author: "chef", where: settings.where, at: at(), text: input.text, offered: input.offered });
@@ -170,13 +147,10 @@ export function conversationChannel(settings: Settings) {
       return message;
     },
 
-    // The chef messages no one has answered yet, oldest first (from the last reading).
     waiting(): Entry[] {
       return cache?.conversation.entries.filter((one) => one.state?.state === "waiting") ?? [];
     },
 
-    // A station takes a waiting message: its claim is written to its own file, waited for, then every claim is read back; the
-    // earliest live claim wins (then the lowest station ID), so two stations never both hold the same message.
     async claim(message: string): Promise<boolean> {
       const station = checkedStation(settings.station ?? "");
       const before = (await chefMessage(message)).entry;
@@ -188,8 +162,6 @@ export function conversationChannel(settings: Settings) {
       return claimWinner(claimsOf(files, message), settings.now())?.station === station;
     },
 
-    // The winner of the claim writes the answer: a message of the second and the result, in one write. It reads again first, so a
-    // claim that went stale (past its TTL) and was taken over by another station never answers a second time.
     async answer(message: string, input: { text: string; offered?: Offered[] }): Promise<string> {
       const station = checkedStation(settings.station ?? "");
       const { files, entry } = await chefMessage(message);
@@ -201,7 +173,6 @@ export function conversationChannel(settings: Settings) {
       return answer;
     },
 
-    // The winner of the claim gives up with a reason; the chef sees it and may write again.
     async fail(message: string, reason: string): Promise<void> {
       const station = checkedStation(settings.station ?? "");
       const { files, entry } = await chefMessage(message);
@@ -210,7 +181,12 @@ export function conversationChannel(settings: Settings) {
       await write(markFailed(entry.message, reason, station, at()));
     },
 
-    // A file of a message, as base64 (read when the chef opens it, never with the list).
+    async current(): Promise<Conversation> {
+      const conversation = readConversation(await freshFiles());
+      if (conversation === null || conversation.project !== project) throw new Error("the conversation gist is no longer this project's");
+      return conversation;
+    },
+
     async attachment(message: string, index: number): Promise<string | null> {
       const files = await freshFiles();
       return files[attachmentFile(message, index)] ?? null;

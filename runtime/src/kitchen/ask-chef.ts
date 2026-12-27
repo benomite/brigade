@@ -1,7 +1,7 @@
 import { LABELS } from "./decide.ts";
 import type { Gestures } from "./gestures.ts";
 import { OTHER_REQUEST } from "../shared/index.ts";
-import { brigadeLinks } from "../code-host/index.ts";
+import { linksOf } from "../code-host/index.ts";
 import { BRIGADE_REPO } from "../ticket-store/index.ts";
 
 export async function askChef(act: Gestures, n: number, says: string, question: string) {
@@ -20,8 +20,8 @@ const isBlock = (body = "") => /^(?:The kitchen's \w+: )?Parked for the chef: [^
 const flat = (text: string) => text.replace(/\s+/g, " ").trim();
 
 export async function askChefBlocked(act: Gestures, n: number, says: string, block: Block, brigade = BRIGADE_REPO) {
-  const fix = typeof block.fix === "number" ? `; its fix waits for its merge: ${brigadeLinks(brigade).delivery(block.fix)}` : "";
-  const defect = typeof block.defect === "number" ? `\nKitchen defect: ${brigadeLinks(brigade).issue(block.defect)}${fix}` : "";
+  const fix = typeof block.fix === "number" ? `; its fix waits for its merge: ${linksOf("github", brigade).delivery(block.fix)}` : "";
+  const defect = typeof block.defect === "number" ? `\nKitchen defect: ${linksOf("github", brigade).issue(block.defect)}${fix}` : "";
   await askChef(act, n, says, `${CANNOT}${flat(block.cause)}\nWho can act: ${flat(block.who)}\nWhat to do: ${flat(block.gesture)}${defect}\nAn answer in words cannot lift it: no cook takes it again before the cause is gone; then the supervisor puts it back on the rail.`);
 }
 

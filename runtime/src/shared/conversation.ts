@@ -1,14 +1,8 @@
-// The format of a project's conversation with its second, kept in files of a secret gist (docs/runtime/conversation-channel.md).
-// Pure: no `node:` module, only web APIs, so the phone can bundle it. Every file is built from a fixed list of fields, so
-// nothing else can reach the gist, and every file read is checked field by field (unknown fields are ignored).
 
 export const FORMAT = 1;
 export const MARKER = "brigade-conversation";
 export const FILE_MAIN = "brigade-conversation.json";
 
-// Size limits. A text file is read up to MAX_FILE_BYTES; an attachment is a file of its own, encoded in base64 (a gist holds
-// text), and its decoded size is at most MAX_ATTACHMENT_BYTES: a phone photo is 2 to 5 MiB, and 5 MiB encoded is 6.7 MB,
-// under the 10 MB GitHub serves for a gist file.
 export const MAX_FILE_BYTES = 16 * 1024;
 export const MAX_TEXT_BYTES = 8 * 1024;
 export const MAX_ATTACHMENT_BYTES = 5 * 1024 * 1024;
@@ -26,10 +20,8 @@ export type State = { state: "waiting" } | { state: "answered"; answer: string }
 export type Entry = { message: Message; state: State | null };
 export type Conversation = { project: string; entries: Entry[]; unreadable: string[] };
 
-// What a refused write says: the reason is shown as it is.
 export class Refused extends Error {}
 
-// Any code host's numeric repository ID: digits only, never a name.
 const PROJECT = /^[1-9]\d{0,15}$/;
 const ID = /^[0-9a-z]{9}-[0-9a-z]{4,12}$/;
 const STATION = /^[a-z0-9][a-z0-9-]{0,39}$/;
@@ -72,7 +64,6 @@ export const resultFile = (id: string): string => `result-${id}.json`;
 export const claimFile = (id: string, station: string): string => `claim-${id}_${checkedStation(station)}.json`;
 export const attachmentFile = (id: string, index: number): string => `file-${id}-${index}.b64`;
 
-// A new message ID: the time in base 36 (so IDs sort by time), then a random part from the caller.
 export function newId(nowMs: number, random: string): string {
   const id = `${Math.max(0, Math.floor(nowMs)).toString(36).padStart(9, "0")}-${random}`;
   if (!ID.test(id)) throw new Error("a message ID is a time and 4 to 12 random letters or digits");
@@ -88,7 +79,6 @@ export function kindOf(name: string): { kind: "message" | "result" | "claim" | "
   return file === null ? null : { kind: "file", id: file[1]! };
 }
 
-// The marker file: it says which project the gist serves, and that it is a conversation.
 export const serializeMain = (project: string, replaced = false): string =>
   JSON.stringify({ format: FORMAT, marker: MARKER, project: checkedProject(project), ...(replaced ? { replaced: true } : {}) });
 
@@ -100,7 +90,6 @@ export function parseMain(text: string): { project: string; replaced: boolean } 
   return { project: file.project, replaced: file.replaced === true };
 }
 
-// Strict parsing: every field checked, unknown fields ignored, `null` when the file is not what it should be.
 export function parseMessage(text: string): Message | null {
   const file = parse(text);
   if (file === null || typeof file.id !== "string" || !ID.test(file.id)) return null;
@@ -139,7 +128,6 @@ export function parseResult(text: string): Result | null {
   return null;
 }
 
-// Writing: a wrong value throws instead of being written, so what is written always parses.
 export function serializeMessage(message: Message): string {
   const text = JSON.stringify({ id: message.id, author: message.author, where: message.where, at: message.at, text: message.text, files: message.files, ...(message.replyTo === null ? {} : { replyTo: message.replyTo }) });
   const checked = parseMessage(text);
@@ -159,7 +147,6 @@ export function serializeResult(result: Result): string {
   return text;
 }
 
-// A file offered by the chef, already encoded in base64 by the sender (the format holds text only).
 export type Offered = { name: string; type: string; base64: string };
 
 export function decodedBytes(base64: string): number {
@@ -169,7 +156,6 @@ export function decodedBytes(base64: string): number {
 
 export type NewMessage = { id: string; author: Author; where: Where; at: string; text: string; offered?: Offered[]; replyTo?: string | null };
 
-// Adding a message: the files to write to the gist, or a `Refused` with its reason (text too long, file over the limit...).
 export function addMessage(input: NewMessage): Record<string, string> {
   const offered = input.offered ?? [];
   if (offered.length > MAX_ATTACHMENTS) throw new Refused(`a message holds ${MAX_ATTACHMENTS} files at most, this one has ${offered.length}`);
@@ -192,7 +178,6 @@ export function addMessage(input: NewMessage): Record<string, string> {
   return written;
 }
 
-// Marking a message answered: the answer is a message of the second, and the result closes the chef's message.
 export function markAnswered(chef: Message, answer: Omit<NewMessage, "author" | "replyTo">, station: string): Record<string, string> {
   if (chef.author !== "chef") throw new Refused("only a message of the chef is answered");
   const written = addMessage({ ...answer, author: "second", replyTo: chef.id });
@@ -205,7 +190,6 @@ export function markFailed(chef: Message, reason: string, station: string, at: s
   return { [resultFile(chef.id)]: serializeResult({ message: chef.id, state: "failed", answer: null, reason, station, at }) };
 }
 
-// The conversation as the gist's files tell it: messages in order (time, then ID), each chef message with its state.
 export function readConversation(files: Record<string, string>): Conversation | null {
   const main = files[FILE_MAIN] === undefined ? null : parseMain(files[FILE_MAIN]);
   if (main === null || main.replaced) return null;
@@ -248,17 +232,14 @@ export function claimsOf(files: Record<string, string>, message: string): Claim[
 
 export const CLAIM_TTL_MS = 10 * 60_000;
 
-// The claim that holds a message: the earliest one still alive (a station that died leaves a claim that ends after the TTL), then the lowest station ID.
 export function claimWinner(claims: Claim[], nowMs: number): Claim | null {
   const alive = claims.filter((one) => nowMs - Date.parse(one.at) < CLAIM_TTL_MS);
   alive.sort((a, b) => Date.parse(a.at) - Date.parse(b.at) || (a.station < b.station ? -1 : a.station > b.station ? 1 : 0));
   return alive[0] ?? null;
 }
 
-// Gist IDs compare by length, then by characters.
 const lower = (a: string, b: string): number => (a.length !== b.length ? a.length - b.length : a < b ? -1 : a > b ? 1 : 0);
 
-// Several gists for one project: the oldest, then the lowest ID. A date that cannot be read counts as the newest.
 export function chooseGist<T extends { id: string; createdAt: string }>(candidates: T[]): T | null {
   const time = (one: T): number => (Number.isNaN(Date.parse(one.createdAt)) ? Infinity : Date.parse(one.createdAt));
   return [...candidates].sort((a, b) => (time(a) === time(b) ? lower(a.id, b.id) : time(a) < time(b) ? -1 : 1))[0] ?? null;

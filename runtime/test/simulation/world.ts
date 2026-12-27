@@ -69,7 +69,7 @@ export async function openWorld(): Promise<World> {
   const tipOf = (branch: string): string | null => { try { return git("rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).trim() || null; } catch { return null; } };
 
   // The scripts the sequence queued, by role; an agent with none does the plain good thing.
-  const queues: Record<Kind, Script[]> = { cook: [], pass: [], manager: [], supervisor: [] };
+  const queues: Record<Kind, Script[]> = { cook: [], pass: [], manager: [], supervisor: [], second: [] };
   let habit: CookAct = "good-plain";
   const plans = new Map<number, Plan[]>(); // the CI the next commits of a ticket get
   const tips = new Map<number, string>();

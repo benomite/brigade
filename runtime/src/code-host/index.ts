@@ -29,7 +29,10 @@ export type {
   Run,
 } from "./host.ts";
 export {
-  brigadeLinks,
+  linksOf,
+} from "./links.ts";
+export type {
+  HostName,
 } from "./links.ts";
 export type {
   HostReader,

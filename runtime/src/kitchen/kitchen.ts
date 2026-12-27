@@ -1,4 +1,4 @@
-import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED } from "../shared/index.ts";
+import { type SecondTurn, readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED } from "../shared/index.ts";
 import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
@@ -27,7 +27,7 @@ export type KitchenOptions = {
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> };
   gl?: Parameters<typeof gestures>[3];
   sandbox: TicketSandbox;
-  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string) => Launch;
+  launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string, second?: SecondTurn) => Launch;
   finished?: (run: Finished) => void;
   freeMb?: () => number;
   quotaWait?: () => number | null;

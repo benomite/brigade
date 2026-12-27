@@ -6,7 +6,7 @@ const TOKEN_VARIABLES = ["ANTHROPIC_API_KEY", "ANTHROPIC_AUTH_TOKEN", "CLAUDE_CO
 
 export const SETTING_SOURCES: string[] = [];
 
-export function argumentsClaude(calibration: { model: string; effort: string }, session?: string, denied: readonly string[] = DENIED_COMMANDS): string[] {
+export function argumentsClaude(calibration: { model: string; effort: string }, session?: string, denied: readonly string[] = DENIED_COMMANDS, second?: { role: string; settings: object }): string[] {
   return [
     "-p", "--output-format", "stream-json", "--verbose", "--model", calibration.model, "--effort", calibration.effort,
     "--permission-mode", "bypassPermissions",
@@ -14,6 +14,7 @@ export function argumentsClaude(calibration: { model: string; effort: string }, 
     "--disable-slash-commands",
     "--strict-mcp-config",
     ...(session === undefined ? [] : ["--resume", session, "--fork-session"]),
+    ...(second === undefined ? [] : ["--append-system-prompt-file", second.role, "--settings", JSON.stringify(second.settings)]),
     "--disallowedTools",
     ...forbidden(denied),
   ];

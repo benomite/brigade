@@ -5,11 +5,11 @@ import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { conversationChannel, type Transport } from "../../src/second/channel/conversation-channel.ts";
-import type { Where } from "../../src/second/channel/conversation.ts";
+import { conversationChannel, type Transport } from "../../../runtime/src/shared/conversation-channel.ts";
+import type { Where } from "../../../runtime/src/shared/conversation.ts";
 import { COMPUTER, lastAnswerOfTranscript, onPrompt, onStop, readState, writeState } from "../../src/second/conversation.ts";
 import { hooksOfConversation } from "../../src/second/hook-of-conversation.ts";
-import { settingsOfSecond } from "../../src/second/launch.ts";
+import { settingsOfSecond } from "../../../runtime/src/shared/second/launch.ts";
 import { relayOfWaiting } from "../../src/second/relay.ts";
 
 type Entry = { message: { id: string; author: string; where: string; text: string; replyTo?: string }; state: unknown };

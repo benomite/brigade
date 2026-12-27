@@ -25,6 +25,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/update-background/survival.ts": [1, POLL],
   "runtime/src/kitchen/main.ts": [1, "the pace of the kitchen's turns"],
   "runtime/src/supervision/station-pause.ts": [1, "a limit counted in the station's awake time: the deadline that stops a proof tool that never ends (a child keeping its pipe open emits no event), the one after which a step of the turn that never answers is left behind (a step that hangs sends no event)"],
+  "runtime/src/shared/conversation-channel.ts": [1, "the settle wait of a claim (SETTLE_MS): another station's claim lands in the gist, which sends no event, then every claim is read back"],
   "runtime/src/update/update.ts": [1, POLL],
   "app/src/priority.ts": [1, GUARD],
   "app/src/prerequisites.ts": [1, GUARD],
@@ -50,7 +51,6 @@ const REVIEWED: Record<string, [number, string]> = {
   "runtime/src/shared/worktree-git.ts": [2, GUARD],
   "runtime/src/tools/call.ts": [1, GUARD],
   "runtime/src/tools/serve.ts": [1, `${WATCH}; a cook's request sends no event to the kitchen`],
-  "app/src/second/channel/conversation-channel.ts": [1, "the settle wait of a claim: a claim another station writes at the same moment lands only with time, and sends no event"],
   "runtime/src/tools/spool.ts": [1, "waits for the kitchen's answer file, which sends no event to the cook's command"],
 };
 

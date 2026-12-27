@@ -1,9 +1,10 @@
 // The engine seam of the app (docs/seams.md, "The engine"): the one place of `app/src/` that knows Claude Code's command line and
 // its program. A card conversation asks for a turn and reads its answer; it does not know the flags. (The runtime's seam is
 // `runtime/src/engine/`; `runtime/test/engine-seam.test.ts` fails, naming the rule, when another file starts Claude.)
+import { join } from "node:path";
 import { hooksOfCard, ROLE_OF_CARD } from "../second/card/launch.ts";
-import { hooksOfParking } from "../second/hook-of-parking.ts";
-import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../second/launch.ts";
+import { hooksOfParking } from "../../../runtime/src/shared/second/hook-of-parking.ts";
+import { ROLE_OF_SECOND, settingsOfSecond, type Hooks, type SettingsOfSecond } from "../../../runtime/src/shared/second/launch.ts";
 import { readTurn } from "../../../runtime/src/shared/engine/claude-stream.ts";
 import { assertSafeguards as assertSafeguardsOf, CLAUDE_SAFEGUARDS } from "../../../runtime/src/shared/engine-safeguards.ts";
 
@@ -42,7 +43,7 @@ export const argumentsOfSetup = (instructions: string, start: string): string[] 
 // can ask for permission, and the second reads and writes its issue through `gh`; the card's guard hook still refuses all that leaves its card.
 export function argumentsOfTurn(card: { node: string; depot: string; numero: number; ticketStore?: "github" | "gitlab" }, message: string, session: string | undefined): string[] {
   return [
-    ...argumentsOfCard({ node: card.node, depot: card.depot, numero: card.numero, ...(card.ticketStore === undefined ? {} : { ticketStore: card.ticketStore }), reprise: false, others: [hooksOfParking({ node: card.node, cible: { nom: card.depot, depot: card.depot, ...(card.ticketStore === undefined ? {} : { tickets: card.ticketStore }) } })] }),
+    ...argumentsOfCard({ node: card.node, depot: card.depot, numero: card.numero, ...(card.ticketStore === undefined ? {} : { ticketStore: card.ticketStore }), reprise: false, others: [hooksOfParking({ node: card.node, script: join(import.meta.dirname, "..", "second", "parking.ts"), cible: { nom: card.depot, depot: card.depot, ...(card.ticketStore === undefined ? {} : { tickets: card.ticketStore }) } })] }),
     "--allowedTools", "Bash", "-p", message, "--output-format", "stream-json", "--verbose", ...(session === undefined ? [] : ["--resume", session]),
   ];
 }

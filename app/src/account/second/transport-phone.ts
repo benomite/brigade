@@ -1,8 +1,7 @@
-// The phone's transport of a project's conversation gist (app/src/second/channel/conversation-channel.ts): the phone's own GitHub
-// client, so the quota pause and the ETags apply, and the phone's writes (a secret gist created, files updated). Only the chef's
-// messages are ever written from here (the channel's `post`).
+// The phone's transport of the channel: its reads and writes of the secret gist go through the board's GitHub client, so the quota
+// pause and the ETags apply. Only the chef's messages are ever written from here (the channel's `post`).
 import { object, refusalOf, type AnswerGitHub, type CallGitHub } from "../board/client.ts";
-import type { Reading, Transport } from "../../second/channel/conversation-channel.ts";
+import type { Reading, Transport } from "../../../../runtime/src/shared/conversation-channel.ts";
 import type { MethodOfWriting } from "../../priority.ts";
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;

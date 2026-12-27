@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { attempt } from "../shared/index.ts";
 
 const ROOT = "brigade-cc";
-const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s" } as const;
+const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s", second: "n" } as const;
 type Kind = keyof typeof LETTER;
 
 const prefixOf = (kind: Kind, cwd: string) => `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;

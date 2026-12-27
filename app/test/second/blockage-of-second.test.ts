@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { hooksOfBlockage } from "../../src/second/hook-of-blockage.ts";
-import { blockage } from "../../src/second/blockage-of-second.ts";
+import { hooksOfBlockage } from "../../../runtime/src/shared/second/hook-of-blockage.ts";
+import { blockage } from "../../../runtime/src/shared/second/blockage-of-second.ts";
 
 const VUE = {
   banners: [{ label: "STOPPED", waitsFor: "a restart", waitsOn: "the chef" }, { label: "FAULT #221", waitsFor: "a fix", waitsOn: "the cook" }],
@@ -61,7 +61,7 @@ test("le crochet lancé écrit la vue du projet à une question de blocage, et r
     mkdirSync(join(tmp, "brigade-second-vue"));
     writeFileSync(join(tmp, "brigade-second-vue", "espace.json"), JSON.stringify(VUE));
     const launches = (prompt: string) =>
-      spawnSync(process.execPath, ["src/second/blockage-of-second.ts", "espace"], { input: JSON.stringify({ prompt }), env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, encoding: "utf8" }).stdout;
+      spawnSync(process.execPath, ["../runtime/src/shared/second/blockage-of-second.ts", "espace"], { input: JSON.stringify({ prompt }), env: { ...process.env, TMPDIR: tmp, TEMP: tmp, TMP: tmp }, encoding: "utf8" }).stdout;
     assert.match(launches("pourquoi on est bloqués ?"), /FAULT #221/);
     assert.equal(launches("bonjour"), "");
   } finally {

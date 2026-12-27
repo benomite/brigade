@@ -4,7 +4,8 @@
 // un rail vide. Aucun import de box.ts. Les veilles passent par `tenirLecturesDuTableau`.
 import { setTimeout as wait } from "node:timers/promises";
 import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../vue/served/freshness.ts";
-import type { ReadOfBoardOfRepository, LineOfTheFile, HeadingOfBoard, BoardRead, PauseOfReads } from "./read.ts";
+import { blockAwaiting, indentOfStatus, lineOfStatus as line } from "../../../runtime/src/shared/second/block-awaiting.ts";
+import type { ReadOfBoardOfRepository, HeadingOfBoard, BoardRead, PauseOfReads } from "./read.ts";
 
 // Les commandes que la lecture remplace, comme la veille des box les nomme (facts.ts, `COMMANDE` ; upstream.ts) : la vue
 // du rail les demande, la lecture en rend la sortie.
@@ -22,48 +23,10 @@ export type ReadOfRail = { projet: string; demande: number; a: string } & ({ sor
 // lecture ne rend pas.
 export type CommandRequested = string | ((...readEntries: never[]) => string);
 
-// Les titres de `status` sur onze colonnes.
-const TITLE = 11;
-const line = (title: string, value: string) => `${title.padEnd(TITLE)}${value}`;
-const HEAD_AWAITING = "awaiting";
-const END_AWAITING = "end awaiting";
-
-export function durationIn(ms: number): string {
-  const seconds = Math.max(0, Math.round(ms / 1000));
-  if (seconds < 60) return `${seconds} s`;
-  const minutes = Math.floor(seconds / 60);
-  if (minutes < 60) return `${minutes} min`;
-  const hours = Math.floor(minutes / 60);
-  if (hours < 48) return `${hours} h ${String(minutes % 60).padStart(2, "0")}`;
-  return `${Math.floor(hours / 24)} d`;
-}
-
 // Les lignes d'une rubrique, comme `status` les écrit : la première sur la ligne de son titre, les suivantes en retrait
 // — la forme que words-of-state.ts et awaiting.ts relisent.
 const linesOfHeading = ({ titre: title, lignes: lines }: HeadingOfBoard): string[] =>
-  lines.map((text, rank) => (rank === 0 ? (title === "" ? text : line(title, text)) : `${" ".repeat(TITLE)}${text}`));
-
-// Le bloc `awaiting` de `status` : sa tête, une ligne par attente — son nom, depuis combien de temps, ce qui attend et le geste, son
-// titre —, puis ce qui n'est pas une décision. Les durées se comptent jusqu'à la lecture (`lu`). Ce qui attend le chef lu de GitHub
-// (wait-of-chef.ts) passe par lui : l'app et le second en lisent le même bloc.
-export function blockAwaiting({ file, bilans, lu: readOne }: { file: readonly LineOfTheFile[]; bilans: readonly string[]; lu: string }): string[] {
-  // Une attente dont le début n'est pas connu ne dit aucune durée.
-  const since = (instant: string | null, before = "") => (instant === null ? "" : `${before}for ${durationIn(Date.parse(readOne) - Date.parse(instant))}`);
-  const oldest = file.find(({ depuis }) => depuis !== null)?.depuis ?? null;
-  const head =
-    file.length === 0
-      ? "nothing awaits the chef"
-      : file.length === 1
-        ? `1 decision awaits the chef${since(oldest, " — ")}`
-        : `${file.length} decisions await the chef${since(oldest, " — the oldest ")}`;
-  return [
-    line(HEAD_AWAITING, head),
-    ...file.map(({ nom: name, depuis: instant, ligne: said, titre: title }) => `  ${name}  ${since(instant) === "" ? "" : `${since(instant)}  `}${said}${title === null ? "" : `  ${title}`}`),
-    ...bilans.map((bilan) => `  ${bilan}`),
-    END_AWAITING,
-    "",
-  ];
-}
+  lines.map((text, rank) => (rank === 0 ? (title === "" ? text : line(title, text)) : `${indentOfStatus}${text}`));
 
 // La sortie de `status` que la lecture porte : ses rubriques dans l'ordre de `status`, le bloc `awaiting` juste avant la
 // ligne `rail`, et sous elle la ligne de chaque ticket. Sans ce que la box seule lit (les serveurs, les worktrees, les

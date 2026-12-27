@@ -16,7 +16,7 @@ export const claude: Engine = {
   safeguards: CLAUDE_SAFEGUARDS,
   start(binary: string, request: StartRequest) {
     const base = { ...cookEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { CLAUDE_CODE_TMPDIR: request.privateTemp, TMPDIR: request.privateTemp }), ...request.relay };
-    const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, [...DENIED_COMMANDS, ...(request.denied ?? [])]), request.cwd, request.write, request.brigade);
+    const wrapped = request.sandbox(binary, argumentsClaude(request.calibration, request.resume, [...DENIED_COMMANDS, ...(request.denied ?? [])], request.second), request.cwd, request.write, request.brigade);
     return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: claudeEnvironment(base, request.environment), secrets: {} };
   },
   readAnswers: (stream) => events(stream).flatMap((event) => (event.type === "result" && typeof event.result === "string" ? [event.result] : [])),

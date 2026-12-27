@@ -17,6 +17,7 @@ commits that name a ticket say why.
 | [`adversarial-tests.md`](adversarial-tests.md) | Each hostile ticket repository case and the test that covers it, for the security review |
 | [`simulation.md`](simulation.md) | The kitchen against thousands of random sequences of events: the worlds, the rules it must always keep, the faults put back as proof, how to search |
 | [`conversation-channel.md`](conversation-channel.md) | The second's conversation with the chef: one secret gist per project that the station, the computer and the phone all read; its files, states, claim rule and reading rule |
+| [`the-station-second.md`](the-station-second.md) | What the station does with the second: reads the channel, claims a message, runs a turn in its own copy with the second's role and hooks, writes the answer or `failed` |
 | [`../design-review-flow.md`](../design-review-flow.md) | The reviews a human judges, as a table of states and events, drawn from the test that plays it on the real code |
 | [`../seams.md`](../seams.md) | The seams to the code host, the ticket store and the engine, and what a provider must give |
 
@@ -57,6 +58,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `update/` | The station's update (`main.ts`), and the kitchen saying it is in service |
 | `max-connection/` | The installer's Max connection of the station's account (`connect-cli.ts`) |
 | `account/` | What a station publishes of itself on its account |
+| `second/` | The station's second: it answers the chef from the project's conversation channel when the computer is off (`second-of-project.ts`; see [`the-station-second.md`](the-station-second.md)) |
 | `shared/` | What every service uses and the app reads alike: launching with no prompt (`no-prompt.ts`), the kitchen's git, state files, projects, labels, trust, the design review's files |
 
 `runtime/test/services/services.test.ts` fails, naming the file, when a file sits loose at the root, a service has no
@@ -131,6 +133,7 @@ Where each part of a turn lives:
 |---|---|
 | The turn: read, decide, act; the policy as one pure function | `kitchen/kitchen.ts`, `kitchen/decide.ts` |
 | Each project's turns on their own, a turn left behind | `kitchen/project-turns.ts` |
+| The station's second answers the chef's messages from the channel | `second/station-second.ts`; its hooks `second/station-file.ts`, `second/station-parking.ts`, `second/station-tickets.ts` (see [`the-station-second.md`](the-station-second.md)) |
 | The agents' prompts, and what the kitchen reads in their answers (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the JSON gestures) | `kitchen/agents.ts`, `kitchen/final-answer.ts` |
 | Each agent run, a folder that outlives the kitchen; its cost on the quota | `kitchen/runs.ts`, `kitchen/run-cost.ts` |
 | An answer applied gesture by gesture, kept across a temporary GitHub error; the manager's retries; a shell lost by an agent | `kitchen/kept-answers.ts`, `kitchen/host-temporary.ts`, `kitchen/manager-retries.ts`, `kitchen/lost-shell.ts` |

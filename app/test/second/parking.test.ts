@@ -7,7 +7,7 @@ import { execFileSync } from "node:child_process";
 import { join, sep } from "node:path";
 import { describe, test } from "node:test";
 import type { ClientOfThePriority } from "../../src/priority.ts";
-import { hooksOfParking } from "../../src/second/hook-of-parking.ts";
+import { hooksOfParking } from "../../../runtime/src/shared/second/hook-of-parking.ts";
 import { context, principal } from "../../src/second/action-of-parking.ts";
 import { unpark } from "../../src/actions-github.ts";
 import { openTerminals, type Launch } from "../../src/terminals.ts";
@@ -156,7 +156,7 @@ describe("la commande donnée au second à chaque début de session", () => {
   });
 
   test("le crochet du début de session — ouverture, reprise, compaction — la donne, joué pour de bon par `node`", () => {
-    const [hook] = hooksOfParking({ node: "/usr/bin/node", cible: { nom: "mirrorlab", depot: REPOSITORY } }).SessionStart ?? [];
+    const [hook] = hooksOfParking({ node: "/usr/bin/node", script: SCRIPT, cible: { nom: "mirrorlab", depot: REPOSITORY } }).SessionStart ?? [];
     assert.equal(hook?.matcher, "startup|resume|compact");
     assert.equal(hook?.hooks[0]?.command, `'/usr/bin/node' '${SCRIPT_CITE}' 'context' '${REPOSITORY}'`);
     const output = JSON.parse(execFileSync(process.execPath, [SCRIPT, "context", REPOSITORY], { encoding: "utf8" })) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
@@ -214,7 +214,7 @@ describe("un projet GitLab : le second parque et déparque par le client de gitl
   });
 
   test("le crochet donne `--gitlab` au second d'un projet GitLab, et rien à un projet GitHub", () => {
-    const [hook] = hooksOfParking({ node: "/usr/bin/node", cible: { nom: "m", depot: PROJECT, tickets: "gitlab" } }).SessionStart ?? [];
+    const [hook] = hooksOfParking({ node: "/usr/bin/node", script: SCRIPT, cible: { nom: "m", depot: PROJECT, tickets: "gitlab" } }).SessionStart ?? [];
     assert.match(hook?.hooks[0]?.command ?? "", / 'gitlab'$/);
     assert.match(context(PROJECT, "node", SCRIPT, "/", "gitlab"), /parking\.ts' --gitlab park /);
     assert.doesNotMatch(context(PROJECT, "node", SCRIPT, "/", ""), /--gitlab/);
