@@ -53,8 +53,13 @@ const field = (view: Fake) => view.dessous("textarea")[0] ?? assert.fail("no fie
 const type = (view: Fake, text: string) => ((field(view).value = text), field(view).declencher("input"));
 const key = (view: Fake, name: string, target?: Fake) => view.declencher("keydown", { key: name, target: target ?? view });
 const stage = (view: Fake) => view.descendants().find((one) => one.className === "revue-scene") ?? assert.fail("no stage");
-const shown = (view: Fake) => view.dessous("figure").filter((one) => !one.hidden);
-const visible = (view: Fake) => view.dessous("h2").find((one) => one.textContent !== "What was asked" && !one.hidden)?.textContent;
+// On screen: neither the element nor any of its parents is hidden (each screen change is one block, hidden as a whole).
+const onScreen = (one: Fake) => {
+  for (let up: Fake | null = one; up !== null; up = up.parentElement) if (up.hidden) return false;
+  return true;
+};
+const shown = (view: Fake) => view.dessous("figure").filter(onScreen);
+const visible = (view: Fake) => view.dessous("h3").find(onScreen)?.textContent;
 
 describe("approve and send back", () => {
   test("Approve is off while an image is missing or failed, on once all are loaded", () => {
@@ -346,11 +351,9 @@ describe("from a GitHub request to the opened view", () => {
     assert.deepEqual(answers, []);
   });
 
-  test("phone: the open card says Review and opens the view in its phone form", async () => {
+  test("phone: the card on Home says Review and opens the view in its phone form (#6432)", async () => {
     const { vue } = await play(true);
-    by(vue.element("tous"), "Answer").click();
-    await repos();
-    by(vue.element("question-ouverte"), "Review").click();
+    by(vue.element("tous"), "Review").click();
     await repos();
     assert.equal(vue.element("revue-du-design").children[0]?.dataset.telephone, "true");
   });

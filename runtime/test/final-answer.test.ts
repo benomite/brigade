@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../src/final-answer.ts";
+import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../src/kitchen/final-answer.ts";
 import { listRuns, type Kind } from "../src/kitchen/runs.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";
@@ -95,9 +95,9 @@ test("a refused verdict is never read as a merge, whatever its spaces or letter 
 
 test("the kitchen's files read no marker of an answer themselves: they use the parsers of final-answer.ts", () => {
   const dir = join(import.meta.dirname, "../src/kitchen");
-  for (const file of readdirSync(dir)) {
+  for (const file of readdirSync(dir).filter((name) => name !== "final-answer.ts")) {
     const text = readFileSync(join(dir, file), "utf8");
-    assert.doesNotMatch(text, /\/\^(?:\\s\*)?(?:VERDICT|DEPENDS|PARK|DONE|SKETCHES)|```json\\s/, `${file} reads an answer marker itself: call the parser in runtime/src/final-answer.ts (add one there if none fits)`);
+    assert.doesNotMatch(text, /\/\^(?:\\s\*)?(?:VERDICT|DEPENDS|PARK|DONE|SKETCHES)|```json\\s/, `${file} reads an answer marker itself: call the parser in runtime/src/kitchen/final-answer.ts (add one there if none fits)`);
   }
 });
 

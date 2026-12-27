@@ -3,8 +3,8 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 import { openKitchen as open, type KitchenOptions } from "../../src/kitchen/kitchen.ts";
-import type { TicketSandbox } from "../../src/ticket-cook.ts";
-import type { Git } from "../../src/worktree-git.ts";
+import type { TicketSandbox } from "../../src/repositories/ticket-cook.ts";
+import type { Git } from "../../src/shared/worktree-git.ts";
 import { ENV_GIT } from "../outils.ts";
 
 export const plainGit: Git = async (cwd, args, input) => {

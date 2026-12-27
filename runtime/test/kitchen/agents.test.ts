@@ -5,7 +5,7 @@ import { tmpdir } from "node:os";
 import type { Run } from "../../src/kitchen/runs.ts";
 import { join } from "node:path";
 import { applyAgentActions, lastActivity, parseAgentActions, prompts, type AgentAction } from "../../src/kitchen/agents.ts";
-import { closeFinishedEpics } from "../../src/epics.ts";
+import { closeFinishedEpics } from "../../src/epics/epics.ts";
 import { dependenciesOf, dependsOn } from "../../src/shared/dependencies.ts";
 import { type Gestures } from "../../src/kitchen/gestures.ts"; import { gestures } from "../../src/code-host/registry.ts";
 import { decide, free, type Issue } from "../../src/kitchen/decide.ts";
@@ -183,7 +183,7 @@ test("a ticket parked for the supervisor that it parks for the chef loses `parke
   const { act, done } = recorder();
   const issues = new Map([[4938, { number: 4938, title: "t", labels: ["parked"], trusted: true, dependsOn: [] }]]);
   await applyAgentActions([{ chef: 4938, question: "can you close this ticket, or say what is still missing?" }], { act, issues, log: () => {}, who: "supervisor" });
-  assert.equal(done[0], "labels #4938 +parked:chef -parked", "askChef (runtime/src/ask-chef.ts) must remove `parked` when it adds `parked:chef`");
+  assert.equal(done[0], "labels #4938 +parked:chef -parked", "askChef (runtime/src/kitchen/ask-chef.ts) must remove `parked` when it adds `parked:chef`");
 });
 
 test("no agent gesture adds or removes `approved`, nor unparks or closes a PR approved for the chef's merge, nor lifts its `parked:chef` (#4878, 9)", async () => {
@@ -392,7 +392,7 @@ test("each design prompt is added to its role's prompt in `chef` only; in `auto`
     assert.ok(chef[role].startsWith(auto[role].split("\n\n# ")[0] as string), `${role}: its own file comes first`);
   }
   assert.ok(!auto.pass.includes("# Les captures de cette livraison"), "auto: the captures result is not told");
-  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
+  assert.equal(auto.cook, [readFileSync(join(PROMPTS, "cook.md"), "utf8").replace(/\{\{(\w+)\}\}/g, (all, key: string) => String((inputs.cook as Record<string, unknown>)[key] ?? all)), read("self-documenting-code"), read("proof-tool"), "# Ton ticket", "the ticket"].join("\n\n"));
   assert.match(chef.pass, /# Les captures de cette livraison[^\n]*\n\nCette livraison n'a pas besoin de captures\./);
   // A delivery with no proof made (#6154): the pass is told no review.json is coming, so it never refuses the cook for its absence.
   for (const captures of [undefined, ""]) assert.match(prompts({ dir: PROMPTS, design: () => "chef" }).pass({ ...inputs.pass, captures }), /# Les captures de cette livraison[^\n]*\n\nLa cuisine n'a fait aucune preuve[^\n]*ne refuse jamais[^\n]*parce que cette preuve manque/);

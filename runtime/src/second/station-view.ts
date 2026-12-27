@@ -2,10 +2,8 @@
 // its board for the computer's second; the station has no board, so it puts the cards of the rail it reads from the ticket store — the open
 // tickets the kitchen serves, by their labels — before each turn of the second. Each card says what it waits on.
 import { mkdirSync, writeFileSync } from "node:fs";
-import { LABELS } from "../shared/labels.ts";
-import { vueOf } from "../shared/second/blockage-of-second.ts";
-import type { CardOfTheVue, VueOfProject } from "../shared/second/context-of-blockage.ts";
-import type { TicketStore } from "../ticket-store/store.ts";
+import { LABELS, vueOf, type CardOfTheVue, type VueOfProject } from "../shared/index.ts";
+import type { TicketStore } from "../ticket-store/index.ts";
 
 type Issue = { number: number; title: string; labels: readonly string[] };
 const STATES: Array<[string, string, string]> = [

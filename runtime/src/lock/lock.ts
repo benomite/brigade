@@ -3,7 +3,7 @@
 // no git and no network, so a mark is compared without reading any object. Every change is a push with a lease on the
 // exact commit that was read; the reference is never deleted, and a lock that cannot be read is never a free one.
 import { createHash } from "node:crypto";
-import type { Git } from "../worktree-git.ts";
+import type { Git } from "../shared/index.ts";
 
 export const LOCK_REF = "refs/brigade/station";
 export const STOPPED = "stopped";

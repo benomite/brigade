@@ -1,9 +1,8 @@
 // The Claude adapter of the engine seam: the one place that knows Claude Code's command line, settings and token.
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
-import { CLAUDE_SAFEGUARDS } from "../../shared/engine-safeguards.ts";
-import { CLAUDE_SHOWN } from "../../shared/engines-shown.ts";
+import { CLAUDE_SAFEGUARDS, CLAUDE_SHOWN } from "../../shared/index.ts";
 import { argumentsClaude, cookEnvironment } from "./launch.ts";
-import { retenirJeton } from "../../identifiants.ts";
+import { holdToken } from "../../relay/index.ts";
 import { environnementClaude, FICHIER_DU_JETON, VARIABLE_DU_JETON } from "./token.ts";
 
 type Usage = { input_tokens?: number; output_tokens?: number; cache_creation_input_tokens?: number };
@@ -34,7 +33,7 @@ export const claude: Engine = {
     }
     return null;
   },
-  retainCredential: (env) => retenirJeton(env[VARIABLE_DU_JETON]),
+  retainCredential: (env) => holdToken(env[VARIABLE_DU_JETON]),
   credentialVariable: FICHIER_DU_JETON,
   credentialFile: (env) => env[FICHIER_DU_JETON] || null,
 };

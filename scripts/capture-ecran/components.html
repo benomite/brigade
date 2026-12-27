@@ -16,15 +16,19 @@
     <link rel="stylesheet" href="/src/vue/components/kitchen-stopped/kitchen-stopped.css" />
     <link rel="stylesheet" href="/src/vue/components/switch/switch.css" />
     <link rel="stylesheet" href="/src/vue/components/setting/setting.css" />
+    <link rel="stylesheet" href="/src/vue/components/screen-change/screen-change.css" />
     <link rel="stylesheet" href="/src/vue/vue.css" />
     <style>
       body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
       h1 { font-size: 20px; margin: 0 0 16px; }
-      section[data-component] { margin: 0 0 24px; padding: 16px; background: var(--surface-raised); border-radius: var(--radius-card); max-width: 760px; }
+      /* Two columns: the page stays under the 4,096 pixels a proof screen may have. */
+      #components { columns: 2; column-gap: 24px; }
+      section[data-component] { break-inside: avoid; margin: 0 0 24px; padding: 16px; background: var(--surface-raised); border-radius: var(--radius-card); max-width: 760px; }
       section[data-component] > h2 { font: 600 13px "JetBrains Mono", monospace; margin: 0 0 12px; }
       .state { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; flex-wrap: wrap; }
       .state > small { width: 140px; color: var(--text-muted); font-size: 11px; flex: none; }
       ul { list-style: none; margin: 0; padding: 0; }
+      [data-component="screen-change"] .changement-images { flex: none; height: 180px; min-height: 0; }
     </style>
   </head>
   <body>
@@ -38,6 +42,7 @@
       <section data-component="line-error"><h2>line-error</h2></section>
       <section data-component="pill"><h2>pill</h2></section>
       <section data-component="role-mark"><h2>role-mark</h2></section>
+      <section data-component="screen-change"><h2>screen-change</h2></section>
       <section data-component="setting"><h2>setting</h2></section>
       <section data-component="switch"><h2>switch</h2></section>
     </div>
@@ -51,6 +56,7 @@
       import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
       import { AGENT_ROLES, roleMark } from "/src/vue/components/role-mark/role-mark.js";
       import { rowOfSetting, saysOfSetting } from "/src/vue/components/setting/setting.js";
+      import { screenChange } from "/src/vue/components/screen-change/screen-change.js";
       import { toggleSwitch } from "/src/vue/components/switch/switch.js";
 
       const none = () => {};
@@ -125,6 +131,39 @@
         ["small", { ticket: 64, title: "Rename the export column", size: "small", fact: { text: "PR #38, +12 −3" } }],
         ["small, held", { ticket: 65, title: "Add the invoice page", size: "small", waitsFor: [61, 63] }],
       ]) show("card", label, list(card(document, { tries: 0, pr: null, url: "", ...item }, placed)));
+
+      // A fictional screen, drawn the same way at each run: a header band and two cards, in the given colors.
+      const drawn = (band, cards) => {
+        const canvas = document.createElement("canvas");
+        [canvas.width, canvas.height] = [320, 200];
+        const pen = canvas.getContext("2d");
+        pen.fillStyle = "#f4f1ea";
+        pen.fillRect(0, 0, 320, 200);
+        pen.fillStyle = band;
+        pen.fillRect(0, 0, 320, 36);
+        pen.fillStyle = cards;
+        pen.fillRect(20, 56, 130, 120);
+        pen.fillRect(170, 56, 130, 120);
+        return { data: canvas.toDataURL("image/png") };
+      };
+      const before = drawn("#2d4f8a", "#c9d3e3");
+      const after = drawn("#f2994a", "#f7d9bd");
+      const change = (label, screen, { phone = false, retry, mode } = {}) => {
+        const one = screenChange(document, { screen: { note: "", ...screen }, phone, retry });
+        if (mode !== undefined) one.show(mode);
+        one.style.flex = "1";
+        if (phone) one.style.maxWidth = "390px";
+        show("screen-change", label, one);
+      };
+      change("changed, side by side", { name: "Home header", note: "The header takes the project color.", before, after });
+      change("changed, after alone", { name: "Home header", before, after }, { mode: "after" });
+      change("phone, before", { name: "Home header", before, after }, { phone: true });
+      change("phone, after", { name: "Home header", before, after }, { phone: true, mode: "after" });
+      change("new screen", { name: "Saved cards", before: null, after });
+      change("removed screen", { name: "Old banner", before, after: null });
+      change("with a reference", { name: "Card form", before: null, after, reference: before });
+      change("unreadable image", { name: "Card form", before: { error: "GitHub answered HTTP 500" }, after });
+      change("unreadable, with a retry", { name: "Card form", before, after: { error: "the file is not the one the kitchen asked about" } }, { retry: none });
 
       show("switch", "on", toggleSwitch(document, { texte: "on", allume: true, libelle: "Sound" }, none));
       show("switch", "off", toggleSwitch(document, { texte: "off", allume: false, libelle: "Sound" }, none));

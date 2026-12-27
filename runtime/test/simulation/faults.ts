@@ -11,7 +11,7 @@ export const FAULTS: Fault[] = [
     rule: "approval-not-for-this-change",
     edits: [
       { file: "src/shared/design/decisions.ts", from: "request.images !== current.images || request.change !== current.change) return { kind: \"ask\" };", to: "request.images !== current.images) return { kind: \"ask\" };" },
-      { file: "src/chef-approval.ts", from: "if (state.kind === \"ask\" || (state.kind === \"approved\" && state.head !== head)) return again();", to: "if (state.kind === \"ask\") return again();" },
+      { file: "src/design/chef-approval.ts", from: "if (state.kind === \"ask\" || (state.kind === \"approved\" && state.head !== head)) return again();", to: "if (state.kind === \"ask\") return again();" },
     ],
   },
   {
@@ -27,8 +27,8 @@ export const FAULTS: Fault[] = [
     what: "a delivery the kitchen cannot publish goes back to a cook, with no try counted, instead of being kept and retried",
     rule: "no-cook-without-cause",
     edits: [
-      { file: "src/kept-deliveries.ts", from: "if (failed.attempts >= PUBLISH_ATTEMPTS_MAX) {", to: "if (false) {" },
-      { file: "src/kept-deliveries.ts", from: "if (!pushed && !timedOut(error) && COOK_FIXES.test(message)) {", to: "if (true) {" },
+      { file: "src/repositories/kept-deliveries.ts", from: "if (failed.attempts >= PUBLISH_ATTEMPTS_MAX) {", to: "if (false) {" },
+      { file: "src/repositories/kept-deliveries.ts", from: "if (!pushed && !timedOut(error) && COOK_FIXES.test(message)) {", to: "if (true) {" },
     ],
   },
   {

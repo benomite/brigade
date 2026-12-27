@@ -9,7 +9,7 @@ import { join, sep } from "node:path";
 import { after, test } from "node:test";
 import { configurer } from "../../src/bac-a-sable/configuration.ts";
 import { posixOnly } from "../support/plateforme.ts";
-import { CACHES_DES_PAQUETS, droitsDInstallation } from "../../src/sandbox/installation.ts";
+import { CACHES_DES_PAQUETS, droitsDInstallation } from "../../src/bac-a-sable/installation.ts";
 
 const HOME = "/Users/chef";
 const WORKTREE = "/Users/chef/brigade-wt/3054-installation";

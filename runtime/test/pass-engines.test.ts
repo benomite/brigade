@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { claude } from "../src/engine/claude/claude.ts";
 import { codex } from "../src/engine/codex/codex.ts";
-import { parseVerdict } from "../src/final-answer.ts";
+import { parseVerdict } from "../src/kitchen/final-answer.ts";
 import { engineOfRun, resultOf } from "../src/kitchen/runs.ts";
 
 const lines = (...events: object[]) => events.map((one) => JSON.stringify(one)).join("\n") + "\n";

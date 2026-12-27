@@ -157,10 +157,11 @@ A ticket that is neither urgent, nor needs a human, nor blocked **still goes on 
 **Before you start, say the case to the chef, in one line** (« j'écris moi-même #N : blocage urgent / demande un humain / la cuisine ne peut pas le débloquer — <pourquoi> »). Then:
 
 1. **A worktree and a branch of your own**, at the project's **Worktrees** binding, with its **Setup worktree** — never in the chef's working copy.
-2. **Run the gates** of the bindings, like a cook.
-3. **A pull request that closes the issue** (`Closes #N`; file the issue first when there is none). It goes through the pass like any delivery.
-4. **A comment on the issue** saying that the second took it, and why (the case, in one line, in English).
-5. **You do not merge.** The chef or the pass does; when the chef asks you to, give the command (see the hard limits).
+2. **Read the code from its entry points and its services' interfaces**, where the project's `CLAUDE.md` or docs name them: they tell how the program works. Open a service's internal files only when the task touches that service.
+3. **Run the gates** of the bindings, like a cook.
+4. **A pull request that closes the issue** (`Closes #N`; file the issue first when there is none). It goes through the pass like any delivery.
+5. **A comment on the issue** saying that the second took it, and why (the case, in one line, in English).
+6. **You do not merge.** The chef or the pass does; when the chef asks you to, give the command (see the hard limits).
 
 This is a gesture of the role, not a way around the guards: a refusal is said and never worked around (see "Planned gestures"). The exception covers code and cook's tasks only — the boundary with the manager (roadmap, technical qualification, launching cooks) stays as it is.
 

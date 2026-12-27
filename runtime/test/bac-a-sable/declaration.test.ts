@@ -9,12 +9,12 @@ import { test } from "node:test";
 import { configurer, type Cook, type Reglages } from "../../src/bac-a-sable/configuration.ts";
 import { estUneVerification } from "../../src/bac-a-sable/verification.ts";
 import { DECLARATION_BAC_A_SABLE, DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
-import { InvalidConfig } from "../../src/invalid-config.ts";
+import { InvalidConfig } from "../../src/shared/invalid-config.ts";
 import { SEATBELT, type Sondes } from "../../src/bac-a-sable/detection.ts";
 import { dansLeBacASableLocal, PLATEFORME_LOCALE, verifier, type BacASableLocal, type Declaree, type Lieux } from "../../src/bac-a-sable/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
-import { reglesDuProjet, type Regle } from "../../src/reseau.ts";
-import type { ServiceLocal } from "../../src/sandbox/services-locaux.ts";
+import { reglesDuProjet, type Regle } from "../../src/bac-a-sable/reseau.ts";
+import type { ServiceLocal } from "../../src/bac-a-sable/services-locaux.ts";
 import { ENV_GIT, git, lireALaBase, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 
 // Le bac à sable de la cuisine d'un projet. Nul hors de macOS : la cuisine

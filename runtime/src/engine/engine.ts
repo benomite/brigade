@@ -1,10 +1,10 @@
 // The engine seam (docs/seams.md): the LLM that runs the agents, in Brigade's words. The kitchen starts an agent, reads its answer
 // and its quota, and asks nothing else of it; only an adapter (`claude/`, `codex/`) knows its command line, settings and token
 // (`runtime/test/engine-seam.test.ts` fails, naming the rule, when another file does).
-import type { Launch } from "../kitchen/runs.ts";
-import { missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts";
+import type { Launch } from "../kitchen/index.ts";
+import { missingSafeguard, type Safeguard } from "../shared/index.ts";
 
-export { SAFEGUARDS, missingSafeguard, type Safeguard } from "../shared/engine-safeguards.ts";
+export { SAFEGUARDS, missingSafeguard, type Safeguard } from "../shared/index.ts";
 
 export type Role = "cook" | "pass" | "manager" | "supervisor" | "closer" | "second" | "conversation";
 // What an agent may never run, whatever the engine and the code host, in Brigade's words (the adapter renders its own syntax); the code

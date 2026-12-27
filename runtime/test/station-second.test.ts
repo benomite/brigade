@@ -7,8 +7,9 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { conversationChannel, type Transport } from "../src/shared/conversation-channel.ts";
 import { addMessage, newId, readConversation } from "../src/shared/conversation.ts";
-import { gitCli } from "../src/worktree-git.ts";
-import { stationSecond, type Options, type SecondTurn } from "../src/second/station-second.ts";
+import { gitCli } from "../src/shared/worktree-git.ts";
+import { stationSecond, type Options } from "../src/second/station-second.ts";
+import type { SecondTurn } from "../src/shared/second/launch.ts";
 import { ENV_ENFANT, jusqua, repertoireTemporaire } from "./outils.ts";
 
 // An in-memory GitHub: gists with files, an ETag that changes on each write; it counts the readings it served.

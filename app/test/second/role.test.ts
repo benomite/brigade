@@ -113,3 +113,9 @@ describe("le rôle du second : la direction du projet", () => {
     assert.match(doc, /long-term questions at once/);
   });
 });
+
+test("le second qui prend une tâche de cook lit d'abord les points d'entrée et les interfaces, l'intérieur d'un service seulement s'il le touche (#6443)", () => {
+  const section = ROLE.slice(ROLE.indexOf("## When the second takes a cook's task"), ROLE.indexOf("## The \"non-code product files\" exception"));
+  assert.match(section, /Read the code from its entry points and its services' interfaces/);
+  assert.match(section, /Open a service's internal files only when the task touches that service/);
+});

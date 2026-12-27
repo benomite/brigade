@@ -1,7 +1,7 @@
 // What a station knows of one project's lock (plan 2026-12-01-one-station-lock.md, task 3): read before each turn,
 // taken when it has never existed, logged when it changes. In this first release it blocks nothing.
 import { markOf, moveLock, readLock, STOPPED } from "./lock.ts";
-import type { Git } from "../worktree-git.ts";
+import type { Git } from "../shared/index.ts";
 
 // `unknown`'s reason is private: it goes to the log only, never to `en-service`.
 export type LockState = { state: "held" | "elsewhere" | "stopped" } | { state: "unknown"; reason: string };

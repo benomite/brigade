@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, silent, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
-import { idleLog, readyReasons, waitingLog } from "../../src/waiting-log.ts";
+import { idleLog, readyReasons, waitingLog } from "../../src/kitchen/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
 const pr = (n: number, extra: Partial<PullRequest> = {}): PullRequest => ({ number: 1000 + n, issue: n, checks: "success", failing: [], conflicting: false, ...extra });

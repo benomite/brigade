@@ -249,9 +249,9 @@ export function openTerminals(options: {
   // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, second/hook-of-blockage.ts).
   const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
   // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
-  const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible, script: join(import.meta.dirname, "second", "parking.ts") }));
   // La conversation du projet : le message du chef et la réponse du second vont au canal, ce qui s'est dit ailleurs revient en contexte (second/conversation.ts, second/hook-of-conversation.ts).
   const theConversation = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfConversation({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
+  const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible, script: join(import.meta.dirname, "second", "parking.ts") }));
 
   // La commande des gestes de la cuisine (ticket, livraison), donnée à chaque début de session (gestures/gestures.ts, gestures/hook-of-gestures.ts).
   const theGestures = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfGestures({ node: options.node, cible: held.cible }));

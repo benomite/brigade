@@ -1,37 +1,27 @@
 // One turn of a project's kitchen: read what the finished agents left, read
 // GitHub, decide, act. The agents judge; this file only does the few
 // gestures that stay locked in code: merge, the try count, places, risk zones.
-import { readState, writeState } from "../read-json.ts";
+import { type SecondTurn, readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED } from "../shared/index.ts";
 import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
-import { answeredBlock, parkForSupervisor } from "../ask-chef.ts";
-import { branchOf } from "../code-host/host.ts";
-import { mainFacts } from "./gestures.ts"; import { gestures } from "../code-host/registry.ts"; import { type Gh } from "../code-host/github/gh.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
-import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/github/kitchen-defect.ts";
-import { SplitStopped } from "../split.ts"; import { isTemporary, temporaryErrors } from "../host-temporary.ts"; import { takeFailures } from "../take-failure.ts";
-import { droppedRun } from "../stale-pass.ts"; import { keptAnswers, unlessTemporary } from "../kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
-import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../final-answer.ts";
-import { keepEpicBranchesGreen } from "../epic-ci.ts"; import { syncEpicBranches } from "../epic-sync.ts";
-import { takeStuck } from "../take-stuck.ts"; import { stationSteady } from "../station-steady.ts"; import { diskGuard, isDiskFull } from "../station-disk.ts";
-import { backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody } from "../epics.ts";
-import { inert, mergeOrAsk, onChefAnswer, REFUSED, type ChefKitchen } from "../chef-approval.ts";
-import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../porte-journal.ts"; import { masquerIdentifiants } from "../identifiants.ts";
-import { masqueDesSecrets } from "../masque.ts"; import { worktreeSweeper } from "../worktree-sweep.ts"; import { closedTicketPrs } from "../closed-ticket-prs.ts"; import { mergedTicketSweep } from "../merged-ticket-sweep.ts";
-import type { SecondTurn } from "../second/station-second.ts";
+import { answeredBlock, parkForSupervisor } from "./ask-chef.ts";
+import { branchOf, gestures, type Gh } from "../code-host/index.ts";
+import { mainFacts } from "./gestures.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
+import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/index.ts";
+import { SplitStopped, keepEpicBranchesGreen, syncEpicBranches, backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody, applyManagerEnd, replayStoppedSplit } from "../epics/index.ts"; import { isTemporary, temporaryErrors } from "./host-temporary.ts"; import { takeFailures, takeStuck, stationSteady, diskGuard, isDiskFull, diskWatch, stationDisk, type DiskProbe, failingSteps } from "../supervision/index.ts";
+import { droppedRun } from "./stale-pass.ts"; import { keptAnswers, unlessTemporary } from "./kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
+import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "./final-answer.ts";
+import { inert, mergeOrAsk, onChefAnswer, type ChefKitchen, proofAgain as failedProofsAgain, proofMaker, type ProofRun, capturesGate, sketchesDelivery, proofRefusals, changesSettings, saySettingsHold } from "../design/index.ts";
+import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../station/index.ts"; import { maskCredentials, secretsMask } from "../relay/index.ts";
+ import { worktreeSweeper, closedTicketPrs, mergedTicketSweep, keptDeliveries, ticketCooks, type TicketSandbox, closeDelivered, unnamedRemovedAgents, reviewRepos, refreshClone, moveAtStart } from "../repositories/index.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
-import { keptDeliveries } from "../kept-deliveries.ts"; import { ticketCooks, type TicketSandbox } from "../ticket-cook.ts";
-import { closeDelivered } from "../delivery-closing.ts";
-import { toolsGate, toolsHelp, type StationTools } from "../ticket-tools.ts"; import type { Tool } from "../shared/tools-declaration.ts";
-import { GITHUB } from "../shared/providers.ts";
-import { proofAgain as failedProofsAgain, proofMaker, type ProofRun } from "../design/proof.ts"; import { decided, type KitchenSettings } from "../shared/design/review-file.ts"; import { capturesGate, sketchesDelivery, proofRefusals } from "../design/captures.ts"; import { sketchesState } from "../shared/design/decisions.ts"; import { unnamedRemovedAgents } from "../removed-agents.ts";
-import { redAgainstBase } from "../red-against-base.ts"; import { reviewRepos } from "../review-repo.ts";
-import { diskWatch, stationDisk, type DiskProbe } from "../disk-watch.ts"; import { noCiWatch } from "../no-ci.ts"; import { stuckCiWatch } from "../stuck-ci.ts"; import { ciTries } from "../ci-tries.ts"; import { mainRerun } from "../main-rerun.ts";
-import { recordCost } from "../run-cost.ts"; import { managerRetries } from "../manager-retries.ts"; import { cookPlans } from "../cook-plan.ts";
-import { lostShells, sessionOf, shellLost } from "../lost-shell.ts";
-import { heldNotice, idleLog, readyReasons, waitingLog } from "../waiting-log.ts"; import { ciLogFiles, ciLogsOf } from "../ci-logs.ts"; import { refreshClone } from "../refresh-clone.ts";
-import { applyManagerEnd, replayStoppedSplit } from "../split-replay.ts"; import { moveAtStart } from "../ticket-move.ts";
-import { changesSettings, saySettingsHold } from "../design/settings-of-base.ts"; import { authorizesBrigade } from "../bac-a-sable/brigade-ticket.ts"; import { gitCli, timedOut, type Git } from "../worktree-git.ts"; import { closerOf } from "../closer.ts"; import { bounded } from "../bounded.ts"; import { failingSteps } from "../failing-steps.ts";
+import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";
+import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles, ciLogsOf } from "../ci/index.ts";
+import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
+import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
+import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
+ import { authorizesBrigade } from "../bac-a-sable/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
 
 export { gitCli, type Git };
 export type KitchenOptions = {
@@ -69,7 +59,7 @@ export function openKitchen(options: KitchenOptions) {
   const text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
-  const maskSecrets = masqueDesSecrets(options.secrets ?? {}), mask = (raw: string) => masquerIdentifiants(maskSecrets(raw)).texte;
+  const maskSecrets = secretsMask(options.secrets ?? {}), mask = (raw: string) => maskCredentials(maskSecrets(raw)).texte;
   const lastSupervisor = () => readState(lastSupervisorFile, 0, log) || 0;
   const failing = ciLogsOf(act, mask), ciFiles = ciLogFiles(act, mask), takeFailed = takeFailures({ act, mask, log }), disk = diskWatch(join(options.state, "..", "disk-alert.json"), options.disk ?? stationDisk(join(options.state, "..", ".."), options.clone), act, log);
   // A red CI goes back to a cook on the same branch, its commits kept: the cook reads the failing checks and their output.

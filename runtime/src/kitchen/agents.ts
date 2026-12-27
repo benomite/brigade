@@ -3,14 +3,14 @@
 // input and applies the few gestures an agent may ask for.
 import { existsSync, readFileSync, statSync } from "node:fs";
 import { join } from "node:path";
-import { split, SplitStopped } from "../split.ts";
+import { split, SplitStopped } from "../epics/index.ts";
 import { LABELS, type Issue, type PullRequest } from "./decide.ts";
-import { ACCEPTED } from "../shared/trust.ts";
-import { type Gestures } from "./gestures.ts"; import { type Gh } from "../code-host/github/gh.ts";
+import { ACCEPTED } from "../shared/index.ts";
+import { type Gestures } from "./gestures.ts"; import type { Gh } from "../code-host/index.ts";
 import type { Run } from "./runs.ts";
-import { parseActions } from "../final-answer.ts";
-import { askChef, askChefBlocked, type Block } from "../ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/github/kitchen-defect.ts";
-import { isTemporary } from "../host-temporary.ts";
+import { parseActions } from "./final-answer.ts";
+import { askChef, askChefBlocked, type Block } from "./ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/index.ts";
+import { isTemporary } from "./host-temporary.ts";
 export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 // Next to the runtime in a station's package, at the repository's root in a clone.
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -23,19 +23,20 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
   // Only a `chef` project's agents read the design rules (`design-<role>.md`, spec 8.1); in `auto` a prompt is its role's file and its input.
   const design = (name: string, values: Record<string, string | number> = {}) => (options.design?.() === "chef" ? [role(`design-${name}`, values)] : []);
   // The contract of a proof tool (proof-tool.md, one file) is told to every cook and to the pass, in any project.
+  const ownDocumentation = () => role("self-documenting-code");
   return {
     // A ticket sent back gets the report of its open pull request, and how to make its own one complete report.
-    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string; aside?: string; remote?: string; tools?: string; ci?: string }) => [role("cook", input), ...design("cook", input), role("proof-tool"), "# Ton ticket", input.ticket, ...(input.ci ? ["# La CI rouge de ton ticket", input.ci] : []), ...(input.tools ? ["# Les outils de ton ticket", input.tools] : []), ...(input.remote ? ["# Les PR de ton ticket et de son epic sur GitHub (lues par la cuisine : tu n'as pas de remote, ne cherche pas à fetcher)", input.remote] : []), ...(input.aside ? [`Ton ancien dossier, illisible pour git, est gardé dans ${input.aside} : tu y retrouves ce qui n'a pas été livré ; ton dossier de travail est neuf.`] : []), ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
+    cook: (input: { issue: number; base: string; worktree: string; ticket: string; pr: number; previous: string; aside?: string; remote?: string; tools?: string; ci?: string }) => [role("cook", input), ownDocumentation(), ...design("cook", input), role("proof-tool"), "# Ton ticket", input.ticket, ...(input.ci ? ["# La CI rouge de ton ticket", input.ci] : []), ...(input.tools ? ["# Les outils de ton ticket", input.tools] : []), ...(input.remote ? ["# Les PR de ton ticket et de son epic sur GitHub (lues par la cuisine : tu n'as pas de remote, ne cherche pas à fetcher)", input.remote] : []), ...(input.aside ? [`Ton ancien dossier, illisible pour git, est gardé dans ${input.aside} : tu y retrouves ce qui n'a pas été livré ; ton dossier de travail est neuf.`] : []), ...(input.previous === "" ? [] : [role("cook-again", input), input.previous])].join("\n\n"),
     // `captures`: what the kitchen found in the delivery's captures (design only), told to the pass.
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
-      [role("pass", input), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures || NO_PROOF] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
+      [role("pass", input), ownDocumentation(), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures || NO_PROOF] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     // A cook whose commands Claude Code refused, started again on its own conversation (lost-shell.ts).
     resumed: () => role("cook-resumed"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
     // An `in-pass` ticket no pass runs for, and whose proof is not being made or waiting its turn (#6259, #6267), is said so, with its PR's CI: it is not under review; one whose proof is under way is said so too.
     supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[]; notTaken?: ReadonlyMap<number, string>; proofs?: readonly number[]; failing?: readonly string[] }) =>
       [
-        role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`, et les bloqués sur la carte du chef par ton geste `blocked`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
+        role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`, les bloqués sur la carte du chef par ton geste `blocked`, et ceux garés pour le chef sans question : `NO QUESTION`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
         input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}${input.notTaken?.has(issue.number) ? ` — prêt, la cuisine ne le prend pas : ${input.notTaken.get(issue.number)}` : ""}${issue.labels.includes(LABELS.inPass) && !input.running.some((run) => run.kind === "pass" && run.issue === issue.number) ? input.proofs?.includes(issue.number) ? " — sa preuve se fait ou attend son tour" : ` — aucune passe ne tourne pour lui${((pr) => (pr ? ` ; sa PR #${pr.number} : CI ${pr.checks}${pr.conflicting ? ", en conflit" : ", sans conflit"}` : ""))(input.prs?.find((pr) => pr.issue === issue.number))}` : ""}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les étapes de la cuisine qui échouent de la même façon depuis une heure (dites une seule fois)", input.failing?.join("\n") || "aucune", "# Les agents qui tournent",
         input.running.map((run) => `${run.name} depuis ${Math.max(0, Math.round((input.now - run.started) / 60_000))} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
       ].join("\n\n"),

@@ -7,7 +7,7 @@ on:
       - main
   pull_request:
     paths:
-      - runtime/src/bac-a-sable/ticket-git.ts
+      - runtime/src/launch/ticket-git.ts
       - runtime/test/ticket-git.test.ts
       - runtime/test/ticket-adversarial.test.ts
       - .github/workflows/ticket-git-macos.yml

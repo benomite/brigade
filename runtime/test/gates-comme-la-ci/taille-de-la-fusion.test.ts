@@ -13,8 +13,9 @@ const SELECTION = join(RACINE, ".claude/brigade/tests-touches.mjs");
 const APP_TEST = "app/test/taille-de-app-src.test.ts";
 const APP_LIMIT = Number(/const LIMIT = ([\d_]+);/.exec(readFileSync(join(RACINE, APP_TEST), "utf8"))?.[1]?.replaceAll("_", ""));
 const APP_HELPER = "app/test/helpers/code-lines.ts";
-const CUISINE_TEST = "runtime/test/kitchen/taille-de-la-cuisine.test.ts";
 const ATTEINT_TEST = "runtime/test/kitchen/taille-du-code-atteint.test.ts";
+const ATTEINT_HELPERS = ["runtime/test/kitchen/code-lines.ts", "runtime/test/services/services.ts"];
+const KITCHEN_CEILING = Number(/^\s*kitchen: ([\d_]+),$/m.exec(readFileSync(join(RACINE, ATTEINT_TEST), "utf8"))?.[1]?.replaceAll("_", ""));
 const SCRIPTS = [".claude/brigade/tests-touches.mjs", ".claude/brigade/taille-de-la-fusion.sh"];
 
 function projet(t: TestContext): string {
@@ -23,7 +24,7 @@ function projet(t: TestContext): string {
     mkdirSync(dirname(join(racine, fichier)), { recursive: true });
     writeFileSync(join(racine, fichier), contenu);
   };
-  for (const reel of [APP_TEST, APP_HELPER, CUISINE_TEST, ATTEINT_TEST, ...SCRIPTS]) {
+  for (const reel of [APP_TEST, APP_HELPER, ATTEINT_TEST, ...ATTEINT_HELPERS, ...SCRIPTS]) {
     mkdirSync(dirname(join(racine, reel)), { recursive: true });
     copyFileSync(join(RACINE, reel), join(racine, reel));
   }
@@ -66,7 +67,7 @@ test("a file under app/src picks the app size test, whatever else is selected; a
   assert.deepEqual(selection(racine, ["app/src/vue/new.ts"]), ["runtime rien", "app fichiers test/taille-de-app-src.test.ts"]);
   assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/test/decoy.test.ts"]), ["runtime rien", "app fichiers test/decoy.test.ts test/taille-de-app-src.test.ts"]);
   assert.deepEqual(selection(racine, ["runtime/src/old/gone.ts"]), ["runtime fichiers test/kitchen/taille-du-code-atteint.test.ts", "app rien"]);
-  assert.deepEqual(selection(racine, ["runtime/src/kitchen/mod.ts"]), ["runtime fichiers test/kitchen/taille-de-la-cuisine.test.ts test/kitchen/taille-du-code-atteint.test.ts", "app rien"]);
+  assert.deepEqual(selection(racine, ["runtime/src/kitchen/mod.ts"]), ["runtime fichiers test/kitchen/taille-du-code-atteint.test.ts", "app rien"]);
   assert.deepEqual(selection(racine, ["docs/app.md"]), ["runtime rien", "app rien"]);
 });
 
@@ -76,10 +77,10 @@ test("--compte lists only the tests that count a changed file", (t) => {
   assert.deepEqual(selection(racine, ["docs/app.md"], "--compte"), []);
 });
 
-test("two branches that each respect a limit and break it together turn the check red (app/src, 47,750 lines)", (t) => {
+test("two branches that each respect a limit and break it together turn the check red (app/src, 48,700 lines)", (t) => {
   const racine = projet(t);
-  livrer(racine, "a", "app/src/a-big.ts", 23_950);
-  livrer(racine, "b", "app/src/b-big.ts", 23_950);
+  livrer(racine, "a", "app/src/a-big.ts", 24_400);
+  livrer(racine, "b", "app/src/b-big.ts", 24_400);
   git(racine, "checkout", "-q", "a");
   const seule = fusion(racine, "main");
   assert.equal(seule.status, 0, `a alone is under the limit: ${seule.stdout}${seule.stderr}`);
@@ -87,18 +88,19 @@ test("two branches that each respect a limit and break it together turn the chec
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`app/src is 47\\d{3} code lines, above ${APP_LIMIT}`));
+  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`app/src is 48\\d{3} code lines, above ${APP_LIMIT}`));
 });
 
-test("two branches that each respect a limit and break it together turn the check red (runtime/src/kitchen/, 1,000 lines)", (t) => {
+test("two branches that each respect a service's ceiling and break it together turn the check red (runtime/src/kitchen/, #6443)", (t) => {
   const racine = projet(t);
-  livrer(racine, "a", "runtime/src/kitchen/a-big.ts", 600);
-  livrer(racine, "b", "runtime/src/kitchen/b-big.ts", 600);
+  const half = Math.ceil(KITCHEN_CEILING / 2);
+  livrer(racine, "a", "runtime/src/kitchen/a-big.ts", half);
+  livrer(racine, "b", "runtime/src/kitchen/b-big.ts", half);
   git(racine, "update-ref", "refs/heads/base", "a");
   git(racine, "checkout", "-q", "b");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, /1201 lines/);
+  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`the service kitchen is ${2 * half + 1} code lines, ${2 * half + 1 - KITCHEN_CEILING} over its ceiling of ${KITCHEN_CEILING}`));
 });
 
 test("the check is green when the merge stays under the limit, and has nothing to play when no counted file changes", (t) => {
@@ -117,13 +119,13 @@ test("the check is green when the merge stays under the limit, and has nothing t
 test("a global file changed alongside a counted one does not excuse the size tests: still red when the merge breaks the limit", (t) => {
   const racine = projet(t);
   assert.deepEqual(selection(racine, ["app/src/mod.ts", "app/package-lock.json"], "--compte"), [APP_TEST]);
-  livrer(racine, "a", "app/src/a-big.ts", 23_950);
-  livrer(racine, "b", "app/src/b-big.ts", 23_950);
+  livrer(racine, "a", "app/src/a-big.ts", 24_400);
+  livrer(racine, "b", "app/src/b-big.ts", 24_400);
   writeFileSync(join(racine, "app/package-lock.json"), "{}\n");
   git(racine, "add", "-A");
   git(racine, "commit", "-q", "-m", "lock");
   git(racine, "update-ref", "refs/heads/base", "a");
   const ensemble = fusion(racine, "base");
   assert.notEqual(ensemble.status, 0, ensemble.stdout);
-  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`app/src is 47\\d{3} code lines, above ${APP_LIMIT}`));
+  assert.match(ensemble.stdout + ensemble.stderr, new RegExp(`app/src is 48\\d{3} code lines, above ${APP_LIMIT}`));
 });

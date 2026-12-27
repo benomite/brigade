@@ -1,5 +1,5 @@
 // What the closing reads of the project's clone, its base fetched (git reading commands only): the latest merges with the lines each added and removed, and the base's text files.
-import type { Git } from "../worktree-git.ts";
+import type { Git } from "../shared/index.ts";
 import type { Text } from "./dead-code.ts";
 export type Merge = { sha: string; at: string; added: number; removed: number };
 const MAX_SIZE = 1_000_000, BATCH = 32 * 1024 * 1024; // a larger file is generated, not code to tidy; the kitchen's git refuses more than 64 MB of output

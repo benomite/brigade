@@ -1,16 +1,12 @@
 // @ts-check
-// The head of Home: what the kitchen does now (`N cooks at work on M projects`), what needs a human (`N tickets
-// need a human`: the first ticket with its answer buttons, the others as cream cards naming their project), and the projects that
-// could not be read. It reads nothing: it draws what the app already holds for each project (`readingOf`), and does not touch
-// `document`. On a narrow window every question is a card to tap, and opens full screen (`question.js`). Its skin is `home.css`; the rows of the projects are `projects/projects.js`.
-import { button } from "../components/button/button.js";
-import { card } from "../components/card/card.js";
-import { recommendationOf } from "../bricks.js";
+// The head of Home: what the kitchen does now (`N cooks at work on M projects`), what needs a human (`N tickets need a human`,
+// or one line when nothing waits), and the projects that could not be read. The cards themselves are each project's TODO, under
+// it (home-of-projects.js). It reads nothing: it draws what the app already holds for each project (`readingOf`), and does not
+// touch `document`. Its skin is `home.css`; the rows of the projects are `projects/projects.js`.
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ kind: "waiting" } | { kind: "failed" } | { kind: "fresh" | "stale", at: number | null, cooks: number, served?: number, parked?: number }} Reading */
 /** @typedef {{ nom: string, couleur?: string, lecture: Reading, attend: number }} ProjectOfHome */
-/** @typedef {import("./question.js").Card} CardOfChef */
 
 const plural = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const hourOf = (/** @type {number} */ at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
@@ -25,6 +21,20 @@ export function readingOf(held, failing) {
   // Parked for someone other than the chef: the chef's own are the questions counted beside (home.ts, `parkedOthers`).
   const parked = board?.columns.find(({ key }) => key === "parked")?.cards.filter((one) => one.forTheChef !== true).length ?? 0;
   return { kind: failing || held.pause !== undefined ? "stale" : "fresh", at: top?.ligne.readAt ?? null, cooks: top?.ligne.cooks ?? 0, served: counters.find(({ libelle }) => libelle === "served 24 h")?.nombre, ...(parked === 0 ? {} : { parked }) };
+}
+
+export const NOTHING_WAITS = "No ticket needs a human";
+export const QUIET = "nothing cooking, nothing waits for you";
+
+// The row of a project read here, in the words of the main process (home.ts, `lineOfProject`): what awaits the chef, the tickets
+// the kitchen stopped on, its cooks. The row says it while the main process has not told it, or told it quiet against what the
+// head counts: a project with a cook at work is never "idle". Nothing for a project not read.
+/** @param {string} name @param {Reading} reading @param {number} awaiting @returns {import("../../home.ts").LineOfProject | undefined} */
+export function lineOfReading(name, reading, awaiting) {
+  if (reading.kind !== "fresh") return undefined;
+  const parked = reading.parked ?? 0;
+  const parts = [...(awaiting > 0 ? [`${plural(awaiting, "decision")} await${awaiting === 1 ? "s" : ""} you`] : []), ...(parked > 0 ? [`the kitchen stopped on ${plural(parked, "ticket")}`] : []), ...(reading.cooks > 0 ? [`${reading.cooks} cooking`] : [])];
+  return { nom: name, ton: awaiting > 0 || parked > 0 ? "jaune" : "vert", dit: parts.length === 0 ? QUIET : parts.join(" · "), survol: "", ...(awaiting > 0 ? { attend: awaiting } : {}) };
 }
 
 // The yellow sentence of a project that could not be read, with the time of its last reading; none for a project that reads.
@@ -50,43 +60,19 @@ export function nameOf(doc, name, color) {
   return root;
 }
 
-/**
- * @param {Fabrique} doc
- * @param {{ etroit?: boolean, projets: ProjectOfHome[], cartes: CardOfChef[], repondre(card: CardOfChef, rank: number): void, ouvrir(card: CardOfChef): void, ouvrirTicket(card: CardOfChef): void }} home
- */
-export function setTheHead(doc, { etroit: narrow = false, projets: projects, cartes: cards, repondre: reply, ouvrir: open, ouvrirTicket: openTicket }) {
+/** @param {Fabrique} doc @param {{ projets: ProjectOfHome[] }} home */
+export function setTheHead(doc, { projets: projects }) {
   const counted = projects.filter(({ lecture: reading }) => reading.kind === "fresh");
   const cooks = counted.reduce((sum, { lecture: reading }) => sum + (reading.kind === "fresh" ? reading.cooks : 0), 0);
   const cooking = counted.filter(({ lecture: reading }) => reading.kind === "fresh" && reading.cooks > 0).length;
-  const mine = cards.filter(({ projet: name }) => counted.some((one) => one.nom === name));
-  const needs = Math.max(mine.length, counted.reduce((sum, { attend }) => sum + attend, 0));
+  const needs = counted.reduce((sum, { attend }) => sum + attend, 0);
   // A parked ticket is never a quiet home: the head says it when nothing asks the chef.
   const parked = counted.reduce((sum, { lecture: reading }) => sum + (reading.kind === "fresh" ? (reading.parked ?? 0) : 0), 0);
   const head = [
     made(doc, "h1", "phrase-de-l-accueil", cooks === 0 ? "No cook at work" : `${plural(cooks, "cook")} at work on ${plural(cooking, "project")}`),
-    made(doc, "p", "humain-de-l-accueil", needs > 0 ? `${plural(needs, "ticket")} need${needs === 1 ? "s" : ""} a human` : parked > 0 ? `${plural(parked, "ticket")} parked: the kitchen stopped on ${parked === 1 ? "it" : "them"}` : "No ticket needs a human"),
+    made(doc, "p", "humain-de-l-accueil", needs > 0 ? `${plural(needs, "ticket")} need${needs === 1 ? "s" : ""} a human` : parked > 0 ? `${plural(parked, "ticket")} parked: the kitchen stopped on ${parked === 1 ? "it" : "them"}` : NOTHING_WAITS),
   ];
   const unread = projects.filter(({ lecture: reading }) => reading.kind === "stale" || reading.kind === "failed").length;
   if (unread > 0) head.push(made(doc, "p", "non-lus-de-l-accueil", `▲ ${plural(unread, "project")} could not be read and ${unread === 1 ? "is" : "are"} not counted.`));
-  const colorOf = (/** @type {string} */ name) => projects.find((one) => one.nom === name)?.couleur;
-  mine.forEach((one, rank) => {
-    const { todo } = one;
-    const item = made(doc, "div", "carte-de-l-accueil", "");
-    if (rank === 0 && !narrow) {
-      // The first one is answered here: its question and one button per choice, the recommended one filled.
-      const recommended = recommendationOf(todo)?.rang;
-      item.dataset.premiere = "";
-      item.append(nameOf(doc, `#${one.ticket} · ${one.projet}`, colorOf(one.projet)), made(doc, "h2", "", todo.question ?? todo.resume ?? ""));
-      todo.choix.forEach(({ texte: text }, at) => item.append(button(doc, text, () => reply(one, at + 1), { sorte: at + 1 === recommended ? "recommande" : "secondaire" })));
-      if (todo.choix.length === 0) item.append(button(doc, "Open", () => open(one)));
-    } else {
-      const list = doc.createElement("ul");
-      const cardOne = card(doc, { ticket: one.ticket, title: todo.question ?? todo.resume ?? "", url: "", tries: 0, pr: null, size: "large", action: "Answer" }, { gestures: { openCard: () => open(one), openIssue: () => openTicket(one), showCard: () => open(one) } });
-      cardOne.firstChild.append(nameOf(doc, one.projet, colorOf(one.projet)));
-      list.append(cardOne);
-      item.append(list);
-    }
-    head.push(item);
-  });
   return head;
 }

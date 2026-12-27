@@ -11,7 +11,7 @@ const INSTALLATEUR = resolve(import.meta.dirname, "../../deploy/installer-statio
 
 // The programs the units launch, beside the kitchen: `ExecStart=<node> src/<file>.ts`.
 // Modules of epics #5213, #5759 and #5761 landed before the kitchen loads them: each leaves this list in the ticket that wires it in, and the list stays empty outside the epics.
-const EN_ATTENTE_DU_CABLAGE = ["bac-a-sable/ticket-git.ts", "ticket-fetch.ts", "ticket-repo.ts", "engine/codex/codex.ts", "engine/codex/credential.ts", "engine/codex/launch.ts", "code-host/gitlab/gitlab.ts", "code-host/gitlab/checks.ts", "code-host/gitlab/ci.ts", "shared/tools-declaration.ts"]; // the GitLab ones: its code host, not wired into `ADAPTERS` yet (epic #5759); tools-declaration: the app reads it in #5949 (epic #5795)
+const EN_ATTENTE_DU_CABLAGE = ["launch/ticket-git.ts", "repositories/ticket-fetch.ts", "repositories/ticket-repo.ts", "engine/codex/codex.ts", "engine/codex/credential.ts", "engine/codex/launch.ts", "code-host/gitlab/gitlab.ts", "code-host/gitlab/checks.ts", "code-host/gitlab/ci.ts", "shared/tools-declaration.ts"]; // the GitLab ones: its code host, not wired into `ADAPTERS` yet (epic #5759); tools-declaration: the app reads it in #5949 (epic #5795)
 
 function racinesDesUnites(): string[] {
   return readdirSync(UNITES)
@@ -34,9 +34,9 @@ function filesUnder(dir: string): string[] {
   return readdirSync(dir, { withFileTypes: true }).flatMap((entry) => (entry.isDirectory() ? filesUnder(join(dir, entry.name)) : [join(dir, entry.name)]));
 }
 
-// What the providers' registries name (`code-host/registry.ts` for the two services, `engine/index.ts` for the engines): an adapter `<service>/<provider>/x.ts` is reached once a project can declare its provider, even if no project uses it yet (#5812).
+// What the providers' registries name (`code-host/registry.ts` for the two services, `engine/engines.ts` for the engines): an adapter `<service>/<provider>/x.ts` is reached once a project can declare its provider, even if no project uses it yet (#5812).
 function racinesDesAdaptateurs(): string[] {
-  return ["code-host/registry.ts", "engine/index.ts"].flatMap((registre) => {
+  return ["code-host/registry.ts", "engine/engines.ts"].flatMap((registre) => {
     const file = join(SRC, registre);
     return [...readFileSync(file, "utf8").matchAll(/(?:from\s+|import\s*\(\s*)["'](\.\.?\/(?:\.\.\/)?[\w-]*\/?[\w-]+\/[\w.-]+\.ts)["']/g)].map((m) => resolve(dirname(file), m[1] as string)).filter((target) => /\/(ticket-store|code-host|engine)\/[\w-]+\/[\w.-]+\.ts$/.test(target.replaceAll("\\", "/")));
   });

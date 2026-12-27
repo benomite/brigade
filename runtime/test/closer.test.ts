@@ -4,10 +4,10 @@ import { execFileSync } from "node:child_process";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { closerOf } from "../src/closer.ts";
+import { closerOf } from "../src/closing/closer.ts";
 import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
 import { annoncerEnService, lireEnService } from "../src/mise-a-jour/en-service.ts";
-import { gitCli } from "../src/worktree-git.ts";
+import { gitCli } from "../src/shared/worktree-git.ts";
 import { ENV_GIT, repertoireTemporaire } from "./outils.ts";
 import { origin, sh } from "./support/fake-kitchen.ts";
 
@@ -72,6 +72,8 @@ test("20 merges since the last closing issue, none open, none in the last 24 h: 
   assert.match(issue.body, /- D1 — 10 identical lines of code: `a\.ts:\d+-\d+` = `b\.ts:\d+-\d+`/);
   assert.match(issue.body, /- M\d — export `orphan` of `a\.ts:\d+` — referenced nowhere/);
   assert.match(issue.body, /## Files\n\n- `a\.ts`\n- `b\.ts`/);
+  assert.match(issue.body, /Goal: remove as much as it safely can, by deleting dead and outdated code/, "#6449: the closer deletes outdated code too");
+  assert.match(issue.body, /- Outdated code met in the files below [^\n]*: delete it too, as the kitchen's way of coding says, unless the project's written conventions say otherwise\./);
   assert.match(issue.body, /The diff of this ticket removes more lines than it adds\./);
   assert.match(issue.body, /No more than 500 lines removed/);
   assert.equal(one.reason(), null);

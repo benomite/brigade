@@ -18,7 +18,7 @@ import { brandOfWait } from "../src/shared/second/parking-words.ts";
 import { park, unpark } from "../src/second/station-parking.ts";
 import { blockOfChef, contextOfTheFile, readTheFile } from "../src/second/station-file.ts";
 import { viewOfIssues } from "../src/second/station-view.ts";
-import { gistTransport } from "../src/account/github/gist-transport.ts";
+import { gistTransport } from "../src/shared/account/gist-transport.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 

@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { station } from "../../src/station-pause.ts";
+import { station } from "../../src/supervision/station-pause.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";

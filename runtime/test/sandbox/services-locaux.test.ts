@@ -4,8 +4,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { configurer, type Cook } from "../../src/bac-a-sable/configuration.ts";
 import { dansLeBacASableLocal } from "../../src/bac-a-sable/local.ts";
-import { reglesDuProjet } from "../../src/reseau.ts";
-import type { ServiceLocal } from "../../src/sandbox/services-locaux.ts";
+import { reglesDuProjet } from "../../src/bac-a-sable/reseau.ts";
+import type { ServiceLocal } from "../../src/bac-a-sable/services-locaux.ts";
 
 const projet = (services?: ServiceLocal[]): Cook => ({
   worktree: "/Users/chef/brigade-wt/3055-x",

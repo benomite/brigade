@@ -9,8 +9,8 @@ import { codex, codexFor, versionOf } from "../src/engine/codex/codex.ts";
 import { claude } from "../src/engine/claude/claude.ts";
 import { ENGINES, missingSafeguard, SAFEGUARDS, startAgent } from "../src/engine/index.ts";
 import { deniedOn } from "../src/code-host/denied.ts";
-import { launcherOf } from "../src/bac-a-sable/kitchen-launch.ts";
-import { masquerIdentifiants } from "../src/identifiants.ts";
+import { launcherOf } from "../src/launch/kitchen-launch.ts";
+import { masquerIdentifiants } from "../src/relay/identifiants.ts";
 
 const lines = (...events: object[]) => events.map((one) => JSON.stringify(one)).join("\n") + "\n";
 const message = (text: string) => ({ type: "item.completed", item: { id: "i", type: "agent_message", text } });

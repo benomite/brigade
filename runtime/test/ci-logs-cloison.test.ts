@@ -6,8 +6,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { posixOnly } from "./support/plateforme.ts";
-import { kitchenEnclosure } from "../src/bac-a-sable/kitchen-sandbox.ts";
-import { ciLogsDir } from "../src/ci-logs.ts";
+import { kitchenEnclosure } from "../src/launch/kitchen-sandbox.ts";
+import { ciLogsDir } from "../src/ci/ci-logs.ts";
 
 const BWRAP = "/usr/bin/bwrap";
 const usable = existsSync(BWRAP) && spawnSync(BWRAP, ["--ro-bind", "/", "/", "true"]).status === 0;

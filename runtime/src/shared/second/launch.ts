@@ -20,3 +20,4 @@ export function settingsOfSecond(...parts: readonly Hooks[]): SettingsOfSecond {
   for (const part of parts) for (const [event, hookFiles] of Object.entries(part)) hooks[event] = [...(hooks[event] ?? []), ...hookFiles];
   return Object.keys(hooks).length === 0 ? {} : { hooks };
 }
+export type SecondTurn = { role: string; settings: SettingsOfSecond };

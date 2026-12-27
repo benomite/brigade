@@ -9,9 +9,9 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
-import type { proofRun } from "../../src/bac-a-sable/proof-run.ts";
-import type { ouvrirPorte } from "../../src/porte.ts";
-import type { reviewRepos } from "../../src/review-repo.ts";
+import type { proofRun } from "../../src/launch/proof-run.ts";
+import type { ouvrirPorte } from "../../src/station/porte.ts";
+import type { reviewRepos } from "../../src/repositories/review-repo.ts";
 import type { stepOf } from "../../commands/proof-replay.ts";
 
 const RUNTIME = join(import.meta.dirname, "..", ".."), SAMPLE = join(import.meta.dirname, "proof-chain");
@@ -32,7 +32,7 @@ async function stationPackage(root: string) {
   execFileSync("dpkg-deb", ["-x", join(root, "deb", readdirSync(join(root, "deb"))[0] as string), join(root, "station")]);
   const load = (file: string) => import(pathToFileURL(join(root, "station", "usr", "lib", "brigade-station", "runtime", file)).href);
   // The step a failure belongs to, as the station's replay of a proof says it (commands/proof-replay.ts, #6274).
-  const [run, repos, gates, replay] = await Promise.all([load("src/bac-a-sable/proof-run.ts"), load("src/review-repo.ts"), load("src/porte.ts"), load("commands/proof-replay.ts")]);
+  const [run, repos, gates, replay] = await Promise.all([load("src/launch/proof-run.ts"), load("src/repositories/review-repo.ts"), load("src/station/porte.ts"), load("commands/proof-replay.ts")]);
   return { proofRun: run.proofRun as typeof proofRun, reviewRepos: repos.reviewRepos as typeof reviewRepos, ouvrirPorte: gates.ouvrirPorte as typeof ouvrirPorte, stepOf: replay.stepOf as typeof stepOf };
 }
 

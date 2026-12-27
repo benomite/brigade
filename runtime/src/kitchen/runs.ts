@@ -1,18 +1,18 @@
 // The agents the kitchen runs, as files: each run is a directory under the project's state, launched through
 // the relay (`relais.ts`) so it outlives the kitchen. A restarted kitchen finds the same runs: nothing lives in memory.
-import { spawn } from "../shared/sans-invite.ts";
+import { spawn, attempt, readJson, readState, readText, writeState } from "../shared/index.ts";
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
-import { finalAnswer } from "../final-answer.ts";
-import { attempt, readJson, readState, readText, writeState } from "../read-json.ts";
-import type { ConsigneDuRelais, FinDuRelais } from "../relais.ts";
+import { finalAnswer } from "./final-answer.ts";
+import type { RelayInstruction, RelayEnd } from "../relay/index.ts";
+export { sessionOf } from "./lost-shell.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor" | "second";
 // `engine`: the id of the engine that cooked the run (absent from a run of before the switch).
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
 export type Run = RunMeta & { name: string; dir: string };
-export type Finished = Run & { end: FinDuRelais; result: string };
-const RELAY = join(import.meta.dirname, "..", "relais.ts");
+export type Finished = Run & { end: RelayEnd; result: string };
+const RELAY = join(import.meta.dirname, "..", "relay", "relais.ts");
 export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
 function alive(dir: string, name: string): boolean {
@@ -38,7 +38,7 @@ export function listRuns(root: string, log: (line: string) => void): { running: 
     const run = { ...meta, name, dir };
     // Not alive and no end yet: read it again, a relay may have written it and exited since the first read. Still none: it died
     // with the machine, and ended with nothing to say.
-    const end = readJson<FinDuRelais | null>(files(dir).end, null) ?? (alive(dir, name) ? "running" : readJson<FinDuRelais | null>(files(dir).end, null));
+    const end = readJson<RelayEnd | null>(files(dir).end, null) ?? (alive(dir, name) ? "running" : readJson<RelayEnd | null>(files(dir).end, null));
     if (end === "running") running.push(run);
     else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream, meta.engine) });
   }
@@ -65,7 +65,7 @@ export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: L
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
   const { stream: flux, pid, end: fin, relay: relayFile } = files(dir);
-  const order: ConsigneDuRelais = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
+  const order: RelayInstruction = { commande: launch.command, args: launch.args, entree: launch.input, cwd: launch.cwd, env: launch.env, flux, pid, fin, secrets: launch.secrets, graceMs: 10_000, ...(launch.temp === undefined ? {} : { temporaire: launch.temp }) };
   relay.stdin?.end(`${JSON.stringify(order)}\n`);
   writeState(relayFile, { pid: relay.pid, run: name });
   relay.unref();

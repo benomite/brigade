@@ -7,12 +7,12 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { branchOf, cookedIssueOfBranch, githubCodeHost, deliveriesOf as githubDeliveries, issueOfBranch, type RawPr } from "../src/code-host/github/github.ts";
 import { deliveriesOf as gitlabDeliveries, gitlabCodeHost } from "../src/code-host/gitlab/gitlab.ts";
-import { LEGACY_SUFFIX } from "../src/code-host/host.ts";
+import { LEGACY_SUFFIX } from "../src/repositories/ticket-repo.ts";
 import type { PullRequest } from "../src/kitchen/decide.ts";
-import { mergedTicketSweep } from "../src/merged-ticket-sweep.ts";
-import { reviewRepos } from "../src/review-repo.ts";
-import { ticketCooks } from "../src/ticket-cook.ts";
-import { ticketOfWorktree, worktreeSweeper } from "../src/worktree-sweep.ts";
+import { mergedTicketSweep } from "../src/repositories/merged-ticket-sweep.ts";
+import { reviewRepos } from "../src/repositories/review-repo.ts";
+import { ticketCooks } from "../src/repositories/ticket-cook.ts";
+import { ticketOfWorktree, worktreeSweeper } from "../src/repositories/worktree-sweep.ts";
 import { plainSandbox } from "./support/plain-kitchen.ts";
 
 const old = (name: string) => `${name}${LEGACY_SUFFIX}`;

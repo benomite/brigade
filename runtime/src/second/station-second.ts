@@ -5,17 +5,13 @@
 // run goes on, and the next turn finds it. Nothing here names a project, an engine or a code host.
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Git } from "../worktree-git.ts";
-import { readText } from "../read-json.ts";
-import { sessionOf } from "../lost-shell.ts";
-import { forget, listRuns, startRun, type Finished, type Launch } from "../kitchen/runs.ts";
-import { MAX_TEXT_BYTES, type Conversation, type Entry } from "../shared/conversation.ts";
-import type { conversationChannel } from "../shared/conversation-channel.ts";
-import type { Hooks } from "../shared/second/launch.ts";
+import { readText, type stationChannel, type Git, type SecondTurn } from "../shared/index.ts";
+import { forget, listRuns, sessionOf, startRun, type KitchenOptions, type Launch } from "../kitchen/index.ts";
 
-export type Channel = Pick<ReturnType<typeof conversationChannel>, "read" | "current" | "waiting" | "claim" | "answer" | "fail" | "attachment">;
-// The role of the second and its hooks, as the engine renders them (engine/engine.ts `second`).
-export type SecondTurn = { role: string; settings: { hooks?: Hooks } };
+type Finished = Parameters<NonNullable<KitchenOptions["finished"]>>[0];
+export type Channel = Awaited<ReturnType<typeof stationChannel>>;
+type Conversation = Awaited<ReturnType<Channel["current"]>>;
+type Entry = Conversation["entries"][number];
 
 // A turn that lasts longer is stopped: a claim older than ten minutes (CLAIM_TTL_MS) is a dead station's, and another station may then
 // take the message, so the answer must be written well before.
@@ -49,13 +45,6 @@ type State = { session?: string; seen: string[]; tried: string[]; current?: { me
 const EMPTY: State = { seen: [], tried: [] };
 
 const oneSentence = (text: string) => text.replace(/\s+/g, " ").trim().slice(0, 300);
-// The answer, cut to what a message holds.
-export function fit(text: string): string {
-  const bytes = new TextEncoder().encode(text);
-  if (bytes.length <= MAX_TEXT_BYTES) return text;
-  const cut = "\n… (cut: a message holds 8 KiB)";
-  return `${new TextDecoder("utf-8", { fatal: false }).decode(bytes.slice(0, MAX_TEXT_BYTES - new TextEncoder().encode(cut).length)).replace(/�+$/, "")}${cut}`;
-}
 export const safeName = (name: string): string => name.replace(/[^\w.-]+/g, "_").replace(/^\.+/, "").slice(0, 80) || "file";
 export const pathOfAttachment = (message: string, index: number, name: string): string => join(FILES_DIR, message, `${index}-${safeName(name)}`);
 
@@ -136,7 +125,7 @@ export function stationSecond(options: Options) {
     const next: State = { ...state, current: undefined };
     try {
       if (current.stopped !== true && run.end.code === 0 && run.end.erreur === null && answer !== "") {
-        const written = await channel.answer(current.message, { text: fit(answer) });
+        const written = await channel.answer(current.message, { text: answer });
         next.seen = [...state.seen, ...current.seen, current.message, written];
         if (session !== undefined) next.session = session;
         options.log(`second: answered ${current.message}`);

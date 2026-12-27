@@ -4,20 +4,17 @@
 //   node station-parking.ts park <owner>/<repo>#<n> --who <who> --what <what> --until <YYYY-MM-DD>
 //   node station-parking.ts unpark <owner>/<repo>#<n>
 // `context <repository>` is the SessionStart hook (hook-of-parking.ts): it tells the second the exact command.
-import { ghCli } from "../code-host/github/gh.ts";
-import { gestures } from "../code-host/registry.ts";
-import { LABELS } from "../shared/labels.ts";
-import { EVENT } from "../shared/second/hook-of-the-file.ts";
-import { context, playParking, type Written } from "../shared/second/parking-command.ts";
-import { brandOfWait, type Input } from "../shared/second/parking-words.ts";
-import type { TicketStore } from "../ticket-store/store.ts";
+import { ghCli, gestures } from "../code-host/index.ts";
+import { brandOfWait, contextOfParking, EVENT, LABELS, playParking, type Written } from "../shared/index.ts";
+import type { TicketStore } from "../ticket-store/index.ts";
 
 type Store = Pick<TicketStore, "comment" | "labels">;
+type WaitInput = { quoi: string; qui: string; relance: string };
 // The labels the kitchen reads as parked, `parked` first: removing it unparks (app/src/actions-github.ts says the same).
 const PARKED = [LABELS.parked, LABELS.parkedChef, "waiting", "blocked-on-human"];
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-export async function park(store: Store, repository: string, ticket: number, input: Input): Promise<Written> {
+export async function park(store: Store, repository: string, ticket: number, input: WaitInput): Promise<Written> {
   const [year, month, day] = input.relance.split("-").map(Number);
   try {
     // The brand is posted as given, through `marker`: the store makes the markers of its own text inert, and a parking brand must stay one.
@@ -51,7 +48,7 @@ if (import.meta.main) {
   const args = process.argv.slice(2);
   if (args[0] === "context") {
     try {
-      process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: context(args[1] ?? "", process.execPath, import.meta.filename) } })}\n`);
+      process.stdout.write(`${JSON.stringify({ hookSpecificOutput: { hookEventName: EVENT, additionalContext: contextOfParking(args[1] ?? "", process.execPath, import.meta.filename) } })}\n`);
     } catch {}
     process.exit(0);
   }

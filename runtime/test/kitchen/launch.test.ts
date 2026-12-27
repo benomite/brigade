@@ -12,9 +12,9 @@ import type { Sondes } from "../../src/bac-a-sable/detection.ts";
 import type { Git } from "../../src/kitchen/kitchen.ts";
 import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
 import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
-import { projectHosts } from "../../src/bac-a-sable/kitchen-sandbox.ts";
-import { launcherOf } from "../../src/bac-a-sable/kitchen-launch.ts";
-import { agentTemp } from "../../src/bac-a-sable/agent-temp.ts";
+import { projectHosts } from "../../src/launch/kitchen-sandbox.ts";
+import { launcherOf } from "../../src/launch/kitchen-launch.ts";
+import { agentTemp } from "../../src/launch/agent-temp.ts";
 import { startRun, type Launch } from "../../src/kitchen/runs.ts";
 import { readProjects, worktreesOf, type KitchenProject } from "../../src/shared/projects.ts";
 
@@ -326,7 +326,7 @@ test("another kitchen, a real process, launching its supervisor on the same clon
   const { clone, rootOf } = swapped();
   const mine = rootOf("supervisor", clone);
   writeFileSync(join(mine, "tasks-in-use"), "");
-  const module = pathToFileURL(join(import.meta.dirname, "../../src/bac-a-sable/agent-temp.ts")).href;
+  const module = pathToFileURL(join(import.meta.dirname, "../../src/launch/agent-temp.ts")).href;
   const script = `import { agentTemp } from ${JSON.stringify(module)}; process.stdout.write(agentTemp(process.argv[1], "supervisor", process.argv[2]) + "\\n" + process.pid.toString(36));`;
   const ran = spawnSync(process.execPath, ["--input-type=module", "-e", script, dirname(dirname(mine)), clone], { encoding: "utf8" });
   assert.equal(ran.status, 0, ran.stderr);

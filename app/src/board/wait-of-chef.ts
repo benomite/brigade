@@ -12,7 +12,7 @@ import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withDesigns } from "./card-facts.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
 import { blockAwaiting } from "./rail.ts";
-import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF } from "./parked-chef-github.ts";
+import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF, NOT_ASKED, NOT_ASKED_NEXT } from "./parked-chef-github.ts";
 import { readToLookAtKept } from "./look-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";
 const { human: LABEL_HUMAN } = LABELS;
@@ -45,7 +45,8 @@ class Refusal extends Error {}
 class OutsideLine extends Error {}
 
 // La ligne d'une carte du chef : sa question, puis comment y répondre — un choix de la carte, ou ses propres mots.
-function lineOfTheCard({ sorte: kind, texte: said, design }: CardOfChef): string {
+function lineOfTheCard({ sorte: kind, texte: said, design, unasked }: CardOfChef): string {
+  if (unasked === true) return `${NOT_ASKED}. ${NOT_ASKED_NEXT}.`;
   const { question, choix: choice } = shapeOfChef(said);
   if (kind === KIND_HUMAN) return `${question} — on its Todo card: see what to do on GitHub`;
   if (design !== undefined) return `${question} — on its Todo card: open the ${design === "review" ? "review" : "sketches"}`;
@@ -125,12 +126,12 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
   const awaiting = waits.map(said);
   // On the board, a card the chef answers through a design view says so, and one assigned to someone else is a record.
   const board = readOne.faits.kitchenBoard as KitchenBoard | undefined;
-  const placed = board === undefined ? undefined : { ...board, columns: withDesigns(board.columns, new Map(waits.flatMap(({ ticket, chef }) => (chef?.design === undefined ? [] : [[ticket, chef.design] as const]))), new Set(others.map(({ attente }) => attente.ticket))) };
+  const placed = board === undefined ? undefined : { ...board, columns: withDesigns(board.columns, new Map(waits.flatMap(({ ticket, chef }) => (chef?.design === undefined ? [] : [[ticket, chef.design] as const]))), new Set(others.map(({ attente }) => attente.ticket)), new Set(waits.flatMap(({ ticket, chef }) => (chef?.unasked === true ? [ticket] : [])))) };
   return {
     ...readOne,
     file: fileOfChef(waits),
     bilans: [...unreadable],
-    faits: { ...readOne.faits, ...(placed === undefined ? {} : { kitchenBoard: placed }), attend: awaiting, ...(others.length === 0 ? {} : { attendAutres: others.map(({ attente: wait, qui: who }) => ({ ...said(wait), qui: who })) }), compteurs: { ...(object(readOne.faits.compteurs) ?? {}), attend: awaiting.length } },
+    faits: { ...readOne.faits, ...(placed === undefined ? {} : { kitchenBoard: placed }), attend: awaiting, ...(others.length === 0 ? {} : { attendAutres: others.map(({ attente: wait, qui: who }) => ({ ...said(wait), qui: who })) }), compteurs: { ...(object(readOne.faits.compteurs) ?? {}), attend: awaiting.filter(({ chef }) => chef?.unasked !== true).length } },
   };
 }
 

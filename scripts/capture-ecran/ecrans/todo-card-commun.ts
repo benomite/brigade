@@ -14,7 +14,7 @@ const issue = (n: number) => `https://github.com/chef/parade/issues/${n}`;
 const DEPART = (EPOPEES.parade as Rendu).facts;
 
 export const QUESTION = { ticket: 12, titre: "Validation SIRET", url: issue(12), chef: { sorte: "product-question", texte: "Which SIRET format do we accept, with or without spaces?\n- [resume] Accept both\n- [resume] Without spaces only\n\nThe check refuses a number typed with spaces. Accepting both is the friendlier choice, and the check can strip them." } };
-export const MERGE = { ticket: 12, titre: "Validation SIRET", url: issue(12), chef: { sorte: "parked-chef", texte: "The pass approves PR #34, but it touches a risk zone (runtime/src/chef-approval.ts, .brigade/kitchen.json): it waits for the chef to merge it.\n- [merge] Merge PR #34" } };
+export const MERGE = { ticket: 12, titre: "Validation SIRET", url: issue(12), chef: { sorte: "parked-chef", texte: "The pass approves PR #34, but it touches a risk zone (runtime/src/design/chef-approval.ts, .brigade/kitchen.json): it waits for the chef to merge it.\n- [merge] Merge PR #34" } };
 
 export const TACHE = { ticket: 12, titre: "Validation SIRET", url: issue(12), chef: { sorte: "human-task", texte: "Create the repository secret SIRET_API_KEY", tache: true as const } };
 
@@ -28,7 +28,7 @@ export function ecranDeLaCarte({ dit, carte, etapes = [], repondre, conversation
     largeur: taille[0],
     hauteur: taille[1],
     // La case de parade, la carte de #12 ouverte depuis le TODO, puis le geste.
-    etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: '.entree-du-todo button[title^="open #12"]' }, ...etapes],
+    etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, { cliquer: '#rail .entree-du-todo button[title^="open #12"]' }, ...etapes],
     donnees: () => ({
       maintenant: MAINTENANT,
       reponses: { demarrage: demarrage(configuration(PROJETS)), espace: [SECOND], gestesDeFiche: actionsOfCard({ ...carteDe(rendu, "parade", 12), attendu: false }), ...(repondre === undefined ? {} : { repondreCarte: repondre }), ...(conversation === undefined ? {} : { lireConversationDeCarte: conversation }) },

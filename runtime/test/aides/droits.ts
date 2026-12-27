@@ -1,9 +1,9 @@
 // Ouvrir un fichier de secrets à d'autres que le compte du service, sur chaque
-// plateforme : ce que le runtime doit refuser (`src/droits.ts`).
+// plateforme : ce que le runtime doit refuser (`src/shared/droits.ts`).
 import { spawnSync } from "node:child_process";
 import { chmodSync, existsSync, writeFileSync } from "node:fs";
 import { resolve } from "node:path";
-import { play } from "../../src/droits.ts";
+import { play } from "../../src/shared/droits.ts";
 
 export const EVERYONE = "S-1-1-0";
 export const USERS = "S-1-5-32-545";

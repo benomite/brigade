@@ -2,11 +2,11 @@
 // GitHub alone with the station's own `gh`, as the computer's `file.ts` gives it. The two read the same entries — an open issue labelled
 // `parked:chef` or `human` — and give the same `awaiting` block, edges included; an unreadable queue says so instead of failing, and the hook
 // always exits 0: it never blocks the session. `node station-file.ts <name> <repository> <gh>`.
-import { ghCli } from "../code-host/github/gh.ts";
-import { gestures } from "../code-host/registry.ts";
-import { LABELS } from "../shared/labels.ts";
-import { EVENT, type Target } from "../shared/second/hook-of-the-file.ts";
-import type { TicketStore } from "../ticket-store/store.ts";
+import { ghCli, gestures } from "../code-host/index.ts";
+import { EVENT, LABELS } from "../shared/index.ts";
+
+type Target = { nom: string; depot?: string };
+import type { TicketStore } from "../ticket-store/index.ts";
 
 export type Waiting = { number: number; title: string; label: string };
 

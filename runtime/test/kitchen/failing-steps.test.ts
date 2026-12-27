@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
-import { failingSteps } from "../../src/failing-steps.ts";
+import { failingSteps } from "../../src/supervision/failing-steps.ts";
 import { openKitchen, ROOMY } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
