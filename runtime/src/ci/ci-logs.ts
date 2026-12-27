@@ -17,7 +17,7 @@ export function boundedLog(log: string, limit = LOG_LIMIT): string {
 }
 
 export const ciLogsOf = (act: Logs, mask: (raw: string) => string) => (pr: number): Promise<string> =>
-  act.failedLogs(pr).then((logs) => `\n\nThe failed jobs (their cook gets each one's whole log as a file):${logs.map((one) => `\n- ${one.name}${one.steps ? ` — ${mask(one.steps)}` : ""}`).join("")}`,
+  act.failedLogs(pr).then((logs) => logs.length === 0 ? "\n\nNo failed job could be named: the check runs of the PR head hold no red job with a readable log." : `\n\nThe failed jobs (their cook gets each one's whole log as a file):${logs.map((one) => `\n- ${one.name}${one.steps ? ` — ${mask(one.steps)}` : ""}`).join("")}`,
     (error: Error) => `\n\nThe logs of the failed jobs could not be read: ${mask(error.message).slice(0, 300)}`);
 
 export const ciLogFiles = (act: Logs, mask: (raw: string) => string) => async (worktree: string, pr?: Red, epic?: number): Promise<string> => {

@@ -7,7 +7,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { boundedLog, ciLogFiles, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci/ci-logs.ts";
+import { boundedLog, ciLogFiles, ciLogsOf, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci/ci-logs.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
 import { gestures } from "../src/code-host/registry.ts";
 import { gitlabApi } from "../src/code-host/gitlab/api.ts";
@@ -140,4 +140,9 @@ test("no code that reads a CI log for a cook recognises a test tool's output (#6
     const code = readFileSync(join(src, file), "utf8").split("\n").filter((line) => !/^\s*\/\//.test(line)).join("\n");
     for (const marker of markers) assert.doesNotMatch(code, marker, `${file} recognises a test tool's output`);
   }
+});
+
+test("a red PR with no readable failed job says so instead of listing nothing (#6325)", async () => {
+  const said = await ciLogsOf({ failedLogs: async () => [] }, (raw) => raw)(7);
+  assert.match(said, /No failed job could be named/);
 });
