@@ -9,7 +9,7 @@ export type Written = { path: string; data: string };
 export type ToolResult = { ok: boolean; exit: number | null; output: string; error?: string; files: string[]; written?: Written[]; skipped?: string[] };
 
 const MAX_ARGS = 64, MAX_ARG = 4096, MAX_OUTPUT = 1 << 20, MAX_FILE = 5 << 20, MAX_TOTAL = 20 << 20, MAX_FILES = 200, DEFAULT_TIMEOUT_MS = 10 * 60_000;
-const refuses = (error: string): ToolResult => ({ ok: false, exit: null, output: "", error, files: [] });
+export const refuses = (error: string): ToolResult => ({ ok: false, exit: null, output: "", error, files: [] });
 
 export function readSecrets(text: string): Record<string, string> {
   const secrets: Record<string, string> = {};
