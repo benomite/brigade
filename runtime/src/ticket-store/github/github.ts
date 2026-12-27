@@ -23,19 +23,24 @@ async function epicBranchesOf(gh: Gh, owner: string | undefined, name: string | 
 export async function readState(gh: Gh, repo: string, host?: HostReader): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
   const [owner, name] = repo.split("/");
   const issues: Issue[] = [];
-  let prs: PullRequest[] = [], epicBranches: number[] = [], viewer: string | undefined, cursor: string | null = null;
+  let prs: PullRequest[] = [], epicBranches: number[] = [], pulls: number[] = [], viewer: string | undefined, cursor: string | null = null;
   do {
     const args = ["api", "graphql", "-f", `query=${query(host !== undefined)}`, "-F", `owner=${owner}`, "-F", `name=${name}`];
     if (cursor !== null) args.push("-F", `cursor=${cursor}`);
     const { repository: data, viewer: you } = JSON.parse(await gh(args)).data;
     viewer ??= you?.login;
-    if (cursor === null) epicBranches = host !== undefined ? (await host()).epicBranches : await epicBranchesOf(gh, owner, name, data.refs);
+    if (cursor === null) {
+      const hosted = host === undefined ? undefined : await host();
+      epicBranches = hosted?.epicBranches ?? await epicBranchesOf(gh, owner, name, data.refs);
+      prs = hosted?.prs ?? deliveriesOf(data.pullRequests.nodes as RawPr[]);
+      pulls = hosted === undefined ? (data.pullRequests.nodes as RawPr[]).map((one) => one.number) : hosted.pulls ?? [];
+    }
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
-      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, saidAt: Date.parse(raw.comments?.nodes.at(-1)?.createdAt ?? "") || undefined, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing(raw) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, tools: toolsOf(raw.body ?? "").length > 0 ? toolsOf(raw.body ?? "") : undefined, zones: zonesOf(raw.body ?? ""), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
+      const dependsOn = dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)), pulled = dependsOn.filter((n) => pulls.includes(n));
+      issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, saidAt: Date.parse(raw.comments?.nodes.at(-1)?.createdAt ?? "") || undefined, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing(raw) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, tools: toolsOf(raw.body ?? "").length > 0 ? toolsOf(raw.body ?? "") : undefined, zones: zonesOf(raw.body ?? ""), dependsOn, ...(pulled.length > 0 ? { dependsOnPulls: pulled } : {}) });
     }
-    if (cursor === null) prs = host !== undefined ? (await host()).prs : deliveriesOf(data.pullRequests.nodes as RawPr[]);
     cursor = data.issues.pageInfo.hasNextPage ? data.issues.pageInfo.endCursor : null;
   } while (cursor !== null);
   return { issues, prs, epicBranches, viewer };
@@ -102,8 +107,8 @@ export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): Tick
   };
 }
 
-export async function readHost(gh: Gh, repo: string): Promise<{ prs: PullRequest[]; epicBranches: number[] }> {
+export async function readHost(gh: Gh, repo: string): Promise<{ prs: PullRequest[]; epicBranches: number[]; pulls: number[] }> {
   const [owner, name] = repo.split("/");
   const { repository } = JSON.parse(await gh(["api", "graphql", "-f", `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/epic/", first: 100) { pageInfo { hasNextPage endCursor } nodes { name } } ${OPEN_PRS_QUERY} } }`, "-F", `owner=${owner}`, "-F", `name=${name}`])).data;
-  return { prs: deliveriesOf(repository.pullRequests.nodes as RawPr[]), epicBranches: await epicBranchesOf(gh, owner, name, repository.refs) };
+  return { prs: deliveriesOf(repository.pullRequests.nodes as RawPr[]), pulls: (repository.pullRequests.nodes as RawPr[]).map((one) => one.number), epicBranches: await epicBranchesOf(gh, owner, name, repository.refs) };
 }
