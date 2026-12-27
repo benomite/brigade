@@ -481,7 +481,11 @@ test("the supervisor reads which `in-pass` tickets no pass runs for, with their 
   const proving = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], proofs: [5361, 7], prs: [{ number: 5394, issue: 5361, checks: "success", failing: [], conflicting: false }] });
   assert.match(proving, /#5361 \[epic, in-pass\] Epic — sa preuve se fait ou attend son tour\n#7 \[in-pass\] Judged — sa preuve se fait ou attend son tour\n/);
   assert.doesNotMatch(proving, /Epic — aucune passe|Judged — aucune passe/);
+  const queued = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], passWaits: [7], prs: [{ number: 5394, issue: 5361, checks: "success", failing: [], conflicting: false }] });
+  assert.match(queued, /#7 \[in-pass\] Judged — sa passe attend une place/);
+  assert.doesNotMatch(queued, /Judged — aucune passe/);
   const prompt = readFileSync(join(import.meta.dirname, "../../../agents/kitchen/supervisor.md"), "utf8");
+  assert.match(prompt, /sa passe attend une place/);
   assert.match(prompt, /N'écris jamais que sa revue est en cours/);
   assert.match(prompt, /plus de trente minutes \(« updated at »/);
   assert.match(prompt, /« sa preuve se fait ou attend son tour » : [^\n]*tu ne le mets jamais sur la carte du chef \(ni `chef` ni `blocked`\) et tu ne le déposes jamais comme défaut de la cuisine \(`kitchen`\)/);

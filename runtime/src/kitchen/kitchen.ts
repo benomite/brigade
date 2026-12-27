@@ -220,7 +220,7 @@ export function openKitchen(options: KitchenOptions) {
       case "supervisor": {
         writeState(lastSupervisorFile, now());
         const { running } = listRuns(runs, log); await refreshClone((args) => git(options.clone, args), base, log);
-        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, proofs: proving.making(), ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null), failing: steps.tell() })));
+        startRun(runs, { kind: "supervisor", issue: null, pr: null, worktree: null }, options.launch("supervisor", options.clone, false, JUDGE, text.supervisor({ issues: [...issues.values()], prs: [...prs.values()], running, now: now(), notTaken, proofs: proving.making(), passWaits: [...passWaits], ...(await mainFacts(act, base, [...issues.values()], mask, baseWorkflowFiles(git, options.clone, base))), defects: await kitchenDefects(gh), pulls: await act.pullsText(null), failing: steps.tell() })));
         return log("supervisor called");
       }
     }
@@ -238,7 +238,7 @@ export function openKitchen(options: KitchenOptions) {
   const sinceFile = join(options.state, "proof-since.json"); let since: Record<number, number> = readState(sinceFile, {}, log), fresh = (n: number) => now() - (since[n] ?? now()) < 18e5, reviewFailedAt = new Map<number, number>(), proofTemporary = new Map<number, number>(), reviewFailures = new Map<number, number>();
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map();
-  let notTaken: ReadonlyMap<number, string> = new Map();
+  let notTaken: ReadonlyMap<number, string> = new Map(); const passWaits = new Set<number>();
   const waited = new Set<string>();
   let diskFull = false;
   let waitedQuota = false;
@@ -259,7 +259,7 @@ export function openKitchen(options: KitchenOptions) {
         try { options.finished?.(run); } catch (error) { log(`${run.name} ended, its quota could not be read — ${(error as Error).message}`); }
         try {
           const dropped = await droppedRun(run, issue, prs.has(run.issue as number), answers.held, now()); if (dropped !== null) log(`${run.name} ${dropped}`); else if (run.kind === "cook" || run.kind === "pass") { let waiting = false; if (!(await answers.apply(run, issue, async () => { if (run.kind === "cook") waiting = (await onCookEnd(run, issue)) === "wait"; else await onPassEnd(run, issue, prs.get(run.issue as number) ?? answers.merged(run)); })) || waiting) continue; }
-          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.unless(run.kind, actions), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save, proofs: proving.making() }), onTemporary, managerRetry, issues, log });
+          else await applyManagerEnd(run, { apply: (actions, resume, failed, save) => applyAgentActions(steady.unless(run.kind, actions), { act, issues, log, who: run.kind, base, gh, repo, resume, failed, save, proofs: [...proving.making(), ...passWaits] }), onTemporary, managerRetry, issues, log });
         } catch (error) {
           log(`${run.name} ended, its outcome could not be applied — ${(error as Error).message}`);
           if (timedOut(error)) continue;
@@ -306,7 +306,7 @@ export function openKitchen(options: KitchenOptions) {
       lastSupervisor: lastSupervisor(),
       supervisorEveryMs: options.supervisorEveryMs ?? 15 * 60_000,
     };
-    const decided = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
+    passWaits.clear(); const decided = await upkeepHeld(decide(state.issues, state.prs, context), state.issues);
     const takeFailed = new Set<number>();
     await upkeep(async () => { notTaken = new Map([...readyReasons(state.issues, state.prs, context, decided.filter((action) => action.kind === "take").length)].filter(([n]) => !decided.some((action) => action.kind === "take" && action.issue === n)).concat([...stuckReasons].filter(([n]) => decided.some((action) => action.kind === "take" && action.issue === n)))); logIdle(state.issues, state.prs, decided, context); await noteHeld(notTaken, context, decided); }, "the idle kitchen could not be explained");
     const { bavail, bsize } = statfsSync(options.state), mb = options.freeMb?.() ?? (bavail * bsize) / 1e6;
@@ -323,7 +323,7 @@ export function openKitchen(options: KitchenOptions) {
     if (options.quotaWait?.() == null) waitedQuota = false;
     for (const issue of state.issues) issues.set(issue.number, issue);
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
-    for (const action of actions) { if (superseded()) return; if (action.kind === "review" && live().filter(going("pass")).length >= (options.passPlaces ?? 2)) continue;
+    for (const action of actions) { if (superseded()) return; if (action.kind === "review" && live().filter(going("pass")).length >= (options.passPlaces ?? 2)) { passWaits.add(action.issue); continue; }
       try {
         await (action.kind === "review" ? bounded(() => execute(action, issues, prs), `the pass of #${action.issue}`, stepLimit) : execute(action, issues, prs));
       } catch (error) {
