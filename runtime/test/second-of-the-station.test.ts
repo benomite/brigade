@@ -19,7 +19,7 @@ import { depositHosting, hostingFileOf, takeHosting, ticketingOf, type Hosting }
 import { contextOfTheFile, readTheFile } from "../src/second/station-file.ts";
 import { playTickets } from "../src/second/station-tickets.ts";
 import { viewOfIssues } from "../src/second/station-view.ts";
-import { gistTransport } from "../src/code-host/github/gist-transport.ts";
+import { gistTransport } from "../src/shared/code-host/github/gist-transport.ts";
 
 const ROOT = join(import.meta.dirname, "../..");
 const HOSTING: Hosting = { providers: { ticketStore: "github", codeHost: "github" }, repo: "o/r", ticketsRepo: "o/r", gh: "gh" };
