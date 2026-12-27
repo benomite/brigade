@@ -117,7 +117,7 @@ export function epicKitchen(release: "auto" | "chef", riskPaths: string[], answe
 export const SOUND = "All of Done when is there.\n## What changes for the user\nYou can now do the big thing.\nVERDICT: merge";
 
 // A `chef` (or `auto`) project whose screens are `feature.txt`. The cook commits that file; the pass makes the proof (`proofTools`: `noChange` draws the same screen on both sides, `capabilities` are the station's).
-export function designKitchen(options: { design: "auto" | "chef"; body?: string; capabilities?: string[]; pass?: string; risk?: string[]; release?: "auto" | "chef"; cook?: string; noChange?: boolean; noDisplay?: boolean; failing?: boolean; labels?: string[]; proof?: ProofRun; now?: () => number }) {
+export function designKitchen(options: { design: "auto" | "chef"; body?: string; capabilities?: string[]; pass?: string; trifecta?: string; risk?: string[]; release?: "auto" | "chef"; cook?: string; noChange?: boolean; noDisplay?: boolean; failing?: boolean; labels?: string[]; proof?: ProofRun; now?: () => number }) {
   const { root, clone, seed } = origin();
   const fake = fakeGh();
   fake.options.origin = join(root, "origin.git");
@@ -132,7 +132,7 @@ export function designKitchen(options: { design: "auto" | "chef"; body?: string;
 input=$(cat)
 case "$input" in
   *"Tu es un **cook**"*) echo "work $RANDOM" > feature.txt; ${options.cook ?? ""} git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; echo '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}' ;;
-  *"Tu es le **pass**"*) ${options.pass ?? ""} printf '%s\\n' '{"type":"result","result":"fine\\nVERDICT: merge"}' ;;
+  *"Tu es le **pass**"*) ${options.pass ?? ""} printf '%s\\n' '{"type":"result","result":"fine\\n${options.trifecta ?? ""}\\nVERDICT: merge"}' ;;
   *) echo '{"type":"result","result":"none"}' ;;
 esac
 `, { mode: 0o755 });

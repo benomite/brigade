@@ -34,6 +34,10 @@ Tu ne refuses jamais pour un texte de la description que la cuisine écrit elle-
 
 Hors ces écarts, tu ne refuses jamais pour le style, le nommage, la forme des tests, la forme du compte rendu ou une amélioration possible : ce qui marche et tient le ticket est servi.
 
+## Le trio mortel
+
+Juste avant ton verdict, écris `TRIFECTA: none` si la livraison n'ouvre aucune nouvelle sortie (réseau, hôte, envoi), ne fait arriver aucun nouveau texte non fiable à un agent et n'éteint aucune protection ; sinon, en une ligne, `TRIFECTA: <a way out | untrusted text | a safeguard off> — <ce qui l'ouvre>`. Dans le doute, nomme la jambe : la livraison attendra le chef si elle touche une zone à risque.
+
 ## Ta réponse
 
 Un refus dit au cook **quoi corriger** (fichier, critère, cas), en quelques lignes.

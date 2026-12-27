@@ -7,7 +7,7 @@ import { RETRY } from "../../src/vue/lexicon.js";
 import { documentOfFakes } from "../helpers/document-of-fakes.ts";
 import type { Fake } from "../helpers/false-vue.ts";
 
-const card = { ticket: 41, titre: "Recolor the Home header", url: "https://github.com/acme/parade/issues/41", pr: 70, prUrl: "https://github.com/acme/parade/pull/70", hash: "a".repeat(64), images: [{ label: "before: home", url: "https://example.com/b.png" }] };
+const card = { ticket: 41, titre: "Recolor the Home header", url: "https://github.com/acme/parade/issues/41", pr: 70, prUrl: "https://github.com/acme/parade/pull/70", hash: "a".repeat(64), said: "To look at: PR #70 merged: it changes 1 screen", images: [{ label: "before: home", url: "https://example.com/b.png" }] };
 const seen = { kind: "review", screens: [{ name: "home", note: "", build: null, before: { data: "data:image/png;base64,AAAA" }, after: { data: "data:image/png;base64,BBBB" }, reference: null, sample: null }] };
 const tick = () => new Promise((resolve) => setImmediate(resolve));
 const all = (root: Fake) => [root, ...root.descendants()];
@@ -36,7 +36,7 @@ describe("the cards to look at, drawn", () => {
     const { section } = draw();
     await tick();
     const text = section.textContent;
-    assert.match(text, /1 screen change merged — look at it when you want; nothing waits for you/);
+    assert.match(text, /1 change merged — look at it when you want; nothing waits for you/);
     assert.ok(text.includes("#41") && text.includes("Recolor the Home header") && text.includes("PR #70") && text.includes("merged"));
     const links = all(section).filter((one) => one.balise === "a") as unknown as { href: string }[];
     assert.deepEqual(links.map(({ href }) => href), [card.url, card.prUrl]);
@@ -49,6 +49,14 @@ describe("the cards to look at, drawn", () => {
     await tick();
     assert.match(section.textContent, /The screens were not read: the images are not/);
     assert.ok((all(section).filter((one) => one.balise === "a") as unknown as { href: string }[]).some(({ href }) => href === "https://example.com/b.png"));
+  });
+
+  test("a risk-zone change merged with no screen shows the kitchen's sentence, which names its risk zone (#6480)", async () => {
+    const said = "To look at: PR #70 merged: it touches a risk zone (runtime/src/lock/), and the pass found it reopens no leg of the lethal trifecta";
+    const { section } = draw({ cartes: [{ ...card, hash: "none", said, images: [] }], lire: async () => ({ kind: "review", screens: [] }) as never });
+    await tick();
+    assert.ok(all(section).some((one) => one.balise === "p" && one.textContent === said));
+    assert.doesNotMatch(section.textContent, /The screens were not read/);
   });
 
   test("Dismiss plays once, and the card leaves", async () => {
@@ -91,7 +99,7 @@ describe("the cards to look at, drawn", () => {
     assert.notEqual(fold.open, true);
     const summary = all(section).find((one) => one.balise === "summary") as Fake;
     assert.equal(summary.textContent, summaryOf(1));
-    assert.match(summaryOf(3), /^3 screen changes merged — look at them when you want; nothing waits for you$/);
+    assert.match(summaryOf(3), /^3 changes merged — look at them when you want; nothing waits for you$/);
     assert.match(EXPLAIN, /already merged.*Dismiss means “seen, fine”.*remark files a new ticket/i);
     assert.ok(all(section).some((one) => one.balise === "p" && one.textContent === EXPLAIN));
   });

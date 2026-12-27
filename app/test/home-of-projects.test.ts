@@ -137,12 +137,12 @@ describe("the TODO count of a project", () => {
 describe("the cards to look at on the home", () => {
   it("name their project in the summary, which stays visible while folded", () => {
     const { setHome, headOfTheHome, heldOnes } = rig({ projets: [{ nom: "alpha" }], brigade: { readLook: async () => ({ refused: "unread" }) } });
-    const card = { ticket: 41, titre: "Recolor", url: "https://github.com/a/b/issues/41", pr: 70, prUrl: "https://github.com/a/b/pull/70", hash: "a".repeat(64), images: [] };
+    const card = { ticket: 41, titre: "Recolor", url: "https://github.com/a/b/issues/41", pr: 70, prUrl: "https://github.com/a/b/pull/70", hash: "a".repeat(64), said: "To look at: PR #70 merged", images: [] };
     heldOnes.set("alpha", { tableau: { rail: { colonnes: [] }, compteurs: [], toLookAt: [card] } } as never);
     setHome();
     const summaries = [headOfTheHome, ...headOfTheHome.descendants()].filter((one) => one.balise === "summary");
     assert.equal(summaries.length, 1);
-    assert.match(summaries[0]!.textContent, /^alpha — 1 screen change merged/);
+    assert.match(summaries[0]!.textContent, /^alpha — 1 change merged/);
     assert.equal(summaries[0]!.parentElement?.children[0], summaries[0]);
   });
 });

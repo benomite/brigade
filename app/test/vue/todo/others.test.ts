@@ -103,14 +103,14 @@ describe("« Awaiting others » sous les colonnes, hors d'elles (#2985, #3458)",
 });
 
 describe("the cards to look at sit at the top, right under the TODO, folded (#6427)", () => {
-  const LOOK = { ticket: 41, titre: "Recolor the Home header", url: issue(41), pr: 70, prUrl: "https://github.com/chef/parade/pull/70", hash: "a".repeat(64), images: [] };
+  const LOOK = { ticket: 41, titre: "Recolor the Home header", url: issue(41), pr: 70, prUrl: "https://github.com/chef/parade/pull/70", hash: "a".repeat(64), said: "To look at: PR #70 merged", images: [] };
   for (const narrow of [false, true]) {
     test(`${narrow ? "écran étroit" : "écran large"} : one folded line, after the TODO and before the columns`, async () => {
       const vue = await open({ etroit: narrow, faits: { ...FACTS, toLookAt: [LOOK] } });
       const rail = vue.element("rail");
       const look = rail.dessous("details").find(({ className }) => className.includes("a-regarder")) ?? assert.fail("no cards to look at");
       assert.equal(opened(look), false);
-      assert.equal(look.children[0]?.textContent, "1 screen change merged — look at it when you want; nothing waits for you");
+      assert.equal(look.children[0]?.textContent, "1 change merged — look at it when you want; nothing waits for you");
       const [todoBlock, afterIt] = rail.children.filter((one) => one.className === "avis-du-todo" || one === look);
       assert.equal(todoBlock?.className, "avis-du-todo");
       assert.equal(afterIt, look, "right under the TODO");

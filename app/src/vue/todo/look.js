@@ -12,7 +12,7 @@ import { RETRY } from "../lexicon.js";
 /** @typedef {import("../../design-review/read-review.ts").DesignSeen | { refused: string }} Seen */
 
 /** @param {number} count */
-export const summaryOf = (count) => `${count} screen ${count === 1 ? "change" : "changes"} merged — look at ${count === 1 ? "it" : "them"} when you want; nothing waits for you`;
+export const summaryOf = (count) => `${count} ${count === 1 ? "change" : "changes"} merged — look at ${count === 1 ? "it" : "them"} when you want; nothing waits for you`;
 export const EXPLAIN = "Already merged. Dismiss means “seen, fine”; a remark files a new ticket.";
 export const DISMISS = "Dismiss";
 export const SEND_REMARK = "Send remark";
@@ -40,6 +40,7 @@ function screensOf(doc, card, seen, phone) {
   // The screens could not be read from the repository: the images the kitchen's comment shows are links, and the reason is said.
   if (screens.length === 0) {
     if ("refused" in seen) gallery.append(made(doc, "p", { className: "a-regarder-image-illisible" }, `The screens were not read: ${seen.refused}`));
+    else gallery.append(made(doc, "p", { className: "a-regarder-explication" }, card.said));
     for (const { label, url } of card.images) gallery.append(link(doc, url, label === "" ? "image" : label));
   }
   return gallery;

@@ -23,7 +23,7 @@ function rendu(): Rendu {
     compteurs: { rail: 0, auTravail: 0, aLaPass: 0, attend: 0, livres24h: 0 },
     kitchenBoard: { columns: [] },
     attend: [],
-    toLookAt: [{ ticket: 41, titre: "Saved cards", url: "https://github.com/chef/parade/issues/41", pr: 7, prUrl: "https://github.com/chef/parade/pull/7", hash: "b".repeat(64), images: [] }],
+    toLookAt: [{ ticket: 41, titre: "Saved cards", url: "https://github.com/chef/parade/issues/41", pr: 7, prUrl: "https://github.com/chef/parade/pull/7", hash: "b".repeat(64), said: "To look at: PR #7 merged: it changes 1 screen, whose captures were made and which the pass judged right. Look at it when you can; nothing waits for you.", images: [] }],
   };
   return { facts, status: ["project    parade", "kitchen    open", "", "rail       none", ""].join("\n"), station: "" };
 }
