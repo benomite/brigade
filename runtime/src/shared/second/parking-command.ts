@@ -1,9 +1,3 @@
-// The parking command of the second, one text for the computer (app/src/second/action-of-parking.ts) and the station
-// (station-parking.ts): the same words, the same checks, the same exit codes; only what writes on the ticket differs.
-//   node <script> park <owner>/<repo>#<n> --who <who> --what <what> --until <YYYY-MM-DD>
-//   node <script> unpark <owner>/<repo>#<n>
-// What is written, or why nothing is, comes in one line; the exit code says which: 0 done, 1 refused — by the input or by the
-// code host —, 2 a malformed command.
 import { sep } from "node:path";
 import { cite1 } from "./hook-of-the-file.ts";
 import { inputRead, type Input } from "./parking-words.ts";
@@ -13,10 +7,8 @@ export const USAGE = [
   "       parking.ts unpark <owner>/<repo>#<issue>",
 ].join("\n");
 
-// What the command did: the gesture done, with where to see it, or why nothing was written.
 export type Written = { fait: string; detail: string } | { refus: string; detail: string };
 
-// What the command touches. `null`: no way to write on the tickets of that service (`gitlab`): the command is malformed.
 export type World = {
   park: (gitlab: boolean, repository: string, ticket: number, input: Input, today: Date) => Promise<Written> | null;
   unpark: (gitlab: boolean, repository: string, ticket: number) => Promise<Written> | null;
@@ -29,7 +21,6 @@ const TARGET_GITLAB = /^([A-Za-z0-9._-]+(?:\/[A-Za-z0-9._-]+)+)#([1-9][0-9]*)$/;
 const TARGET = /^([A-Za-z0-9](?:[A-Za-z0-9-]*[A-Za-z0-9])?\/[A-Za-z0-9._-]+)#([1-9][0-9]*)$/;
 const OPTIONS = ["--who", "--what", "--until"];
 
-// The options of `park`, each once and with its value — or nothing, for a form that is not one.
 function optionsRead(suite: readonly string[]): Map<string, string> | null {
   const readEntries = new Map<string, string>();
   for (let rank = 0; rank < suite.length; rank += 2) {
@@ -40,7 +31,6 @@ function optionsRead(suite: readonly string[]): Map<string, string> | null {
   return readEntries;
 }
 
-// Plays the gesture the words name; returns the exit code.
 export async function playParking(all: readonly string[], world: World): Promise<number> {
   const gitlab = all[0] === "--gitlab";
   const [action, target, ...suite] = gitlab ? all.slice(1) : all;
@@ -75,10 +65,8 @@ export async function playParking(all: readonly string[], world: World): Promise
   return 0;
 }
 
-// What the second receives at each start of a session: the exact command, with the `node` and the path of this machine, and the
-// project's repository when it is known.
-export function context(repository: string, node: string, script: string, separator: string = sep, provider = ""): string {
-  const launch = `${cite1(node, separator)} ${cite1(script, separator)}${provider === "gitlab" ? " --gitlab" : ""}`;
+export function context(repository: string, node: string, script: string, separator: string = sep, provider = "", before: readonly string[] = []): string {
+  const launch = `${[node, script, ...before].map((word) => cite1(word, separator)).join(" ")}${provider === "gitlab" ? " --gitlab" : ""}`;
   const ticket = `${repository === "" ? "<owner>/<repo>" : repository}#<n>`;
   return [
     "To park a ticket — it waits for someone: who, for what, until when — or to unpark it, run exactly this command. It writes on the ticket's issue what the app's buttons write, on any project, with no box command:",

@@ -1,5 +1,3 @@
-// The station's second (#6405): a message of the chef posted in the channel is answered from the station, with a stand-in engine (a
-// script that reads its input and answers), over a fake GitHub and a real git repository.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -12,7 +10,6 @@ import { stationSecond, type Options } from "../src/second/station-second.ts";
 import type { SecondTurn } from "../src/shared/second/launch.ts";
 import { ENV_ENFANT, jusqua, repertoireTemporaire } from "./outils.ts";
 
-// An in-memory GitHub: gists with files, an ETag that changes on each write; it counts the readings it served.
 function fakeGitHub() {
   const gists = new Map<string, { createdAt: string; files: Record<string, string>; version: number }>();
   const stats = { reads: 0 };
@@ -40,7 +37,6 @@ function fakeGitHub() {
   return { gists, stats, transport };
 }
 
-// The stand-in engine: it reads its input, lists the files it was given, and answers with what it read. `FAKE_FAIL=1` makes it fail.
 const AGENT = `
 import { readFileSync } from "node:fs";
 let input = "";
@@ -75,7 +71,6 @@ function world(t: TestContext) {
   const clock = { t: 1_800_000_000_000 };
   let failing = false;
   const launched: Launched[] = [];
-  // One station: its own clone and state, its own ID.
   function station(name: string, over: Partial<Options> = {}) {
     const clone = join(root, name, "clone");
     mkdirSync(join(root, name), { recursive: true });
@@ -95,7 +90,6 @@ function world(t: TestContext) {
   const chef = (where: "phone" | "computer" = "phone") => conversationChannel({ transport: gh.transport, project: "4242", where, now: () => (clock.t += 1000), quotaPause: () => false, random: () => Math.random().toString(36).slice(2, 10).padEnd(4, "0"), sleep: async () => {} });
   const conversation = () => readConversation(gh.gists.values().next().value!.files)!;
   const state = (message: string) => conversation().entries.find((one) => one.message.id === message)?.state ?? null;
-  // The station turns until the message has its result (the agent runs in its own process).
   async function until(second: ReturnType<typeof station>, message: string) {
     await jusqua(async () => { if (second.state().current === undefined) clock.t += 70_000; await second.turn(); const result = state(message); return result !== null && result.state !== "waiting"; }, 2000);
   }
@@ -114,7 +108,6 @@ test("a message posted in the channel is answered from the station, in a copy of
   assert.equal(answer.message.text, "heard: what is this project?");
   assert.equal(answer.message.where, "station");
   assert.equal(answer.message.replyTo, message);
-  // The turn ran in its own copy of the base branch, read-only, with the role and hooks given by the station.
   assert.equal(w.launched.length, 1);
   assert.match(w.launched[0]!.cwd, /second[\\/]copy$/);
   assert.equal(readFileSync(join(w.launched[0]!.cwd, "README.md"), "utf8"), "the project\n");
@@ -126,7 +119,6 @@ test("the station's second continues its own conversation and is told what was s
   const second = w.station("alpha");
   const first = await w.chef().post({ text: "first question" });
   await w.until(second, first);
-  // The second answered once on the computer, and the chef said something there.
   const said = newId(w.clock.t + 1, "comp");
   const computer = addMessage({ id: said, author: "second", where: "computer", at: new Date(w.clock.t += 1000).toISOString(), text: "an answer given on the computer" });
   Object.assign(w.gh.gists.values().next().value!.files, computer);
@@ -148,7 +140,6 @@ test("a file or a photo attached to a message reaches the second as a file of it
   assert.equal(w.state(message)?.state, "answered");
   const answer = w.conversation().entries.find((one) => one.message.author === "second")!;
   assert.match(answer.message.text, /files: secret plans/);
-  // The name the sender gave never leaves the message's own folder.
   assert.match(w.launched[0]!.input, /file: \.brigade-second\/[^/\s]+\/0-\.\._notes\.txt|file: \.brigade-second\/[^/\s]+\/0-_notes\.txt/);
   assert.ok(existsSync(join(w.launched[0]!.cwd, ".brigade-second")));
 });
@@ -162,10 +153,8 @@ test("a turn that fails writes failed with a reason in one sentence, and the mes
   const state = w.state(message);
   assert.equal(state?.state, "failed");
   assert.equal(state?.state === "failed" && state.reason, "the second's turn ended with the exit code 3");
-  // Turns go on: the message has its result, and nothing is launched for it again.
   for (let i = 0; i < 3; i++) { w.clock.t += 70_000; await second.turn(); }
   assert.equal(w.launched.length, 1);
-  // A message the station claimed and could not start is failed once, not tried in a loop either.
   const broken = w.station("bravo", { launch: () => { throw new Error("no engine can start"); } });
   const other = await w.chef().post({ text: "no engine" });
   for (let i = 0; i < 3; i++) { w.clock.t += 70_000; await broken.turn(); }

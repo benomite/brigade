@@ -11,7 +11,7 @@ import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, Boa
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withDesigns } from "./card-facts.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
-import { blockAwaiting } from "./rail.ts";
+import { blockAwaiting } from "../../../runtime/src/shared/second/block-awaiting.ts";
 import { parkedChefCard, LABEL_PARKED_CHEF, askedAt, KIND_PARKED_CHEF, NOT_ASKED, NOT_ASKED_NEXT } from "./parked-chef-github.ts";
 import { readToLookAtKept } from "./look-github.ts";
 import { shapeOfChef, type CardOfChef } from "./todo-github.ts";

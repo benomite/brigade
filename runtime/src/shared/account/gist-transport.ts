@@ -1,19 +1,14 @@
-// The one transport of a gist over `gh api` (the computer's and the station's, for the shared list and the conversation channel): the
-// device's own `gh` against the gists API, and the contract the channel asks for — every file's whole content (a file GitHub cuts is
-// read from its `raw_url`) and GitHub's `truncated` flag for a gist of more than 300 files.
 import { execFile } from "../sans-invite.ts";
 import type { GistSummary, Reading, Transport } from "../conversation-channel.ts";
 
 const BY_PAGE = 100;
 const PAGES_MAX = 30;
 export type Answer = { status: number; head: string; body: string };
-// One call of `gh api -i`: the status, the headers and the body. `entry` goes to the standard input as JSON.
 export type Call = (args: string[], entry?: unknown) => Promise<Answer>;
 
 export function callOfGh(gh: string, env: NodeJS.ProcessEnv, delayMs = 60_000): Call {
   return (args, entry) =>
     new Promise((resolve, reject) => {
-      // `gh api -i` writes the status and headers; it exits non-zero on a 304 or an error, and the status is read in its output.
       const child = execFile(gh, ["api", "-i", ...args], { timeout: delayMs, maxBuffer: 64 * 1024 * 1024, env: { ...env, GH_PROMPT_DISABLED: "1", NO_COLOR: "1" } }, (error, output, errors) => {
         const end = output.search(/\r?\n\r?\n/);
         const head = end === -1 ? output : output.slice(0, end);
@@ -31,7 +26,6 @@ const json = (text: string): unknown => JSON.parse(text);
 
 export function gistTransport(call: Call, rawText: (url: string) => Promise<string>): Transport & { repositoryId(repository: string): Promise<string | null> } {
   return {
-    // GitHub's numeric ID of `<owner>/<name>`, or `null` when GitHub does not say.
     async repositoryId(repository) {
       if (!/^[\w.-]+\/[\w.-]+$/.test(repository)) return null;
       const answer = await call([`/repos/${repository}`]);
@@ -74,7 +68,6 @@ export function gistTransport(call: Call, rawText: (url: string) => Promise<stri
   };
 }
 
-// A file GitHub cut, read whole from its address: the gist is secret, its address is the key.
 export async function rawByFetch(url: string): Promise<string> {
   const answer = await fetch(url, { signal: AbortSignal.timeout(60_000) });
   if (!answer.ok) throw new Error(`GitHub gave no content for ${new URL(url).pathname.split("/").at(-1)}: HTTP ${answer.status}`);

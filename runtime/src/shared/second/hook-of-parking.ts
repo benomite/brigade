@@ -3,7 +3,7 @@
 // <depot>`, à l'ouverture de la session, à sa reprise et après chaque compaction. Comme hook-of-the-file.ts, ce module
 // ne lit rien : seul Node s'y importe.
 import { sep } from "node:path";
-import { cite1, EVENT, MATCHER, type Target } from "./hook-of-the-file.ts";
+import { cite1, EVENT, hostingWords, MATCHER, type Target } from "./hook-of-the-file.ts";
 import type { Hooks } from "./launch.ts";
 
 // Le crochet ne lit rien : quelques secondes suffisent.
@@ -12,6 +12,6 @@ const DELAY_OF_HOOK_S = 10;
 export function hooksOfParking(options: { node: string; cible: Target; script: string; separateur?: string }): Hooks {
   const separator = options.separateur ?? sep;
   const script = options.script;
-  const words = [options.node, script, "context", options.cible.depot ?? "", ...(options.cible.tickets === "gitlab" ? ["gitlab"] : [])].map((word) => cite1(word, separator));
+  const words = [options.node, script, ...hostingWords(options.cible), "context", options.cible.depot ?? "", ...(options.cible.tickets === "gitlab" ? ["gitlab"] : [])].map((word) => cite1(word, separator));
   return { [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.join(" "), timeout: DELAY_OF_HOOK_S }] }] };
 }

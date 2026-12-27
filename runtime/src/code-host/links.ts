@@ -11,5 +11,3 @@ export const linksOf = (host: HostName, repo: string): Links => {
 };
 // The issues of a project, as the prefix a ticket's number is appended to.
 export const issuesUrlOf = (host: HostName, repo: string): string => linksOf(host, repo).issue(0).replace(/0$/, "");
-// Brigade's own repository (its rail, its defects and their fixes) is served by this host.
-export const brigadeLinks = (repo: string): Links => linksOf("github", repo);

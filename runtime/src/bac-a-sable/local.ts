@@ -88,8 +88,6 @@ export function verifier(sondes: Sondes, lieux: Lieux, hotes: Regle[] = REGLES_D
 // réglages — ou, s'il n'en avait pas (reviewer, jugement), ceux-ci posés devant
 // `--setting-sources`. Rien d'autre ne change.
 export function poserLeBacASable(args: readonly string[], given: ConfigDeBacASable): string[] {
-  // Un `--settings` que le lancement porte déjà (les crochets du second de la station) n'est pas écarté : ses crochets s'ajoutent à
-  // ceux du bac à sable, `claude` ne prenant qu'un `--settings`.
   const own = args.indexOf("--settings");
   const mine = own !== -1 && own + 1 < args.length ? (JSON.parse(args[own + 1] as string) as { hooks?: Record<string, unknown[]> }) : null;
   if (own !== -1 && mine === null) throw new Error("arguments de `claude` avec un `--settings` sans valeur");

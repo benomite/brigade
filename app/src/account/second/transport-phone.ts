@@ -1,4 +1,3 @@
-// The phone's transport of a project's conversation gist (runtime/src/shared/conversation-channel.ts): the phone's own GitHub
 // client, so the quota pause and the ETags apply, and the phone's writes (a secret gist created, files updated). Only the chef's
 // messages are ever written from here (the channel's `post`).
 import { object, refusalOf, type AnswerGitHub, type CallGitHub } from "../board/client.ts";

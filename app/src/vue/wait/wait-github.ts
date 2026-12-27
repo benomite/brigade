@@ -1,36 +1,8 @@
-import { LABELS_OF_ACTIONS, type Written } from "../../actions-github.ts";
+import { ticketingOf, LABELS_OF_ACTIONS, type Written } from "../../actions-github.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
-import { refusalOf } from "../../account/board/client.ts";
-import { ticketStore, ticketUrl } from "../../ticket-store/provider.ts";
-export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
+import { park as parkTicket } from "../../../../runtime/src/shared/second/parking-writes.ts";
 import { AT_THE_ARRIVAL, brandOfWait, type Input } from "../../../../runtime/src/shared/second/parking-words.ts";
+export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
 export { AT_THE_ARRIVAL, brandOfWait };
 
-const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
-const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
-
-// Parquer un ticket : son commentaire de parking, puis le label `parked`, écrits sur l'issue de `ticket`, sur tout
-// dépôt, sans box. C'est le seul chemin de l'app qui le parque : « waiting for… », « Wait for … » d'une carte du
-// manager (board-actions/answer-github.ts) et le second (second/parking.ts) le jouent. Un commentaire posté dont le
-// label est refusé se dit tel : le ticket n'est pas parqué.
-export async function park(repository: string, ticket: number, readEntry: Input, today: Date, client: ClientOfThePriority): Promise<Written> {
-  const [an, month, day] = readEntry.relance.split("-").map(Number);
-  const body = brandOfWait(readEntry, new Date(an ?? 0, (month ?? 1) - 1, day ?? 1));
-  const tickets = ticketStore(client.provider, repository, client.lire, client.ecrire);
-  let address = ticketUrl(client.provider, repository, ticket);
-  try {
-    const workstation = await tickets.comment(ticket, body);
-    if (workstation.status !== 201) throw refusalOf("the comment", workstation);
-    const url = object(workstation.data).html_url;
-    if (typeof url === "string") address = url;
-  } catch (error) {
-    return { refus: `nothing was changed: GitHub did not take the WAITING comment on #${ticket}`, detail: reason(error) };
-  }
-  try {
-    const pose = await tickets.label(ticket, LABEL_PARKED);
-    if (pose.status !== 200) throw refusalOf(`\`${LABEL_PARKED}\``, pose);
-  } catch (error) {
-    return { refus: `#${ticket} is not parked: its comment is posted, but GitHub did not set \`${LABEL_PARKED}\` — try again`, detail: reason(error) };
-  }
-  return { fait: `in WAITING on GitHub: #${ticket} awaits ${readEntry.qui}, follow-up on ${readEntry.relance}`, detail: address };
-}
+export const park = (repository: string, ticket: number, readEntry: Input, _today: Date, client: ClientOfThePriority): Promise<Written> => parkTicket(ticketingOf(client, repository), ticket, readEntry);

@@ -12,7 +12,9 @@ const DELAY_OF_HOOK_S = 45;
 
 // Le projet tel que la file se lit : son nom, et son dépôt GitHub quand le fichier des projets le donne — sinon
 // celui de l'`origin` du dossier de la session ; `base`, sa branche d'intégration, quand il la donne.
-export type Target = { nom: string; depot?: string; base?: string; tickets?: string };
+export type Target = { nom: string; depot?: string; base?: string; tickets?: string; hosting?: string };
+
+export const hostingWords = (target: Target): string[] => (target.hosting === undefined ? [] : ["--hosting", target.hosting]);
 
 // Citée pour le shell qui joue le crochet. Sous Windows, `claude` le joue par le `bash` de Git, qui lit `C:/…`.
 export const cite1 = (word: string, separator: string) => `'${(separator === "\\" ? word.replaceAll("\\", "/") : word).replaceAll("'", `'\\''`)}'`;
@@ -20,8 +22,6 @@ export const cite1 = (word: string, separator: string) => `'${(separator === "\\
 // Le crochet `SessionStart` qui joue `words` (le premier, `node`) à l'ouverture, à la reprise et après chaque compaction.
 export const sessionStartHook = (words: string[], separator: string | undefined, timeout: number): Hooks => ({ [EVENT]: [{ matcher: MATCHER, hooks: [{ type: "command", command: words.map((word) => cite1(word, separator ?? sep)).join(" "), timeout }] }] });
 
-// Le crochet des réglages du second : `node <script> <nom> <depot> <gh>` — le script est celui de l'app (second/file.ts) ou de la station
-// (runtime/src/second/station-file.ts) : le rôle et les crochets sont ici, ce qui lit la file dépend de ce qui porte le second.
 export function hooksOfTheFile(options: { node: string; gh: string; cible: Target; script: string; separateur?: string }): Hooks {
-  return sessionStartHook([options.node, options.script, options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
+  return sessionStartHook([options.node, options.script, ...hostingWords(options.cible), options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
 }

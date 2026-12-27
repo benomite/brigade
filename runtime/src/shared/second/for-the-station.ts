@@ -1,5 +1,3 @@
-// What the station's second takes from what it shares with the computer's: its turn (role and hooks) and its channel over the
-// station's own `gh`. The rest of what it needs is re-exported here so that the shared interface names it in one block.
 import { callOfGh, gistTransport, rawByFetch } from "../account/gist-transport.ts";
 import { conversationChannel } from "../conversation-channel.ts";
 import { MAX_TEXT_BYTES } from "../conversation.ts";
@@ -11,9 +9,10 @@ import { ROLE_OF_SECOND, settingsOfSecond, type SecondTurn } from "./launch.ts";
 
 export { vueOf } from "./blockage-of-second.ts";
 export type { CardOfTheVue, VueOfProject } from "./context-of-blockage.ts";
-export { EVENT } from "./hook-of-the-file.ts";
-export { context as contextOfParking, playParking, type Written } from "./parking-command.ts";
-export { brandOfWait } from "./parking-words.ts";
+export { EVENT, type Target } from "./hook-of-the-file.ts";
+export { blockAwaiting } from "./block-awaiting.ts";
+export { context as contextOfParking, playParking } from "./parking-command.ts";
+export { park, unpark, type Ticketing } from "./parking-writes.ts";
 export type { SecondTurn } from "./launch.ts";
 
 export function turnOfSecond(options: { node: string; cible: Target; views: string; scripts: { file: string; parking: string } }): SecondTurn {

@@ -1,5 +1,4 @@
 // Le rôle du second part avec l'app installée : le .dmg du Mac, l'installeur de Windows et l'AppImage Linux portent `src/` entier,
-// donc `runtime/src/shared/second/role.md`, là où le lancement du second le cherche (runtime/src/shared/second/launch.ts). L'app n'est pas une
 // archive asar : `claude` lit ce fichier comme n'importe quel autre.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,8 +12,6 @@ import { assembler as assembleForWindows } from "../../packaging/windows.ts";
 import { ROLE_OF_SECOND } from "../../../runtime/src/shared/second/launch.ts";
 import { PACKAGES } from "../helpers/posix.ts";
 
-// Où le rôle se range dans le paquet : avec le runtime, `runtime/src/shared/second/role.md`, comme dans le dépôt — la seule source du rôle,
-// que l'app lit par ses imports de `runtime/src/shared/second/`.
 const IN_THE_PACKAGE = join(RUNTIME_OF_PACKAGE, relative(RUNTIME, ROLE_OF_SECOND));
 
 function folder(t: TestContext): string {

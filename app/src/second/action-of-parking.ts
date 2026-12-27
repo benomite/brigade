@@ -1,8 +1,6 @@
 // Ce que joue la commande de parking du second (parking.ts) : les deux mêmes fonctions que les boutons de l'app — `parquer`
 // (vue/wait/wait-github.ts) et `deparquer` (actions-github.ts) —, écrites sur l'issue du ticket, sur tout dépôt
 // GitHub, sans commande ni shell de la box, par le jeton du `gh` de ce poste. Un ticket parqué ou déparqué par le second
-// est donc dans l'état exact où l'app le met. Les mots de la commande, ses vérifications et ses codes de sortie sont ceux de la
-// station (runtime/src/shared/second/parking-command.ts) : seul ce qui écrit sur le ticket diffère.
 import { unpark } from "../actions-github.ts";
 import type { ClientOfThePriority } from "../priority.ts";
 import { park } from "../vue/wait/wait-github.ts";

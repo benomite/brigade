@@ -1,6 +1,3 @@
-// The project's view for the station's second, for its "why are we blocked?" hook (blockage-of-second.ts): the app deposits the view of
-// its board for the computer's second; the station has no board, so it puts the cards of the rail it reads from the ticket store — the open
-// tickets the kitchen serves, by their labels — before each turn of the second. Each card says what it waits on.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { LABELS, vueOf, type CardOfTheVue, type VueOfProject } from "../shared/index.ts";
 import type { TicketStore } from "../ticket-store/index.ts";

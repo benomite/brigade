@@ -210,7 +210,6 @@ export function conversationChannel(settings: Settings) {
       await write(markFailed(entry.message, reason, station, at()));
     },
 
-    // The conversation as it is written now, never from the cache (a write empties it): what an answering station tells its second.
     async current(): Promise<Conversation> {
       const conversation = readConversation(await freshFiles());
       if (conversation === null || conversation.project !== project) throw new Error("the conversation gist is no longer this project's");

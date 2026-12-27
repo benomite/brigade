@@ -41,8 +41,6 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
       const engine = stationed(chosen.engine);
       const missing = missingSafeguard(engine);
       if (missing !== null) throw new Error(`no agent launched: ${missing}`);
-      // No BRIGADE_ variable and no GitHub or GitLab token reach an agent: it reads its ticket from its input. The one exception is the
-      // second, who files the chef's directions as tickets with the station's own access to the code host (docs/runtime/the-station-second.md).
       const { GH_TOKEN: _gh, GITHUB_TOKEN: _github, GITLAB_TOKEN: _gitlab, ...withoutTokens } = place.env;
       const environment = kind === "second" ? place.env : withoutTokens;
       const port = place.portOf();

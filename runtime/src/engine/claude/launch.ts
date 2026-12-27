@@ -31,7 +31,6 @@ export function argumentsClaude(calibration: { model: string; effort: string }, 
     "--disable-slash-commands",
     "--strict-mcp-config",
     ...(session === undefined ? [] : ["--resume", session, "--fork-session"]),
-    // The second's role is read from its file, and its hooks are given on the line: nothing is written in the project's `.claude/`.
     ...(second === undefined ? [] : ["--append-system-prompt-file", second.role, "--settings", JSON.stringify(second.settings)]),
     "--disallowedTools",
     ...forbidden(denied),

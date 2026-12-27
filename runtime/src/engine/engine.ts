@@ -32,7 +32,6 @@ export type StartRequest = {
   privateTemp?: string;
   // An earlier conversation to continue, forked.
   resume?: string;
-  // The second's turn: its role (a file, added to the system prompt) and its hooks (`second/launch.ts`), the same as on the computer.
   second?: { role: string; settings: { hooks?: Record<string, unknown[]> } };
   // The code host's own merge commands, denied on top of `DENIED_COMMANDS`.
   denied?: readonly string[];
