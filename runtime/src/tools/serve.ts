@@ -2,9 +2,10 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync }
 import { join } from "node:path";
 import { readText, execFileSync, TOOLS_DECLARATION, readTools, type Tool } from "../shared/index.ts";
 import { callTool, readSecrets, toolRefusal, type ToolResult } from "./call.ts";
+import type { ScreenResult } from "../launch/proof-run.ts";
 import { SPOOL, servePending } from "./spool.ts";
 
-export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; screen?: (worktree: string, tool: Tool, args: string[]) => Promise<string | null>; stateDir: string; log: (line: string) => void };
+export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; screen?: (worktree: string, tool: Tool, args: string[]) => Promise<ScreenResult>; stateDir: string; log: (line: string) => void };
 
 function exportBase(clone: string, base: string, into: string): void {
   const tar = join(into, "base.tar"), tree = join(into, "tree");
@@ -25,9 +26,9 @@ export function handlerFor(options: Omit<ServeOptions, "worktrees">) {
       const { tools } = readTools(readText(join(root, TOOLS_DECLARATION), `{"tools":[]}`));
       const screened = tools.find((one) => one.name === name && one.secret === undefined && one.display === true);
       if (screened !== undefined && options.screen !== undefined && worktree !== undefined && Array.isArray(args) && args.every((arg) => typeof arg === "string")) {
-        const failed = await options.screen(worktree, screened, args);
+        const { failed, exit, output } = await options.screen(worktree, screened, args);
         options.log(`tool ${screened.name}: ${failed ?? "drawn on a virtual screen"}`);
-        return failed === null ? { ok: true, exit: 0, output: "", files: [] } : toolRefusal(`tool “${screened.name}”: ${failed}`);
+        return failed === null ? { ok: true, exit, output, files: [] } : { ...toolRefusal(`tool “${screened.name}”: ${failed}`), exit, output };
       }
       const secrets = options.secretsFile && existsSync(options.secretsFile) ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {};
       const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });

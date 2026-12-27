@@ -10,19 +10,23 @@ type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
 
+const MAX_OUTPUT = 1 << 20;
+
+export type ScreenResult = { failed: string | null; exit: number | null; output: string };
+
 function exec(bin: string, args: string[], o: SpawnOptions, what: string, limit: number = LIMITS.proofSeconds, steps = false) {
-  return new Promise<string | null>((done) => {
-    let said = "";
+  return new Promise<ScreenResult>((done) => {
+    let said = "", output = "";
     const start = Date.now(), lines: { at: number; text: string }[] = [];
-    const child = spawn(bin, args, { stdio: ["ignore", steps ? "pipe" : "ignore", "pipe"], timeout: limit * 1000, killSignal: "SIGKILL", ...o });
+    const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], timeout: limit * 1000, killSignal: "SIGKILL", ...o });
     const note = (chunk: Buffer) => { for (const text of chunk.toString().split("\n")) if (text.trim() !== "") lines.push({ at: Date.now(), text: text.trim().slice(0, 80) }); };
-    child.stdout?.on("data", note);
+    child.stdout?.on("data", (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); if (steps) note(chunk); });
     child.stderr?.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-500); if (steps) note(chunk); });
-    child.on("error", (error) => done(error.message));
+    child.on("error", (error) => done({ failed: error.message, exit: null, output }));
     child.on("close", (code) => {
       const end = Date.now(), slow = steps ? lines.map((line, i) => ({ text: line.text, ms: (lines[i + 1]?.at ?? end) - line.at })).sort((a, b) => b.ms - a.ms)[0] : undefined;
       const took = steps ? ` [it ran ${Math.round((end - start) / 1000)} s${slow === undefined ? "" : `; slowest step: “${slow.text}”, ${Math.round(slow.ms / 1000)} s`}]` : "";
-      done(code === 0 ? null : `${what} ${code === null ? `was stopped after ${limit} s` : `exited with ${code}`}${took}: ${said.trim()}`);
+      done({ failed: code === 0 ? null : `${what} ${code === null ? `was stopped after ${limit} s` : `exited with ${code}`}${took}: ${said.trim()}`, exit: code, output });
     });
   });
 }
@@ -35,8 +39,8 @@ async function prepare(folder: string, setup: { from: string; issue: number } | 
   const cached = cacheOf(from), restored = cached !== undefined && fs.existsSync(cached);
   if (restored) fs.cpSync(cached, dir, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true });
   const [bin = "", ...fixed] = enclose(dir, true);
-  const failed = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, proxyVariables(port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
-  if (failed !== null) return `preparing the folder failed: ${failed}`;
+  const setupRun = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, proxyVariables(port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
+  if (setupRun.failed !== null) return `preparing the folder failed: ${setupRun.failed}`;
   if (cached !== undefined && !restored && from === dir) keep(dir, cached);
   return null;
 }
@@ -74,7 +78,7 @@ function runEnclosed(place: ReturnType<typeof enclosureOf>, env: Env, folder: st
 
 export function screenRun(clone: string, env: Env = process.env) {
   const place = enclosureOf(clone, env, process.platform);
-  return (worktree: string, tool: Tool, args: string[]) => runEnclosed(place, env, worktree, tool, args);
+  return (worktree: string, tool: Tool, args: string[]): Promise<ScreenResult> => runEnclosed(place, env, worktree, tool, args);
 }
 
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
@@ -86,6 +90,6 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     const missing = await prepare(folder, setup, env, enclose, port).finally(() => gate?.fermer());
     if (missing !== null) return missing;
     fs.mkdirSync(join(fs.realpathSync.native(folder), PROOF_DIR), { recursive: true });
-    return runEnclosed(place, env, folder, tool, ["--gallery", PROOF_DIR]);
+    return (await runEnclosed(place, env, folder, tool, ["--gallery", PROOF_DIR])).failed;
   };
 }

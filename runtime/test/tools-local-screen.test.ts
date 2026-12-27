@@ -16,7 +16,8 @@ const skip = posixOnly("runs bwrap and xvfb-run") || (!usable && "needs a usable
 
 const DRAW = `[ -n "$DISPLAY" ] || exit 7
 [ -S "/tmp/.X11-unix/X\${DISPLAY#:}" ] || [ -n "$WAYLAND_DISPLAY" ] || { echo "no X socket for $DISPLAY"; exit 8; }
-mkdir -p "$1"; echo "drawn on $DISPLAY" > "$1/zone.png"`;
+mkdir -p "$1"; echo "drawn on $DISPLAY" > "$1/zone.png"
+echo "says $1"`;
 
 function project(declaration: object = { display: true }) {
   const root = realpathSync(mkdtempSync(join(tmpdir(), "local-screen-"))), clone = join(root, "clone"), worktree = join(root, "wt");
@@ -55,4 +56,17 @@ test("a tool that does not declare a display is still run by ask.ts itself, with
     delete process.env.DISPLAY;
     try { assert.equal(runLocal(worktree, "zones", ["out"]), 7); } finally { if (before !== undefined) process.env.DISPLAY = before; }
   } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a display tool served by the kitchen hands its output and its exit code back to the cook (#6464)", { skip }, async (t) => {
+  const { root, clone, worktree, env } = project();
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const served = handlerFor({ clone, base: "main", stateDir: join(root, "state"), screen: screenRun(clone, env), log: () => {} });
+  const drawn = await served("zones", ["out"], worktree);
+  assert.equal(drawn.output.trim(), "says out");
+  assert.equal(drawn.exit, 0);
+  const refused = await handlerFor({ clone, base: "main", stateDir: join(root, "state"), screen: async (...call) => screenRun(clone, env)(...call).then((one) => ({ ...one, failed: "it exited with 3", exit: 3 })), log: () => {} })("zones", ["out"], worktree);
+  assert.equal(refused.ok, false);
+  assert.equal(refused.exit, 3);
+  assert.equal(refused.output.trim(), "says out");
 });
