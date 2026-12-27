@@ -1,9 +1,9 @@
 // A ticket that names a `.claude/brigade/` file authorizes its cook to write it (#6057); the cook's sandbox is then the setup one.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { authorizesBrigade } from "../../src/bac-a-sable/brigade-ticket.ts";
-import { configurer } from "../../src/bac-a-sable/configuration.ts";
-import { dansLeBacASableLocal } from "../../src/bac-a-sable/local.ts";
+import { authorizesBrigade } from "../../src/sandbox/brigade-ticket.ts";
+import { configure } from "../../src/sandbox/configuration.ts";
+import { inLocalSandbox } from "../../src/sandbox/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 
 test("a ticket naming a file of .claude/brigade/ authorizes it, any other ticket does not", () => {
@@ -16,7 +16,7 @@ test("the sandbox of a cook whose ticket authorizes it opens .claude/brigade/ th
   const bac = { version: "2.1.300", home: "/Users/chef", caches: [], hotes: () => [] };
   const args = argumentsClaude({ model: "sonnet", effort: "low" });
   const mode = (a: string[]) => a[a.indexOf("--permission-mode") + 1];
-  assert.equal(mode(dansLeBacASableLocal(bac, args, "/w/t", [], true)), "default");
-  assert.equal(mode(dansLeBacASableLocal(bac, args, "/w/t", [], false)), "dontAsk");
-  assert.ok(configurer({ worktree: "/w/t", caches: [], hotes: [], home: "/Users/chef", brigade: true }).reglages.hooks.PermissionRequest);
+  assert.equal(mode(inLocalSandbox(bac, args, "/w/t", [], true)), "default");
+  assert.equal(mode(inLocalSandbox(bac, args, "/w/t", [], false)), "dontAsk");
+  assert.ok(configure({ worktree: "/w/t", caches: [], hotes: [], home: "/Users/chef", brigade: true }).reglages.hooks.PermissionRequest);
 });

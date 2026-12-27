@@ -18,26 +18,26 @@ import { entryPoints, filesUnder, INTERFACE, servicesOf, SRC } from "../services
 // A new service gets a ceiling here at its size plus a small margin (2%, at least 20 lines, rounded up to ten).
 const CEILINGS: Record<string, number> = {
   account: 30,
-  "bac-a-sable": 1050,
   ci: 520,
   closing: 590,
   "code-host": 320,
-  "connexion-max": 420,
   design: 1440,
   engine: 240,
   epics: 1120,
   kitchen: 3590,
   launch: 1290,
   lock: 340,
-  "mise-a-jour": 990,
+  "max-connection": 420,
   relay: 490,
   repositories: 1380,
+  sandbox: 1050,
   second: 770,
   shared: 4640,
   station: 710,
   supervision: 430,
   "ticket-store": 80,
   tools: 700,
+  update: 990,
 };
 // What a cook reads first: the entry points (`kitchen/main.ts` and the table of docs/runtime/README.md) and every interface.
 const FIRST_READ_LIMIT = 1280;

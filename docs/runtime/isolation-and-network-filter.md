@@ -30,4 +30,4 @@ from holding all three at once. See Simon Willison's article on the
 - [The agents' sandbox](bac-a-sable.md): `bwrap` on Linux, Claude Code's sandbox on macOS, and what an agent may do
   on the network.
 - The kitchen's launch: `runtime/src/launch/kitchen-launch.ts` and `kitchen-sandbox.ts`; the gates:
-  `runtime/src/station/portes.ts`.
+  `runtime/src/station/doors.ts`.

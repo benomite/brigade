@@ -2,18 +2,14 @@ import { LABELS } from "../labels.ts";
 
 export type Input = { quoi: string; qui: string; relance: string };
 const two = (n: number) => String(n).padStart(2, "0");
-// Un jour du calendrier du poste, tel qu'un `<input type="date">` l'écrit.
 export const dayOf = (date: Date) => `${date.getFullYear()}-${two(date.getMonth() + 1)}-${two(date.getDate())}`;
 
-// Un caractère de contrôle (terminals.ts, `CONTROLE`) : un saut de ligne enverrait la commande avant son terme.
 const CONTROL = /[\x00-\x1f\x7f]/;
 const DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const WITHOUT_CONTROL = "nothing is written: what you typed carries a control character, and a line break would have sent the command";
 export const WITHOUT_WHAT = "nothing is written: say what it waits for, in your words";
 const WITHOUT_WHO = "nothing is written: say whom it waits for — the client, a team, a person";
 
-// Ce que le formulaire dit de la relance, ou pourquoi elle ne part pas : un jour du
-// calendrier, après aujourd'hui — le runtime prend ce jour-là à minuit, et refuse ce qui est passé.
 function relaunchOf(value: string, today: Date): string | { refus: string } {
   const [, an, month, day] = DAY.exec(value) ?? [];
   const date = an === undefined ? undefined : new Date(Number(an), Number(month) - 1, Number(day));
@@ -22,8 +18,6 @@ function relaunchOf(value: string, today: Date): string | { refus: string } {
   return value;
 }
 
-// Ce que le chef a rempli, débarrassé de ses blancs — ou pourquoi rien ne part : rien sur ce qu'il attend ou de qui, un
-// caractère de contrôle, une relance qui n'est pas un jour à venir. `aujourdhui` : le jour du poste, qui borne la relance.
 export function inputRead(input: unknown, today: Date): Input | { refus: string } {
   const fields = typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
   const [what = "", who = "", relaunch = ""] = [fields.quoi, fields.qui, fields.relance].map((value) => (typeof value === "string" ? value.trim() : ""));

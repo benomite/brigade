@@ -55,6 +55,18 @@ export const newNameOf = (file: string, name: string): string => NAMES[`${file}#
 // Files and folders whose word-by-word name would be wrong, or would land on
 // another's: their new name (the last part only), keyed by their path.
 export const PATHS: Record<string, string> = {
+  "runtime/src/bac-a-sable/crochet-bash.ts": "bash-hook.ts",
+  "runtime/src/bac-a-sable/crochet-brigade.ts": "brigade-hook.ts",
+  "runtime/src/bac-a-sable/services-locaux.ts": "local-services.ts",
+  "runtime/src/bac-a-sable/echappement.ts": "escape.ts",
+  "runtime/src/connexion-max": "max-connection",
+  "runtime/src/mise-a-jour/mettre-a-jour.ts": "update.ts",
+  "runtime/src/relay/arbre.ts": "process-tree.ts",
+  "runtime/src/relay/lignes-masquees.ts": "masked-lines.ts",
+  "runtime/src/relay/relais.ts": "relay.ts",
+  "runtime/src/relay/identifiants.ts": "credentials.ts",
+  "runtime/src/shared/sans-invite.ts": "no-prompt.ts",
+  "runtime/src/shared/droits.ts": "permissions.ts",
   // The project menu's Know-how tab (#4241), beside Settings' know-how section (`vue/know-how`).
   "app/src/vue/savoir-faire": "know-how-tab",
   "app/test/vue/savoir-faire": "know-how-tab",

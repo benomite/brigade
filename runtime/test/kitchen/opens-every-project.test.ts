@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { lireEnService } from "../../src/mise-a-jour/en-service.ts";
+import { readInService } from "../../src/update/in-service.ts";
 import { depotGit, ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, jusqua, repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -23,7 +23,7 @@ test("every project is served from the start, while the first one's turn still w
   let said = "";
   kitchen.stdout.on("data", (chunk: Buffer) => (said += chunk.toString()));
   kitchen.stderr.on("data", (chunk: Buffer) => (said += chunk.toString()));
-  await jusqua(() => (lireEnService(station)?.servis.length ?? 0) === 2).catch(() => assert.fail(`en-service: ${JSON.stringify(lireEnService(station))}\n${said}`));
-  assert.deepEqual(lireEnService(station)?.servis, ["first", "second"]);
+  await jusqua(() => (readInService(station)?.servis.length ?? 0) === 2).catch(() => assert.fail(`en-service: ${JSON.stringify(readInService(station))}\n${said}`));
+  assert.deepEqual(readInService(station)?.servis, ["first", "second"]);
   assert.doesNotMatch(said, /first: turn failed/, "the first project's turn has not ended yet");
 });

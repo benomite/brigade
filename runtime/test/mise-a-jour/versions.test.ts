@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
-import { comparerVersions } from "../../src/mise-a-jour/versions.ts";
+import { compareVersions } from "../../src/update/versions.ts";
 
 const sansDpkg = spawnSync("dpkg", ["--version"]).status !== 0 && "`dpkg` manque sur cette machine : rien à quoi comparer";
 
@@ -27,11 +27,11 @@ const PAIRES: Array<[string, string]> = [
 
 test("des versions de la station : ce qui vient après vient après, comme dpkg les range", () => {
   for (const [avant, apres] of PAIRES) {
-    assert.ok(comparerVersions(avant, apres) < 0, `${avant} < ${apres}`);
-    assert.ok(comparerVersions(apres, avant) > 0, `${apres} > ${avant}`);
-    assert.equal(comparerVersions(avant, avant), 0, avant);
+    assert.ok(compareVersions(avant, apres) < 0, `${avant} < ${apres}`);
+    assert.ok(compareVersions(apres, avant) > 0, `${apres} > ${avant}`);
+    assert.equal(compareVersions(avant, avant), 0, avant);
   }
-  assert.equal(comparerVersions("1.00", "1.0"), 0);
+  assert.equal(compareVersions("1.00", "1.0"), 0);
 });
 
 test("l'ordre est bien celui de `dpkg --compare-versions`", { skip: sansDpkg }, () => {
@@ -39,7 +39,7 @@ test("l'ordre est bien celui de `dpkg --compare-versions`", { skip: sansDpkg }, 
     for (const [x, y] of [[a, b], [b, a], [a, a]] as const) {
       const lt = spawnSync("dpkg", ["--compare-versions", x, "lt", y]).status === 0;
       const eq = spawnSync("dpkg", ["--compare-versions", x, "eq", y]).status === 0;
-      assert.equal(Math.sign(comparerVersions(x, y)), lt ? -1 : eq ? 0 : 1, `${x} / ${y}`);
+      assert.equal(Math.sign(compareVersions(x, y)), lt ? -1 : eq ? 0 : 1, `${x} / ${y}`);
     }
   }
 });

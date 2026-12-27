@@ -7,9 +7,9 @@ import { connect, createServer, type AddressInfo, type Server } from "node:net";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
 import { sleep } from "../../src/shared/sleep.ts";
-import { KITCHEN_ALLOWLIST } from "../../src/station/porte-journal.ts";
-import { ouvrirPorte } from "../../src/station/porte.ts";
-import { ecrirePortes, lirePortes, tenirPortes } from "../../src/station/portes.ts";
+import { KITCHEN_ALLOWLIST } from "../../src/station/door-log.ts";
+import { openDoor } from "../../src/station/door.ts";
+import { writeDoors, readDoors, holdDoors } from "../../src/station/doors.ts";
 import { jusqua, lancer, repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -19,7 +19,7 @@ async function attendrePorteDeLaStation(fichier: string, options: { dire: (ligne
   const debut = Date.now();
   let dit = false;
   for (;;) {
-    const { station } = lirePortes(fichier);
+    const { station } = readDoors(fichier);
     if (station !== null) return station;
     if (!dit && Date.now() - debut >= (options.patienceMs ?? 3000)) {
       options.dire(`brigade : la station attend sa porte — brigade-station-porte.service n'a pas encore écrit son port dans ${fichier} (journalctl -u brigade-station-porte.service)`);
@@ -29,7 +29,7 @@ async function attendrePorteDeLaStation(fichier: string, options: { dire: (ligne
   }
 }
 
-const TENIR = join(import.meta.dirname, "../../src/station/tenir-portes.ts");
+const TENIR = join(import.meta.dirname, "../../src/station/hold-doors.ts");
 
 const ecouter = (serveur: Server) => new Promise<number>((resoudre) => serveur.listen(0, "127.0.0.1", () => resoudre((serveur.address() as AddressInfo).port)));
 
@@ -76,14 +76,14 @@ const refus = (lignes: string[], nom: string) => lignes.filter((ligne) => ligne.
 
 async function tenir(t: TestContext, racine: string, fichier: string, vers: number) {
   const lignes: string[] = [];
-  const tenues = await tenirPortes({
+  const tenues = await holdDoors({
     racine,
     fichier,
     dire: (ligne) => void lignes.push(ligne),
     // Aucune relecture ne vient d'une minuterie : le test relit quand il veut.
     relectureMs: 3_600_000,
     // Quel que soit le nom, l'extérieur est le serveur du test.
-    ouvrir: (options) => ouvrirPorte({ ...options, joindre: () => connect({ host: "127.0.0.1", port: vers }) }),
+    ouvrir: (options) => openDoor({ ...options, joindre: () => connect({ host: "127.0.0.1", port: vers }) }),
   });
   t.after(() => tenues.arreter());
   return { tenues, lignes };
@@ -94,7 +94,7 @@ describe("les portes de la station", { concurrency: 4 }, () => {
     const { racine, fichier } = uneStation(t, { calcul: ["registry.npmjs.org"], espace: ["pypi.org"] });
     const { tenues, lignes } = await tenir(t, racine, fichier, await exterieur(t));
 
-    const ports = lirePortes(fichier);
+    const ports = readDoors(fichier);
     assert.deepEqual(ports, tenues.ports());
     assert.deepEqual(Object.keys(ports.projets), ["calcul", "espace"]);
     const { calcul = 0, espace = 0 } = ports.projets;
@@ -126,18 +126,18 @@ describe("les portes de la station", { concurrency: 4 }, () => {
     const { racine, fichier, configurer } = uneStation(t, { calcul: [], espace: [] });
     configurer(["calcul"]);
     const { tenues, lignes } = await tenir(t, racine, fichier, await exterieur(t));
-    assert.deepEqual(Object.keys(lirePortes(fichier).projets), ["calcul"]);
+    assert.deepEqual(Object.keys(readDoors(fichier).projets), ["calcul"]);
 
     configurer(["calcul", "espace"]);
     await tenues.relire();
-    const { espace = 0 } = lirePortes(fichier).projets;
+    const { espace = 0 } = readDoors(fichier).projets;
     assert.ok(espace > 0);
     assert.equal(await demander(espace, "api.github.com:443"), "HTTP/1.1 200 Connection Established");
     assert.ok(lignes.includes(`brigade [espace] : porte ouverte — 127.0.0.1:${espace}, liste blanche lue dans ${join(racine, "kitchen/espace", KITCHEN_ALLOWLIST)}`), lignes.join("\n"));
 
     configurer(["espace"]);
     await tenues.relire();
-    assert.deepEqual(Object.keys(lirePortes(fichier).projets), ["espace"]);
+    assert.deepEqual(Object.keys(readDoors(fichier).projets), ["espace"]);
     assert.ok(lignes.includes("brigade [calcul] : retiré de la configuration : sa porte est fermée"), lignes.join("\n"));
   });
 
@@ -145,19 +145,19 @@ describe("les portes de la station", { concurrency: 4 }, () => {
     const { racine, fichier } = uneStation(t, { calcul: [], espace: [] });
     const vers = await exterieur(t);
     const premieres = await tenir(t, racine, fichier, vers);
-    const avant = lirePortes(fichier);
+    const avant = readDoors(fichier);
     await premieres.tenues.arreter();
     const secondes = await tenir(t, racine, fichier, vers);
-    assert.deepEqual(lirePortes(fichier), avant);
+    assert.deepEqual(readDoors(fichier), avant);
     await secondes.tenues.arreter();
 
     // Le port d'espace est pris par un autre.
     const autre = createServer();
     const pris = await ecouter(autre);
     t.after(() => void autre.close());
-    ecrirePortes(fichier, { ...avant, projets: { ...avant.projets, espace: pris } });
+    writeDoors(fichier, { ...avant, projets: { ...avant.projets, espace: pris } });
     const troisiemes = await tenir(t, racine, fichier, vers);
-    const apres = lirePortes(fichier);
+    const apres = readDoors(fichier);
     assert.deepEqual([apres.station, apres.projets.calcul], [avant.station, avant.projets.calcul]);
     assert.notEqual(apres.projets.espace, pris);
     assert.ok(troisiemes.lignes.includes(`brigade [espace] : le port ${pris} de sa porte est pris (EADDRINUSE) : elle en prend un autre`), troisiemes.lignes.join("\n"));
@@ -169,10 +169,10 @@ describe("les portes de la station", { concurrency: 4 }, () => {
     const tenues = lancer(t, TENIR, [], { BRIGADE_STATION_DIR: racine, BRIGADE_STATION_PORTES: fichier });
     await tenues.attendre("portes de la station ouvertes");
     assert.match(tenues.sortie(), new RegExp(`portes de la station ouvertes — pid ${tenues.process.pid}, ports écrits dans ${fichier} ; 1 projet : calcul`));
-    assert.deepEqual(Object.keys(lirePortes(fichier).projets), ["calcul"]);
+    assert.deepEqual(Object.keys(readDoors(fichier).projets), ["calcul"]);
     configurer(["calcul", "espace"]);
     tenues.process.kill("SIGHUP");
-    await jusqua(() => "espace" in lirePortes(fichier).projets);
+    await jusqua(() => "espace" in readDoors(fichier).projets);
     tenues.process.kill("SIGTERM");
     assert.equal(await tenues.fin, 0);
     assert.match(tenues.sortie(), /portes de la station fermées \(SIGTERM\)/);
@@ -207,7 +207,7 @@ test("sans sa porte, la station le dit une fois, passé trois secondes, et rend 
   assert.equal(dits.length, 1);
   assert.equal(port, undefined);
 
-  ecrirePortes(fichier, { station: 4242, projets: {} });
+  writeDoors(fichier, { station: 4242, projets: {} });
   await avancer(200);
   assert.equal(port, 4242);
 });

@@ -10,22 +10,22 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { delimiter, join, posix } from "node:path";
 import { test } from "node:test";
-import { argumentsDuBacASable, BacASableInvalide, CONSIGNE_DE_REFUS, configurer, LECTURES_INTERDITES, type Cook } from "../../src/bac-a-sable/configuration.ts";
-import { DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
-import { estUneVerification, viseUneVerification } from "../../src/bac-a-sable/verification.ts";
-import { droitsDInstallation } from "../../src/bac-a-sable/installation.ts";
-import { reglesDuProjet, type Regle } from "../../src/bac-a-sable/reseau.ts";
+import { sandboxArguments, InvalidSandbox, REFUSAL_INSTRUCTION, configure, FORBIDDEN_READS, type Cook } from "../../src/sandbox/configuration.ts";
+import { RefusedDeclaration, readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
+import { isACheck, aimsAtACheck } from "../../src/sandbox/verification.ts";
+import { installRights } from "../../src/sandbox/installation.ts";
+import { projectRules, type HostRule } from "../../src/sandbox/network.ts";
 import { CACHE_DE_COMPILATION } from "../outils.ts";
 
 const HOME = "/Users/chef";
 const WORKTREE = "/Users/chef/brigade-wt/850-bac-a-sable";
 const CACHES = ["/Users/chef/.npm", "/Users/chef/Library/Caches/pnpm"];
 // La déclaration de Brigade lui-même : ses cooks lancent ses gates par elle.
-const D = lireDeclarationBacASable(readFileSync(new URL("../../../.claude/brigade/bac-a-sable.json", import.meta.url), "utf8"))!;
-const projet = (hotes: string[] = []): Cook => ({ worktree: WORKTREE, caches: CACHES, hotes: reglesDuProjet(hotes), home: HOME });
-const INSTALLATION = droitsDInstallation(HOME);
+const D = readSandboxDeclaration(readFileSync(new URL("../../../.claude/brigade/bac-a-sable.json", import.meta.url), "utf8"))!;
+const projet = (hotes: string[] = []): Cook => ({ worktree: WORKTREE, caches: CACHES, hotes: projectRules(hotes), home: HOME });
+const INSTALLATION = installRights(HOME);
 const projetBrigade = (): Cook => ({ ...projet(), brigade: true });
-const projetSeul = (hotes: Regle[]): Cook => ({ ...projet(), hotes });
+const projetSeul = (hotes: HostRule[]): Cook => ({ ...projet(), hotes });
 // Les hôtes que joint le cook de toute station, Claude et GitHub, avant ceux de la liste du projet.
 const HOTES_DE_LA_STATION = [
   "anthropic.com",
@@ -41,7 +41,7 @@ const HOTES_DE_LA_STATION = [
 ];
 
 test("l'écriture n'est ouverte que dans le worktree et les caches du projet — au bac à sable comme aux outils de `claude`", () => {
-  const { modeDePermission, reglages } = configurer(projet());
+  const { modeDePermission, reglages } = configure(projet());
   const { sandbox, permissions } = reglages;
   assert.deepEqual(sandbox.filesystem.allowWrite, [...new Set([WORKTREE, ...CACHES, ...INSTALLATION])]);
   assert.deepEqual(
@@ -62,8 +62,8 @@ test("l'écriture n'est ouverte que dans le worktree et les caches du projet —
 });
 
 test("Write et Edit sont ouverts sur `.claude/brigade/` du worktree du cook, par son crochet PermissionRequest, hors de `dontAsk` — rien d'autre ne change (#2888)", () => {
-  const { modeDePermission, reglages } = configurer(projetBrigade());
-  const ordinaire = configurer(projet()).reglages;
+  const { modeDePermission, reglages } = configure(projetBrigade());
+  const ordinaire = configure(projet()).reglages;
   // `dontAsk` refuse toute demande, et `claude` demande toute écriture sous
   // `.claude/` avant de lire les règles : le cook part en `default`, où la
   // demande va au crochet.
@@ -71,7 +71,7 @@ test("Write et Edit sont ouverts sur `.claude/brigade/` du worktree du cook, par
   const [crochet, ...autres] = reglages.hooks.PermissionRequest ?? [];
   assert.deepEqual(autres, []);
   assert.equal(crochet?.matcher, "Write|Edit");
-  assert.match(crochet?.hooks[0]?.command ?? "", /crochet-brigade\.ts" "([^"]+)"$/);
+  assert.match(crochet?.hooks[0]?.command ?? "", /brigade-hook\.ts" "([^"]+)"$/);
   assert.equal(decodeURIComponent(/"([^"]+)"$/.exec(crochet?.hooks[0]?.command ?? "")?.[1] ?? ""), WORKTREE);
   // Ni règle, ni bac à sable, ni crochet Bash ne changent ; `bypassPermissions` reste désactivé.
   assert.deepEqual(reglages.permissions, ordinaire.permissions);
@@ -82,7 +82,7 @@ test("Write et Edit sont ouverts sur `.claude/brigade/` du worktree du cook, par
 
 test("le worktree passe au crochet encodé : un chemin à guillemet, dollar ou espace ne casse ni n'ouvre la commande (#2888)", () => {
   const worktree = '/Users/chef/wt/1 "a" $HOME `x`';
-  const commande = configurer({ ...projetBrigade(), worktree }).reglages.hooks.PermissionRequest?.[0]?.hooks[0]?.command ?? "";
+  const commande = configure({ ...projetBrigade(), worktree }).reglages.hooks.PermissionRequest?.[0]?.hooks[0]?.command ?? "";
   const argument = /"([^"]*)"$/.exec(commande)?.[1] ?? "";
   assert.doesNotMatch(argument, /["$`\\ ]/);
   assert.equal(decodeURIComponent(argument), worktree);
@@ -90,7 +90,7 @@ test("le worktree passe au crochet encodé : un chemin à guillemet, dollar ou e
 
 test("un ticket qui ne livre pas que `.claude/brigade/` part en `dontAsk`, sans crochet PermissionRequest : `.claude/brigade/` lui reste refusé (#2855)", () => {
   for (const cook of [projet(), { ...projet(), brigade: false }]) {
-    const { modeDePermission, reglages } = configurer(cook);
+    const { modeDePermission, reglages } = configure(cook);
     assert.equal(modeDePermission, "dontAsk");
     assert.equal("PermissionRequest" in reglages.hooks, false);
     assert.equal(reglages.permissions.allow.some((regle) => regle.includes(".claude/brigade")), false);
@@ -99,14 +99,14 @@ test("un ticket qui ne livre pas que `.claude/brigade/` part en `dontAsk`, sans 
 });
 
 test("un autre worktree, d'autres caches : la configuration n'ouvre que ceux-là, chemins nettoyés et sans doublon", () => {
-  const { reglages } = configurer({ ...projet(), worktree: "/Users/chef/wt/12-autre/", caches: ["~/.cargo/registry", "/Users/chef/wt/12-autre"] });
-  assert.deepEqual(reglages.sandbox.filesystem.allowWrite, ["/Users/chef/wt/12-autre", "/Users/chef/.cargo/registry", ...droitsDInstallation(HOME)]);
+  const { reglages } = configure({ ...projet(), worktree: "/Users/chef/wt/12-autre/", caches: ["~/.cargo/registry", "/Users/chef/wt/12-autre"] });
+  assert.deepEqual(reglages.sandbox.filesystem.allowWrite, ["/Users/chef/wt/12-autre", "/Users/chef/.cargo/registry", ...installRights(HOME)]);
   assert.equal(JSON.stringify(reglages).includes(WORKTREE), false);
-  assert.deepEqual(configurer({ ...projet(), caches: [] }).reglages.sandbox.filesystem.allowWrite, [WORKTREE, ...INSTALLATION]);
+  assert.deepEqual(configure({ ...projet(), caches: [] }).reglages.sandbox.filesystem.allowWrite, [WORKTREE, ...INSTALLATION]);
 });
 
 test("un lieu d'écriture qui ouvrirait le compte ou un accès interdit est refusé, en le disant", () => {
-  const refuse = (cook: Partial<Cook>, motif: RegExp) => assert.throws(() => configurer({ ...projet(), ...cook }), (erreur: unknown) => erreur instanceof BacASableInvalide && motif.test(erreur.message));
+  const refuse = (cook: Partial<Cook>, motif: RegExp) => assert.throws(() => configure({ ...projet(), ...cook }), (erreur: unknown) => erreur instanceof InvalidSandbox && motif.test(erreur.message));
   refuse({ caches: [HOME] }, /ni à la racine du compte/);
   refuse({ caches: ["~"] }, /ni à la racine du compte/);
   refuse({ caches: ["/"] }, /ni à la racine du compte/);
@@ -124,7 +124,7 @@ test("un lieu d'écriture qui ouvrirait le compte ou un accès interdit est refu
 
 test("la lecture de `~/.ssh`, des identifiants du chef et de ses accès de prod est interdite — au bac à sable comme aux outils de `claude`", () => {
   const prod = ["/Users/chef/prod/acces", "~/.config/scaleway", "/etc/brigade-prod"];
-  const { reglages } = configurer({ ...projet(), prod });
+  const { reglages } = configure({ ...projet(), prod });
   const { denyRead, denyWrite } = reglages.sandbox.filesystem;
   const interdits = [
     "/Users/chef/.ssh",
@@ -149,7 +149,7 @@ test("la lecture de `~/.ssh`, des identifiants du chef et de ses accès de prod 
     }
   }
   // Toute la liste par défaut, sous le compte que la station nomme.
-  assert.deepEqual(denyRead.slice(0, LECTURES_INTERDITES.length), LECTURES_INTERDITES.map((relatif) => `${HOME}/${relatif}`));
+  assert.deepEqual(denyRead.slice(0, FORBIDDEN_READS.length), FORBIDDEN_READS.map((relatif) => `${HOME}/${relatif}`));
   // Et aucune lecture n'est rouverte dessous.
   assert.equal("allowRead" in reglages.sandbox.filesystem, false);
   assert.deepEqual(
@@ -159,7 +159,7 @@ test("la lecture de `~/.ssh`, des identifiants du chef et de ses accès de prod 
 });
 
 test("un cook peut ouvrir un port local (Gradle, serveur de test), et cela n'ajoute aucun hôte joignable", () => {
-  const { reglages } = configurer(projet(["registry.npmjs.org"]));
+  const { reglages } = configure(projet(["registry.npmjs.org"]));
   const { network } = reglages.sandbox;
   assert.equal(network.allowLocalBinding, true);
   // Ni caractère générique, ni adresse : seule la liste du projet et celle de la station.
@@ -171,7 +171,7 @@ test("un cook peut ouvrir un port local (Gradle, serveur de test), et cela n'ajo
 });
 
 test("seuls les hôtes de la liste réseau du projet sont joignables, et un hôte hors de la liste est refusé quel que soit le mode", () => {
-  const { reglages } = configurer(projet(["registry.npmjs.org", "*.example.org", "db.example.net:5432"]));
+  const { reglages } = configure(projet(["registry.npmjs.org", "*.example.org", "db.example.net:5432"]));
   const { network } = reglages.sandbox;
   assert.deepEqual(network.allowedDomains, [
     ...HOTES_DE_LA_STATION,
@@ -192,7 +192,7 @@ test("seuls les hôtes de la liste réseau du projet sont joignables, et un hôt
 });
 
 test("avec une liste réseau vide, aucun hôte n'est joignable : ni par le bac à sable, ni par WebFetch", () => {
-  const { reglages } = configurer(projetSeul([]));
+  const { reglages } = configure(projetSeul([]));
   assert.deepEqual(reglages.sandbox.network.allowedDomains, []);
   assert.equal(reglages.sandbox.network.strictAllowlist, true);
   assert.deepEqual(
@@ -203,16 +203,16 @@ test("avec une liste réseau vide, aucun hôte n'est joignable : ni par le bac �
 
 test("un hôte de la liste qui n'en est pas un est refusé plutôt que d'ouvrir plus qu'il ne dit", () => {
   for (const hote of ["*", "*.com", "exemple.org/chemin", "EXEMPLE.org", "exemple.org ", "192.168.1.20"])
-    assert.throws(() => configurer(projetSeul([{ hote, sousDomaines: false, port: null, origine: "project" }])), BacASableInvalide, hote);
-  assert.throws(() => configurer(projetSeul([{ hote: "exemple.org", sousDomaines: false, port: 70000, origine: "project" }])), /port 70000/);
+    assert.throws(() => configure(projetSeul([{ hote, sousDomaines: false, port: null, origine: "project" }])), InvalidSandbox, hote);
+  assert.throws(() => configure(projetSeul([{ hote: "exemple.org", sousDomaines: false, port: 70000, origine: "project" }])), /port 70000/);
 });
 
 test("les arguments de lancement portent le mode du cook et des réglages qui se relisent tels quels", () => {
-  const config = configurer(projet(["registry.npmjs.org"]));
-  const args = argumentsDuBacASable(config);
+  const config = configure(projet(["registry.npmjs.org"]));
+  const args = sandboxArguments(config);
   assert.deepEqual(args.slice(0, 3), ["--permission-mode", "dontAsk", "--settings"]);
   assert.deepEqual(JSON.parse(args[3] ?? ""), config.reglages);
-  assert.deepEqual(args.slice(4), ["--append-system-prompt", CONSIGNE_DE_REFUS]);
+  assert.deepEqual(args.slice(4), ["--append-system-prompt", REFUSAL_INSTRUCTION]);
 });
 
 // Un pnpm 10 : celui du poste s'il en est un, sinon un pnpm 10 installé avec
@@ -272,7 +272,7 @@ type Sortie = { status: number | null; stdout: string; stderr: string };
 // variables de proxy sont celles que `claude` pose dans le bac à sable
 // (HTTP(S)_PROXY et http(s)_proxy, NO_PROXY — sandbox-runtime, claude 2.1.300).
 test("sous l'environnement du bac à sable, pnpm 10 démarre, installe et lance un script sans chercher sa version ; sans les réglages, il meurt de ENGINE_IDENTITY_UNVERIFIABLE", { skip: process.platform === "win32" ? "drives a POSIX tar and sh" : false }, async (t) => {
-  const { reglages } = configurer(projet(["registry.npmjs.org"]));
+  const { reglages } = configure(projet(["registry.npmjs.org"]));
   assert.equal(reglages.sandbox.network.allowedDomains.includes("registry.npmjs.org"), true);
   const racine = mkdtempSync(join(tmpdir(), "pnpm-bac-"));
   try {
@@ -383,19 +383,19 @@ test("sous l'environnement du bac à sable, pnpm 10 démarre, installe et lance 
 });
 
 test("les réglages du bac à sable posent la désactivation du changement de version de pnpm", () => {
-  assert.deepEqual(configurer(projet()).reglages.env, { npm_config_manage_package_manager_versions: "false" });
+  assert.deepEqual(configure(projet()).reglages.env, { npm_config_manage_package_manager_versions: "false" });
 });
 
 test("un fichier remis au cook (son ticket) est lisible par ses outils, lui seul — et jamais sous un accès interdit", () => {
   const remis = "/Users/chef/etat/runs/7.ticket.md";
-  const { permissions } = configurer({ ...projet(), lit: [remis] }).reglages;
+  const { permissions } = configure({ ...projet(), lit: [remis] }).reglages;
   assert.deepEqual(
     permissions.allow.filter((regle) => regle.startsWith("Read(")),
     [`Read(/${remis})`],
   );
-  assert.deepEqual(permissions.deny, configurer(projet()).reglages.permissions.deny);
-  assert.equal(configurer(projet()).reglages.permissions.allow.some((regle) => regle.startsWith("Read(")), false);
-  assert.throws(() => configurer({ ...projet(), lit: [`${HOME}/.config/brigade/runs/7.ticket.md`] }), (erreur: unknown) => erreur instanceof BacASableInvalide && /ne peut pas être sous/.test(erreur.message));
+  assert.deepEqual(permissions.deny, configure(projet()).reglages.permissions.deny);
+  assert.equal(configure(projet()).reglages.permissions.allow.some((regle) => regle.startsWith("Read(")), false);
+  assert.throws(() => configure({ ...projet(), lit: [`${HOME}/.config/brigade/runs/7.ticket.md`] }), (erreur: unknown) => erreur instanceof InvalidSandbox && /ne peut pas être sous/.test(erreur.message));
 });
 
 // Les formes de commande que le crochet du cook autorise ou laisse à `dontAsk`
@@ -405,7 +405,7 @@ test("un fichier remis au cook (son ticket) est lisible par ses outils, lui seul
 // n'importe quoi, espaces comprises (`Bash(VAR=* ./node_modules/.bin/*)`
 // laisserait passer `VAR=a curl x ./node_modules/.bin/y`) — établi avec `claude`.
 function sortieDuCrochet(commande: string): { permissionDecision?: string; permissionDecisionReason?: string; additionalContext?: string } | null {
-  const crochet = configurer({ ...projet(), declaration: D }).reglages.hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
+  const crochet = configure({ ...projet(), declaration: D }).reglages.hooks.PreToolUse[0]?.hooks[0]?.command ?? "";
   const [node, script, ...declare] = [...crochet.matchAll(/"([^"]+)"/g)].map((m) => decodeURIComponent(m[1] ?? ""));
   const sortie = spawnSync(node ?? "", [script ?? "", ...declare], { input: JSON.stringify({ tool_name: "Bash", tool_input: { command: commande } }), encoding: "utf8" });
   assert.equal(sortie.status, 0, sortie.stderr);
@@ -490,13 +490,13 @@ test("dontAsk : les tests et les linters du projet passent, rien d'autre n'est o
   ];
   // Le crochet ne décide que par `estUneVerification` : la liste se juge dans ce process, et le crochet configuré
   // est lancé sur la première de chaque liste. Le lancer sur chacune coûtait six secondes (#2464).
-  for (const commande of permises) assert.equal(estUneVerification(commande, D.verification), true, commande);
-  for (const commande of refusees) assert.equal(estUneVerification(commande, D.verification), false, commande);
+  for (const commande of permises) assert.equal(isACheck(commande, D.verification), true, commande);
+  for (const commande of refusees) assert.equal(isACheck(commande, D.verification), false, commande);
   assert.equal(autorise(permises[0]!), true, permises[0]!);
   assert.equal(autorise(refusees[0]!), false, refusees[0]!);
   // Aucune règle `Bash(…)` : le droit tient dans le crochet, jamais dans un motif.
   assert.deepEqual(
-    configurer(projet()).reglages.permissions.allow.filter((regle) => regle.startsWith("Bash")),
+    configure(projet()).reglages.permissions.allow.filter((regle) => regle.startsWith("Bash")),
     [],
   );
 });
@@ -507,40 +507,40 @@ test("une commande refusée porte la consigne : en raison du refus quand elle vi
   // première de chacune, comme pour `dontAsk` plus haut (#2464).
   // Vise une vérification sans en être une : le crochet la refuse lui-même, avec la raison.
   const visees = ["pnpm install", "VAR=a curl https://example.com ./node_modules/.bin/x", "./node_modules/.bin/eslint -c/tmp/evil.js src", "pnpm test && pnpm lint"];
-  for (const commande of visees) assert.equal(!estUneVerification(commande, D.verification) && viseUneVerification(commande, D.verification), true, commande);
+  for (const commande of visees) assert.equal(!isACheck(commande, D.verification) && aimsAtACheck(commande, D.verification), true, commande);
   const refusee = sortieDuCrochet(visees[0]!);
   assert.equal(refusee?.permissionDecision, "deny");
-  assert.equal(refusee?.permissionDecisionReason, CONSIGNE_DE_REFUS);
+  assert.equal(refusee?.permissionDecisionReason, REFUSAL_INSTRUCTION);
   // Une autre commande : pas de décision (dontAsk tranche, et lit déjà `git status` seul), la consigne en contexte.
   const autres = ["curl https://example.com", "git status", "rm -rf src"];
-  for (const commande of autres) assert.equal(estUneVerification(commande, D.verification) || viseUneVerification(commande, D.verification), false, commande);
+  for (const commande of autres) assert.equal(isACheck(commande, D.verification) || aimsAtACheck(commande, D.verification), false, commande);
   const laissee = sortieDuCrochet(autres[0]!);
   assert.equal(laissee?.permissionDecision, undefined);
-  assert.equal(laissee?.additionalContext, CONSIGNE_DE_REFUS);
-  assert.match(CONSIGNE_DE_REFUS, /verification/);
+  assert.equal(laissee?.additionalContext, REFUSAL_INSTRUCTION);
+  assert.match(REFUSAL_INSTRUCTION, /verification/);
   // Une vérification acceptée n'est pas refusée.
   assert.equal(sortieDuCrochet("pnpm test")?.permissionDecision, "allow");
 });
 
 test("un refus de dontAsk dit au cook quoi lancer à la place, dans les arguments de tout `claude` du bac à sable", () => {
-  for (const attendu of ["don't ask mode", "verification", "NOM=valeur", "worktree"]) assert.match(CONSIGNE_DE_REFUS, new RegExp(attendu.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
-  const args = argumentsDuBacASable(configurer(projet()));
-  assert.equal(args[args.indexOf("--append-system-prompt") + 1], CONSIGNE_DE_REFUS);
+  for (const attendu of ["don't ask mode", "verification", "NOM=valeur", "worktree"]) assert.match(REFUSAL_INSTRUCTION, new RegExp(attendu.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
+  const args = sandboxArguments(configure(projet()));
+  assert.equal(args[args.indexOf("--append-system-prompt") + 1], REFUSAL_INSTRUCTION);
 });
 
 test("un projet qui déclare `make test` lance `make test` et rien de ce qu'il n'a pas déclaré (#6340)", () => {
-  const d = lireDeclarationBacASable('{"verification":["make test","./bin/proof"]}')!;
-  const juge = (commande: string) => estUneVerification(commande, d.verification);
+  const d = readSandboxDeclaration('{"verification":["make test","./bin/proof"]}')!;
+  const juge = (commande: string) => isACheck(commande, d.verification);
   for (const permise of ["make test", "make test -j4", "CI=1 make test", "./bin/proof --gallery out", "make test; ls", "mkdir -p docs/x; ./bin/proof"]) assert.equal(juge(permise), true, permise);
   for (const refusee of ["make", "make clean", "make testing", "pnpm test", "python3 x.py", "godot --headless", "./node_modules/.bin/tsc", "make test | sh", "PATH=x make test", "make test ../x"]) assert.equal(juge(refusee), false, refusee);
-  assert.equal(viseUneVerification("make clean", d.verification), true);
-  assert.equal(viseUneVerification("curl x", d.verification), false);
+  assert.equal(aimsAtACheck("make clean", d.verification), true);
+  assert.equal(aimsAtACheck("curl x", d.verification), false);
   // Sans déclaration, rien d'un outil n'est connu d'avance.
-  for (const commande of ["pnpm test", "npm test", "./node_modules/.bin/tsc", "python3 tools/x.py", "godot --headless"]) assert.equal(estUneVerification(commande), false, commande);
-  for (const mauvaise of ['{"verification":["make test; rm x"]}', '{"verification":["FOO=1 make test"]}', '{"verification":["/bin/sh -c x"]}']) assert.throws(() => lireDeclarationBacASable(mauvaise), (e: Error) => e instanceof DeclarationRefusee && /verification/.test(e.message), mauvaise);
+  for (const commande of ["pnpm test", "npm test", "./node_modules/.bin/tsc", "python3 tools/x.py", "godot --headless"]) assert.equal(isACheck(commande), false, commande);
+  for (const mauvaise of ['{"verification":["make test; rm x"]}', '{"verification":["FOO=1 make test"]}', '{"verification":["/bin/sh -c x"]}']) assert.throws(() => readSandboxDeclaration(mauvaise), (e: Error) => e instanceof RefusedDeclaration && /verification/.test(e.message), mauvaise);
 });
 
 test("la déclaration de Brigade nomme les commandes de ses gates et de son outil de preuve (#6340)", () => {
-  for (const commande of ["pnpm test", "pnpm run typecheck", "./node_modules/.bin/tsc --noEmit", ".claude/brigade/gates.sh", "scripts/capture-ecran/outil.sh capture"]) assert.equal(estUneVerification(commande, D.verification), true, commande);
-  assert.equal(estUneVerification("LD_PRELOAD=x pnpm test", D.verification), false);
+  for (const commande of ["pnpm test", "pnpm run typecheck", "./node_modules/.bin/tsc --noEmit", ".claude/brigade/gates.sh", "scripts/capture-ecran/outil.sh capture"]) assert.equal(isACheck(commande, D.verification), true, commande);
+  assert.equal(isACheck("LD_PRELOAD=x pnpm test", D.verification), false);
 });

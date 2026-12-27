@@ -5,8 +5,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { claude } from "../src/engine/claude/claude.ts";
 import { codex } from "../src/engine/codex/codex.ts";
-import { configurer } from "../src/bac-a-sable/configuration.ts";
-import { poserLeBacASable } from "../src/bac-a-sable/local.ts";
+import { configure } from "../src/sandbox/configuration.ts";
+import { setUpSandbox } from "../src/sandbox/local.ts";
 import { hooksOfBlockage } from "../src/shared/second/hook-of-blockage.ts";
 import { hooksOfParking } from "../src/shared/second/hook-of-parking.ts";
 import { hooksOfTheFile } from "../src/shared/second/hook-of-the-file.ts";
@@ -47,9 +47,9 @@ test("the engine renders the second's role and hooks, and nothing else of a cook
 });
 
 test("a second whose launch carries hooks keeps them next to the sandbox's own on a Mac", () => {
-  const config = configurer({ worktree: "/Users/chef/wt", caches: [], hotes: [], home: "/Users/chef" });
+  const config = configure({ worktree: "/Users/chef/wt", caches: [], hotes: [], home: "/Users/chef" });
   const second = { role: "/r.md", settings: { hooks: { SessionStart: [{ hooks: [{ type: "command", command: "echo queue" }] }] } } };
-  const args = poserLeBacASable(claude.start("claude", { ...REQUEST, second }).args, config);
+  const args = setUpSandbox(claude.start("claude", { ...REQUEST, second }).args, config);
   assert.equal(args.filter((one) => one === "--settings").length, 1, "claude takes one --settings");
   const hooks = (JSON.parse(args[args.indexOf("--settings") + 1] as string) as { hooks: Record<string, unknown[]> }).hooks;
   assert.ok(hooks.PreToolUse && hooks.SessionStart);

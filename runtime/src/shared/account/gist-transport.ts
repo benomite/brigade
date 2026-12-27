@@ -1,4 +1,4 @@
-import { execFile } from "../sans-invite.ts";
+import { execFile } from "../no-prompt.ts";
 import type { GistSummary, Reading, Transport } from "../conversation-channel.ts";
 
 const BY_PAGE = 100;

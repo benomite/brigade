@@ -59,9 +59,9 @@ export {
   type Sketches,
 } from "./design/review-file.ts";
 export {
-  ouvertADAutres as openToOthers,
+  openToOthers,
   writeSecret,
-} from "./droits.ts";
+} from "./permissions.ts";
 export {
   CLAUDE_SAFEGUARDS,
   CODEX_SAFEGUARDS,
@@ -136,7 +136,7 @@ export {
   spawn,
   spawnSync,
   type ChildProcess,
-} from "./sans-invite.ts";
+} from "./no-prompt.ts";
 export {
   sleep,
 } from "./sleep.ts";

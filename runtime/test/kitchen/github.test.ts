@@ -423,6 +423,28 @@ test("with no run at all, a commit matching no push workflow's paths says no run
   assert.doesNotMatch(main, /expected push run missing/);
 });
 
+test("a commit touching more than 300 files, none under a push workflow's paths, expects no run: the changed files are read page by page (#6457)", async () => {
+  const gh = (changed: string[]) => async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: [] });
+    if (path.includes("/actions/workflows")) return JSON.stringify({ workflows: [{ id: 1, name: "pages", path: ".github/workflows/pages.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: pages\non:\n  push:\n    branches: [main]\n    paths: [site/**, .github/workflows/pages.yml]\n").toString("base64") });
+    if (path.includes("/actions/workflows/1/runs")) return JSON.stringify({ total_count: 0, workflow_runs: [] });
+    if (path.includes("/commits/abcdef")) {
+      const page = Number(/&page=(\d+)/.exec(path)?.[1] ?? 1);
+      return JSON.stringify({ files: changed.slice((page - 1) * 100, page * 100).map((filename) => ({ filename })) });
+    }
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-07T15:51:00Z" } } }]);
+  };
+  const many = Array.from({ length: 325 }, (_, i) => `runtime/src/f${i}.ts`);
+  const outside = (await mainFacts(host(gh(many)), "main", [])).main;
+  assert.match(outside, /no run is expected for this commit/);
+  assert.doesNotMatch(outside, /expected push run missing/);
+  const inside = (await mainFacts(host(gh([...many, "site/index.html"])), "main", [])).main;
+  assert.match(inside, /expected push run missing \(pages declare a push to main\)/);
+});
+
 test("a PR says `Part of #N` when the cook's report says its delivery is partial, `Closes #N` otherwise (#5460)", async () => {
   const bodies: string[] = [];
   const act = gestures(async (args, input) => (bodies.push(input ?? ""), ""), "o/r");

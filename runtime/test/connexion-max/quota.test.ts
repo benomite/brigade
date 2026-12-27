@@ -22,19 +22,19 @@ test("le runtime n'embarque aucune bibliothèque : ni SDK d'Anthropic, ni client
 });
 
 test("aucun code du runtime ne joint l'API d'Anthropic : son nom n'y sert qu'à la porte réseau, qui laisse passer `claude`", () => {
-  assert.deepEqual(qui(/anthropic\.com/), ["bac-a-sable/reseau.ts"]);
+  assert.deepEqual(qui(/anthropic\.com/), ["sandbox/network.ts"]);
   // claude.ai : la porte, et l'installeur officiel du binaire `claude`.
-  assert.deepEqual(qui(/https:\/\/claude\.ai/), ["connexion-max/connecter-cli.ts"]);
+  assert.deepEqual(qui(/https:\/\/claude\.ai/), ["max-connection/connect-cli.ts"]);
 });
 
 test("la connexion Max ne lance rien et ne joint rien : elle lit un fichier", () => {
-  for (const nom of ["connexion-max/connexion.ts", "connexion-max/connecter.ts"]) {
+  for (const nom of ["max-connection/connect.ts"]) {
     const texte = lues.find((lue) => lue.nom === nom)?.texte ?? "";
     assert.doesNotMatch(texte, /from\s+["']node:(child_process|http|https|net|tls|dgram)["']|\bfetch\s*\(/, nom);
   }
   // L'étape lance par `lancer` : `claude` (`setup-token`), et — en root, si
   // `claude` manque — son installeur officiel.
-  const cli = lues.find((lue) => lue.nom === "connexion-max/connecter-cli.ts")?.texte ?? "";
-  assert.deepEqual([...cli.matchAll(/lancer\("([^"]+)"/g)].map((appel) => appel[1]).sort(), ["bash"]);
-  assert.match(cli, /connectMax\(\{ lancer, claude: "claude", jetonRange/);
+  const cli = lues.find((lue) => lue.nom === "max-connection/connect-cli.ts")?.texte ?? "";
+  assert.deepEqual([...cli.matchAll(/launch\("([^"]+)"/g)].map((appel) => appel[1]).sort(), ["bash"]);
+  assert.match(cli, /connectMax\(\{ lancer: launch, claude: "claude", jetonRange/);
 });

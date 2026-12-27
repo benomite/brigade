@@ -1,6 +1,3 @@
-// The tools a ticket needs, and whether this station can run them: a tool whose secret or capability the station lacks is never run, and
-// the ticket is not taken here (another station may have it). What is missing is said once on the ticket. A secret is only checked by
-// name: its value is never kept, returned or logged.
 import { existsSync, readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { readSecrets } from "./call.ts";
@@ -10,15 +7,12 @@ export type StationTools = { name: string; capabilities: ReadonlySet<string>; se
 export type ToolCheck = { ok: true } | { ok: false; message: string };
 
 const words = (text: string) => text.split(/[,\s]+/).filter(Boolean);
-// `Tools: voice, godot` in a ticket's body.
 export const toolsOf = (body: string): string[] => [...new Set(words(/^Tools:[ \t]*(.+)$/im.exec(body)?.[1] ?? ""))];
 export const capabilitiesOf = (env: NodeJS.ProcessEnv): Set<string> => new Set(words(env.BRIGADE_STATION_PROVIDES ?? ""));
 
-// The names of the secrets the file holds a non-empty value for; the values are dropped as they are read.
 export const secretNames = (file: string | undefined): Set<string> =>
   new Set(file === undefined || !existsSync(file) ? [] : Object.entries(readSecrets(readFileSync(file, "utf8"))).flatMap(([name, value]) => (value === "" ? [] : [name])));
 
-// May this station run this tool? The message is the one the ticket and the cook both get.
 export function checkTool(name: string, declared: readonly Tool[], station: StationTools): ToolCheck {
   const tool = declared.find((one) => one.name === name);
   const lacks = tool === undefined ? `is not declared by the project (\`.brigade/tools.json\`)` : tool.secret !== undefined && !station.secrets.has(tool.secret) ? `needs the secret ${tool.secret}, which station “${station.name}” does not hold`
@@ -26,11 +20,8 @@ export function checkTool(name: string, declared: readonly Tool[], station: Stat
   return lacks === null ? { ok: true } : { ok: false, message: `The tool “${name}” ${lacks}.` };
 }
 
-// The reviews a ticket falls under, as far as its title says: it names one of the review's paths (any ticket, for a review of every file).
 const covering = (reviews: readonly ReviewRule[], title: string) => reviews.filter((r) => r.paths.length === 0 || r.paths.some((path) => title.toLowerCase().includes(path.replace(/\/+$/, "").toLowerCase())));
 
-// Before a take: the ticket's tools this station lacks. A ticket still waiting on the next turn is told so once per station and reason
-// (another station may take it in between, and then nothing is said).
 export function toolsGate({ station, declared, comments, comment, settings }: {
   station: () => StationTools; declared: () => Promise<readonly Tool[]>; settings?: () => KitchenSettings | null;
   comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>;
@@ -63,11 +54,9 @@ export function toolsGate({ station, declared, comments, comment, settings }: {
   }
 }
 
-// What a cook is told about the tools of its ticket: the command that calls one, by its absolute path, so it works in a project that is not Brigade.
 const ASK = fileURLToPath(new URL("./ask.ts", import.meta.url));
 export const toolsHelp = (names: readonly string[] | undefined): string =>
   names === undefined || names.length === 0 ? "" : `Ce ticket utilise : ${names.join(", ")}. Appelle un outil depuis ton worktree : \`node ${ASK} <outil> [argument…]\`. La cuisine l'exécute, avec son secret, et te rend sa sortie ; les fichiers qu'il écrit arrivent dans ton worktree.`;
 
-// The tools the base declares, read on `origin/<base>` like the rest of the kitchen: the clone's local branch may lag behind.
 export const declaredTools = async (git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string): Promise<Tool[]> =>
   readTools(await git(clone, ["show", `origin/${base}:${TOOLS_DECLARATION}`]).catch(() => '{"tools":[]}')).tools;

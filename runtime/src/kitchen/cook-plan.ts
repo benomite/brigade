@@ -1,7 +1,3 @@
-// A cook's plan on its ticket (#4052): at each turn, the last `PLAN:` block the cook wrote in its own messages (not a
-// subagent's) is kept in one comment of the kitchen's, posted once and edited when the plan changes. What was posted is in
-// the run's folder (`plan.json`), so a restarted kitchen edits the same comment, and a new run posts its own. No plan, no
-// comment. Best effort: a plan that cannot be written is said in the log, and tried again at the next turn.
 import { join } from "node:path";
 import { readText, readState, writeState, planComment, planIn } from "../shared/index.ts";
 import { inert } from "../design/index.ts";
@@ -11,7 +7,6 @@ import type { Run } from "./runs.ts";
 type Posted = { id: number; body: string };
 type Block = { type?: string; text?: unknown };
 
-// The text of the main agent's messages, in order, from a run's stream.
 export function cookText(stream: string): string {
   const said: string[] = [];
   for (const line of readText(stream).split("\n")) {
@@ -37,7 +32,6 @@ export function cookPlans({ act, mask, log }: { act: Pick<Gestures, "writeNote">
       try {
         writeState(file, { id: await act.writeNote(run.issue, body, posted?.id), body });
       } catch (error) {
-        // A comment someone deleted is posted again at the next turn.
         if (posted !== null && (error as { gone?: boolean }).gone === true) writeState(file, null);
         log(`#${run.issue} its cook's plan was not written — ${(error as Error).message}`);
       }

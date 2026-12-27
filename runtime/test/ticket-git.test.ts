@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { GitTimeout } from "../src/shared/worktree-git.ts";
-import { configCloison } from "../src/launch/cloison.ts";
+import { partitionConfig } from "../src/launch/partition.ts";
 import { programSettings } from "../src/launch/ticket-config.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "../src/launch/ticket-git.ts";
 import { ENV_GIT } from "./outils.ts";
@@ -220,7 +220,7 @@ test("what a step hides is built from the cloison's list, the token file and LEC
   const w = hiddenWorld(), hidden = hiddenOf(w.env);
   assert.deepEqual(hidden, [realpathSync.native(w.hiddenDir), realpathSync.native(join(w.home, ".ssh")), realpathSync.native(w.token)].sort());
   // configCloison needs a POSIX sandbox binary that exists: not available on Windows.
-  if (process.platform !== "win32") assert.equal(configCloison({ BRIGADE_SANDBOX_BIN: "/bin/sh", BRIGADE_SANDBOX_HIDDEN: w.hiddenDir, HOME: w.home }, { repertoireEtat: w.hiddenDir, clone: join(w.hiddenDir, "clone") })!.masques[0], w.hiddenDir);
+  if (process.platform !== "win32") assert.equal(partitionConfig({ BRIGADE_SANDBOX_BIN: "/bin/sh", BRIGADE_SANDBOX_HIDDEN: w.hiddenDir, HOME: w.home }, { repertoireEtat: w.hiddenDir, clone: join(w.hiddenDir, "clone") })!.masques[0], w.hiddenDir);
   const bwrap = bwrapArgs(w.clone, w.dir, true, hidden).join(" "), seatbelt = seatbeltArgs(w.clone, w.dir, true, hidden);
   for (const path of hidden) assert.ok(bwrap.includes(path), path);
   assert.ok(bwrap.includes(`--tmpfs ${realpathSync.native(w.hiddenDir)}`) && bwrap.includes(`--ro-bind /dev/null ${realpathSync.native(w.token)}`));

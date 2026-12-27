@@ -1,12 +1,7 @@
-// A ticket's cost, kept on the ticket itself: the tokens its agents spent, as one `spent:<n>` label that the app reads
-// with the labels it already has (as `try:N`). Counted: input, output and cache writes of each turn; cache reads are not
-// (most of a long run, a tenth of the cost). Each finished run adds to the label, rounded (two figures), so the labels stay
-// few; a total is a fair size, not a bill. Best effort: a cost that cannot be written costs nothing.
 import { existsSync, readFileSync } from "node:fs";
 import { engineOfRun, type Finished } from "./runs.ts";
 const SPENT = /^spent:(\d+(?:\.\d)?)([km])$/;
 
-// `spent:340k`, `spent:1.2m`: whole thousands under 100k, ten thousands under a million, tenths of a million above.
 export function spentLabel(tokens: number): string {
   if (tokens >= 1_000_000) return `spent:${(Math.round(tokens / 100_000) / 10).toFixed(1)}m`;
   const step = tokens >= 100_000 ? 10_000 : 1000;
@@ -19,7 +14,6 @@ export const tokensOfLabel = (label: string): number => {
 };
 
 const ENGINE = /^engine:/;
-// `engine:codex`: the engine that cooked the ticket, read by its sheet; a run with no engine in its record writes none.
 async function writeEngine(run: Finished, labels: readonly string[], act: Act): Promise<void> {
   const next = `engine:${run.engine}`;
   const old = labels.filter((label) => ENGINE.test(label) && label !== next);
@@ -28,7 +22,6 @@ async function writeEngine(run: Finished, labels: readonly string[], act: Act): 
 }
 
 type Act = { labels: (issue: number, add: string[], remove?: string[]) => Promise<unknown> };
-// Adds a finished run's tokens to its ticket's label, when the run spent any.
 export async function recordCost(run: Finished, labels: readonly string[] | undefined, act: Act, log: (line: string) => void): Promise<void> {
   if (run.issue === null || labels === undefined) return;
   try {

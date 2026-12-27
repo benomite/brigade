@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { configCloison, envelopper } from "../src/launch/cloison.ts";
+import { partitionConfig, wrap } from "../src/launch/partition.ts";
 import { repertoireTemporaire } from "./outils.ts";
 
 const BWRAP = "/usr/bin/bwrap";
@@ -29,14 +29,14 @@ test("un lancement cloisonné lit le fichier du jeton vide, et ne peut pas l'éc
   writeFileSync(jeton, "le-jeton-de-la-machine\n", { mode: 0o600 });
   const cle = join(racine, "secrets/brigade/cle-api");
   writeFileSync(cle, "sk-ant-api03-la-cle\n", { mode: 0o600 });
-  const cloison = configCloison(
+  const cloison = partitionConfig(
     { BRIGADE_SANDBOX_BIN: BWRAP, BRIGADE_SANDBOX_HIDDEN: `${join(racine, "etats")}:${join(racine, "secrets")}`, HOME: compte, BRIGADE_CLAUDE_TOKEN_FILE: jeton, BRIGADE_ANTHROPIC_API_KEY_FILE: cle },
     lieux,
   );
 
   // Pour chacun : ce qui s'en lit, puis si une écriture passe.
   const sonde = 'for f in "$@"; do printf "[%s]" "$(cat "$f" 2>&1)"; if (echo ecrase > "$f") 2>/dev/null; then echo " ecrit"; else echo " refuse"; fi; done';
-  const { commande, args } = envelopper(cloison, { commande: "sh", args: ["-c", sonde, "sonde", jeton, identifiants, cle] }, { cwd: "/tmp", depot: null });
+  const { commande, args } = wrap(cloison, { commande: "sh", args: ["-c", sonde, "sonde", jeton, identifiants, cle] }, { cwd: "/tmp", depot: null });
   const rendu = spawnSync(commande, args, { encoding: "utf8", env: { PATH: process.env.PATH } });
 
   assert.equal(rendu.status, 0, rendu.stderr);

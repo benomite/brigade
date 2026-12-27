@@ -1,16 +1,12 @@
-// A full station disk (#6143): a take that fails on it is the station's fault, not the ticket's. The kitchen reclaims space itself
-// (worktrees of closed tickets, git's loose objects), retries once, and when the disk stays full says so once, as a station alarm.
 import { statfsSync } from "node:fs";
 
 const MIN_FREE_BYTES = 1024 ** 3;
-// ENOSPC itself, or git failing to write a ref/lock file, which is how a full disk shows through `git update-ref`.
 export const isDiskFull = (error: unknown): boolean => /ENOSPC|no space left on device|update_ref failed|couldn't write .*\.lock/i.test(error instanceof Error ? error.message : String(error));
 
 const freeBytesAt = (path: string): number => {
   try { const { bavail, bsize } = statfsSync(path); return bavail * bsize; } catch { return Number.POSITIVE_INFINITY; }
 };
 
-// Runs a take's preparation; a full disk is reclaimed and retried once, and never counts as a failed take of the ticket.
 export function diskGuard(worktrees: string, sweep: () => Promise<unknown>, git: (args: string[]) => Promise<unknown>, log: (line: string) => void) {
   let alarmed = false;
   const reclaiming = async (why: string) => { log(`the station disk is short of space (${why}): reclaiming it`); await sweep(); await git(["worktree", "prune"]); await git(["gc", "--prune=now", "--quiet"]); };

@@ -1,15 +1,7 @@
-// A pull request whose CI stays 'pending' is told apart from one whose checks are merely running. The time a head has
-// been pending runs from when the kitchen first saw it so, kept on disk across restarts. Past `STUCK_MS` the head's
-// unfinished Actions runs are cancelled and the PR is closed and reopened, which starts its `pull_request` workflows
-// again; a head with no check at all (a push made with GITHUB_TOKEN starts no `pull_request` run) counts the same while
-// another pull request has a check, or its ticket is in pass (a PR last updated before the workflow reached main gets
-// no run by itself, #5824); if it is still pending `STUCK_MS` later, its ticket is parked for the supervisor
-// with the cause, never left in pass. When every run of the head is over yet the PR still reads pending or has no check
-// (a stale suite no restart can end), the verdict is the runs'. The parking comment names the runs and their states.
 import { readState, writeState, LABELS } from "../shared/index.ts";
 import { type Issue, type PullRequest, type Gestures, parkForSupervisor } from "../kitchen/index.ts";
 
-export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000; // a head the code host gave no run at all is restarted sooner (#5826)
+export const STUCK_MS = 30 * 60_000, NO_RUN_MS = 10 * 60_000;
 
 type Memory = Record<string, { head: string; since: number; retriggered?: number; updated?: boolean; runs?: string }>;
 const OK = new Set(["success", "skipped", "neutral"]);
@@ -20,7 +12,6 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
     const before: Memory = readState(file, {}, log), memory: Memory = {}, at = now();
     for (const pr of prs.filter((one) => (one.checks === "pending" || (one.checks === "none" && (prs.some((other) => other.checks !== "none") || issues.some((it) => it.number === one.issue && it.labels.includes(LABELS.inPass))))) && !one.conflicting)) {
       const head = pr.head ?? "", last = before[pr.number];
-      // The head our own update made is new: the restart and update stay remembered, or the cycle would never end (#5837).
       const seen = last?.head === head ? last : last?.updated ? { head, since: at, retriggered: last.retriggered, updated: true } : undefined;
       const entry = memory[pr.number] = seen ?? { head, since: at };
       if (at - entry.since < (pr.checks === "none" ? NO_RUN_MS : STUCK_MS)) continue;
@@ -40,7 +31,6 @@ export function stuckCiWatch({ file, act, now, log }: Deps) {
         await act.restartPr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be closed to start its CI again — ${error.message}`));
         log(`PR #${pr.number} has had ${pr.checks === "none" ? "no CI run" : "its CI pending"} for ${minutes} minutes (${runs.length} unfinished run${runs.length === 1 ? "" : "s"}): cancelled, the pull request closed and reopened to start it again`);
       } else if (pr.checks === "none" && !entry.updated && at - entry.retriggered >= NO_RUN_MS && at - entry.retriggered < STUCK_MS) {
-        // Closing and reopening gave no run: a new head (the branch brought up to date with the base) starts the workflows the PR predates (#5837).
         entry.updated = true;
         await act.updatePr(pr.number).catch((error: Error) => log(`PR #${pr.number} could not be brought up to date with its base — ${error.message}`));
         log(`PR #${pr.number} still has no CI run ${Math.round((at - entry.retriggered) / 60_000)} minutes after its restart: its branch brought up to date with its base to start one`);
