@@ -145,6 +145,26 @@ test("a red `gates` job alone is read: its steps and its whole log reach the coo
   assert.equal(job?.log, ["== Test ==", ...Array.from({ length: 100 }, (_, i) => `line ${i + 1}`)].join("\n"));
 });
 
+test("`gates` is read when the other red job only says it was cancelled: the failed jobs are never listed empty (#6325)", async () => {
+  const runs = [
+    { name: "tests", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/11" },
+    { name: "gates", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/13" },
+  ];
+  const gh = async (args: string[]) => {
+    const path = args.join(" ");
+    if (path.includes("/pulls/7")) return JSON.stringify({ head: { sha: "abc" } });
+    if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: runs });
+    if (path.endsWith("actions/jobs/13")) return JSON.stringify({ steps: [{ name: "Gates", conclusion: "failure" }] });
+    if (args.includes("--job") && args.includes("13")) return "gates\tGates\tFAILED test_x";
+    if (args[0] === "run") throw new Error("failed to get run log: zip: not a valid zip file");
+    if (path.includes("check-runs/11/annotations")) return JSON.stringify([{ message: 'The strategy configuration was canceled because "x" failed' }]);
+    throw new Error(`unexpected ${path}`);
+  };
+  const jobs = await gestures(gh, "o/r").failedLogs(7);
+  assert.deepEqual(jobs.map((job) => job.name), ["gates"]);
+  assert.match(jobs[0]?.log ?? "", /FAILED test_x/);
+});
+
 const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });
 const host = (gh: Gh) => ({ ...githubCodeHost(gh, "o/r"), comments: async () => [] });
 const factsOf = (runs: () => unknown) => mainFacts(host(async (args) => (args[1]?.includes("/actions/runs") ? JSON.stringify(runs()) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]) : "[]")), "main", []);
