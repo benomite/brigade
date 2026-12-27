@@ -902,3 +902,16 @@ test("readState lists every epic branch past the first hundred, so a child of ep
   assert.deepEqual((await readState(gh, "o/r")).epicBranches, [1, 2, 6339]);
   assert.equal(calls.length, 2);
 });
+
+test("a ticket that depends on an open pull request that is no ticket's delivery is not taken while it is open, and is taken once it is merged (#6471)", async () => {
+  const node = (number: number, labels: string[], body: string) => ({ number, title: "t", body, authorAssociation: "OWNER", labels: { nodes: labels.map((name) => ({ name })) }, comments: { nodes: [] } });
+  const read = async (pulls: number[]) => (await readState(async () => JSON.stringify({ data: { repository: {
+    issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(7, ["fire"], "Depends on #50 (noted by its cook).")] },
+    pullRequests: { nodes: pulls.map((number) => ({ number, headRefName: "someone/feature", mergeable: "MERGEABLE", commits: { nodes: [] } })) },
+    refs: { nodes: [] },
+  } } }), "o/r")).issues;
+  const context = { places: 3, running: { cooks: [], passes: [], manager: false, supervisor: false }, now: 0, lastSupervisor: 0, supervisorEveryMs: 1e9 };
+  const taking = (issues: Awaited<ReturnType<typeof read>>) => decide(issues, [], context).filter((action) => action.kind === "take");
+  assert.deepEqual(taking(await read([50])), []);
+  assert.deepEqual(taking(await read([])), [{ kind: "take", issue: 7 }]);
+});

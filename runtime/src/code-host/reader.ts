@@ -4,7 +4,7 @@ import type { PullRequest } from "../kitchen/index.ts";
 import { readHost } from "../ticket-store/index.ts";
 import { openDeliveries } from "./gitlab/gitlab.ts";
 
-export type HostReader = () => Promise<{ prs: PullRequest[]; epicBranches: number[] }>;
+export type HostReader = () => Promise<{ prs: PullRequest[]; epicBranches: number[]; pulls?: number[] }>;
 export const hostReader = (codeHost: "github" | "gitlab", { gh, gl }: { gh: Gh; gl: Gl }, repo: string): HostReader =>
   codeHost === "github"
     ? () => readHost(gh, repo)
