@@ -4,7 +4,7 @@ A station that serves a project has a **second** of its own: the one that answer
 off. The chef talks to it through the project's [conversation channel](conversation-channel.md) (one secret gist, read
 alike by the phone, the computer and the station). The station never names a project, an engine or a code host.
 
-Code: `runtime/src/second/station-second.ts` (the loop), `runtime/src/shared/account/gist-transport.ts` (the one `gh` transport of a gist, the computer's shared list too), `runtime/src/second/station-file.ts`, `station-parking.ts`, `station-tickets.ts`, `hosting.ts` and `station-view.ts` (the
+Code: `runtime/src/second/station-second.ts` (the loop), `runtime/src/code-host/github/gist-transport.ts` (the one `gh` transport of a gist, the computer's shared list too), `runtime/src/second/station-file.ts`, `station-parking.ts`, `station-tickets.ts`, `hosting.ts` and `station-view.ts` (the
 station's hooks and the file that tells them where the tickets are), wired by `kitchen/main.ts`. Tests: `runtime/test/station-second.test.ts` (a stand-in engine, a fake
 GitHub, a real git repository) and `runtime/test/second-of-the-station.test.ts`.
 

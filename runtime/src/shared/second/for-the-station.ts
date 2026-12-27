@@ -1,4 +1,4 @@
-import { callOfGh, gistTransport, rawByFetch } from "../account/gist-transport.ts";
+import { callOfGh, gistTransport, rawByFetch } from "../../code-host/github/gist-transport.ts";
 import { conversationChannel } from "../conversation-channel.ts";
 import { MAX_TEXT_BYTES } from "../conversation.ts";
 import { sleep } from "../sleep.ts";

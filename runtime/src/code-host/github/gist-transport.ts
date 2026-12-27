@@ -1,5 +1,5 @@
-import { execFile } from "../no-prompt.ts";
-import type { GistSummary, Reading, Transport } from "../conversation-channel.ts";
+import { execFile } from "../../shared/no-prompt.ts";
+import type { GistSummary, Reading, Transport } from "../../shared/conversation-channel.ts";
 
 const BY_PAGE = 100;
 const PAGES_MAX = 30;
