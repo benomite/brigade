@@ -12,7 +12,8 @@ import { renderMarkdown } from "./markdown.js";
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../../../runtime/src/shared/second-of-phone.ts").SecondOfPhone} State */
 /** @typedef {import("../../../../runtime/src/shared/second-of-phone.ts").MessageOfSecond} Message */
-/** @typedef {{ projet: string, etat: State | undefined, champ: any, brouillon: string, surBrouillon: (text: string) => void, envoyer: (text: string) => void, relire: () => void, ouvrirLien: (url: string) => void }} Model */
+/** @typedef {{ nom: string, type: string, octets: number, base64: string }} Attached */
+/** @typedef {{ projet: string, etat: State | undefined, champ: any, brouillon: string, pieces: Attached[], selecteurs: any[], refus: string | undefined, surBrouillon: (text: string) => void, envoyer: (text: string) => void, joindre: (camera: boolean) => void, retirer: (index: number) => void, relire: () => void, ouvrirLien: (url: string) => void }} Model */
 
 export const KEY_OF_DRAFTS = "brigade.brouillons-du-second";
 export const SENTENCES = {
@@ -24,8 +25,13 @@ export const SENTENCES = {
   failed: (/** @type {string} */ reason) => `The second could not answer: ${reason}`,
   notSent: (/** @type {string} */ reason) => `Your message did not go through: ${reason}. Your text is kept in the field.`,
   notRead: (/** @type {string} */ reason) => `The conversation could not be read: ${reason}`,
+  tooBig: (/** @type {string} */ name, /** @type {number} */ bytes, /** @type {number} */ limit) => `The file ${name} is ${sizeText(bytes)}, over the limit of ${sizeText(limit)}: it was not attached.`,
+  tooMany: (/** @type {number} */ count) => `A message holds ${count} files at most: the others were not attached.`,
   paused: (/** @type {string} */ until) => `GitHub's quota is used up until ${until}, so nothing is read or sent until then.`,
 };
+
+/** @param {number} bytes */
+const sizeText = (bytes) => (bytes < 1024 * 1024 ? `${Math.ceil(bytes / 1024)} KiB` : `${Number((bytes / 1024 / 1024).toFixed(1))} MiB`);
 
 /** @param {string} at */
 function timeOf(at) {
@@ -41,6 +47,16 @@ function renderMessage(doc, message, m) {
   made.dataset.id = message.id;
   const meta = block(doc, "span", `${message.de === "chef" ? "" : "second · "}${WHERE[message.ou]} ${timeOf(message.at)}`.trim(), "ou");
   made.append(meta, renderMarkdown(doc, message.texte, m.ouvrirLien));
+  for (const piece of message.pieces ?? []) {
+    if (piece.vignette === undefined) made.append(block(doc, "span", `${piece.nom} · ${sizeText(piece.octets)}`, "piece"));
+    else {
+      const thumbnail = doc.createElement("img");
+      thumbnail.className = "vignette";
+      thumbnail.src = piece.vignette;
+      thumbnail.alt = piece.nom;
+      made.append(thumbnail);
+    }
+  }
   return made;
 }
 
@@ -91,17 +107,40 @@ export function renderSecondOfPhone(doc, m) {
   field.disabled = sending;
   const send = () => {
     const text = field.value;
-    if (sending || text.trim() === "") return;
+    if (sending || (text.trim() === "" && m.pieces.length === 0)) return;
     m.envoyer(text);
   };
+  const attachable = !sending && state?.limite !== undefined;
+  const pick = (/** @type {string} */ wording, /** @type {boolean} */ camera) => {
+    const picker = button(doc, wording, () => m.joindre(camera), { grand: true });
+    picker.disabled = !attachable;
+    return picker;
+  };
+  const attached = doc.createElement("div");
+  attached.className = "pieces-jointes";
+  m.pieces.forEach((piece, index) => {
+    const chip = block(doc, "span", `${piece.nom} · ${sizeText(piece.octets)}`, "piece");
+    const remove = button(doc, "Remove", () => m.retirer(index), { sorte: "discret", grand: true });
+    remove.ariaLabel = `Remove ${piece.nom}`;
+    attached.append(chip, remove);
+  });
+  if (m.refus !== undefined) thread.append(line("refus-piece", "refus", m.refus));
   const go = button(doc, "Send", send, { sorte: "recommande", grand: true });
   go.className = `${go.className} envoyer`.trim();
   go.disabled = sending;
   const foot = doc.createElement("div");
   foot.className = "pied-fil";
-  foot.append(field, go);
+  foot.append(attached, field, pick("Attach", false), pick("Camera", true), go, ...m.selecteurs);
   section.append(thread, foot);
   return section;
+}
+
+/** @param {ArrayBuffer} buffer */
+function base64Of(buffer) {
+  const bytes = new Uint8Array(buffer);
+  let binary = "";
+  for (let from = 0; from < bytes.length; from += 0x8000) binary += String.fromCharCode(...bytes.subarray(from, from + 0x8000));
+  return btoa(binary);
 }
 
 /** @param {{ getItem(key: string): string | null, setItem(key: string, value: string): void } | undefined} storage @returns {Map<string, string>} */
@@ -125,6 +164,11 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
   const drafts = readDrafts(storage);
   /** @type {Map<string, any>} */
   const fields = new Map();
+  /** @type {Map<string, Attached[]>} */
+  const attached = new Map();
+  /** @type {Map<string, string>} */
+  const refused = new Map();
+  const pickers = { files: doc.createElement("input"), camera: doc.createElement("input") };
   /** @type {string | undefined} */
   let shown;
   const keep = () => {
@@ -165,17 +209,44 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
   /** @param {string} project @param {string} text */
   async function send(project, text) {
     const field = fieldOf(project);
+    const pieces = attached.get(project) ?? [];
     if (field.value === text) {
       field.value = "";
       setDraft(project, "");
     }
     try {
-      const state = await bridge.envoyerAuSecond?.(project, text);
+      const state = await bridge.envoyerAuSecond?.(project, text, pieces.map(({ nom, type, base64 }) => ({ name: nom, type, base64 })));
+      if (state?.envoi === undefined) attached.delete(project);
       if (state !== undefined) receive(project, state);
     } catch (error) {
       receive(project, { ...(states.get(project) ?? { projet: project, lue: false, messages: [], attend: false }), envoi: { texte: text, raison: error instanceof Error ? error.message : String(error) } });
     }
   }
+  /** @param {any} picker */
+  async function attach(picker) {
+    const project = shown;
+    const limit = project === undefined ? undefined : states.get(project)?.limite;
+    const files = [...(picker.files ?? [])];
+    picker.value = "";
+    if (project === undefined || limit === undefined) return;
+    const held = attached.get(project) ?? [];
+    refused.delete(project);
+    for (const file of files) {
+      if (held.length >= limit.pieces) {
+        refused.set(project, SENTENCES.tooMany(limit.pieces));
+        break;
+      }
+      if (file.size > limit.octets) refused.set(project, SENTENCES.tooBig(file.name, file.size, limit.octets));
+      else held.push({ nom: file.name, type: file.type || "application/octet-stream", octets: file.size, base64: base64Of(await file.arrayBuffer()) });
+    }
+    attached.set(project, held);
+    draw();
+  }
+  for (const picker of Object.values(pickers)) Object.assign(picker, { type: "file", hidden: true });
+  pickers.files.multiple = true;
+  pickers.camera.accept = "image/*";
+  pickers.camera.capture = "environment";
+  for (const picker of Object.values(pickers)) picker.addEventListener("change", () => void attach(picker));
   function draw() {
     if (shown === undefined) return;
     const project = shown;
@@ -188,6 +259,15 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
         etat: states.get(project),
         champ: field,
         brouillon: drafts.get(project) ?? "",
+        pieces: attached.get(project) ?? [],
+        selecteurs: Object.values(pickers),
+        refus: refused.get(project),
+        joindre: (/** @type {boolean} */ camera) => (camera ? pickers.camera : pickers.files).click(),
+        retirer: (/** @type {number} */ index) => {
+          attached.set(project, (attached.get(project) ?? []).filter((_, one) => one !== index));
+          refused.delete(project);
+          draw();
+        },
         surBrouillon: (/** @type {string} */ text) => setDraft(project, text),
         envoyer: (/** @type {string} */ text) => void send(project, text),
         relire: () => void bridge.regarderLeSecond?.(project),

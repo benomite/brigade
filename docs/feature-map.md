@@ -96,10 +96,10 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 
 ## Second on the phone
 
-On the phone, a project's Second entry is the conversation with its second: the chef's messages and the second's, oldest first, each with where it was written; the field and `Send` at the bottom; one sentence for each state (empty, waiting, no station running, a failed answer, a send that did not go through, the quota pause). Read and written in the project's conversation gist, never through a station (#6407).
+On the phone, a project's Second entry is the conversation with its second: the chef's messages and the second's, oldest first, each with where it was written; the field and `Send` at the bottom; one sentence for each state (empty, waiting, no station running, a failed answer, a send that did not go through, the quota pause). Read and written in the project's conversation gist, never through a station (#6407). `Attach` and `Camera` before `Send` put a file or a photo (5 MiB at most, 4 per message) in the message; a photo shows as a thumbnail in the conversation, another file by its name (#6408).
 
 - Reach: on the phone, open a project, then its Second entry.
-- Screens: `telephone-second-vide`, `telephone-second-attente`, `telephone-second-fil`, `telephone-second-erreur`, `telephone-second-sans-station`
+- Screens: `telephone-second-vide`, `telephone-second-attente`, `telephone-second-fil`, `telephone-second-erreur`, `telephone-second-sans-station`, `telephone-second-piece-jointe`
 - Tests: `app/test/phone/second-phone.test.ts`, `app/test/phone/second-screen.test.ts`, `app/test/read-github-phone.test.ts`
 
 ## TODO card

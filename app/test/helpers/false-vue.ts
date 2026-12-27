@@ -55,6 +55,11 @@ export class Fake {
   checked = false;
   // Un champ dit sa sorte — `date` —, un bouton s'il soumet son formulaire.
   type = "";
+  multiple = false;
+  accept = "";
+  capture = "";
+  src = "";
+  alt = "";
   dataset: Record<string, string> = {};
   // Les variables que la vue y pose — la couleur d'un projet —, lues comme elle les a posées.
   style = new FakeStyle();

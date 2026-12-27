@@ -25,7 +25,7 @@ export const AWAITING_EVERY_MS = 15_000;
 export const AWAITING_FOR_MS = 10 * 60_000;
 export const SETTLE_MS = 2_000;
 
-export type ReadResult = { status: "fresh" | "unchanged" | "throttled" | "paused" | "no-gist"; conversation: Conversation | null };
+export type ReadResult = { status: "fresh" | "unchanged" | "throttled" | "paused" | "no-gist"; conversation: Conversation | null; files: Record<string, string> };
 
 export function conversationChannel(settings: Settings) {
   const { transport } = settings;
@@ -77,29 +77,29 @@ export function conversationChannel(settings: Settings) {
     lastRead = settings.now();
     if (id === null) {
       id = await find();
-      if (id === null) return { status: "no-gist", conversation: null };
+      if (id === null) return { status: "no-gist", conversation: null, files: {} };
     }
     const reading = await transport.read(id, cache?.etag ?? null);
     if (reading === null) {
       id = null;
       cache = null;
-      return { status: "no-gist", conversation: null };
+      return { status: "no-gist", conversation: null, files: {} };
     }
     if (reading.notModified === true) {
       if (cache === null) throw new Error("GitHub answered 304 to a reading that sent no ETag");
-      return { status: "unchanged", conversation: cache.conversation };
+      return { status: "unchanged", conversation: cache.conversation, files: cache.files };
     }
     refuseTruncated(reading);
     const conversation = readConversation(reading.files);
     if (conversation === null || conversation.project !== project) {
       id = null;
       cache = null;
-      return { status: "no-gist", conversation: null };
+      return { status: "no-gist", conversation: null, files: {} };
     }
     cache = { etag: reading.etag, conversation, files: reading.files };
     const waitingSince = conversation.entries.filter((one) => one.state?.state === "waiting").map((one) => Date.parse(one.message.at) + AWAITING_FOR_MS);
     awaitingUntil = waitingSince.length === 0 ? -Infinity : Math.max(...waitingSince);
-    return { status: "fresh", conversation };
+    return { status: "fresh", conversation, files: reading.files };
   }
 
   async function freshFiles(): Promise<Record<string, string>> {
@@ -125,7 +125,7 @@ export function conversationChannel(settings: Settings) {
       const status = settings.quotaPause() ? "paused" : settings.now() - lastRead < every ? "throttled" : null;
       if (status !== null) {
         if (lastError !== null) throw lastError;
-        return { status, conversation: cache?.conversation ?? null };
+        return { status, conversation: cache?.conversation ?? null, files: cache?.files ?? {} };
       }
       try {
         const result = await readNow();

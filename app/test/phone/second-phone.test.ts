@@ -7,16 +7,16 @@ import { describe, test } from "node:test";
 import { API_GITHUB, type AnswerGitHub } from "../../src/account/board/client.ts";
 import { openTheSecondOfPhone } from "../../src/account/second/second-phone.ts";
 import type { SecondOfPhone } from "../../../runtime/src/shared/second-of-phone.ts";
-import { addMessage, markAnswered, markFailed, newId, serializeMain } from "../../../runtime/src/shared/conversation.ts";
+import { MAX_ATTACHMENT_BYTES, addMessage, markAnswered, markFailed, newId, serializeMain } from "../../../runtime/src/shared/conversation.ts";
 
 const START = Date.parse("2026-12-26T09:00:00.000Z");
 const REPOSITORY = "acme/widgets";
 const ID = 4242;
 
 type Gist = { createdAt: string; files: Record<string, string> };
-type World = { gists: Record<string, Gist>; repositories: Record<string, number>; failing: Set<string>; writes: { method: string; path: string; body: unknown }[]; reads: string[] };
+type World = { cut: Set<string>; gists: Record<string, Gist>; repositories: Record<string, number>; failing: Set<string>; writes: { method: string; path: string; body: unknown }[]; reads: string[] };
 
-const world = (): World => ({ gists: {}, repositories: { [REPOSITORY]: ID }, failing: new Set(), writes: [], reads: [] });
+const world = (): World => ({ cut: new Set(), gists: {}, repositories: { [REPOSITORY]: ID }, failing: new Set(), writes: [], reads: [] });
 const at = (ms: number) => new Date(START + ms).toISOString();
 const idAt = (ms: number, random: string) => newId(START + ms, random);
 
@@ -37,7 +37,7 @@ function github(w: World) {
       if (found === undefined) return { status: 404, data: { message: "Not Found" } };
       const etag = `"${gist}-${JSON.stringify(found.files).length}"`;
       if (headers?.["If-None-Match"] === etag) return { status: 304, data: null };
-      return { status: 200, etag, data: { id: gist, files: Object.fromEntries(Object.entries(found.files).map(([name, content]) => [name, { filename: name, content }])) } };
+      return { status: 200, etag, data: { id: gist, files: Object.fromEntries(Object.entries(found.files).map(([name, content]) => [name, w.cut.has(name) ? { filename: name, content: content.slice(0, 8), truncated: true, raw_url: `https://gist.example/${gist}/${name}` } : { filename: name, content }])) } };
     }
     const repository = /^\/repos\/(.+)$/.exec(path)?.[1];
     if (repository !== undefined) return w.repositories[repository] === undefined ? { status: 404, data: { message: "Not Found" } } : { status: 200, data: { id: w.repositories[repository], full_name: repository } };
@@ -74,6 +74,10 @@ function open(w: World, options: { pause?: () => number | null } = {}) {
   const second = openTheSecondOfPhone({
     appeler: fake.call,
     ecrire: async (method, path, body) => fake.write(method, path, body),
+    lireBrut: async (url) => {
+      const [, gist = "", name = ""] = /^https:\/\/gist\.example\/([^/]+)\/(.+)$/.exec(url) ?? [];
+      return w.gists[gist]?.files[name] ?? "";
+    },
     depot: (project) => (project === "widgets" ? REPOSITORY : undefined),
     pauseJusqua: options.pause ?? (() => null),
     maintenant: () => clock.ms,
@@ -267,6 +271,43 @@ describe("each state says its reason", () => {
     assert.match(last().lecture ?? "", /has not read which repository unknown is/);
     await second.envoyer("unknown", "hello");
     assert.match(last().envoi?.raison ?? "", /has not read which repository unknown is/);
+    assert.deepEqual(w.writes, []);
+  });
+});
+
+describe("a file or a photo sent to the second", () => {
+  const PNG = Buffer.from("not really a picture, but bytes").toString("base64");
+  const conversationOf = (w: World) => w.gists[Object.keys(w.gists).find((id) => "brigade-conversation.json" in w.gists[id]!.files)!]!;
+
+  test("the message carries the file in the channel, and the sent message shows its thumbnail", async () => {
+    const w = world();
+    w.gists.c1 = conversationGist();
+    const { second, last } = open(w);
+    await second.regarder("widgets");
+    await second.envoyer("widgets", "What is wrong on this screen?", [{ name: "screen.png", type: "image/png", base64: PNG }, { name: "notes.pdf", type: "application/pdf", base64: PNG }]);
+    const files = conversationOf(w).files;
+    const message = JSON.parse(files[Object.keys(files).find((name) => /^message-.+\.json$/.test(name))!]!);
+    assert.deepEqual(message.files.map(({ name, type, bytes }: { name: string; type: string; bytes: number }) => [name, type, bytes]), [["screen.png", "image/png", 31], ["notes.pdf", "application/pdf", 31]]);
+    assert.deepEqual(message.files.map(({ file }: { file: string }) => files[file]), [PNG, PNG]);
+    assert.deepEqual(last().messages[0]?.pieces, [{ nom: "screen.png", octets: 31, vignette: `data:image/png;base64,${PNG}` }, { nom: "notes.pdf", octets: 31 }]);
+  });
+
+  test("the files read back: a photo as a thumbnail, another file by its name only; a photo GitHub cut is read whole", async () => {
+    const w = world();
+    const id = idAt(-60_000, "aaaa");
+    w.gists.c1 = conversationGist(addMessage({ id, author: "chef", where: "computer", at: at(-60_000), text: "Look", offered: [{ name: "big.jpg", type: "image/jpeg", base64: PNG }, { name: "a.zip", type: "application/zip", base64: PNG }] }));
+    w.cut.add(`file-${id}-0.b64`);
+    const { second, last } = open(w);
+    await second.regarder("widgets");
+    assert.deepEqual(last().messages[0]?.pieces, [{ nom: "big.jpg", octets: 31, vignette: `data:image/jpeg;base64,${PNG}` }, { nom: "a.zip", octets: 31 }]);
+  });
+
+  test("a file over the limit is refused before anything is written, with the limit in the sentence", async () => {
+    const w = world();
+    const { second, last } = open(w);
+    const tooBig = Buffer.alloc(MAX_ATTACHMENT_BYTES + 3).toString("base64");
+    await second.envoyer("widgets", "Here", [{ name: "huge.jpg", type: "image/jpeg", base64: tooBig }]);
+    assert.match(last().envoi?.raison ?? "", /the file huge\.jpg is 5242883 bytes, over the limit of 5242880 bytes \(5 MiB\)/);
     assert.deepEqual(w.writes, []);
   });
 });

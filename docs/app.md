@@ -474,7 +474,12 @@ reason: no station of the project is running (read from the stations' gists: no 
 station's reason, with `Try again`), a send that did not go through (the text kept in the field, `Try again`), a reading that failed,
 the quota pause (until when). A draft is kept per project. A link in an answer opens in the phone's browser (`ouvrirLeLien`,
 `app/android/web/pont.js`: a web address, nothing else). A project whose repository the phone cannot read has no conversation: the
-screen says so. Tests: `app/test/phone/second-phone.test.ts`, `app/test/phone/second-screen.test.ts`.
+screen says so. **A file or a photo** (#6408): `Attach` (the phone's gallery and files) and `Camera`, before `Send` in the field, put up to
+4 files beside the text, each shown by its name and size with `Remove`; the picker is the Android WebView's own (`<input type=file>`,
+the `CAMERA` permission of `app/android/natif/`). A file over the channel's limit (5 MiB, sent by the bridge in the screen's state, never
+written twice) is refused before sending with the limit in the sentence. `Send` writes the files into the gist with the message
+(`envoyerAuSecond`), and a photo shows as a thumbnail in the conversation, any other file by its name; a file GitHub cuts (over 1 MB) is
+read from its `raw_url`. Tests: `app/test/phone/second-phone.test.ts`, `app/test/phone/second-screen.test.ts`.
 The phone reads each project at most once a minute, like the desktop, and follows the desktop's quota pause
 (`app/src/budget-github.ts`): once GitHub says the quota is used up until a time, no read leaves before it, whether it is
 automatic or started by opening the app, each project keeps its last rail, and the view gets the time. The 15-minute

@@ -386,10 +386,10 @@ const connus = {
     const ouverte = await laLectureGitHub().catch(() => undefined);
     if (ouverte !== undefined) await ouverte.second.regarder(projet);
   },
-  envoyerAuSecond: async (/** @type {string} */ projet, /** @type {string} */ texte) => {
+  envoyerAuSecond: async (/** @type {string} */ projet, /** @type {string} */ texte, /** @type {{ name: string, type: string, base64: string }[]} */ pieces) => {
     const ouverte = await laLectureGitHub().catch(() => undefined);
     if (ouverte === undefined) return { projet, lue: false, messages: [], attend: false, envoi: { texte, raison: SANS_GITHUB } };
-    return ouverte.second.envoyer(projet, texte);
+    return ouverte.second.envoyer(projet, texte, pieces);
   },
   // Un lien d'une réponse du second : dans le navigateur du téléphone, une adresse web et rien d'autre.
   ouvrirLeLien: async (/** @type {string} */ url) => {
