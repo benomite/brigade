@@ -1,5 +1,5 @@
 import { unjudged, type Issue, type PullRequest, type Gestures } from "../kitchen/index.ts";
-import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, type KitchenSettings, LABELS } from "../shared/index.ts";
+import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, type KitchenSettings, LABELS } from "../shared/index.ts";
 import { freeRed, openEpicChild } from "../epics/index.ts";
 import { checkCaptures, type Captures } from "./captures.ts";
 import { proofRef } from "./proof.ts";
@@ -54,7 +54,7 @@ const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Cap
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
-export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string): Promise<void> {
+export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
@@ -66,12 +66,15 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   if (!shown && !unseen && risky.length === 0 && !released) return void (await k.merge(issue, pr, head));
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
   const protectedFiles = zones === k.zones ? risky : (await changeOf(k.git, k.clone, k.base, head, k.zones)).risky;
-  if (unseen && !released && issue.labels.includes("repair-main") && protectedFiles.length === 0) {
+  const zoneSafe = protectedFiles.length > 0 && leg === null && judges.zone(protectedFiles) === "chef", zoneHolds = protectedFiles.length > 0 && !zoneSafe;
+  const lookedAtZone = zoneSafe ? protectedFiles : [];
+  if (unseen && !released && issue.labels.includes("repair-main") && !zoneHolds) {
     const marker = `<!-- kitchen-repair-unseen: ${head} -->`;
     if (!(await k.comments(n)).some((one) => one.body.includes(marker))) await k.act.comment(n, `The proof of this repair of main was not made, so it is merged on its green CI without the chef: ${inert(seen.reason).replace(/\s+/g, " ").slice(0, 300)}`, `\n\n${marker}`);
-    return void (await k.merge(issue, pr, head));
+    return zoneSafe ? mergeThenLook(k, issue, pr, head, null, lookedAtZone) : void (await k.merge(issue, pr, head));
   }
-  if (shown && !released && protectedFiles.length === 0 && judges.design(files) === "chef") return mergeThenLook(k, issue, pr, head, seen);
+  if (shown && !released && !zoneHolds && judges.design(files) === "chef") return mergeThenLook(k, issue, pr, head, seen, lookedAtZone);
+  if (!shown && !unseen && !released && zoneSafe) return mergeThenLook(k, issue, pr, head, null, lookedAtZone);
   const judge = shown || unseen ? judges.design(files) : released ? judges.release : judges.zone(risky);
   const asked = await k.comments(n), { change, since } = await changeOf(k.git, k.clone, k.base, head, zones, priorOf(asked, pr));
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
@@ -79,19 +82,24 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   if (state.kind === "approved") return void (await k.merge(issue, pr, head));
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
     const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
-    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since }), `\n\n${requestMarker(request)}`);
+    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}`);
   }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
 
-async function mergeThenLook(k: ChefKitchen, issue: Issue, pr: number, head: string, seen: Extract<Captures, { kind: "review" }>): Promise<void> {
+async function mergeThenLook(k: ChefKitchen, issue: Issue, pr: number, head: string, seen: Extract<Captures, { kind: "review" }> | null, risky: readonly string[]): Promise<void> {
   const n = issue.number;
   if ((await k.merge(issue, pr, head)) === false) return;
-  const sha = (await k.git(k.clone, ["rev-parse", proofRef(n)]).catch(() => "")).trim();
+  const sha = seen === null ? "" : (await k.git(k.clone, ["rev-parse", proofRef(n)]).catch(() => "")).trim();
   const link = (name: string | null) => (name === null || sha === "" ? null : k.imageLink?.(sha, `docs/captures/${n}/${name}`) ?? null);
   const shown = (label: string, name: string | null) => (link(name) === null ? "" : `![${label}](${link(name)})`);
-  const screens = seen.review.screens.map((one) => `**${inert(one.name)}** — ${inert(one.note).replace(/\s+/g, " ")}\n${[shown("before", one.before), shown("after", one.after)].filter(Boolean).join(" ")}`);
-  await k.act.comment(n, [`${LOOK_OPENING}${pr} merged: it changes ${seen.review.screens.length} screen${seen.review.screens.length === 1 ? "" : "s"}, whose captures were made and which the pass judged right. Look at them when you can; nothing waits for you.`, ...screens].join("\n\n"), `\n\n${lookMarker(pr, seen.images)}`);
+  const screens = (seen?.review.screens ?? []).map((one) => `**${inert(one.name)}** — ${inert(one.note).replace(/\s+/g, " ")}\n${[shown("before", one.before), shown("after", one.after)].filter(Boolean).join(" ")}`);
+  const count = seen?.review.screens.length ?? 0;
+  const why = [
+    seen === null ? "" : `it changes ${count} screen${count === 1 ? "" : "s"}, whose captures were made and which the pass judged right`,
+    risky.length === 0 ? "" : `it touches a risk zone (${risky.join(", ").replace(/\s+/g, " ")}), and the pass found it reopens no leg of the lethal trifecta: no new way out, no new untrusted text reaching an agent, no safeguard switched off`,
+  ].filter(Boolean);
+  await k.act.comment(n, [`${LOOK_OPENING}${pr} merged: ${why.join(", and ")}. Look at it when you can; nothing waits for you.`, ...screens].join("\n\n"), `\n\n${lookMarker(pr, seen?.images ?? NO_IMAGES)}`);
   await k.act.labels(n, [LABELS.look], []);
 }
 

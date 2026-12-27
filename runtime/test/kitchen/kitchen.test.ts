@@ -401,6 +401,42 @@ test("a pull request parked for the chef's merge that starts conflicting goes ba
   assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 sent back — its branch conflicts with the base branch", "#1 taken", "#1 delivered", "#1 in review (PR #100)"]);
 });
 
+async function riskZoneJudgedBy(trifecta: string) {
+  const { root, clone } = origin();
+  const agent = join(root, "trifecta-agent.sh");
+  writeFileSync(agent, AGENT.replace("fine\\nVERDICT: merge", `fine\\n${trifecta}\\nVERDICT: merge`), { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Touch a risk zone", ["fire"]);
+  const lines: string[] = [];
+  const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env: ENV_GIT, lines }, { settings: () => ({ reviews: reviewsOfOldKeys({ risk: ["feature.txt"] }) }) });
+  const ticket = fake.issues.get(issue) as FakeIssue;
+  await turnsUntil(() => ticket.labels.includes("look:chef") || ticket.labels.includes("parked:chef"), kitchen.turn);
+  return { fake, ticket, lines };
+}
+
+test("a risk-zone delivery the pass approves and finds reopening no leg of the lethal trifecta is merged, with a look:chef mark and no card for the chef (#6480, 1)", async () => {
+  const { fake, ticket, lines } = await riskZoneJudgedBy("TRIFECTA: none");
+  assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));
+  assert.deepEqual(ticket.labels.filter((label) => ["parked:chef", "approved", "look:chef"].includes(label)), ["look:chef"]);
+  assert.deepEqual(requests(ticket), []);
+  assert.match(ticket.comments.find((body) => body.startsWith("To look at: PR #100 merged")) ?? "", /^To look at: PR #100 merged: it touches a risk zone \(feature\.txt\), and the pass found it reopens no leg of the lethal trifecta: no new way out, no new untrusted text reaching an agent, no safeguard switched off\. Look at it when you can; nothing waits for you\.\n\n<!-- brigade:look pr=100 images=none -->$/);
+});
+
+test("a risk-zone delivery whose pass names a leg of the lethal trifecta waits for the chef, and its card names the leg in one line (#6480, 2)", async () => {
+  const { fake, ticket, lines } = await riskZoneJudgedBy("TRIFECTA: a way out — it adds the host example.com to the allowlist");
+  assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
+  assert.ok(ticket.labels.includes("parked:chef") && !ticket.labels.includes("look:chef"));
+  assert.match(requests(ticket)[0] ?? "", /^The pass approves PR #100, but it touches a risk zone \(feature\.txt\) and a leg of the lethal trifecta \(a way out — it adds the host example\.com to the allowlist\): it waits for the chef\.\n/);
+});
+
+for (const [said, leg, when] of [["TRIFECTA: none, unless the new hook reads issue text", "none, unless the new hook reads issue text", "doubts a leg"], ["", "the pass did not say it touches none", "does not say"]] as const) {
+  test(`a risk-zone delivery whose pass ${when} waits for the chef (#6480, 3)`, async () => {
+    const { fake, ticket } = await riskZoneJudgedBy(said);
+    assert.equal(fake.prs[0]?.merged, false);
+    assert.ok(requests(ticket)[0]?.includes(`it touches a risk zone (feature.txt) and a leg of the lethal trifecta (${leg}): it waits for the chef.`), requests(ticket)[0] ?? "");
+  });
+}
+
 test("a delivery's report is the body of its pull request, refreshed at each delivery and given to the pass (#4563)", async () => {
   const { root, clone } = origin();
   const passInput = join(root, "pass-input");

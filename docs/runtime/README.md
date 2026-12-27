@@ -150,7 +150,9 @@ Where each part of a turn lives:
 ### The chef's approval
 
 A pull request the pass approves that a review judged by a human holds (a risk zone, the screens, an epic's release) is
-merged only on its judge's approval of that very change: the chef, or the human the review names. The rules live in
+merged only on its judge's approval of that very change: the chef, or the human the review names. A risk zone judged by the
+chef holds only a change that touches a leg of the lethal trifecta: the pass says so on its `TRIFECTA:` line, and a
+change it says reopens none is merged with a mark to look at, which blocks nothing ([`../reglages.md`](../reglages.md)). The rules live in
 `runtime/src/design/chef-approval.ts` and `runtime/src/shared/design/decisions.ts`, the states in
 [`../design-review-flow.md`](../design-review-flow.md). `chef-approval.ts` is itself a risk zone of this repository's
 `.brigade/kitchen.json`, and so is `.github/`: its workflows use the publication secrets and write to the repository's

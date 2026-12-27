@@ -1,4 +1,5 @@
 import { inert } from "../design/index.ts";
+import { TRIFECTA_UNSAID } from "../shared/index.ts";
 export type Verdict = { merge: true } | { merge: false; reason: string };
 const verdictLine = (result: string) => result.split("\n").filter((line) => /^\s*VERDICT\s*:/i.test(line)).at(-1)?.trim();
 export function parseVerdict(result: string): Verdict | null {
@@ -9,6 +10,11 @@ export function parseVerdict(result: string): Verdict | null {
   if (refused === null) return null;
   const reason = (refused[1] ?? "").trim();
   return { merge: false, reason: reason.length >= 20 ? reason : result.trim().slice(-1500) };
+}
+export function parseTrifecta(result: string): string | null {
+  const said = result.split("\n").findLast((line) => /^\s*TRIFECTA\s*:/i.test(line))?.replace(/^\s*TRIFECTA\s*:/i, "").replace(/\s+/g, " ").trim() ?? "";
+  if (/^none\.?$/i.test(said)) return null;
+  return said === "" ? TRIFECTA_UNSAID : inert(said).slice(0, 200);
 }
 export const parseDepends = (result: string): string[] => [...(/^DEPENDS:\s*(.+)$/m.exec(result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
 export const parsePark = (result: string): string | null => /^PARK:\s*(.+)$/m.exec(result)?.[1] ?? null;

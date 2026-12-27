@@ -18,12 +18,12 @@ const labelsOf = (issue: Raw): string[] => (Array.isArray(issue.labels) ? issue.
 const text = (value: unknown): string => (typeof value === "string" ? value : "");
 
 // What the latest trusted `To look at` comment says: its PR and images; null when no comment carries the marker of the PR it names.
-export function lookOf(comments: readonly Comment[]): { pr: number; hash: string; images: ToLookAt["images"] } | null {
+export function lookOf(comments: readonly Comment[]): { pr: number; hash: string; said: string; images: ToLookAt["images"] } | null {
   for (const { body } of [...comments].reverse().filter(isTrusted)) {
     const opened = OPENING.exec(body as string);
     const marked = MARKER.exec(body as string);
     if (opened === null || marked === null || opened[1] !== marked[1]) continue;
-    return { pr: Number(opened[1]), hash: marked[2] as string, images: [...(body as string).matchAll(IMAGE)].map(([, label, url]) => ({ label: (label as string).trim(), url: url as string })) };
+    return { pr: Number(opened[1]), hash: marked[2] as string, said: ((body as string).split("\n\n")[0] ?? "").trim(), images: [...(body as string).matchAll(IMAGE)].map(([, label, url]) => ({ label: (label as string).trim(), url: url as string })) };
   }
   return null;
 }
@@ -45,7 +45,7 @@ async function readToLookAt({ depot: repository, appeler: call, provider }: { de
       labelled.map(async (issue): Promise<ToLookAt[]> => {
         const look = lookOf((await tickets.allComments(issue.number as number)) as Comment[]);
         const ticket = issue.number as number;
-        return look === null ? [] : [{ ticket, titre: text(issue.title), url: text(object(issue).html_url) || ticketUrl(provider, repository, ticket), pr: look.pr, prUrl: prUrl(provider, repository, look.pr), hash: look.hash, images: look.images }];
+        return look === null ? [] : [{ ticket, titre: text(issue.title), url: text(object(issue).html_url) || ticketUrl(provider, repository, ticket), pr: look.pr, prUrl: prUrl(provider, repository, look.pr), hash: look.hash, said: look.said, images: look.images }];
       }),
     );
     return cards.flat();

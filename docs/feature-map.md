@@ -104,7 +104,7 @@ A question or a merge for the chef: choose, write, send; what was sent and where
 
 ## To look at
 
-A screen change the pass merged on its proof, which the chef looks at afterwards: the ticket, the merged PR, the screens before and after, `Dismiss`, or a remark that files a new ticket. It blocks nothing and is not counted as waiting.
+A screen change the pass merged on its proof, or a risk-zone change that reopens no leg of the lethal trifecta, which the chef looks at afterwards: the ticket, the merged PR, the screens before and after (or the kitchen's sentence, for a change with no screen), `Dismiss`, or a remark that files a new ticket. It blocks nothing and is not counted as waiting.
 
 - Reach: the `To look at` list next to a project's TODO, and under the questions on Home.
 - Screens: `to-look-at`, `to-look-at-open`, `to-look-at-phone`

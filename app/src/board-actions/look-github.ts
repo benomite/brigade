@@ -63,7 +63,7 @@ export async function remarkOnLook({ depot: repository, card, remark, client }: 
     let status = 0;
     let failure = "";
     try {
-      const body = `<!-- brigade:look-remark ${key} -->\nA remark on #${card.ticket} (${card.url}), whose screens changed in PR #${card.pr} (${card.prUrl}):\n\n${words.replace(/^/gm, "> ")}`;
+      const body = `<!-- brigade:look-remark ${key} -->\nA remark on #${card.ticket} (${card.url}), merged in PR #${card.pr} (${card.prUrl}):\n\n${words.replace(/^/gm, "> ")}`;
       const made = await store.create(`Remark on #${card.ticket}: ${words.split(/\r?\n/)[0]?.slice(0, 60)}`, body, ["product", "fire"]);
       status = made.status;
       const number = (made.data as { number?: unknown } | null)?.number;

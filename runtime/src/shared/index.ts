@@ -30,6 +30,7 @@ export {
   SKETCHES_OPENING,
   sketchesState,
   standingReview,
+  TRIFECTA_UNSAID,
   type ReviewState,
   type Said,
 } from "./design/decisions.ts";

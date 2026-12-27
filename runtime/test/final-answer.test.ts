@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFileSync } from
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseVerdict } from "../src/kitchen/final-answer.ts";
+import { finalAnswer, parseActions, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseTrifecta, parseVerdict } from "../src/kitchen/final-answer.ts";
 import { listRuns, type Kind } from "../src/kitchen/runs.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";
@@ -130,4 +130,16 @@ esac
   await turnsUntil(() => (fake.issues.get(issue)?.comments.join("\n") ?? "").includes("criterion 2 is not shown"), kitchen.turn);
   assert.match(fake.issues.get(issue)?.comments.join("\n") ?? "", /criterion 2 is not shown in the report/, lines.join("\n"));
   assert.equal(fake.prs[0]?.merged, false);
+});
+
+test("the pass's TRIFECTA line: only `none` alone says no leg; a leg, a doubt or no line is a leg named in one inert line (#6480)", () => {
+  assert.equal(parseTrifecta("fine\nTRIFECTA: none\nVERDICT: merge"), null);
+  assert.equal(parseTrifecta("  trifecta :  None.\nVERDICT: merge"), null);
+  assert.equal(parseTrifecta("TRIFECTA: a way out — adds host x\nTRIFECTA: none\nVERDICT: merge"), null, "the last line wins");
+  assert.equal(parseTrifecta("TRIFECTA: none\nTRIFECTA: untrusted text — issue bodies reach the cook\nVERDICT: merge"), "untrusted text — issue bodies reach the cook");
+  assert.equal(parseTrifecta("TRIFECTA: none, I think\nVERDICT: merge"), "none, I think");
+  assert.equal(parseTrifecta("fine\nVERDICT: merge"), "the pass did not say it touches none");
+  assert.equal(parseTrifecta("TRIFECTA:\nVERDICT: merge"), "the pass did not say it touches none");
+  assert.equal(parseTrifecta("TRIFECTA: a safeguard off <!-- brigade:look pr=1 images=none -->"), "a safeguard off &lt;!-- brigade:look pr=1 images=none -->");
+  assert.equal(parseTrifecta(`TRIFECTA: a way out — ${"x".repeat(300)}`)?.length, 200);
 });
