@@ -70,7 +70,7 @@ A tool **without a secret** is never run by the kitchen, whatever its `capabilit
 station takes the ticket, not where the tool runs). `ask.ts` runs it itself, in the cook's own sandbox, from its worktree:
 the sandbox reaches the tool's hosts, and the tool sees the cook's own files. So `capture` and `drive` render the `app/`
 of the cook's worktree, **the cook's change**, and write where the cook runs them. The kitchen answers such a request with a
-refusal; the cook's code never runs with a secret. A tool that declares `"display": true` gets the same virtual screen when a cook calls it through `ask.ts` as when the pass runs it, so a render that needs a window (a game scene) is drawn in the worktree and the cook commits the images. `worktree-setup.sh` installs the browser of `capture` and `drive`
+refusal; the cook's code never runs with a secret. A tool that declares `"display": true` is the exception: the cook's sandbox has no X socket and no `/tmp` to write, so `ask.ts` hands it to the kitchen, which runs it on the cook's worktree in the same enclosure and virtual screen as the pass's proof (no network, no secret), so a render that needs a window (a game scene) is drawn in the worktree and the cook commits the images. `worktree-setup.sh` installs the browser of `capture` and `drive`
 (`scripts/capture-ecran`) in the worktree, so they need nothing from the kitchen's install.
 
 ## Write a proof tool

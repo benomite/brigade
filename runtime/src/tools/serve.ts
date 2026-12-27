@@ -1,10 +1,10 @@
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
-import { readText, execFileSync, TOOLS_DECLARATION, readTools } from "../shared/index.ts";
+import { readText, execFileSync, TOOLS_DECLARATION, readTools, type Tool } from "../shared/index.ts";
 import { callTool, readSecrets, type ToolResult } from "./call.ts";
 import { SPOOL, servePending } from "./spool.ts";
 
-export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void };
+export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; screen?: (worktree: string, tool: Tool, args: string[]) => Promise<ToolResult>; stateDir: string; log: (line: string) => void };
 
 function exportBase(clone: string, base: string, into: string): void {
   const tar = join(into, "base.tar"), tree = join(into, "tree");
@@ -15,14 +15,20 @@ function exportBase(clone: string, base: string, into: string): void {
   execFileSync("tar", ["-xf", tar, "-C", tree]);
 }
 
-export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secretsFile" | "stateDir" | "log">) {
-  return async (name: unknown, args: unknown, _worktree?: string): Promise<ToolResult> => {
+export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secretsFile" | "screen" | "stateDir" | "log">) {
+  return async (name: unknown, args: unknown, worktree?: string): Promise<ToolResult> => {
     mkdirSync(options.stateDir, { recursive: true, mode: 0o700 });
     const scratch = mkdtempSync(join(options.stateDir, "brigade-tool-"));
     try {
       exportBase(options.clone, options.base, scratch);
       const root = join(scratch, "tree");
       const { tools } = readTools(readText(join(root, TOOLS_DECLARATION), `{"tools":[]}`));
+      const screened = tools.find((one) => one.name === name && one.secret === undefined && one.display === true);
+      if (screened !== undefined && options.screen !== undefined && worktree !== undefined && Array.isArray(args) && args.every((arg) => typeof arg === "string")) {
+        const result = await options.screen(worktree, screened, args as string[]);
+        options.log(`tool ${screened.name}: ${result.ok ? "drawn on a virtual screen in the worktree" : `failed (${result.error})`}`);
+        return result;
+      }
       const secrets = options.secretsFile && existsSync(options.secretsFile) ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {};
       const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);

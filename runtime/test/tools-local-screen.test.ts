@@ -1,42 +1,58 @@
 import assert from "node:assert/strict";
-import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { execFileSync, spawnSync } from "node:child_process";
+import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
+import { posixOnly } from "./support/plateforme.ts";
+import { screenRun } from "../src/launch/index.ts";
 import { runLocal } from "../src/tools/local.ts";
+import { handlerFor } from "../src/tools/serve.ts";
 
-const skip = process.platform === "win32" && "skipped on win32: the stand-in xvfb-run and tool are #!/bin/sh scripts";
+const BWRAP = "/usr/bin/bwrap";
+const usable = existsSync(BWRAP) && spawnSync(BWRAP, ["--ro-bind", "/", "/", "true"]).status === 0;
+const real = spawnSync("sh", ["-c", "command -v xvfb-run && command -v Xvfb && command -v xauth"]).status === 0;
+const skip = posixOnly("runs bwrap and xvfb-run") || (!usable && "needs a usable bwrap") || (!real && "needs xvfb-run, Xvfb and xauth");
 
-function worktreeWithTool(declaration: object) {
-  const root = mkdtempSync(join(tmpdir(), "local-screen-")), worktree = join(root, "wt"), bin = join(root, "bin");
-  mkdirSync(join(worktree, ".brigade"), { recursive: true });
-  mkdirSync(join(worktree, "tools"), { recursive: true });
-  mkdirSync(bin);
-  writeFileSync(join(worktree, ".brigade/tools.json"), JSON.stringify({ tools: [{ name: "zones", command: "tools/zones.sh", hosts: [], ...declaration }] }));
-  const script = (path: string, body: string) => { writeFileSync(path, `#!/bin/sh\n${body}\n`); chmodSync(path, 0o755); };
-  script(join(bin, "xvfb-run"), `while [ "$1" != "-s" ]; do shift; done; shift 2; DISPLAY=:99 exec "$@"`);
-  script(join(worktree, "tools/zones.sh"), `[ -n "$DISPLAY" ] || exit 7; mkdir -p "$1"; echo drawn > "$1/zone.png"`);
-  return { root, worktree, bin };
+const DRAW = `[ -n "$DISPLAY" ] || exit 7
+[ -S "/tmp/.X11-unix/X\${DISPLAY#:}" ] || [ -n "$WAYLAND_DISPLAY" ] || { echo "no X socket for $DISPLAY"; exit 8; }
+mkdir -p "$1"; echo "drawn on $DISPLAY" > "$1/zone.png"`;
+
+function project(declaration: object = { display: true }) {
+  const root = realpathSync(mkdtempSync(join(tmpdir(), "local-screen-"))), clone = join(root, "clone"), worktree = join(root, "wt");
+  for (const dir of [join(clone, ".brigade"), join(clone, "tools"), join(worktree, ".brigade"), join(worktree, "tools"), join(root, "hidden")]) mkdirSync(dir, { recursive: true });
+  const declared = JSON.stringify({ tools: [{ name: "zones", command: "tools/zones.sh", hosts: [], ...declaration }] });
+  for (const place of [clone, worktree]) {
+    writeFileSync(join(place, ".brigade/tools.json"), declared);
+    writeFileSync(join(place, "tools/zones.sh"), `#!/bin/sh\n${DRAW}\n`);
+    chmodSync(join(place, "tools/zones.sh"), 0o755);
+  }
+  const git = (...a: string[]) => execFileSync("git", ["-C", clone, "-c", "user.name=t", "-c", "user.email=t@t", ...a], { stdio: "ignore" });
+  git("init", "-q", "-b", "main"); git("add", "-A"); git("commit", "-q", "-m", "x");
+  return { root, clone, worktree, env: { PATH: process.env.PATH, BRIGADE_SANDBOX_BIN: BWRAP, BRIGADE_SANDBOX_HIDDEN: join(root, "hidden") } };
 }
 
-test("a cook runs a tool that declares a display from its worktree and the render lands in the worktree: the window comes from a virtual screen, not from the cook's sandbox (#6464)", { skip }, (t) => {
-  const { root, worktree, bin } = worktreeWithTool({ display: true });
+test("the kitchen draws a display tool for a cook on a real virtual screen inside the bwrap enclosure, and the render lands in the worktree (#6464)", { skip }, async (t) => {
+  const { root, clone, worktree, env } = project();
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  const before = { PATH: process.env.PATH, DISPLAY: process.env.DISPLAY };
-  process.env.PATH = `${bin}:${process.env.PATH}`;
-  delete process.env.DISPLAY;
-  t.after(() => { process.env.PATH = before.PATH; if (before.DISPLAY !== undefined) process.env.DISPLAY = before.DISPLAY; });
-  assert.equal(runLocal(worktree, "zones", ["docs/captures/6464"]), 0);
-  assert.equal(readFileSync(join(worktree, "docs/captures/6464/zone.png"), "utf8"), "drawn\n");
+  const result = await handlerFor({ clone, base: "main", stateDir: join(root, "state"), screen: screenRun(clone, env), log: () => {} })("zones", ["docs/captures/6464"], worktree);
+  assert.equal(result.ok, true, JSON.stringify(result));
+  assert.match(readFileSync(join(worktree, "docs/captures/6464/zone.png"), "utf8"), /^drawn on :\d+/);
 });
 
-test("a tool that does not declare a display is run as it is, with no screen given (#6464)", { skip }, (t) => {
-  const { root, worktree, bin } = worktreeWithTool({});
-  t.after(() => rmSync(root, { recursive: true, force: true }));
-  const before = { PATH: process.env.PATH, DISPLAY: process.env.DISPLAY };
-  process.env.PATH = `${bin}:${process.env.PATH}`;
-  delete process.env.DISPLAY;
-  t.after(() => { process.env.PATH = before.PATH; if (before.DISPLAY !== undefined) process.env.DISPLAY = before.DISPLAY; });
-  assert.equal(runLocal(worktree, "zones", ["out"]), 7);
-  assert.equal(existsSync(join(worktree, "out")), false);
+test("the cook's ask.ts leaves a display tool to the kitchen: in the cook's own sandbox it has no X socket (#6464)", { skip }, () => {
+  const { root, worktree } = project();
+  try {
+    assert.equal(runLocal(worktree, "zones", ["out"]), null);
+    assert.equal(existsSync(join(worktree, "out")), false);
+  } finally { rmSync(root, { recursive: true, force: true }); }
+});
+
+test("a tool that does not declare a display is still run by ask.ts itself, with no screen given (#6464)", { skip }, () => {
+  const { root, worktree } = project({});
+  try {
+    const before = process.env.DISPLAY;
+    delete process.env.DISPLAY;
+    try { assert.equal(runLocal(worktree, "zones", ["out"]), 7); } finally { if (before !== undefined) process.env.DISPLAY = before; }
+  } finally { rmSync(root, { recursive: true, force: true }); }
 });

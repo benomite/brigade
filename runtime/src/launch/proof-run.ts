@@ -4,6 +4,7 @@ import { openDoor } from "../station/index.ts";
 import { proxyVariables } from "../sandbox/index.ts";
 import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT, withScreen } from "../shared/index.ts";
 import { PROOF_DIR, type ProofRun } from "../design/index.ts";
+import type { ToolResult } from "../tools/call.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
@@ -60,9 +61,31 @@ function cacheOf(from: string): string | undefined {
   } catch { return undefined; }
 }
 
-export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
+function enclosureOf(clone: string, env: Env, platform: NodeJS.Platform) {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
   const enclose = (dir: string, net: boolean, tmp?: string, display = false) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), display, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
+  return { mac, bin, enclose };
+}
+
+function runEnclosed(place: ReturnType<typeof enclosureOf>, env: Env, folder: string, tool: Tool, args: string[]): Promise<string | null> {
+  const { mac, bin, enclose } = place, dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
+  const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
+  const command = [join(dir, program), ...fixed, ...args];
+  return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? withScreen(command[0] ?? "", command.slice(1)) : command)], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+}
+
+export type ScreenRun = (worktree: string, tool: Tool, args: string[]) => Promise<ToolResult>;
+
+export function screenRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform): ScreenRun {
+  const place = enclosureOf(clone, env, platform);
+  return async (worktree, tool, args) => {
+    const failed = await runEnclosed(place, env, worktree, tool, args);
+    return { ok: failed === null, exit: failed === null ? 0 : null, output: "", ...(failed === null ? {} : { error: `tool “${tool.name}”: ${failed}` }), files: [] };
+  };
+}
+
+export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
+  const place = enclosureOf(clone, env, platform), { enclose } = place;
   return async (folder, tool, setup) => {
     const rules = () => tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
     const own = portOf?.() ?? null, gate = own === null ? await openDoor({ port: 0, projet: tool.name, regles: rules }) : null;
@@ -70,9 +93,7 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     const ready = prepare(folder, setup, env, enclose, port);
     const missing = await ready.finally(() => gate?.fermer());
     if (missing !== null) return missing;
-    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
-    fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
-    const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
-    return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? withScreen(join(dir, program), [...fixed, "--gallery", PROOF_DIR]) : [join(dir, program), ...fixed, "--gallery", PROOF_DIR])], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+    fs.mkdirSync(join(fs.realpathSync.native(folder), PROOF_DIR), { recursive: true });
+    return runEnclosed(place, env, folder, tool, ["--gallery", PROOF_DIR]);
   };
 }
