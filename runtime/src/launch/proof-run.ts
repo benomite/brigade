@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 import { openDoor } from "../station/index.ts";
 import { proxyVariables } from "../sandbox/index.ts";
-import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT, withScreen } from "../shared/index.ts";
+import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT, withScreen, type ToolRun } from "../shared/index.ts";
 import { PROOF_DIR, type ProofRun } from "../design/index.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
@@ -12,21 +12,22 @@ const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.P
 
 const MAX_OUTPUT = 1 << 20;
 
-export type ScreenResult = { failed: string | null; exit: number | null; output: string };
-
 function exec(bin: string, args: string[], o: SpawnOptions, what: string, limit: number = LIMITS.proofSeconds, steps = false) {
-  return new Promise<ScreenResult>((done) => {
-    let said = "", output = "";
-    const start = Date.now(), lines: { at: number; text: string }[] = [];
+  return new Promise<ToolRun>((done) => {
+    let said = "", output = "", last = { at: 0, text: "" }, slow = { text: "", ms: -1 };
+    const start = Date.now();
     const child = spawn(bin, args, { stdio: ["ignore", "pipe", "pipe"], timeout: limit * 1000, killSignal: "SIGKILL", ...o });
-    const note = (chunk: Buffer) => { for (const text of chunk.toString().split("\n")) if (text.trim() !== "") lines.push({ at: Date.now(), text: text.trim().slice(0, 80) }); };
-    child.stdout?.on("data", (chunk: Buffer) => { if (output.length < MAX_OUTPUT) output += chunk.toString(); if (steps) note(chunk); });
-    child.stderr?.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-500); if (steps) note(chunk); });
-    child.on("error", (error) => done({ failed: error.message, exit: null, output }));
+    const tick = (now: number) => { if (last.text !== "" && now - last.at > slow.ms) slow = { text: last.text, ms: now - last.at }; };
+    const note = (chunk: Buffer) => { if (steps) for (const text of chunk.toString().split("\n")) if (text.trim() !== "") { tick(Date.now()); last = { at: Date.now(), text: text.trim().slice(0, 80) }; } };
+    const finish = (failed: string | null, exit: number | null) => done({ failed, exit, output });
+    child.stdout?.on("data", (chunk: Buffer) => { output = (output + chunk.toString()).slice(0, MAX_OUTPUT); note(chunk); });
+    child.stderr?.on("data", (chunk: Buffer) => { said = (said + chunk.toString()).slice(-500); note(chunk); });
+    child.on("error", (error) => finish(error.message, null));
     child.on("close", (code) => {
-      const end = Date.now(), slow = steps ? lines.map((line, i) => ({ text: line.text, ms: (lines[i + 1]?.at ?? end) - line.at })).sort((a, b) => b.ms - a.ms)[0] : undefined;
-      const took = steps ? ` [it ran ${Math.round((end - start) / 1000)} s${slow === undefined ? "" : `; slowest step: “${slow.text}”, ${Math.round(slow.ms / 1000)} s`}]` : "";
-      done({ failed: code === 0 ? null : `${what} ${code === null ? `was stopped after ${limit} s` : `exited with ${code}`}${took}: ${said.trim()}`, exit: code, output });
+      const end = Date.now();
+      tick(end);
+      const took = steps ? ` [it ran ${Math.round((end - start) / 1000)} s${slow.ms < 0 ? "" : `; slowest step: “${slow.text}”, ${Math.round(slow.ms / 1000)} s`}]` : "";
+      finish(code === 0 ? null : `${what} ${code === null ? `was stopped after ${limit} s` : `exited with ${code}`}${took}: ${said.trim()}`, code);
     });
   });
 }
@@ -67,22 +68,21 @@ function cacheOf(from: string): string | undefined {
 function enclosureOf(clone: string, env: Env, platform: NodeJS.Platform) {
   const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
   const enclose = (dir: string, net: boolean, tmp?: string, display = false) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), display, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
-  return { mac, bin, enclose };
+  const run = (folder: string, tool: Tool, args: string[]) => {
+    const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
+    const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
+    const command = [join(dir, program), ...fixed, ...args], display = tool.display === true;
+    const argv = [...enclose(dir, false, tmp, display).slice(1), ...(display ? withScreen(command) : command)];
+    const where = cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) });
+    return exec(bin, argv, { cwd: dir, env: where }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+  };
+  return { enclose, run };
 }
 
-function runEnclosed(place: ReturnType<typeof enclosureOf>, env: Env, folder: string, tool: Tool, args: string[]) {
-  const { mac, bin, enclose } = place, dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
-  const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
-  return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? withScreen(join(dir, program), [...fixed, ...args]) : [join(dir, program), ...fixed, ...args])], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
-}
-
-export function screenRun(clone: string, env: Env = process.env) {
-  const place = enclosureOf(clone, env, process.platform);
-  return (worktree: string, tool: Tool, args: string[]): Promise<ScreenResult> => runEnclosed(place, env, worktree, tool, args);
-}
+export const screenRun = (clone: string, env: Env = process.env) => enclosureOf(clone, env, process.platform).run;
 
 export function proofRun(clone: string, env: Env = process.env, platform: NodeJS.Platform = process.platform, portOf?: () => number | null): ProofRun {
-  const place = enclosureOf(clone, env, platform), { enclose } = place;
+  const { enclose, run } = enclosureOf(clone, env, platform);
   return async (folder, tool, setup) => {
     const rules = () => tool.hosts.map(ruleOf).filter((rule) => typeof rule !== "string");
     const own = portOf?.() ?? null, gate = own === null ? await openDoor({ port: 0, projet: tool.name, regles: rules }) : null;
@@ -90,6 +90,6 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     const missing = await prepare(folder, setup, env, enclose, port).finally(() => gate?.fermer());
     if (missing !== null) return missing;
     fs.mkdirSync(join(fs.realpathSync.native(folder), PROOF_DIR), { recursive: true });
-    return (await runEnclosed(place, env, folder, tool, ["--gallery", PROOF_DIR])).failed;
+    return (await run(folder, tool, ["--gallery", PROOF_DIR])).failed;
   };
 }

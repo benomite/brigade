@@ -145,6 +145,7 @@ export {
 } from "./take-failed.ts";
 export {
   withScreen,
+  type ToolRun,
 } from "./screen-for-tool.ts";
 export {
   readTools,
