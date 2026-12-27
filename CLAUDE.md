@@ -8,7 +8,7 @@ The kitchen serves its tickets on its own. **Every `chef-todo` without a product
 
 ## Brigade's goal: generic
 
-**Each ticket and change states Brigade's behaviour for any project, code host, engine, language and machine**; the case seen is only an example, in the context. The manager rewrites a ticket naming one project, language, tool, code host or machine in its title or criteria (kitchen defects too) as the general rule before the rail. The pass refuses code recognising one project, language or tool (names, output) where a general rule does, and names the rule.
+**Each ticket and change states Brigade's behaviour for any project, code host, engine, language and machine**; the case seen is only an example, in the context. The manager rewrites a ticket naming one project, language, tool, code host or machine in its title or criteria (kitchen defects too) as the general rule before the rail. The pass refuses code recognising one project, language or tool (names, output) where a general rule does, and names the rule. A kitchen defect's repair adds no code, name or test that knows the language or engine of the project it was observed on; the pass refuses one that does.
 
 ## The code is its own documentation
 
