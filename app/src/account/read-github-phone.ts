@@ -351,6 +351,11 @@ export function openTheReadGitHub(options: Options) {
   const second = openTheSecondOfPhone({
     appeler: (path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers)),
     ecrire: secondClient.ecrire,
+    lireBrut: async (url) => {
+      const answer = await options.envoyer(url, {});
+      if (answer.status !== 200) throw new Error(`GitHub answered ${answer.status} for the file`);
+      return String(answer.data);
+    },
     depot: (project) => projects.find(({ nom: name }) => name === project)?.depot || undefined,
     pauseJusqua: () => budget.enPauseJusqua(),
     maintenant: () => now().getTime(),

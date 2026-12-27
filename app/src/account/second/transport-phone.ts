@@ -17,7 +17,19 @@ export class ChannelRefusal extends Error {
 
 export type Write = (method: MethodOfWriting, path: string, body: unknown) => Promise<AnswerGitHub>;
 
-export function transportOfPhoneChannel(call: CallGitHub, write: Write): Transport {
+export type ReadRaw = (url: string) => Promise<string>;
+
+export function transportOfPhoneChannel(call: CallGitHub, write: Write, readRaw: ReadRaw): Transport {
+  const rawKept = new Map<string, string>();
+  async function contentOf(file: unknown): Promise<string | undefined> {
+    const raw = object(file)?.raw_url;
+    if (object(file)?.truncated !== true || typeof raw !== "string") return typeof object(file)?.content === "string" ? (object(file)!.content as string) : undefined;
+    if (!rawKept.has(raw)) {
+      const text = await readRaw(raw).catch(() => undefined);
+      if (text !== undefined) rawKept.set(raw, text);
+    }
+    return rawKept.get(raw);
+  }
   const refuse = (what: string, answer: AnswerGitHub) => new ChannelRefusal(answer.status, refusalOf(what, answer).message);
   return {
     async list() {
@@ -43,9 +55,9 @@ export function transportOfPhoneChannel(call: CallGitHub, write: Write): Transpo
       if (answer.status !== 200) throw refuse("the conversation gist", answer);
       const data = object(answer.data);
       const files = object(data?.files) ?? {};
-      // GitHub cuts a file over 1 MB (an attachment); the phone shows no attachment, and every text file is under 16 KiB.
+      const contents = await Promise.all(Object.entries(files).map(async ([name, file]) => [name, await contentOf(file)] as const));
       return {
-        files: Object.fromEntries(Object.entries(files).flatMap(([name, file]) => (typeof object(file)?.content === "string" ? [[name, object(file)!.content as string]] : []))),
+        files: Object.fromEntries(contents.filter((one): one is readonly [string, string] => one[1] !== undefined)),
         etag: answer.etag ?? null,
         truncated: data?.truncated === true,
       };

@@ -456,7 +456,7 @@ describe("l'app Android lit ses projets sur GitHub par son pont, aucune station 
     bridge.surSecond!((project: unknown, second: unknown) => received.push([project, JSON.parse(JSON.stringify(second))]));
     await bridge.demarrage!();
     await bridge.regarderLeSecond!("parade");
-    assert.deepEqual(received.at(-1), ["parade", { projet: "parade", lue: true, messages: [], attend: false, sansStation: true }]);
+    assert.deepEqual(received.at(-1), ["parade", { projet: "parade", lue: true, messages: [], attend: false, limite: { octets: 5 * 1024 * 1024, pieces: 4 }, sansStation: true }]);
     assert.ok(http().includes(`${API_GITHUB}/repos/chef/parade`));
     assert.deepEqual(http().filter((url) => !url.startsWith(`${API_GITHUB}/`)), []);
     await bridge.regarderLeSecond!(undefined);

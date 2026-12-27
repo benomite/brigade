@@ -9,7 +9,7 @@
 #second-telephone .attente { display: flex; align-items: center; gap: var(--pas-2); color: var(--text-muted); }
 #second-telephone .attente::before { content: ""; flex-shrink: 0; width: var(--pas-2); height: var(--pas-2); border-radius: var(--rayon-pastille); background: var(--jaune); }
 #second-telephone .vide { padding: var(--pas-2) var(--pas-3); border: 1px dashed var(--line); border-radius: var(--rayon-bouton); color: var(--text-muted); }
-#second-telephone .message-chef { align-self: flex-end; max-width: 85%; padding: var(--pas-2) var(--pas-3); border-radius: var(--rayon-bouton); background: var(--surface-selected); }
+#second-telephone .message-chef { display: flex; flex-direction: column; gap: var(--pas-2); align-items: flex-start; align-self: flex-end; max-width: 85%; padding: var(--pas-2) var(--pas-3); border-radius: var(--rayon-bouton); background: var(--surface-selected); }
 #second-telephone .message-second { display: flex; flex-direction: column; padding-left: var(--pas-3); border-left: 2px solid var(--accent); }
 #second-telephone .ou { color: var(--text-muted); font-size: var(--taille-meta); }
 #second-telephone .texte-md { display: flex; flex-direction: column; gap: var(--pas-2); min-width: 0; overflow-wrap: anywhere; }
@@ -24,7 +24,12 @@
 #second-telephone .sans-station,
 #second-telephone .pause { border-color: var(--line); color: var(--text-soft); }
 #second-telephone .erreur-fil button { flex-shrink: 0; white-space: nowrap; }
-#second-telephone .pied-fil { display: flex; gap: var(--pas-2); align-items: flex-end; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
-#second-telephone .champ-second { flex: 1; min-width: 0; min-height: 44px; resize: none; border: 0; background: transparent; color: var(--text); font: inherit; }
+#second-telephone .pied-fil { display: flex; flex-wrap: wrap; gap: var(--pas-2); align-items: flex-end; padding: var(--pas-2); border: 1px solid var(--line); border-radius: var(--rayon-bouton); }
+#second-telephone .champ-second { flex: 1 1 100%; min-width: 0; min-height: 44px; resize: none; border: 0; background: transparent; color: var(--text); font: inherit; }
 #second-telephone .champ-second:focus { outline: none; }
-#second-telephone .envoyer { flex-shrink: 0; white-space: nowrap; }
+#second-telephone .envoyer { flex-shrink: 0; margin-left: auto; white-space: nowrap; }
+#second-telephone .pieces-jointes { display: flex; flex-basis: 100%; flex-wrap: wrap; align-items: center; gap: var(--pas-2); }
+#second-telephone .pieces-jointes:empty { display: none; }
+#second-telephone .piece { color: var(--text-muted); overflow-wrap: anywhere; }
+#second-telephone .vignette { align-self: flex-start; max-width: 160px; max-height: 160px; border-radius: var(--rayon-bouton); object-fit: cover; }
+#second-telephone .refus-piece { padding: var(--pas-2) var(--pas-3); border: 1px solid var(--rouge); border-radius: var(--rayon-bouton); color: var(--rouge-clair); }

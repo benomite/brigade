@@ -18,18 +18,21 @@ const PROJECTS = [
 ];
 const message = (id: string, de: "chef" | "second", text: string, extra: Partial<MessageOfSecond> = {}): MessageOfSecond => ({ id, de, ou: de === "chef" ? "phone" : "station", at: "2026-12-26T09:00:00.000Z", texte: text, ...extra });
 const state = (project: string, extra: Partial<SecondOfPhone> = {}): SecondOfPhone => ({ projet: project, lue: true, messages: [], attend: false, ...extra });
+const LIMIT = { octets: 5 * 1024 * 1024, pieces: 4 };
+const file = (name: string, type: string, size: number) => ({ name, type, size, arrayBuffer: async () => new TextEncoder().encode("x".repeat(Math.min(size, 16))).buffer });
 
 // The phone on a narrow screen, signed in, with the bridge's Second gestures: `channel` is what the fake channel answers.
 async function onThePhone(channel: { send?: (project: string, text: string) => SecondOfPhone | Promise<SecondOfPhone> } = {}, storage = new FakeStorage()) {
   const watched: (string | undefined)[] = [];
   const opened: string[] = [];
   const sent: [string, string][] = [];
+  const carried: unknown[] = [];
   const vue = await playTheVue(
     {
       demarrage: () => ({ configuration: forTheBar({ chemin: "GitHub", projets: PROJECTS }, () => true), palette: PALETTE, exemple: EXAMPLE, rubriques: HEADINGS, gestes: {}, calibrage: { modeles: MODELS, efforts: EFFORTS }, telephone: { github: { compte: "chef" } } }),
       espace: () => [],
       regarderLeSecond: async (project) => void watched.push(project),
-      envoyerAuSecond: async (project, text) => (sent.push([project, text]), channel.send?.(project, text) ?? state(project, { messages: [message("m1", "chef", text, { etat: "waiting" })], attend: true })),
+      envoyerAuSecond: async (project, text, pieces) => (sent.push([project, text]), carried.push(pieces), channel.send?.(project, text) ?? state(project, { messages: [message("m1", "chef", text, { etat: "waiting" })], attend: true })),
       ouvrirLeLien: async (url) => (opened.push(url), true),
     },
     { ecran: new FakeScreen(true), stockage: storage },
@@ -42,7 +45,7 @@ async function onThePhone(channel: { send?: (project: string, text: string) => S
     (vue.element("onglets-du-projet").children.find((tab) => tab.textContent === "Second") ?? assert.fail("no Second entry")).click();
     await repos();
   };
-  return { vue, enter, openSecond, watched, opened, sent, storage };
+  return { vue, enter, openSecond, watched, opened, sent, carried, storage };
 }
 const screen = (vue: Played) => vue.element("second-telephone");
 const texts = (pose: Fake, className: string) => pose.descendants().filter((one) => one.className.split(" ").includes(className)).map((one) => one.textContent);
@@ -212,6 +215,100 @@ describe("sending, drafts and links", () => {
     await repos();
     assert.equal(prevented, true);
     assert.deepEqual(opened, ["https://github.com/acme/widgets/pull/9"]);
+  });
+});
+
+describe("a file or a photo attached to a message", () => {
+  const withTheLimit = async (channel: Parameters<typeof onThePhone>[0] = {}) => {
+    const phone = await onThePhone(channel);
+    await phone.enter("widgets");
+    await phone.openSecond();
+    phone.vue.dire("surSecond", "widgets", state("widgets", { limite: LIMIT }));
+    return phone;
+  };
+  const buttonOf = (vue: Played, wording: string) => screen(vue).dessous("button").find((one) => one.textContent === wording) ?? assert.fail(`no ${wording}`);
+  const pickers = (vue: Played) => screen(vue).dessous("input");
+  const pick = async (vue: Played, which: number, ...files: ReturnType<typeof file>[]) => {
+    const picker = pickers(vue)[which] ?? assert.fail("no picker");
+    Object.assign(picker, { files });
+    picker.declencher("change");
+    await repos();
+  };
+  const chips = (vue: Played) => texts(screen(vue), "piece");
+
+  test("Attach is shown in the field before Send; it opens the picker of files and photos, and Camera the phone's camera", async () => {
+    const { vue } = await withTheLimit();
+    const foot = screen(vue).descendants().find((one) => one.className === "pied-fil") ?? assert.fail("no field");
+    assert.deepEqual(foot.dessous("button").map((one) => one.textContent), ["Attach", "Camera", "Send"]);
+    assert.equal(buttonOf(vue, "Attach").dataset.taille, "grand");
+    const [files, camera] = pickers(vue);
+    assert.deepEqual([files?.type, files?.multiple, files?.hidden, camera?.accept, camera?.capture], ["file", true, true, "image/*", "environment"]);
+    let opened = 0;
+    files!.addEventListener("click", () => void opened++);
+    buttonOf(vue, "Attach").click();
+    assert.equal(opened, 1);
+  });
+
+  test("a file is attached, shown by its name and size, and removed with Remove", async () => {
+    const { vue } = await withTheLimit();
+    await pick(vue, 0, file("notes.pdf", "application/pdf", 3 * 1024), file("photo.jpg", "image/jpeg", 2 * 1024 * 1024));
+    assert.deepEqual(chips(vue), ["notes.pdf · 3 KiB", "photo.jpg · 2 MiB"]);
+    const remove = screen(vue).dessous("button").find((one) => one.ariaLabel === "Remove notes.pdf") ?? assert.fail("no Remove");
+    remove.click();
+    assert.deepEqual(chips(vue), ["photo.jpg · 2 MiB"]);
+  });
+
+  test("a file over the limit is refused before sending, with the limit in the sentence, and is not attached", async () => {
+    const { vue, sent } = await withTheLimit();
+    await pick(vue, 0, file("huge.jpg", "image/jpeg", 6.2 * 1024 * 1024));
+    assert.deepEqual(texts(screen(vue), "refus-piece"), [SENTENCES.tooBig("huge.jpg", 6.2 * 1024 * 1024, LIMIT.octets)]);
+    assert.equal(SENTENCES.tooBig("huge.jpg", 6.2 * 1024 * 1024, LIMIT.octets), "The file huge.jpg is 6.2 MiB, over the limit of 5 MiB: it was not attached.");
+    assert.deepEqual(chips(vue), []);
+    sendButton(vue).click();
+    await repos();
+    assert.deepEqual(sent, []);
+  });
+
+  test("more files than a message holds are refused with the count", async () => {
+    const { vue } = await withTheLimit();
+    await pick(vue, 1, ...[1, 2, 3, 4, 5].map((n) => file(`p${n}.jpg`, "image/jpeg", 10)));
+    assert.equal(chips(vue).length, 4);
+    assert.deepEqual(texts(screen(vue), "refus-piece"), [SENTENCES.tooMany(4)]);
+  });
+
+  test("the message carries the files: Send gives the bridge their name, type and base64, then the field is clear", async () => {
+    const { vue, carried, sent } = await withTheLimit();
+    field(vue).value = "What is wrong here?";
+    await pick(vue, 0, file("screen.png", "image/png", 5));
+    sendButton(vue).click();
+    await repos();
+    assert.deepEqual(sent, [["widgets", "What is wrong here?"]]);
+    assert.deepEqual(carried, [[{ name: "screen.png", type: "image/png", base64: Buffer.from("xxxxx").toString("base64") }]]);
+    assert.deepEqual(chips(vue), []);
+  });
+
+  test("a file alone can be sent; a send that fails keeps the file attached", async () => {
+    const { vue, sent } = await withTheLimit({ send: (project) => state(project, { limite: LIMIT, envoi: { texte: "", raison: "the network is down" } }) });
+    await pick(vue, 0, file("a.zip", "application/zip", 5));
+    sendButton(vue).click();
+    await repos();
+    assert.deepEqual(sent, [["widgets", ""]]);
+    assert.deepEqual(chips(vue), ["a.zip · 1 KiB"]);
+  });
+
+  test("a photo appears as a thumbnail in the conversation, another file by its name", async () => {
+    const { vue } = await withTheLimit();
+    vue.dire("surSecond", "widgets", state("widgets", { limite: LIMIT, messages: [message("a", "chef", "Look", { pieces: [{ nom: "screen.png", octets: 2048, vignette: "data:image/png;base64,AAAA" }, { nom: "notes.pdf", octets: 4096 }] })] }));
+    const thumbnails = screen(vue).dessous("img");
+    assert.deepEqual(thumbnails.map((one) => [one.src, one.alt, one.className]), [["data:image/png;base64,AAAA", "screen.png", "vignette"]]);
+    assert.deepEqual(chips(vue), ["notes.pdf · 4 KiB"]);
+  });
+
+  test("nothing can be attached before the channel's limit is known", async () => {
+    const { vue, enter, openSecond } = await onThePhone();
+    await enter("widgets");
+    await openSecond();
+    assert.equal(buttonOf(vue, "Attach").disabled, true);
   });
 });
 

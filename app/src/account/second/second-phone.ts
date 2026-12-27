@@ -3,17 +3,18 @@
 // screen shows for each project (`SecondOfPhone`), reads the gist at the channel's rates (once a minute; every 15 seconds while an
 // answer is awaited; never during the quota pause) and posts the chef's message. It tells the view by `dire`.
 import { conversationChannel, AWAITING_EVERY_MS, AWAITING_FOR_MS, READ_EVERY_MS } from "../../../../runtime/src/shared/conversation-channel.ts";
-import { Refused, type Conversation } from "../../../../runtime/src/shared/conversation.ts";
+import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, Refused, decodedBytes, type Conversation, type Offered } from "../../../../runtime/src/shared/conversation.ts";
 import type { MessageOfSecond, SecondOfPhone } from "../../../../runtime/src/shared/second-of-phone.ts";
 import { available } from "../../station-freshness.ts";
 import { object, type CallGitHub } from "../board/client.ts";
-import { transportOfPhoneChannel, type Write } from "./transport-phone.ts";
+import { transportOfPhoneChannel, type ReadRaw, type Write } from "./transport-phone.ts";
 
 const FILE_STATION = "brigade-station.json";
 
 export type Options = {
   appeler: CallGitHub;
   ecrire: Write;
+  lireBrut: ReadRaw;
   // The repository of a project (`owner/name`), nothing for a project the phone cannot read.
   depot: (project: string) => string | undefined;
   // The end of the quota pause (ms), nothing outside it.
@@ -28,13 +29,18 @@ export type Options = {
 const saysOf = (error: unknown) => (error instanceof Error ? error.message : String(error)).trim().split("\n")[0]?.replace(/[.\s]+$/, "") ?? "";
 const randomPart = () => Array.from({ length: 8 }, () => "abcdefghijklmnopqrstuvwxyz0123456789"[Math.floor(Math.random() * 36)]).join("");
 
-function messagesOf(conversation: Conversation | null): MessageOfSecond[] {
+const LIMIT = { octets: MAX_ATTACHMENT_BYTES, pieces: MAX_ATTACHMENTS };
+const THUMBNAIL_TYPE = /^image\/(png|jpeg|gif|webp)$/;
+const thumbnailOf = (type: string, base64: string | undefined): { vignette?: string } => (base64 !== undefined && THUMBNAIL_TYPE.test(type) ? { vignette: `data:${type};base64,${base64}` } : {});
+
+function messagesOf(conversation: Conversation | null, files: Record<string, string>): MessageOfSecond[] {
   return (conversation?.entries ?? []).map(({ message, state }) => ({
     id: message.id,
     de: message.author,
     ou: message.where,
     at: message.at,
     texte: message.text,
+    ...(message.files.length === 0 ? {} : { pieces: message.files.map((one) => ({ nom: one.name, octets: one.bytes, ...thumbnailOf(one.type, files[one.file]) })) }),
     ...(message.author === "chef" && state !== null ? { etat: state.state, ...(state.state === "failed" ? { raison: state.reason } : {}) } : {}),
   }));
 }
@@ -65,7 +71,7 @@ export function openTheSecondOfPhone(options: Options) {
     const known = held.get(project);
     if (known !== undefined) return known;
     const channel = conversationChannel({
-      transport: transportOfPhoneChannel(options.appeler, options.ecrire),
+      transport: transportOfPhoneChannel(options.appeler, options.ecrire, options.lireBrut),
       project: await idOf(project),
       where: "phone",
       now: options.maintenant,
@@ -73,7 +79,7 @@ export function openTheSecondOfPhone(options: Options) {
       random: options.hasard ?? randomPart,
       sleep: async () => undefined,
     });
-    const made: Held = { channel, state: { projet: project, lue: false, messages: [], attend: false } };
+    const made: Held = { channel, state: { projet: project, lue: false, messages: [], attend: false, limite: LIMIT } };
     held.set(project, made);
     return made;
   }
@@ -123,7 +129,7 @@ export function openTheSecondOfPhone(options: Options) {
       const read = await one.channel.read();
       const until = options.pauseJusqua();
       // A throttled reading (just after a write) has no conversation: what the screen already holds stays.
-      const messages = read.conversation !== null ? messagesOf(read.conversation) : read.status === "no-gist" ? [] : one.state.messages;
+      const messages = read.conversation !== null ? messagesOf(read.conversation, read.files) : read.status === "no-gist" ? [] : one.state.messages;
       const { lecture: _failed, pause: _paused, ...kept } = one.state;
       const next: SecondOfPhone = { ...kept, lue: true, messages, attend: messages.some(({ de, etat, at }) => de === "chef" && etat === "waiting" && options.maintenant() - Date.parse(at) < AWAITING_FOR_MS), ...(until === null ? {} : { pause: new Date(until).toISOString() }) };
       if (until === null && read.status !== "throttled") {
@@ -175,7 +181,7 @@ export function openTheSecondOfPhone(options: Options) {
     // What the screen of a project holds now.
     etat: (project: string): SecondOfPhone | undefined => held.get(project)?.state,
     // The chef sends a message: posted to the channel; refused with its reason, the text is kept and `Try again` sends it again.
-    async envoyer(project: string, text: string): Promise<SecondOfPhone> {
+    async envoyer(project: string, text: string, pieces: Offered[] = []): Promise<SecondOfPhone> {
       let one: Held;
       try {
         one = await holdOf(project);
@@ -188,9 +194,9 @@ export function openTheSecondOfPhone(options: Options) {
       delete one.state.envoi;
       tell(one);
       try {
-        const id = await one.channel.post({ text });
+        const id = await one.channel.post({ text, offered: pieces });
         const at = new Date(options.maintenant()).toISOString();
-        const sent: MessageOfSecond = { id, de: "chef", ou: "phone", at, texte: text, etat: "waiting" };
+        const sent: MessageOfSecond = { id, de: "chef", ou: "phone", at, texte: text, etat: "waiting", ...(pieces.length === 0 ? {} : { pieces: pieces.map((one) => ({ nom: one.name, octets: decodedBytes(one.base64), ...thumbnailOf(one.type, one.base64) })) }) };
         one.state = { ...one.state, messages: [...one.state.messages, sent], attend: true };
         delete one.state.enEnvoi;
       } catch (error) {
