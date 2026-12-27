@@ -30,3 +30,22 @@ test("a fresh kitchen on the project's own kitchen.json launches a pass for each
   await turnsUntil(() => fake.prs.every((pr) => pr.merged), kitchen.turn); // both PRs get their verdict
   assert.equal(passes.length, 2, "one pass each, none judged twice");
 });
+
+test("an in-pass ticket with a green, conflict-free PR while the pass places are taken by another ticket gets its pass as soon as a place frees (#6311)", async () => {
+  const { root, clone, agent, seed } = origin();
+  const fake = fakeGh();
+  fake.options.origin = join(root, "origin.git");
+  const tickets = [fake.add("First delivery", ["fire", "in-pass"]), fake.add("Second delivery", ["fire", "in-pass"])];
+  sh(seed, "checkout", "-q", "-b", "work");
+  for (const n of tickets) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`); }
+  fake.prs.push(...tickets.map((n, index) => ({ number: 100 + index, head: `cook/${n}`, checks: "SUCCESS" as const, merged: false, base: "main" })));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
+  const passes: string[] = [];
+  const read = readSettings(readFileSync(join(import.meta.dirname, "..", "..", "..", ".brigade", "kitchen.json"), "utf8"));
+  assert.ok(!("unreadable" in read), "the repository's kitchen.json is readable");
+  const kitchen = openKitchen({ repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone), launch: (kind: Kind, cwd, _write, _calibration, input) => { if (kind === "pass") passes.push(input); return { command: agent, args: [], input, cwd, env, secrets: {} }; }, places: () => 2, passPlaces: 1, settings: () => read, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => Date.parse("2026-12-22T07:00:00Z"), log: () => {} });
+  await kitchen.turn();
+  assert.equal(passes.length, 1, "one place: one pass, the other ticket waits");
+  await turnsUntil(() => fake.prs.every((pr) => pr.merged), kitchen.turn);
+  assert.equal(passes.length, 2, "the waiting ticket got its pass once the place freed");
+});
