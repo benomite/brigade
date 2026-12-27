@@ -32,7 +32,7 @@ const CEILINGS: Record<string, number> = {
   repositories: 1380,
   sandbox: 1050,
   second: 770,
-  shared: 4469,
+  shared: 4398,
   station: 710,
   supervision: 430,
   "ticket-store": 80,
@@ -42,7 +42,7 @@ const CEILINGS: Record<string, number> = {
 // What a cook reads first: the entry points (`kitchen/main.ts` and the table of docs/runtime/README.md) and every interface.
 const FIRST_READ_LIMIT = 1280;
 const ADAPTER_LIMIT = 2_400;
-const ADAPTED = ["shared", "ticket-store", "code-host", "engine", "account"];
+const ADAPTED = ["ticket-store", "code-host", "engine", "account"];
 
 // The adapter a file belongs to ("code-host/github"), or null: only a folder `<service>/<provider>/` of an adapted service is one.
 function adapterOf(file: string): string | null {
