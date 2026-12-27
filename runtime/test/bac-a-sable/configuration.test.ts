@@ -540,6 +540,12 @@ test("un projet qui déclare `make test` lance `make test` et rien de ce qu'il n
   for (const mauvaise of ['{"verification":["make test; rm x"]}', '{"verification":["FOO=1 make test"]}', '{"verification":["/bin/sh -c x"]}']) assert.throws(() => readSandboxDeclaration(mauvaise), (e: Error) => e instanceof RefusedDeclaration && /verification/.test(e.message), mauvaise);
 });
 
+test("un cook déplace, renomme et copie des fichiers de son worktree, binaires compris, sans autre chose (#6478)", () => {
+  for (const permise of ["git mv inbox/a.png assets/a.png", "mv inbox/a.png assets/b.png", "cp inbox/a.png assets/", "git mv inbox/a.png inbox/b.png assets; ls assets"]) assert.equal(isACheck(permise, []), true, permise);
+  for (const refusee of ["git mv inbox/a.png", "git mv -f a b", "mv a /tmp/b", "mv ../a b", "cp a ~/b", "mv a b | sh", "git push", "rm a", "mv"]) assert.equal(isACheck(refusee, []), false, refusee);
+  assert.equal(aimsAtACheck("mv a /tmp/b", []), true);
+});
+
 test("la déclaration de Brigade nomme les commandes de ses gates et de son outil de preuve (#6340)", () => {
   for (const commande of ["pnpm test", "pnpm run typecheck", "./node_modules/.bin/tsc --noEmit", ".claude/brigade/gates.sh", "scripts/capture-ecran/outil.sh capture"]) assert.equal(isACheck(commande, D.verification), true, commande);
   assert.equal(isACheck("LD_PRELOAD=x pnpm test", D.verification), false);
