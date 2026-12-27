@@ -40,7 +40,7 @@ test("a lone ticket that changes a screen and a protected file gets one request 
   await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
   assert.equal(designRequests(k.ticket).length, 1, k.ticket.comments.join("\n---\n"));
   const text = designRequests(k.ticket)[0] as string;
-  assert.match(text, /^The pass approves PR #100, but it changes 1 screen, and it touches a risk zone \(protected\/a\.txt\): it waits for the chef\.\n\n<!-- brigade:review-request judge=chef pr=100 head=[0-9a-f]{40} images=[0-9a-f]{64} change=[0-9a-f]+ -->$/);
+  assert.match(text, /^The pass approves PR #100, but it changes 1 screen, and it touches a risk zone \(protected\/a\.txt\) and a leg of the lethal trifecta \(the pass did not say it touches none\): it waits for the chef\.\n\n<!-- brigade:review-request judge=chef pr=100 head=[0-9a-f]{40} images=[0-9a-f]{64} change=[0-9a-f]+ -->$/);
   // `merge` and a request that starts with merge do not approve it.
   k.ticket.comments.push("merge", "Merge the two buttons", "<!-- brigade:reponse gesture=merge -->\nmerge");
   for (let i = 0; i < 3; i++) await k.kitchen.turn();
@@ -169,7 +169,7 @@ test("an epic with release: chef gets one request covering its screens, its prot
   await turnsUntil(() => waitsForChef(ticket), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   assert.equal(designRequests(ticket).length, 1, lines.join("\n"));
-  assert.match(designRequests(ticket)[0] as string, /^The pass approves PR #50, but it changes 1 screen, and it touches a risk zone \(feature\.txt\), and this project's release is the chef's: it waits for the chef\./);
+  assert.match(designRequests(ticket)[0] as string, /^The pass approves PR #50, but it changes 1 screen, and it touches a risk zone \(feature\.txt\) and a leg of the lethal trifecta \(the pass did not say it touches none\), and this project's release is the chef's: it waits for the chef\./);
   chefAnswers(ticket, "approve");
   await turnsUntil(() => fake.prs[0]?.merged === true, kitchen.turn);
   assert.equal(fake.prs[0]?.merged, true, lines.join("\n"));

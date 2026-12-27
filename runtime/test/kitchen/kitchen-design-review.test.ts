@@ -154,12 +154,22 @@ test("an ordinary child of an epic is judged without captures, whatever its body
   assert.equal(old.passes(), 1);
 });
 
-test("a delivery with a proof that touches a risk zone still waits for the chef: no merge, no look mark (#6376)", async () => {
+test("a delivery with a proof that touches a risk zone, whose pass does not say it reopens no leg of the lethal trifecta, still waits for the chef: no merge, no look mark (#6376, #6480)", async () => {
   const k = designKitchen({ design: "chef", risk: ["feature"] });
   await turnsUntil(() => k.ticket.labels.includes("parked:chef"), k.kitchen.turn);
   assert.equal(k.fake.prs[0]?.merged, false, k.lines.join("\n"));
   assert.equal(k.ticket.labels.includes("look:chef"), false);
   assert.equal(k.ticket.comments.some((body) => body.startsWith("To look at:")), false);
+});
+
+test("a delivery with a proof that touches a risk zone and reopens no leg of the lethal trifecta is merged, with one look mark for its screens and its risk zone (#6480)", async () => {
+  const k = designKitchen({ design: "chef", risk: ["feature"], trifecta: "TRIFECTA: none" });
+  await turnsUntil(() => k.ticket.labels.includes("look:chef"), k.kitchen.turn);
+  assert.equal(k.fake.prs[0]?.merged, true, k.lines.join("\n"));
+  assert.deepEqual([k.ticket.labels.includes("parked:chef"), designRequests(k.ticket).length], [false, 0]);
+  const look = k.ticket.comments.find((body) => body.startsWith("To look at: PR #100 merged")) ?? "";
+  assert.match(look, /^To look at: PR #100 merged: it changes 1 screen, whose captures were made and which the pass judged right, and it touches a risk zone \(feature\.txt\), and the pass found it reopens no leg of the lethal trifecta/);
+  assert.match(look, /!\[after\]\(https:\/\/github\.com\/o\/r\/blob\/[0-9a-f]{40}\/docs\/captures\/1\/feature-after\.png\?raw=true\)[^]*\n\n<!-- brigade:look pr=100 images=[0-9a-f]{64} -->$/);
 });
 
 test("an epic's release held by the chef still waits for the chef, its proof made: no merge, no look mark (#6376)", async () => {

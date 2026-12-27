@@ -78,8 +78,8 @@ describe("a card to look at is read", () => {
     const { client } = world();
     const cards = await readToLookAt({ depot: REPOSITORY, appeler: client.lire });
     assert.deepEqual(cards, [
-      { ticket: 41, titre: "Recolor the Home header", url: `https://github.com/${REPOSITORY}/issues/41`, pr: 70, prUrl: `https://github.com/${REPOSITORY}/pull/70`, hash: HASH, images: [{ label: "before: home", url: "https://example.com/b.png" }, { label: "after: home", url: "https://example.com/a.png" }] },
-      { ticket: 42, titre: "Round the cards", url: `https://github.com/${REPOSITORY}/issues/42`, pr: 71, prUrl: `https://github.com/${REPOSITORY}/pull/71`, hash: HASH, images: [{ label: "before: home", url: "https://example.com/b.png" }, { label: "after: home", url: "https://example.com/a.png" }] },
+      { ticket: 41, titre: "Recolor the Home header", url: `https://github.com/${REPOSITORY}/issues/41`, pr: 70, prUrl: `https://github.com/${REPOSITORY}/pull/70`, hash: HASH, said: "To look at: PR #70 merged", images: [{ label: "before: home", url: "https://example.com/b.png" }, { label: "after: home", url: "https://example.com/a.png" }] },
+      { ticket: 42, titre: "Round the cards", url: `https://github.com/${REPOSITORY}/issues/42`, pr: 71, prUrl: `https://github.com/${REPOSITORY}/pull/71`, hash: HASH, said: "To look at: PR #71 merged", images: [{ label: "before: home", url: "https://example.com/b.png" }, { label: "after: home", url: "https://example.com/a.png" }] },
     ]);
   });
 

@@ -331,7 +331,7 @@ test("a repair-main approved with an unseen proof is merged with one line saying
 });
 
 // A risk zone judged by a named human (#5982): the request names them, only their answer counts, and their words go to a cook.
-test("a request to a named judge: another person's `merge` merges nothing and the ticket waits again; the judge's `merge` merges that very head; the judge's words send it back to a cook", async () => {
+test("a request to a named judge: another person's `merge` merges nothing and the ticket waits again; the judge's `merge` merges that very head; the judge's words send it back to a cook; a named judge still judges a change that reopens no leg of the lethal trifecta (#6480)", async () => {
   const { clone, sh, commit, git } = repository();
   sh(clone, "checkout", "-q", "-b", "work");
   const head = commit({ "risk/a.ts": "changed" }, "work");
@@ -345,7 +345,7 @@ test("a request to a named judge: another person's `merge` merges nothing and th
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   const pr = { number: 100, issue: 1, checks: "success", conflicting: false } as unknown as Parameters<typeof onChefAnswer>[2];
-  await mergeOrAsk(kitchen, issue, 100, head);
+  await mergeOrAsk(kitchen, issue, 100, head, null);
   assert.deepEqual(merged, []);
   assert.deepEqual(labels.at(-1), ["parked:chef,approved", "in-pass"]);
   assert.equal(comments.length, 1);
@@ -354,11 +354,11 @@ test("a request to a named judge: another person's `merge` merges nothing and th
   comments.push({ author: "bob", body: "merge" });
   assert.equal(await onChefAnswer(kitchen, issue, pr, new Map()), true);
   assert.deepEqual([merged, labels.at(-1)], [[], ["parked:chef", ""]]);
-  await mergeOrAsk(kitchen, issue, 100, head);
+  await mergeOrAsk(kitchen, issue, 100, head, null);
   assert.deepEqual([merged, comments.length], [[], 2]);
   // Alice's `merge`, when the pass judges it again or when she lifts the park: merged on that very head.
   comments.push({ author: "alice", body: "merge" });
-  await mergeOrAsk(kitchen, issue, 100, head);
+  await mergeOrAsk(kitchen, issue, 100, head, null);
   assert.deepEqual(merged, [head]);
   merged.length = 0;
   assert.equal(await onChefAnswer(kitchen, issue, pr, new Map()), true);

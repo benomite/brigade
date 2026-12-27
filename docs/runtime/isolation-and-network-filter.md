@@ -31,3 +31,7 @@ from holding all three at once. See Simon Willison's article on the
   on the network.
 - The kitchen's launch: `runtime/src/launch/kitchen-launch.ts` and `kitchen-sandbox.ts`; the gates:
   `runtime/src/station/doors.ts`.
+- The review of a risk zone: the chef judges a change to a project's risk zone only when the pass names a leg it
+  reopens (a new way out, new untrusted text reaching an agent, a safeguard switched off), doubts one or says nothing;
+  a change the pass says reopens none is merged with a mark to look at (`runtime/src/design/chef-approval.ts`,
+  [`../reglages.md`](../reglages.md)).

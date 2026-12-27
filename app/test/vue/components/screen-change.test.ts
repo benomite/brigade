@@ -111,7 +111,7 @@ describe("the design review and the card to look at show a screen change the sam
   for (const phone of [false, true]) {
     test(phone ? "on a phone" : "on a computer", async () => {
       const review = designReview(documentOfFakes, { project: { name: "p", accent: "" }, seen: seen as never, phone, send: async () => ({ sent: "" }) as never, retry: () => {}, openPr: () => {}, close: () => {} }) as unknown as Fake;
-      const card = { ticket: 41, titre: "t", url: "", pr: 7, prUrl: "", hash: "c".repeat(64), images: [] };
+      const card = { ticket: 41, titre: "t", url: "", pr: 7, prUrl: "", hash: "c".repeat(64), said: "To look at: PR #7 merged", images: [] };
       const looks = setTheLooks(documentOfFakes, { cartes: [card], projet: `same-${phone}`, lire: async () => seen as never, ecarter: async () => ({ sent: "" }), remarquer: async () => ({ sent: "" }), brouillons: new Map(), telephone: phone }) as unknown as Fake;
       await new Promise((resolve) => setImmediate(resolve));
       const inReview = review.descendants().filter((one) => one.className === "changement-d-ecran");

@@ -36,11 +36,11 @@ export function reviewWords(comments: readonly Said[], pr: number): string | und
   return standing?.request.kind === "review" && standing.request.pr === pr && answer?.decision === "send-back" ? answer.text : undefined;
 }
 
-export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean; since?: readonly string[] }): string {
+export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean; since?: readonly string[]; leg?: string | null }): string {
   const files = reasons.risky.map((file) => file.replace(/\s+/g, " ")).join(", ");
   const why = [
     typeof reasons.screens === "string" ? `it changes screens${/^No display/.test(reasons.screens) ? " no display here could render" : /^The proof was not made/.test(reasons.screens) ? " the proof tool could not be run here" : ", and its captures are missing or out of date"}: ${reasons.screens.replace(/\s+/g, " ")}` : reasons.screens > 0 ? `it changes ${reasons.screens} screen${reasons.screens === 1 ? "" : "s"}` : "",
-    reasons.risky.length > 0 ? `it touches a risk zone (${files})` : "",
+    reasons.risky.length > 0 ? `it touches a risk zone (${files})${reasons.leg ? ` and a leg of the lethal trifecta (${reasons.leg})` : ""}` : "",
     reasons.release ? "this project's release is the chef's" : "",
   ].filter(Boolean);
   const since = reasons.since?.length ? ` Changed since the version last shown: ${reasons.since.slice(0, 20).join(", ").replace(/\s+/g, " ")}.` : "";
@@ -51,6 +51,7 @@ const UNSEEN = /^The pass approves PR #\d+, but it changes screens[^:]*: (.*?)(?
 export const imagesOf = (body: string): true | string | null => (requestOf(body)?.kind !== "review" ? null : requestOf(body)?.images !== NO_IMAGES || (UNSEEN.exec(body)?.[1] ?? null));
 
 export const LOOK_OPENING = "To look at: PR #";
+export const TRIFECTA_UNSAID = "the pass did not say it touches none";
 export const lookMarker = (pr: number, images: string): string => `<!-- brigade:look pr=${pr} images=${images} -->`;
 export const SKETCHES_OPENING = "Parked for the chef: choose a direction. ";
 export type SketchesState =
