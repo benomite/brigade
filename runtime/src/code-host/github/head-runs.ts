@@ -111,11 +111,19 @@ export function pathsTrigger(filters: { paths?: string[] | null; pathsIgnore?: s
   return pathsIgnore ? files.some((file) => !globMatches(pathsIgnore, file)) : true;
 }
 
-const changedFiles = (gh: Gh, repo: string, sha: string): Promise<string[] | null> =>
-  gh(["api", `repos/${repo}/commits/${sha}`]).then((raw) => {
-    const files = (JSON.parse(raw) as { files?: Array<{ filename: string; previous_filename?: string }> }).files;
-    return Array.isArray(files) && files.length < 300 ? files.flatMap((one) => [one.filename, ...(one.previous_filename ? [one.previous_filename] : [])]) : null;
-  }, () => null);
+const FILES_PER_PAGE = 100;
+const MAX_FILE_PAGES = 30;
+
+async function changedFiles(gh: Gh, repo: string, sha: string): Promise<string[] | null> {
+  const names: string[] = [];
+  for (let page = 1; page <= MAX_FILE_PAGES; page++) {
+    const files = await gh(["api", `repos/${repo}/commits/${sha}?per_page=${FILES_PER_PAGE}&page=${page}`]).then((raw) => (JSON.parse(raw) as { files?: Array<{ filename: string; previous_filename?: string }> }).files, () => undefined);
+    if (!Array.isArray(files)) return null;
+    names.push(...files.flatMap((one) => [one.filename, ...(one.previous_filename ? [one.previous_filename] : [])]));
+    if (files.length < FILES_PER_PAGE) return names;
+  }
+  return null;
+}
 
 export type BranchRun = { id?: number; workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string };
 
