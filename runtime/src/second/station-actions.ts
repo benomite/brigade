@@ -1,8 +1,7 @@
 import { parseActions } from "../kitchen/index.ts";
 import { LABELS, inputRead, park, unpark, type Ticketing } from "../shared/index.ts";
 import type { TicketStore } from "../ticket-store/index.ts";
-import { linksOf } from "../code-host/index.ts";
-import type { HostName } from "../code-host/links.ts";
+import { linksOf, type HostName } from "../code-host/index.ts";
 
 export const ACTIONS_WORDS = [
   "You hold no access to the code host. To file, label, park or unpark a ticket, end your answer with one ```json block of the form",

@@ -32,6 +32,9 @@ export {
   linksOf,
 } from "./links.ts";
 export type {
+  HostName,
+} from "./links.ts";
+export type {
   HostReader,
 } from "./reader.ts";
 export {
