@@ -2,19 +2,19 @@
 // exactement leur hôte et leur port, et rien d'autre.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { configurer, type Cook } from "../../src/bac-a-sable/configuration.ts";
-import { dansLeBacASableLocal } from "../../src/bac-a-sable/local.ts";
-import { reglesDuProjet } from "../../src/bac-a-sable/reseau.ts";
-import type { ServiceLocal } from "../../src/bac-a-sable/services-locaux.ts";
+import { configure, type Cook } from "../../src/sandbox/configuration.ts";
+import { inLocalSandbox } from "../../src/sandbox/local.ts";
+import { projectRules } from "../../src/sandbox/network.ts";
+import type { ServiceLocal } from "../../src/sandbox/local-services.ts";
 
 const projet = (services?: ServiceLocal[]): Cook => ({
   worktree: "/Users/chef/brigade-wt/3055-x",
   caches: [],
-  hotes: reglesDuProjet([]),
+  hotes: projectRules([]),
   home: "/Users/chef",
   ...(services === undefined ? {} : { services }),
 });
-const domaines = (cook: Cook) => configurer(cook).reglages.sandbox.network.allowedDomains;
+const domaines = (cook: Cook) => configure(cook).reglages.sandbox.network.allowedDomains;
 
 test("un projet qui déclare Postgres sur localhost:5432 : le bac à sable le joint, et pas un autre port", () => {
   const ouverts = domaines(projet([{ hote: "localhost", port: 5432 }]));
@@ -25,18 +25,18 @@ test("un projet qui déclare Postgres sur localhost:5432 : le bac à sable le jo
 });
 
 test("un projet sans service local a les règles d'aujourd'hui, octet pour octet", () => {
-  const aujourdhui = JSON.stringify(configurer(projet()).reglages);
-  assert.equal(JSON.stringify(configurer(projet([])).reglages), aujourdhui);
-  assert.equal(JSON.stringify(configurer(projet([])).reglages), aujourdhui);
-  assert.equal(JSON.stringify(configurer({ ...projet(), services: [] }).reglages), aujourdhui);
+  const aujourdhui = JSON.stringify(configure(projet()).reglages);
+  assert.equal(JSON.stringify(configure(projet([])).reglages), aujourdhui);
+  assert.equal(JSON.stringify(configure(projet([])).reglages), aujourdhui);
+  assert.equal(JSON.stringify(configure({ ...projet(), services: [] }).reglages), aujourdhui);
 });
 
 test("au lancement d'un cook, le bac à sable local relit les services du dépôt", () => {
   let services: ServiceLocal[] = [{ hote: "localhost", port: 5432 }];
-  const bac = { version: "x", home: "/Users/chef", caches: [], hotes: () => reglesDuProjet([]), services: () => services };
+  const bac = { version: "x", home: "/Users/chef", caches: [], hotes: () => projectRules([]), services: () => services };
   const args = ["-p", "--permission-mode", "bypassPermissions", "--setting-sources", "project"];
   const reglages = (a: string[]) => a[a.indexOf("--settings") + 1]!;
-  assert.match(reglages(dansLeBacASableLocal(bac, args, "/Users/chef/brigade-wt/1-x")), /"localhost:5432"/);
+  assert.match(reglages(inLocalSandbox(bac, args, "/Users/chef/brigade-wt/1-x")), /"localhost:5432"/);
   services = [];
-  assert.doesNotMatch(reglages(dansLeBacASableLocal(bac, args, "/Users/chef/brigade-wt/1-x")), /localhost/);
+  assert.doesNotMatch(reglages(inLocalSandbox(bac, args, "/Users/chef/brigade-wt/1-x")), /localhost/);
 });

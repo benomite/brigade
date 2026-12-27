@@ -3,46 +3,46 @@
 import assert from "node:assert/strict";
 import { projectNetwork } from "../src/shared/legacy-network-file.ts";
 import { describe, test } from "node:test";
-import { autorise, REGLES_DE_BASE, STATION_RULES, reglesDuProjet, variablesDeRelais } from "../src/bac-a-sable/reseau.ts";
+import { allows, BASE_RULES, STATION_RULES, projectRules, proxyVariables } from "../src/sandbox/network.ts";
 
 describe("le réseau du projet", { concurrency: 8 }, () => {
   test("le socle laisse passer Anthropic et GitHub, sous-domaines compris, sur 443 et 80 — et rien d'autre", () => {
     for (const hote of ["api.anthropic.com", "claude.ai", "github.com", "api.github.com", "objects.githubusercontent.com", "API.GitHub.com."]) {
-      assert.equal(autorise(REGLES_DE_BASE, hote, 443), true, hote);
+      assert.equal(allows(BASE_RULES, hote, 443), true, hote);
     }
-    assert.equal(autorise(REGLES_DE_BASE, "github.com", 80), true);
+    assert.equal(allows(BASE_RULES, "github.com", 80), true);
     for (const [hote, port] of [["registry.npmjs.org", 443], ["github.com", 22], ["github.com.pirate.test", 443], ["pasgithub.com", 443], ["1.1.1.1", 443]] as const) {
-      assert.equal(autorise(REGLES_DE_BASE, hote, port), false, `${hote}:${port}`);
+      assert.equal(allows(BASE_RULES, hote, port), false, `${hote}:${port}`);
     }
   });
 
   test("gitlab.com ne s'ouvre qu'à un projet dont un service est GitLab ; un projet GitHub garde exactement ses règles", () => {
     const github = { ticketStore: "github", codeHost: "github" };
-    assert.deepEqual(reglesDuProjet([], github), REGLES_DE_BASE);
-    assert.deepEqual(reglesDuProjet([]), REGLES_DE_BASE);
-    for (const hote of ["gitlab.com", "api.gitlab.com"]) assert.equal(autorise(reglesDuProjet([], github), hote, 443), false, hote);
+    assert.deepEqual(projectRules([], github), BASE_RULES);
+    assert.deepEqual(projectRules([]), BASE_RULES);
+    for (const hote of ["gitlab.com", "api.gitlab.com"]) assert.equal(allows(projectRules([], github), hote, 443), false, hote);
     for (const services of [{ ticketStore: "gitlab", codeHost: "gitlab" }, { ticketStore: "gitlab", codeHost: "github" }, { ticketStore: "github", codeHost: "gitlab" }]) {
-      const regles = reglesDuProjet([], services);
-      for (const hote of ["gitlab.com", "api.gitlab.com"]) assert.equal(autorise(regles, hote, 443), true, hote);
-      assert.equal(autorise(regles, "gitlab.com.pirate.test", 443), false);
-      assert.equal(autorise(regles, "github.com", 443), true);
+      const regles = projectRules([], services);
+      for (const hote of ["gitlab.com", "api.gitlab.com"]) assert.equal(allows(regles, hote, 443), true, hote);
+      assert.equal(allows(regles, "gitlab.com.pirate.test", 443), false);
+      assert.equal(allows(regles, "github.com", 443), true);
       assert.deepEqual(regles.filter((regle) => regle.origine === "gitlab").map((regle) => regle.hote), ["gitlab.com"]);
     }
   });
 
   test("seule la porte de la station laisse passer le stockage des journaux de GitHub ; un cook ne l'atteint pas (#5561)", () => {
-    assert.equal(autorise(STATION_RULES, "productionresultssa3.blob.core.windows.net", 443), true);
-    for (const hote of ["windows.net", "core.windows.net", "blob.core.windows.net.pirate.test"]) assert.equal(autorise(STATION_RULES, hote, 443), false, hote);
-    for (const hote of ["productionresultssa3.blob.core.windows.net", "blob.core.windows.net", "pirate.blob.core.windows.net"]) assert.equal(autorise(REGLES_DE_BASE, hote, 443), false, hote);
+    assert.equal(allows(STATION_RULES, "productionresultssa3.blob.core.windows.net", 443), true);
+    for (const hote of ["windows.net", "core.windows.net", "blob.core.windows.net.pirate.test"]) assert.equal(allows(STATION_RULES, hote, 443), false, hote);
+    for (const hote of ["productionresultssa3.blob.core.windows.net", "blob.core.windows.net", "pirate.blob.core.windows.net"]) assert.equal(allows(BASE_RULES, hote, 443), false, hote);
   });
 
   test("un projet Playwright déclare les hôtes de téléchargement des navigateurs : ils passent la porte, et rien d'autre avec eux (#5450)", () => {
     const { hosts: hotes, problems: problemes } = projectNetwork(null, "registry.npmjs.org\ncdn.playwright.dev\nplaywright.download.prss.microsoft.com\n");
     assert.deepEqual(problemes, []);
-    const regles = reglesDuProjet(hotes);
-    for (const hote of ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"]) assert.equal(autorise(regles, hote, 443), true, hote);
-    for (const hote of ["playwright.dev", "prss.microsoft.com", "microsoft.com"]) assert.equal(autorise(regles, hote, 443), false, hote);
-    assert.equal(autorise(REGLES_DE_BASE, "cdn.playwright.dev", 443), false);
+    const regles = projectRules(hotes);
+    for (const hote of ["cdn.playwright.dev", "playwright.download.prss.microsoft.com"]) assert.equal(allows(regles, hote, 443), true, hote);
+    for (const hote of ["playwright.dev", "prss.microsoft.com", "microsoft.com"]) assert.equal(allows(regles, hote, 443), false, hote);
+    assert.equal(allows(BASE_RULES, "cdn.playwright.dev", 443), false);
   });
 
   test("le dépôt déclare ses registres : un hôte par ligne, ses sous-domaines par `*.`, un autre port par `:port`", () => {
@@ -50,14 +50,14 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
     assert.deepEqual(hotes, ["registry.npmjs.org", "*.pythonhosted.org", "base.exemple.test:5432"]);
     assert.deepEqual(problemes, []);
 
-    const regles = reglesDuProjet(hotes);
-    assert.equal(autorise(regles, "registry.npmjs.org", 443), true);
-    assert.equal(autorise(regles, "autre.npmjs.org", 443), false);
-    assert.equal(autorise(regles, "files.pythonhosted.org", 443), true);
-    assert.equal(autorise(regles, "pythonhosted.org", 443), true);
-    assert.equal(autorise(regles, "base.exemple.test", 5432), true);
-    assert.equal(autorise(regles, "base.exemple.test", 443), false);
-    assert.equal(autorise(regles, "api.anthropic.com", 443), true);
+    const regles = projectRules(hotes);
+    assert.equal(allows(regles, "registry.npmjs.org", 443), true);
+    assert.equal(allows(regles, "autre.npmjs.org", 443), false);
+    assert.equal(allows(regles, "files.pythonhosted.org", 443), true);
+    assert.equal(allows(regles, "pythonhosted.org", 443), true);
+    assert.equal(allows(regles, "base.exemple.test", 5432), true);
+    assert.equal(allows(regles, "base.exemple.test", 443), false);
+    assert.equal(allows(regles, "api.anthropic.com", 443), true);
   });
 
   test("une ligne qui ouvrirait autre chose qu'un hôte n'ouvre rien, et se dit", () => {
@@ -69,7 +69,7 @@ describe("le réseau du projet", { concurrency: 8 }, () => {
   });
 
   test("tout ce qui est lancé passe par la porte, sauf la boucle locale", () => {
-    const variables = variablesDeRelais(18443);
+    const variables = proxyVariables(18443);
     for (const nom of ["HTTPS_PROXY", "HTTP_PROXY", "https_proxy", "http_proxy"]) assert.equal(variables[nom], "http://127.0.0.1:18443");
     assert.equal(variables.NO_PROXY, "localhost,127.0.0.1,::1");
     assert.equal(variables.NODE_USE_ENV_PROXY, "1");

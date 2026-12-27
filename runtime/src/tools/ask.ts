@@ -1,6 +1,3 @@
-// What a cook runs to use a tool of its project: `node runtime/src/tools/ask.ts <tool> [argument…]`, from its worktree.
-// A tool with a secret is run by the kitchen, which sends back its output; this command creates the files it wrote in the worktree.
-// A tool without a secret runs right here, in the cook's own sandbox, on its worktree.
 import { askTool, worktreeOf } from "./spool.ts";
 import { runLocal } from "./local.ts";
 

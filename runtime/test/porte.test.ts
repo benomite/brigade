@@ -5,8 +5,8 @@ import { createServer as serveurHttp, request } from "node:http";
 import { connect, createServer, Socket, type AddressInfo, type Server } from "node:net";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { AUTRES_HOTES, compterLesRefus, ENTETE_DE_REFUS, garderLaListe, ouvrirPorte } from "../src/station/porte.ts";
-import { autorise, reglesDuProjet } from "../src/bac-a-sable/reseau.ts";
+import { OTHER_HOSTS, countRefusals, REFUSAL_HEADER, keepList, openDoor } from "../src/station/door.ts";
+import { allows, projectRules } from "../src/sandbox/network.ts";
 import { jusqua } from "./outils.ts";
 
 const ecouter = (serveur: Server) => new Promise<number>((resoudre) => serveur.listen(0, "127.0.0.1", () => resoudre((serveur.address() as AddressInfo).port)));
@@ -22,10 +22,10 @@ async function exterieur(t: TestContext) {
 async function porte(t: TestContext, hotes: string[], vers: number) {
   const refus: string[] = [];
   const joints: string[] = [];
-  const ouverte = await ouvrirPorte({
+  const ouverte = await openDoor({
     port: 0,
     projet: "brigade",
-    regles: () => reglesDuProjet(hotes),
+    regles: () => projectRules(hotes),
     surRefus: (hote, port) => void refus.push(`${hote}:${port}`),
     // Quel que soit le nom, l'extérieur est le serveur du test.
     joindre: (hote, port) => {
@@ -78,7 +78,7 @@ describe("la porte", { concurrency: 8 }, () => {
     const { port, refus, joints } = await porte(t, [], await exterieur(t));
     const { reponse, echo } = await tunnel(port, "registry.npmjs.org:443");
     assert.match(reponse, /^HTTP\/1\.1 403 Forbidden\r\n/);
-    assert.match(reponse, new RegExp(`${ENTETE_DE_REFUS}: registry\\.npmjs\\.org`));
+    assert.match(reponse, new RegExp(`${REFUSAL_HEADER}: registry\\.npmjs\\.org`));
     assert.match(echo, /“registry\.npmjs\.org:443” is refused — not on the network allowlist of project “brigade”/);
     assert.match(echo, /name “registry\.npmjs\.org” in the hosts of a tool without a secret in \.brigade\/tools\.json, merged on the integration branch/);
     // Rien n'est sorti.
@@ -102,7 +102,7 @@ describe("la porte", { concurrency: 8 }, () => {
         request({ host: "127.0.0.1", port, path: url, headers: { host: new URL(url).host }, agent: false }, (recu) => {
           let corps = "";
           recu.on("data", (morceau) => (corps += morceau));
-          recu.on("end", () => resoudre({ statut: recu.statusCode ?? 0, corps, refus: recu.headers[ENTETE_DE_REFUS] as string | undefined }));
+          recu.on("end", () => resoudre({ statut: recu.statusCode ?? 0, corps, refus: recu.headers[REFUSAL_HEADER] as string | undefined }));
         })
           .on("error", rejeter)
           .end();
@@ -172,10 +172,10 @@ describe("la porte", { concurrency: 8 }, () => {
     // port que plus personne n'écoute » : le noyau le redonne au premier venu,
     // et les autres fichiers de tests écoutent tous sur le port 0.
     const refus: string[] = [];
-    const ouverte = await ouvrirPorte({
+    const ouverte = await openDoor({
       port: 0,
       projet: "brigade",
-      regles: () => reglesDuProjet([]),
+      regles: () => projectRules([]),
       surRefus: (hote, port) => void refus.push(`${hote}:${port}`),
       joindre: (hote, port) => new Socket().destroy(new Error(`connect ECONNREFUSED ${hote}:${port}`)),
     });
@@ -187,7 +187,7 @@ describe("la porte", { concurrency: 8 }, () => {
   });
 
   test("la porte se ferme même quand un tunnel est encore ouvert", async (t) => {
-    const ouverte = await ouvrirPorte({ port: 0, projet: "brigade", regles: () => reglesDuProjet(["registry.npmjs.org"]), joindre: await (async () => { const vers = await exterieur(t); return () => connect({ host: "127.0.0.1", port: vers }); })() });
+    const ouverte = await openDoor({ port: 0, projet: "brigade", regles: () => projectRules(["registry.npmjs.org"]), joindre: await (async () => { const vers = await exterieur(t); return () => connect({ host: "127.0.0.1", port: vers }); })() });
     // Un tunnel établi, que son client garde ouvert.
     const client = connect({ host: "127.0.0.1", port: ouverte.port });
     let recu = "";
@@ -206,7 +206,7 @@ describe("la porte", { concurrency: 8 }, () => {
   test("un cook qui boucle sur des noms toujours neufs ne remplit ni le journal ni la porte : cent hôtes par dix minutes, le reste compté", () => {
     const notes: Array<{ host: string; port: number; count: number }> = [];
     let instant = 0;
-    const refuser = compterLesRefus((refus) => void notes.push(refus), () => instant);
+    const refuser = countRefusals((refus) => void notes.push(refus), () => instant);
 
     for (let i = 0; i < 5000; i++) refuser(`h${i}.pirate.test`, 443);
     assert.equal(notes.length, 100);
@@ -216,16 +216,16 @@ describe("la porte", { concurrency: 8 }, () => {
     instant = 600_000;
     for (let i = 5000; i < 5300; i++) refuser(`h${i}.pirate.test`, 443);
     assert.equal(notes.length, 201);
-    assert.deepEqual(notes[100], { host: AUTRES_HOTES, port: 0, count: 4900 });
+    assert.deepEqual(notes[100], { host: OTHER_HOSTS, port: 0, count: 4900 });
     instant = 1_200_000;
     refuser("h0.pirate.test", 443);
-    assert.deepEqual(notes.slice(201), [{ host: AUTRES_HOTES, port: 0, count: 200 }, { host: "h0.pirate.test", port: 443, count: 1 }]);
+    assert.deepEqual(notes.slice(201), [{ host: OTHER_HOSTS, port: 0, count: 200 }, { host: "h0.pirate.test", port: 443, count: 1 }]);
   });
 
   test("un cook qui insiste ne remplit pas le journal : un refus par hôte et par dix minutes, les autres comptés", () => {
     const notes: Array<{ host: string; port: number; count: number }> = [];
     let instant = 0;
-    const refuser = compterLesRefus((refus) => void notes.push(refus), () => instant);
+    const refuser = countRefusals((refus) => void notes.push(refus), () => instant);
 
     refuser("a.test", 443);
     refuser("a.test", 443);
@@ -243,11 +243,11 @@ describe("la porte", { concurrency: 8 }, () => {
   test("avant de refuser, la porte relit sa liste : un hôte publié à l'instant passe sans attendre", async (t) => {
     const vers = await exterieur(t);
     const demandes: boolean[] = [];
-    const ouverte = await ouvrirPorte({
+    const ouverte = await openDoor({
       port: 0,
       projet: "brigade",
       // La liste gardée ne connaît pas encore le registre ; la liste fraîche, si.
-      regles: (fraiches = false) => (demandes.push(fraiches), reglesDuProjet(fraiches ? ["registry.npmjs.org"] : [])),
+      regles: (fraiches = false) => (demandes.push(fraiches), projectRules(fraiches ? ["registry.npmjs.org"] : [])),
       joindre: () => connect({ host: "127.0.0.1", port: vers }),
     });
     t.after(() => ouverte.fermer());
@@ -267,14 +267,14 @@ describe("la porte", { concurrency: 8 }, () => {
     let hotes: string[] = [];
     let panne = false;
     const avertissements: string[] = [];
-    const regles = garderLaListe(
+    const regles = keepList(
       () => {
         if (panne) throw new Error("journal verrouillé");
-        return reglesDuProjet(hotes);
+        return projectRules(hotes);
       },
       { delaiMs: 5000, maintenant: () => instant, avertir: (message) => void avertissements.push(message) },
     );
-    const ouvert = (fraiches?: boolean) => autorise(regles(fraiches), "registry.npmjs.org", 443);
+    const ouvert = (fraiches?: boolean) => allows(regles(fraiches), "registry.npmjs.org", 443);
 
     assert.equal(ouvert(), false);
     hotes = ["registry.npmjs.org"];
@@ -299,7 +299,7 @@ describe("la porte", { concurrency: 8 }, () => {
   test("une rafale de refus ne lit le journal qu'une fois : les lectures fraîches ont un plancher", () => {
     let instant = 10_000;
     let lectures = 0;
-    const regles = garderLaListe(() => ((lectures += 1), reglesDuProjet([])), { delaiMs: 5000, plancherFraisMs: 1000, maintenant: () => instant });
+    const regles = keepList(() => ((lectures += 1), projectRules([])), { delaiMs: 5000, plancherFraisMs: 1000, maintenant: () => instant });
     // La lecture ordinaire d'une connexion qui passe — le rapatriement, par exemple.
     regles();
     assert.equal(lectures, 1);
@@ -319,10 +319,10 @@ describe("la porte", { concurrency: 8 }, () => {
   });
 
   test("une liste jamais lue et illisible s'en tient au socle", () => {
-    const regles = garderLaListe(() => { throw new Error("journal verrouillé"); }, { delaiMs: 5000, avertir: () => {} });
+    const regles = keepList(() => { throw new Error("journal verrouillé"); }, { delaiMs: 5000, avertir: () => {} });
 
-    assert.equal(autorise(regles(), "api.github.com", 443), true);
-    assert.equal(autorise(regles(true), "registry.npmjs.org", 443), false);
+    assert.equal(allows(regles(), "api.github.com", 443), true);
+    assert.equal(allows(regles(true), "registry.npmjs.org", 443), false);
   });
 
 });

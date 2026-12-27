@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { lirePublicationsGitHub, publications } from "../../src/mise-a-jour/publications.ts";
+import { readPublicationsGitHub, publications } from "../../src/update/publications.ts";
 import { repertoireTemporaire } from "../outils.ts";
 
 const asset = (name: string, extra: Record<string, unknown> = {}) => ({ name, browser_download_url: `https://github.com/acme/brigade/releases/download/x/${name}`, ...extra });
@@ -20,12 +20,12 @@ test("des releases de GitHub, seules comptent celles de la station, publiées, q
     { tag_name: "station-v1-final", draft: false, prerelease: false, assets: [asset("brigade-station_amd64.deb")] },
     { tag_name: "station-1.0.0", draft: false, prerelease: false, assets: [asset("brigade-station_amd64.deb")] },
   ];
-  assert.deepEqual(lirePublicationsGitHub(releases, "amd64"), [
+  assert.deepEqual(readPublicationsGitHub(releases, "amd64"), [
     { version: "1.2.0", paquet: asset("brigade-station_amd64.deb").browser_download_url, empreinte },
     { version: "1.0.0", paquet: asset("brigade-station_amd64.deb").browser_download_url, empreinte: null },
   ]);
-  assert.deepEqual(lirePublicationsGitHub(releases, "arm64").map((p) => p.version), ["1.1.0"]);
-  assert.throws(() => lirePublicationsGitHub({ message: "Not Found" }, "amd64"), /n'a pas rendu une liste de releases/);
+  assert.deepEqual(readPublicationsGitHub(releases, "arm64").map((p) => p.version), ["1.1.0"]);
+  assert.throws(() => readPublicationsGitHub({ message: "Not Found" }, "amd64"), /n'a pas rendu une liste de releases/);
 });
 
 test("la source se nomme : les releases d'un dépôt GitHub (aucun par défaut), un répertoire pour une installation de test ; autre chose est refusé", () => {

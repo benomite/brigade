@@ -1,13 +1,8 @@
-// A project's lock (plan 2026-12-01-one-station-lock.md, task 2): `refs/brigade/station` on GitHub points to a commit
-// that names its holder, a station's random ID or `stopped`. The commit is computed the same way on every machine, with
-// no git and no network, so a mark is compared without reading any object. Every change is a push with a lease on the
-// exact commit that was read; the reference is never deleted, and a lock that cannot be read is never a free one.
 import { createHash } from "node:crypto";
 import type { Git } from "../shared/index.ts";
 
 export const LOCK_REF = "refs/brigade/station";
 export const STOPPED = "stopped";
-// A station's ID (32 lowercase hex characters) or STOPPED.
 export type Holder = string;
 
 const ID = /^[0-9a-f]{32}$/, SHA1 = /^[0-9a-f]{40}$/;
@@ -18,14 +13,11 @@ function contentOf(holder: Holder): string {
   return `tree ${EMPTY_TREE}\nauthor brigade <brigade@localhost> 1000000000 +0000\ncommitter brigade <brigade@localhost> 1000000000 +0000\n\nbrigade station ${holder}\n`;
 }
 
-// The commit's SHA-1 for `holder`: what git would write for it. The app uses it too.
 export function markOf(holder: Holder): string {
   const content = Buffer.from(contentOf(holder), "utf8");
   return createHash("sha1").update(Buffer.concat([Buffer.from(`commit ${content.length}\0`), content])).digest("hex");
 }
 
-// The lock's commit on GitHub, or null if there has never been one. Throws if it cannot tell: an origin that does not
-// answer, an answer that cannot be read, a repository that uses SHA-256. A local reference has no say.
 export async function readLock(git: Git, clone: string): Promise<string | null> {
   const listed = (await git(clone, ["ls-remote", "origin", "HEAD", LOCK_REF])).split("\n").filter(Boolean).map((line) => line.split("\t"));
   if (listed.some(([sha]) => /^[0-9a-f]{64}$/.test(sha ?? ""))) throw new Error("the repository uses SHA-256 object names: its lock is not supported");
@@ -36,11 +28,8 @@ export async function readLock(git: Git, clone: string): Promise<string | null> 
   return sha;
 }
 
-// Moves the lock from `from` (null: it has never existed) to `to`'s mark, with a lease on `from`. A refused push reads
-// the lock again: "changed" if it is no longer `from` (and is not `to`'s mark), otherwise the error is thrown.
 export async function moveLock(git: Git, clone: string, from: string | null, to: Holder): Promise<"moved" | "changed"> {
   const mark = markOf(to);
-  // An empty source would delete the reference, and an empty lease would allow a move over any holder.
   if (from !== null && !SHA1.test(from)) throw new Error(`the lock's last reading must be a commit, not ${JSON.stringify(from).slice(0, 80)}`);
   const tree = (await git(clone, ["mktree"], "")).trim();
   const written = (await git(clone, ["hash-object", "-t", "commit", "-w", "--stdin"], contentOf(to))).trim();

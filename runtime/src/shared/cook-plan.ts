@@ -1,6 +1,3 @@
-// A cook's plan (#4052): the few steps it writes in its messages as a `PLAN:` block, one line per step: `- [x]` done,
-// `- [>]` in progress, `- [ ]` next. The kitchen keeps the last block of a cook's stream in one comment on the ticket
-// (`PLAN_HEAD`, then the same lines); the app reads it and draws the steps on the card. No `node:` import: the app uses it too.
 export type PlanStep = { text: string; state: "done" | "doing" | "next" };
 export const PLAN_HEAD = "The kitchen: its cook's plan";
 const MAX_STEPS = 8, MAX_TEXT = 100;
@@ -10,7 +7,6 @@ const STEP = /^\s*[-*]\s+\[([ xX>])\]\s+(\S.*?)\s*$/;
 
 const cut = (text: string) => (text.length > MAX_TEXT ? `${text.slice(0, MAX_TEXT - 1).trimEnd()}…` : text);
 
-// The steps of the last block of `text` that opens with the line `head`, at most eight; null without one that has a step.
 export function planIn(text: string, head = "PLAN:"): PlanStep[] | null {
   const lines = text.split(/\r?\n/);
   for (let at = lines.length - 1; at >= 0; at--) {
@@ -27,5 +23,4 @@ export function planIn(text: string, head = "PLAN:"): PlanStep[] | null {
   return null;
 }
 
-// The kitchen's comment that holds the plan: `planIn(body, PLAN_HEAD)` reads it back.
 export const planComment = (steps: readonly PlanStep[]): string => [PLAN_HEAD, "", ...steps.map(({ text, state }) => `- [${MARKS[state]}] ${text}`)].join("\n");

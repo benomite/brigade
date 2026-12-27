@@ -1,6 +1,3 @@
-// A pass whose shell Claude Code lost: from its first "task output swap refused", no command of it ran again. It judged
-// without running anything, so its answer is not used, even a `VERDICT: merge`: the review runs again, no try counted.
-// Three in a row park the ticket for the supervisor, never the chef. The count is kept in `lost-shell.json` in the state.
 import { readText, readState, writeState } from "../shared/index.ts";
 import { LABELS, type Issue } from "./decide.ts";
 import type { Gestures } from "./gestures.ts";
@@ -12,8 +9,6 @@ type Block = { type?: string; id?: string; name?: string; tool_use_id?: string; 
 const text = (content: unknown): string =>
   typeof content === "string" ? content : Array.isArray(content) ? content.map((one: { text?: unknown }) => (typeof one?.text === "string" ? one.text : "")).join("") : "";
 
-// The run's stream (`stream.jsonl`): its Bash results in order, a subagent's included. Lost when one was refused and
-// none ran after it; a command refused for another reason, or a refusal the shell came back from, loses nothing.
 export function shellLost(stream: string): boolean {
   const bash = new Set<string>();
   const refused: boolean[] = [];
@@ -30,7 +25,6 @@ export function shellLost(stream: string): boolean {
   const first = refused.indexOf(true);
   return first !== -1 && refused.slice(first).every(Boolean);
 }
-// The conversation of the run, to resume (Claude Code writes its id on each event), or undefined.
 export const sessionOf = (stream: string): string | undefined => /"session_id":"([\w-]+)"/.exec(readText(stream))?.[1];
 
 type Deps = { file: string; act: Pick<Gestures, "labels" | "comment">; log: (line: string) => void };
@@ -42,7 +36,6 @@ export function lostShells({ file, act, log }: Deps) {
     writeState(file, count === 0 ? others : { ...others, [issue]: count });
   };
   return {
-    // The pass lost its shell: the ticket stays in the pass for another review, or is parked at the third in a row.
     async lost(issue: Issue): Promise<void> {
       const count = (read()[issue.number] ?? 0) + 1;
       if (count < LOST_MAX) {
@@ -54,10 +47,7 @@ export function lostShells({ file, act, log }: Deps) {
       await act.comment(issue.number, `Parked for the supervisor: Claude Code refused every command of the pass ${LOST_MAX} reviews in a row ("${REFUSAL}"), so none of them could judge the pull request.`);
       log(`#${issue.number} parked for the supervisor — ${LOST_MAX} passes in a row could run no command`);
     },
-    // A pass that could run its commands: the count starts again from zero.
     ran: (issue: number) => (read()[issue] === undefined ? undefined : keep(issue, 0)),
-    // The cook lost its shell, so what it says is not used. True: its cook starts again in place, no try counted (a new
-    // launch has a new root), and the ticket says it at the first of a row; false at the third in a row, the ticket parked (#5563, #6132).
     async lostCook(issue: Issue): Promise<boolean> {
       const key = -issue.number, count = (read()[key] ?? 0) + 1;
       if (count < LOST_MAX) {
@@ -72,7 +62,6 @@ export function lostShells({ file, act, log }: Deps) {
       log(`#${issue.number} parked for the supervisor — ${LOST_MAX} cooks in a row could run no command`);
       return false;
     },
-    // A cook that could run its commands: the count starts again from zero.
     cookRan: (issue: number) => (read()[-issue] === undefined ? undefined : keep(-issue, 0)),
   };
 }

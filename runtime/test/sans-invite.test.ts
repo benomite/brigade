@@ -4,7 +4,7 @@ import { createServer } from "node:http";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
 import { promisify } from "node:util";
-import { argumentPourLeBashDeGit, citerArgument, envSansInvite, execFile, execFileSync, interpreteDuShebang, lancementSousWindows, ligneDeCmd, shellsDeGit, type OutilsWindows } from "../src/shared/sans-invite.ts";
+import { gitBashArgument, quoteArgument, noPromptEnv, execFile, execFileSync, shebangInterpreter, windowsLaunch, cmdLine, gitShells, type WindowsTools } from "../src/shared/no-prompt.ts";
 import { repertoireTemporaire } from "./outils.ts";
 import { windowsOnly } from "./support/plateforme.ts";
 
@@ -14,13 +14,13 @@ const sources = (dossier = SRC): string[] =>
   readdirSync(dossier, { withFileTypes: true }).flatMap((entree) => (entree.isDirectory() ? sources(join(dossier, entree.name)) : entree.name.endsWith(".ts") ? [join(dossier, entree.name)] : []));
 
 test("l'environnement sans invite coupe les questions de git, de gh et de ssh — sans écraser un réglage de l'appelant", () => {
-  const env = envSansInvite({ PATH: "/bin" });
+  const env = noPromptEnv({ PATH: "/bin" });
   assert.equal(env.GIT_TERMINAL_PROMPT, "0");
   assert.equal(env.GH_PROMPT_DISABLED, "1");
   assert.equal(env.GIT_ASKPASS, "false");
   assert.match(env.GIT_SSH_COMMAND ?? "", /BatchMode=yes/);
   assert.equal(env.PATH, "/bin");
-  assert.equal(envSansInvite({ GIT_ASKPASS: "/mon/askpass" }).GIT_ASKPASS, "/mon/askpass");
+  assert.equal(noPromptEnv({ GIT_ASKPASS: "/mon/askpass" }).GIT_ASKPASS, "/mon/askpass");
 });
 
 test("un git fetch contre un dépôt qui réclame des identifiants échoue vite, avec sa raison, sans attendre l'entrée", async () => {
@@ -53,7 +53,7 @@ test("`runtime/src` : aucun lancement de process ne contourne l'environnement sa
       .split("\n")
       .filter((ligne) => !ligne.trimStart().startsWith("//"))
       .join("\n");
-    if (nom.split(sep).join("/") === "shared/sans-invite.ts") continue;
+    if (nom.split(sep).join("/") === "shared/no-prompt.ts") continue;
     assert.doesNotMatch(code, /node:child_process/, `${nom} lance ses process lui-même`);
     assert.doesNotMatch(code, /require\(\s*["'](node:)?child_process["']\s*\)|import\(\s*["'](node:)?child_process["']\s*\)/, nom);
     assert.doesNotMatch(code, /process\.binding\(/, nom);
@@ -80,13 +80,13 @@ const PREMIERES: Record<string, string> = {
   "C:\\t\\script.py": "#!/usr/bin/env python3",
   "C:\\t\\binaire": "MZ\u0090",
 };
-const OUTILS: OutilsWindows = {
+const OUTILS: WindowsTools = {
   node: "C:\\Program Files\\nodejs\\node.exe",
   cmd: "C:\\Windows\\system32\\cmd.exe",
   shells: () => SHELLS,
   premiereLigne: (chemin) => PREMIERES[chemin] ?? null,
 };
-const sousWindows = (commande: string, args: string[] = ["-p", "x"]) => lancementSousWindows(commande, args, OUTILS);
+const sousWindows = (commande: string, args: string[] = ["-p", "x"]) => windowsLaunch(commande, args, OUTILS);
 
 test("sous Windows, un exécutable, ou un nom que le PATH résoudra, se lance tel quel", () => {
   assert.deepEqual(sousWindows("C:\\Program Files\\Claude\\claude.exe"), { commande: "C:\\Program Files\\Claude\\claude.exe", args: ["-p", "x"], tels: false });
@@ -110,21 +110,21 @@ test("sous Windows, un script à shebang part par son interprète : `node` est c
 });
 
 test("la ligne de shebang nomme son interprète, passé `env`, ses options et ses variables", () => {
-  assert.deepEqual(interpreteDuShebang("#!/usr/bin/env node"), { nom: "node", args: [] });
-  assert.deepEqual(interpreteDuShebang("#! /usr/bin/env -S NODE_OPTIONS=x node --no-warnings"), { nom: "node", args: ["--no-warnings"] });
-  assert.deepEqual(interpreteDuShebang("#!/bin/bash -eu"), { nom: "bash", args: ["-eu"] });
-  assert.deepEqual(interpreteDuShebang("#!C:\\Python\\python.exe"), { nom: "python", args: [] });
-  assert.equal(interpreteDuShebang("#!"), null);
-  assert.equal(interpreteDuShebang("#!/usr/bin/env"), null);
-  assert.equal(interpreteDuShebang("MZ"), null);
+  assert.deepEqual(shebangInterpreter("#!/usr/bin/env node"), { nom: "node", args: [] });
+  assert.deepEqual(shebangInterpreter("#! /usr/bin/env -S NODE_OPTIONS=x node --no-warnings"), { nom: "node", args: ["--no-warnings"] });
+  assert.deepEqual(shebangInterpreter("#!/bin/bash -eu"), { nom: "bash", args: ["-eu"] });
+  assert.deepEqual(shebangInterpreter("#!C:\\Python\\python.exe"), { nom: "python", args: [] });
+  assert.equal(shebangInterpreter("#!"), null);
+  assert.equal(shebangInterpreter("#!/usr/bin/env"), null);
+  assert.equal(shebangInterpreter("MZ"), null);
 });
 
 test("le bash et le sh de Git se trouvent à côté de `git`, ou se cherchent dans le PATH", () => {
   // Les chemins se forment avec le séparateur de la plateforme : `\` sous Windows.
   const [bash, sh] = [join("/c/Program Files/Git", "bin", "bash.exe"), join("/c/Program Files/Git", "usr", "bin", "sh.exe")];
-  assert.deepEqual(shellsDeGit("/c/Program Files/Git/mingw64/libexec/git-core", (chemin) => chemin === bash || chemin === sh), { bash, sh });
-  assert.deepEqual(shellsDeGit("/c/Git/mingw64/libexec/git-core", () => false), { bash: "bash", sh: "bash" });
-  assert.deepEqual(shellsDeGit(null), { bash: "bash", sh: "sh" });
+  assert.deepEqual(gitShells("/c/Program Files/Git/mingw64/libexec/git-core", (chemin) => chemin === bash || chemin === sh), { bash, sh });
+  assert.deepEqual(gitShells("/c/Git/mingw64/libexec/git-core", () => false), { bash: "bash", sh: "bash" });
+  assert.deepEqual(gitShells(null), { bash: "bash", sh: "sh" });
 });
 
 // Ce que la bibliothèque C de Windows relit d'une ligne de commande — ses règles
@@ -168,12 +168,12 @@ function relireLaLigne(ligne: string): string[] {
 const DIFFICILES = ["a b", "", "C:\\dossier avec espaces\\", "\\\\serveur\\partage", 'il dit "bonjour"', 'a\\"b', "a\\\\", "a&b|c", "%PATH%", "^chapeau", "!bang!", "(entre parenthèses)", "point;virgule,virgule", "<moins>plus", "*?", "Bash(gh pr merge:*)", "« ticket » — #14"];
 
 test("un argument cité se relit tel quel, quoi qu'il porte : espaces, guillemets, contre-obliques en fin", () => {
-  assert.equal(citerArgument("a b"), '"a b"');
-  assert.equal(citerArgument(""), '""');
-  assert.equal(citerArgument("C:\\dossier\\"), '"C:\\dossier\\\\"');
-  assert.equal(citerArgument('dit "oui"'), '"dit \\"oui\\""');
-  for (const argument of DIFFICILES) assert.deepEqual(relireLaLigne(citerArgument(argument)), [argument], argument);
-  assert.deepEqual(relireLaLigne(DIFFICILES.map(citerArgument).join(" ")), DIFFICILES);
+  assert.equal(quoteArgument("a b"), '"a b"');
+  assert.equal(quoteArgument(""), '""');
+  assert.equal(quoteArgument("C:\\dossier\\"), '"C:\\dossier\\\\"');
+  assert.equal(quoteArgument('dit "oui"'), '"dit \\"oui\\""');
+  for (const argument of DIFFICILES) assert.deepEqual(relireLaLigne(quoteArgument(argument)), [argument], argument);
+  assert.deepEqual(relireLaLigne(DIFFICILES.map(quoteArgument).join(" ")), DIFFICILES);
 });
 
 test("un `.cmd` part par `cmd.exe`, sa ligne écrite pour lui : tout y est échappé, deux fois pour ce que le fichier relit — et une consigne sur plusieurs lignes est refusée en le disant", () => {
@@ -184,8 +184,8 @@ test("un `.cmd` part par `cmd.exe`, sa ligne écrite pour lui : tout y est écha
   // ses arguments : il reste chaque argument cité, que le programme relit tel quel.
   const lire = (texte: string) => texte.replace(/\^(.)/g, "$1");
   for (const argument of DIFFICILES) {
-    const [, ecrit = ""] = ligneDeCmd("x.cmd", [argument]).split(/ (.*)/s);
-    assert.equal(lire(lire(ecrit)), citerArgument(argument), argument);
+    const [, ecrit = ""] = cmdLine("x.cmd", [argument]).split(/ (.*)/s);
+    assert.equal(lire(lire(ecrit)), quoteArgument(argument), argument);
   }
   assert.throws(() => sousWindows("C:\\npm\\claude.cmd", ["-p", "ligne 1\nligne 2"]), /C:\\npm\\claude\.cmd.*receives no argument that spans several lines.*claude\.exe/);
 });
@@ -219,7 +219,7 @@ test("sous Windows, un script à shebang rangé sous un chemin à espaces part p
 //
 // La ligne que Node écrit pour un programme de Windows (libuv, `quote_cmd_arg`) :
 // un argument sans espace, tabulation ni guillemet y part tel quel.
-const ligneDeNode = (args: string[]) => args.map((argument) => (argument === "" || /[ \t"]/.test(argument) ? citerArgument(argument) : argument)).join(" ");
+const ligneDeNode = (args: string[]) => args.map((argument) => (argument === "" || /[ \t"]/.test(argument) ? quoteArgument(argument) : argument)).join(" ");
 
 // Ce que le bash et le sh de Git relisent de cette ligne, d'après la source de
 // msys2-runtime (`build_argv`, `quoted` et `globify` de dcrt0.cc, `glob` et
@@ -321,8 +321,8 @@ test("sous Windows, le bash et le sh de Git relisent chaque argument tel quel : 
   }
   // Un argument que le bash relit déjà tel quel part tel quel.
   assert.deepEqual(sousWindows("C:\\t\\faux-claude.sh", ["-f", "C:\\t\\x", "a b", ""]).args, ["C:/t/faux-claude.sh", "-f", "C:\\t\\x", "a b", ""]);
-  assert.equal(argumentPourLeBashDeGit("labels[]=fire"), "'labels[]=fire'");
-  assert.equal(argumentPourLeBashDeGit("C:\\d\\[1]"), "'C:\\\\d\\\\[1]'");
+  assert.equal(gitBashArgument("labels[]=fire"), "'labels[]=fire'");
+  assert.equal(gitBashArgument("C:\\d\\[1]"), "'C:\\\\d\\\\[1]'");
   // Les autres programmes relisent la ligne comme la bibliothèque C : rien n'y change.
   assert.deepEqual(sousWindows("C:\\Users\\Jean Dupont\\faux cook.ts", ["labels[]=fire"]).args, ["C:\\Users\\Jean Dupont\\faux cook.ts", "labels[]=fire"]);
 });

@@ -1,6 +1,3 @@
-// Codex's credential: an OpenAI key, or the `auth.json` of a ChatGPT login, kept alone in the file that `BRIGADE_CODEX_CREDENTIAL_FILE`
-// names (readable by the service account only). It is read again at each launch and handed to that agent only: a key as `CODEX_API_KEY`,
-// a login as the `auth.json` of a private `CODEX_HOME` under the agent's own temporary root.
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readText } from "../../shared/index.ts";
@@ -12,7 +9,6 @@ export const KEY_VARIABLE = "CODEX_API_KEY";
 
 const read = (file: string | undefined): string | null => (file ? readText(file).trim() || null : null);
 
-// What the file holds is retained (masked everywhere), and for a login each secret field of the JSON too.
 export function retain(env: Record<string, string | undefined>): void {
   for (const name of KEY_VARIABLES) holdToken(env[name]);
   const value = read(env[CREDENTIAL_FILE]);
@@ -24,11 +20,9 @@ export function retain(env: Record<string, string | undefined>): void {
       else if (node !== null && typeof node === "object") Object.values(node).forEach(walk);
     };
     walk(JSON.parse(value));
-  } catch { /* a key, not a login */ }
+  } catch { }
 }
 
-// `base` with a private `CODEX_HOME` (rules refusing `denied`, and the login if the file holds one) and the credential read now from
-// the file `env` names.
 export function withCredential(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>, privateTemp: string, denied: readonly string[]): NodeJS.ProcessEnv {
   retain(env);
   const home = join(privateTemp, "codex-home");

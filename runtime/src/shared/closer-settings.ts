@@ -1,4 +1,3 @@
-// The closer's settings, in `.claude/brigade/projet.json` (`closer`): without a calibration the kitchen opens no closing pass.
 export const CLOSER_FILE = ".claude/brigade/projet.json", DEFAULT_REMOVED_LINES = 500;
 export type CloserOfProject = { calibration: { model: string; effort: string } | null; maxRemovedLines: number | null };
 export function readCloserSettings(text: string | null): CloserOfProject {

@@ -37,7 +37,7 @@
 #   - GitHub : `gh auth login --web`, sous le compte de la station (brigade
 #     sous Linux, le tien sous macOS), puis `gh auth setup-git` ;
 #   - Claude : sous Linux, `claude setup-token`, dont le jeton est rangé sans
-#     être montré (runtime/src/connexion-max/connecter-cli.ts) ; sous macOS,
+#     être montré (runtime/src/max-connection/connect-cli.ts) ; sous macOS,
 #     `claude auth login`, comme le bouton de l'app. Avec BRIGADE_STATION_CODEX=1,
 #     la station cuisine sur Codex et ne demande rien à Claude : la connexion
 #     Codex (runtime/src/engine/codex/connect-cli.ts sous Linux, `codex login`
@@ -135,7 +135,7 @@ COMPTE=brigade
 # posent ailleurs.
 LIB="${BRIGADE_STATION_LIB:-/usr/lib/brigade-station}"
 NODE="$LIB/node/bin/node"
-CONNEXION="$LIB/runtime/src/connexion-max/connecter-cli.ts"
+CONNEXION="$LIB/runtime/src/max-connection/connect-cli.ts"
 # La connexion Codex, pour une station qui cuisine sur Codex (BRIGADE_STATION_CODEX=1).
 CONNEXION_CODEX="$LIB/runtime/src/engine/codex/connect-cli.ts"
 DOSSIER_CODEX=/var/lib/brigade-codex

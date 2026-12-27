@@ -1,18 +1,12 @@
-// A delivery the kitchen could not publish (its push or its pull request failed) is kept on disk and never cooked again:
-// at each turn, and after a restart, the kitchen retries only the step that failed. Only a failure a cook can change goes
-// back to a cook; three failures in a row on the same commit park the ticket for the supervisor.
 import { mkdirSync, readdirSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readState, writeState, type Git, SKETCHES_OPENING, sketchesState, requestMarker, timedOut, LABELS } from "../shared/index.ts";
 import { isParked, type Issue, type Gestures, parkForSupervisor } from "../kitchen/index.ts";
 
 export const PUBLISH_ATTEMPTS_MAX = 3;
-const MIN_REPORT = 40; // under this many characters, a cook's last message is not a report
-// A push the remote refuses for what the branch holds (a hook, a rule, a branch that moved): only a cook changes it.
+const MIN_REPORT = 40;
 const COOK_FIXES = /\[(?:remote )?rejected\]|hook declined|non-fast-forward|stale info|fetch first|conflict/i;
 
-// `pushed`: `head` is on the remote, only the pull request is left. `toCook`: a cook was sent to change the failure.
-// `sketches`: a round of sketches (spec 8.6): no pull request, a request to the chef and `parked:chef` instead.
 export type KeptDelivery = { issue: number; head: string; base: string; report: string; attempts: number; error: string; pushed: boolean; toCook: boolean; parked: boolean; sketches?: { question: string; images: string } };
 type Context = { branchFor: (issue: number) => string; dir: string; clone: string; git: Git; act: Gestures; mask: (raw: string) => string; log: (line: string) => void; toCook: (issue: Issue, reason: string) => Promise<void>; comments: (issue: number) => Promise<string[]> };
 
@@ -21,11 +15,9 @@ export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toC
   const file = (issue: number) => join(dir, `${issue}.json`);
   const save = (kept: KeptDelivery) => writeState(file(kept.issue), kept);
   const read = (issue: number) => readState<KeptDelivery | null>(file(issue), null, log);
-  // Delivered during this turn's cook ends: not retried in the same turn.
   const justTried = new Set<number>();
   const all = () => readdirSync(dir).flatMap((name) => (/^\d+\.json$/.test(name) ? [read(Number(name.slice(0, -5)))] : [])).filter((kept) => kept !== null);
 
-  // The request first, then `parked:chef`, then `taken` off: a kitchen stopped between two steps finds the request standing and does the rest.
   async function askSketches(kept: KeptDelivery, sketches: { question: string; images: string }, issue: Issue) {
     const state = sketchesState(await comments(issue.number));
     if (!(state.kind === "asked" && state.head === kept.head && state.images === sketches.images)) await act.comment(issue.number, `${SKETCHES_OPENING}${sketches.question}`, `\n\n${requestMarker({ kind: "sketches", head: kept.head, images: sketches.images })}`);
@@ -43,7 +35,6 @@ export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toC
       if (kept.sketches !== undefined) return await askSketches(kept, kept.sketches, issue);
       const short = kept.report.length < MIN_REPORT;
       const unreached = await act.openPr(issue.number, kept.base, issue.title, short ? "" : kept.report, branchFor(issue.number));
-      // A report that does not reach the description is said on the ticket, never left as a silent `Closes #N`.
       const lost = short ? `delivered without a report (${kept.report.length} characters): the PR description stays as it is` : unreached;
       if (lost !== "") {
         log(`#${issue.number} ${lost}`);
@@ -54,7 +45,6 @@ export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toC
       log(`#${issue.number} delivered`);
     } catch (error) {
       const message = mask((error as Error).message);
-      // A push stopped at its time limit is no attempt: it is retried, with no count.
       const failed = { ...kept, pushed, attempts: kept.attempts + (timedOut(error) ? 0 : 1), error: message, toCook: false };
       save(failed);
       if (failed.attempts >= PUBLISH_ATTEMPTS_MAX) {
@@ -71,7 +61,6 @@ export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toC
   }
 
   return {
-    // A cook's committed work, fetched into the clone as `head`: kept first, then pushed from the clone. The same commit again keeps its count of failures.
     deliver: async (issue: Issue, head: string, base: string, report: string, sketches?: { question: string; images: string }) => {
       const old = read(issue.number);
       const same = old !== null && old.head === head;
@@ -80,14 +69,11 @@ export function keptDeliveries({ branchFor, dir, clone, git, act, mask, log, toC
       justTried.add(issue.number);
       await publish(kept, issue);
     },
-    // The tickets whose delivery waits to be published: no cook is launched for them.
     waiting: () => all().filter((kept) => !kept.toCook).map((kept) => kept.issue),
-    // At each turn: published again, unless its ticket is closed (forgotten), parked, or waits for a cook.
     retry: async (issues: Map<number, Issue>) => {
       for (const kept of all()) {
         const issue = issues.get(kept.issue);
         if (issue === undefined) rmSync(file(kept.issue), { force: true });
-        // Sketches whose request and `parked:chef` are there are published: only the `taken` label may be left.
         if (issue !== undefined && kept.sketches !== undefined && issue.labels.includes(LABELS.parkedChef) && !justTried.has(kept.issue)) {
           await act.labels(issue.number, [], [LABELS.taken]).then(() => rmSync(file(kept.issue), { force: true }), (error: Error) => log(`#${issue.number} kept sketches not finished — ${error.message}`));
           continue;

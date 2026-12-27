@@ -2,17 +2,17 @@
 // A simulated Mac gets POSIX paths, `temporaire` included: the host's tmpdir() is a drive path on Windows, which the sandbox profile refuses (#5273).
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { configurer } from "../src/bac-a-sable/configuration.ts";
-import { keepVerdict, startTurn } from "../src/bac-a-sable/detection.ts";
-import type { Echappement } from "../src/bac-a-sable/echappement.ts";
+import { configure } from "../src/sandbox/configuration.ts";
+import { keepVerdict, startTurn } from "../src/sandbox/detection.ts";
+import type { Escape } from "../src/sandbox/escape.ts";
 import { kitchenEnclosure } from "../src/launch/kitchen-sandbox.ts";
 
-const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
+const fabriquer = (worktree: string) => configure({ worktree, caches: [], hotes: [], home: "/Users/chef" });
 // A probe that answers the verdicts in turn, when the test lets it: `finir()` ends the running one.
-const suite = (...verdicts: Echappement[]) => {
+const suite = (...verdicts: Escape[]) => {
   let appels = 0; let fin: (() => void) | null = null;
   return {
-    sonder: () => new Promise<Echappement>((resolve) => { const verdict = verdicts[Math.min(appels++, verdicts.length - 1)]!; fin = () => resolve(verdict); }),
+    sonder: () => new Promise<Escape>((resolve) => { const verdict = verdicts[Math.min(appels++, verdicts.length - 1)]!; fin = () => resolve(verdict); }),
     appels: () => appels,
     finir: async () => { fin?.(); fin = null; await new Promise((suite) => setImmediate(suite)); },
   };
@@ -56,7 +56,7 @@ test("a probe that fails is an unknown verdict, not a crash", async () => {
 test("while the probe's claude runs, the event loop is free: the station's timers fire", async () => {
   let battements = 0;
   const horloge = setInterval(() => battements++, 5);
-  const sonde = keepVerdict("claude-loop", () => new Promise<Echappement>((resolve) => setTimeout(() => resolve({ verdict: "tenu" }), 100)));
+  const sonde = keepVerdict("claude-loop", () => new Promise<Escape>((resolve) => setTimeout(() => resolve({ verdict: "tenu" }), 100)));
   sonde(fabriquer);
   await new Promise((fin) => setTimeout(fin, 150));
   clearInterval(horloge);

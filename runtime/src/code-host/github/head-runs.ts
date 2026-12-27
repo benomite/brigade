@@ -1,26 +1,17 @@
-// What GitHub Actions did with the base branch's latest commit. The completed-runs reading alone cannot see a push that
-// never ran (Actions disabled, minutes used up, a broken workflow file): an older run then looks like main's verdict.
 import type { Gh } from "./gh.ts";
 
 type Run = { id?: number; workflow_id?: number; name: string; event: string; status: string; conclusion: string | null; created_at?: string; updated_at?: string; head_sha?: string };
 
-// The workflows whose file is still on the base branch, each with whether a push to the base triggers it. A file gone
-// from the base is left out; a workflow list that cannot be read gives null. A push trigger with `paths` / `paths-ignore`
-// runs only for a commit that touches matching files.
 type WorkflowEntry = readonly [number, { name: string; push: boolean; events?: string[]; byName?: boolean; paths?: string[] | null; pathsIgnore?: string[] | null }];
 export type Workflows = Map<number, WorkflowEntry[1]>;
 
-// The workflow files of the base branch as the station's own checkout has them (`origin/<base>`, through git): the last resort
-// when the API cannot list or return them (#6083).
 export type LocalFiles = { list: () => Promise<string[]>; read: (path: string) => Promise<string> };
 
-// The entry of a workflow for a run: by id, or by name for a workflow known only from its file (negative id).
 export const workflowOf = (workflows: Workflows, run: { workflow_id: number; name: string }) =>
   workflows.get(run.workflow_id) ?? [...workflows.values()].find((one) => one.byName && one.name === run.name);
 
 export async function baseWorkflows(gh: Gh, repo: string, base: string, local?: LocalFiles): Promise<Workflows | null> {
   const viaActions = await gh(["api", `repos/${repo}/actions/workflows?per_page=100`]).then((raw) => (JSON.parse(raw) as { workflows: Array<{ id: number; name: string; path: string; state: string }> }).workflows, () => null);
-  // The Actions list unreadable (#6080): the files of the base branch's workflow directory say the same thing.
   const viaApi = (viaActions?.length ? viaActions : null) ?? await gh(["api", `repos/${repo}/contents/.github/workflows?ref=${base}`]).then((raw) => {
     const dir = JSON.parse(raw) as unknown;
     const files = Array.isArray(dir) ? (dir as Array<{ name?: string; path: string; type?: string }>).filter((one) => typeof one.name === "string") : [];
@@ -36,23 +27,17 @@ export async function baseWorkflows(gh: Gh, repo: string, base: string, local?: 
   const found = await Promise.all(listed.filter((one) => one.state !== "deleted").map(async (one) => {
     const text = await gh(["api", `repos/${repo}/contents/${one.path}?ref=${base}`]).then((raw) => Buffer.from((JSON.parse(raw) as { content?: string }).content ?? "", "base64").toString("utf8"), async (error: Error) => {
       if (/404|not found/i.test(error.message) && !local) return null;
-      // The API cannot return the file: the checkout's own copy of the base branch, if it has one.
       const own = local ? await local.read(one.path).catch(() => undefined) : undefined;
       return own ?? (/404|not found/i.test(error.message) ? null : undefined);
     });
     if (text === null) return null;
-    // Only the parsed `on:` decides: an old push run (a trigger since removed, a `workflow_call`) proves nothing. A file that
-    // could not be read (undefined, #5547) or that GitHub does not inline (over 1 MB) proves nothing either: no push run is claimed missing.
-    // A workflow listed from its file (id < 0) is named by its `name:`, as GitHub names its runs.
     const name = one.id < 0 ? /^name:\s*["']?([^"'\r\n#]+?)["']?\s*(#.*)?$/m.exec(text ?? "")?.[1] ?? one.name : one.name;
     if (text === undefined || !/^\uFEFF?\s*["']?on["']?\s*:/m.test(text)) return [one.id, { name, push: false, ...(one.id < 0 ? { byName: true } : {}) }] as WorkflowEntry;
     return [one.id, { name, push: pushesTo(text, base), events: eventsOf(text), ...(one.id < 0 ? { byName: true } : {}), ...pushPaths(text) }] as WorkflowEntry;
   }));
-  // No workflow found is no answer (#6090): an empty list must not read as "no workflow expects a push" nor as "a push run is missing".
   return found.some((one) => one !== null) ? new Map(found.filter((one) => one !== null)) : null;
 }
 
-// The events named by the `on:` of a workflow file (`pull_request`, `push`, ...).
 export function eventsOf(text: string): string[] {
   const lines = text.replace(/^\uFEFF/, "").split(/\r?\n/).map((line) => line.replace(/(^|\s+)#.*$/, "").trimEnd());
   const at = lines.findIndex((line) => /^["']?on["']?\s*:/.test(line));
@@ -64,10 +49,8 @@ export function eventsOf(text: string): string[] {
   return block.filter((line) => line.length - line.trimStart().length === top).map((line) => /^\s*(?:-\s*)?([a-z_]+)/.exec(line)?.[1]).filter((one): one is string => !!one);
 }
 
-// Whether the `on:` of a workflow file runs it on a push to `base`. Unsure reads as yes: only a clear "no" is reported.
 export const pushesTo = (text: string, base: string): boolean => pushFilters(text, base).push;
 
-// The `paths` and `paths-ignore` of the push trigger, null when it has none (or the file cannot be read as one).
 export function pushPaths(text: string): { paths: string[] | null; pathsIgnore: string[] | null } {
   const { paths, pathsIgnore } = pushFilters(text, "");
   return { paths, pathsIgnore };
@@ -117,7 +100,6 @@ function globToRegExp(glob: string): RegExp {
 }
 const globMatches = (globs: string[], file: string) => globs.some((glob) => globToRegExp(glob).test(file));
 
-// Whether a push touching `files` runs a workflow with these filters; no files known (null) reads as yes.
 export function pathsTrigger(filters: { paths?: string[] | null; pathsIgnore?: string[] | null }, files: string[] | null): boolean {
   if (!files) return true;
   const { paths, pathsIgnore } = filters;
@@ -129,7 +111,6 @@ export function pathsTrigger(filters: { paths?: string[] | null; pathsIgnore?: s
   return pathsIgnore ? files.some((file) => !globMatches(pathsIgnore, file)) : true;
 }
 
-// The files a commit changes; null when unknown (read failed, or GitHub's 300-file cap cut the list).
 const changedFiles = (gh: Gh, repo: string, sha: string): Promise<string[] | null> =>
   gh(["api", `repos/${repo}/commits/${sha}`]).then((raw) => {
     const files = (JSON.parse(raw) as { files?: Array<{ filename: string; previous_filename?: string }> }).files;
@@ -138,7 +119,6 @@ const changedFiles = (gh: Gh, repo: string, sha: string): Promise<string[] | nul
 
 export type BranchRun = { id?: number; workflow_id: number; name: string; event: string; conclusion: string; created_at?: string; updated_at: string; head_sha?: string };
 
-// The base branch's last commit and its runs, as GitHub has them now (a read that fails says why).
 export type Head = { commit: { sha?: string; commit: { committer: { date: string } } } | undefined | string; runs: Run[] | string };
 
 export async function readHead(gh: Gh, repo: string, base: string): Promise<Head> {
@@ -155,7 +135,6 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
   const date = commit?.commit.committer.date ?? "inconnue";
   if (!commit?.sha) return `dernière fusion : ${date}`;
   const sha = commit.sha.slice(0, 8);
-  // Only the workflows whose push trigger matches the commit's changed files are expected to have run.
   const all = workflows ? [...workflows.values()] : [];
   const files = all.some((one) => one.push && (one.paths || one.pathsIgnore)) ? await changedFiles(gh, repo, commit.sha) : null;
   const expected = all.filter((one) => one.push && pathsTrigger(one, files));
@@ -165,17 +144,14 @@ export async function latestCommitRuns(gh: Gh, repo: string, base: string, workf
     : runs.length === 0 && !workflows ? `no run exists for this commit; the workflow files could not be read, so a push run is not known to be expected: nothing is claimed missing`
     : runs.length === 0 ? `expected push run missing (${expected.map((one) => one.name).join(", ")} declare a push to ${base}): NO run exists for it: GitHub Actions did not run on this commit; the runs above are older and say nothing about it\n${await whyNone(gh, repo, base)}`
     : runs.map((run) => `${run.name} [${run.event}] : ${run.conclusion ?? `${run.status}, not finished`}`).join("; ");
-  // Runs exist but a push workflow has none of event push on this commit (only a schedule ran, say): its push run is missing.
   const absent = typeof runs === "string" || !workflows ? [] : expected.filter((one) => !runs.some((run) => run.name === one.name && run.event === "push")).map((one) => one.name);
   const missing = absent.length > 0 && typeof runs !== "string" && runs.length > 0
     ? `\nexpected push run missing (${absent.join(", ")} declare a push to ${base}, no push run on this commit): GitHub Actions did not run ${absent.join(", ")} for it\n${await whyNone(gh, repo, base)}` : "";
-  // A workflow's newest push run that belongs to an older commit is not main's current verdict, whatever the parsing says.
   const stale = typeof runs === "string" ? [] : latest.filter((run) => run.event === "push" && run.head_sha && run.head_sha !== commit.sha && !runs.some((one) => one.name === run.name && one.event === "push") && (!workflows || workflowOf(workflows, run)?.push))
     .map((run) => `\n${run.name}: its newest push run on ${base} is for ${run.head_sha!.slice(0, 8)} (${run.updated_at}), not for the last commit ${sha}: it says nothing about this commit`);
   return `dernière fusion : ${date}\nrun(s) du dernier commit ${sha} : ${shown}${missing}${stale.join("")}${workflows ? "" : "\nthe workflow files could not be read: whether a push run is expected for this commit is unknown"}`;
 }
 
-// Why a commit has no run, from the API: Actions off, a workflow disabled, the newest push run on the branch.
 async function whyNone(gh: Gh, repo: string, base: string): Promise<string> {
   const read = <T>(path: string, show: (data: T) => string) => gh(["api", path]).then((raw) => show(JSON.parse(raw) as T), (error: Error) => `could not be read: ${error.message.slice(0, 200)}`);
   const lines = await Promise.all([
