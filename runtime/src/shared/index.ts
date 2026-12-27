@@ -144,6 +144,9 @@ export {
   takeFailedText,
 } from "./take-failed.ts";
 export {
+  withScreen,
+} from "./screen-for-tool.ts";
+export {
   readTools,
   TOOLS_DECLARATION,
   type Tool,

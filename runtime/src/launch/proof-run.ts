@@ -2,14 +2,12 @@ import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 import { openDoor } from "../station/index.ts";
 import { proxyVariables } from "../sandbox/index.ts";
-import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT } from "../shared/index.ts";
+import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT, withScreen } from "../shared/index.ts";
 import { PROOF_DIR, type ProofRun } from "../design/index.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
-const DISPLAY = 'if [ "$(uname)" != Darwin ] && command -v xvfb-run >/dev/null 2>&1; then export LIBGL_ALWAYS_SOFTWARE=1; exec xvfb-run -a -s "-screen 0 1280x720x24 -nolisten tcp" "$@"; fi; exec "$@"';
-const SHOW = () => ["sh", "-c", DISPLAY, "sh"];
 const cleanEnv = (env: Env, dir: string, more: Env = {}) => strict({ PATH: env.PATH, LANG: "C.UTF-8", HOME: dir, TMPDIR: dir, ...more });
 
 function exec(bin: string, args: string[], o: SpawnOptions, what: string, limit: number = LIMITS.proofSeconds, steps = false) {
@@ -75,6 +73,6 @@ export function proofRun(clone: string, env: Env = process.env, platform: NodeJS
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);
     fs.mkdirSync(join(dir, PROOF_DIR), { recursive: true });
     const tmp = mac ? undefined : fs.mkdtempSync(join(dirname(dir), "brigade-proof-"));
-    return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? SHOW() : []), join(dir, program), ...fixed, "--gallery", PROOF_DIR], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
+    return exec(bin, [...enclose(dir, false, tmp, tool.display === true).slice(1), ...(tool.display === true ? withScreen(join(dir, program), [...fixed, "--gallery", PROOF_DIR]) : [join(dir, program), ...fixed, "--gallery", PROOF_DIR])], { env: cleanEnv(env, dir, { BRIGADE_WORKTREE: dir, ...(mac ? {} : { TMPDIR: "/tmp" }) }), ...(mac ? { cwd: dir } : {}) }, "it").finally(() => tmp && fs.rmSync(tmp, { recursive: true }));
   };
 }
