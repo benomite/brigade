@@ -239,7 +239,8 @@ describe("a tool without a secret runs in the cook's own sandbox, on its worktre
     const wt = join(sandboxDir(t), "wt");
     mkdirSync(join(wt, ".brigade"), { recursive: true });
     mkdirSync(join(wt, ".git"));
-    writeFileSync(join(wt, ".brigade", "tools.json"), readFileSync(join(repo, ".brigade", "tools.json")));
+    const withoutScreen = { tools: tools.map(({ display, ...tool }) => tool) };
+    writeFileSync(join(wt, ".brigade", "tools.json"), JSON.stringify(withoutScreen));
     // What worktree-setup.sh leaves in a worktree: the tool and its installed dependencies.
     cpSync(join(repo, "scripts", "capture-ecran"), join(wt, "scripts", "capture-ecran"), { recursive: true });
     cpSync(join(repo, "app", "src"), join(wt, "app", "src"), { recursive: true });
