@@ -46,11 +46,6 @@ const isOfKind = (path: string, what: "isFile" | "isDirectory" | "isSymbolicLink
 
 const prime = (source: string, target: string) => {
   try {
-    lstatSync(target);
-    return;
-  } catch {
-  }
-  try {
     copyFileSync(source, target, constants.COPYFILE_EXCL);
   } catch {
   }
