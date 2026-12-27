@@ -1,17 +1,17 @@
 export {
-  signalerLArbre as signalTree,
-} from "./arbre.ts";
+  signalTree,
+} from "./process-tree.ts";
 export {
-  masquerIdentifiants as maskCredentials,
-  retenirJeton as holdToken,
-} from "./identifiants.ts";
+  maskCredentials,
+  holdToken,
+} from "./credentials.ts";
 export {
-  lignesMasquees as maskedLines,
-} from "./lignes-masquees.ts";
+  maskedLines,
+} from "./masked-lines.ts";
 export {
-  masqueDesSecrets as secretsMask,
-} from "./masque.ts";
+  secretsMask,
+} from "./mask.ts";
 export type {
-  ConsigneDuRelais as RelayInstruction,
-  FinDuRelais as RelayEnd,
-} from "./relais.ts";
+  RelayInstruction,
+  RelayEnd,
+} from "./relay.ts";

@@ -1,4 +1,3 @@
-// The projects the new kitchen serves: `<station dir>/kitchen/projects`, one line `<name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>] [TICKETS=<project>]` each (TICKETS: the project of its tickets when they are not in <owner/repo>) (none when absent).
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -13,6 +12,6 @@ export function readProjects(text: string, stationDir: string): KitchenProject[]
     });
 }
 
-export const worktreesOf = (project: KitchenProject) => join(dirname(project.clone), ".brigade-worktrees", project.name); // beside the clone, never under the station dir
+export const worktreesOf = (project: KitchenProject) => join(dirname(project.clone), ".brigade-worktrees", project.name);
 export const projectsFile = (stationDir: string) => join(stationDir, "kitchen", "projects");
 export const projectsOfTheKitchen = (stationDir: string): KitchenProject[] => { try { return readProjects(readFileSync(projectsFile(stationDir), "utf8"), stationDir); } catch { return []; } };

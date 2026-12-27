@@ -1,9 +1,6 @@
-// What a station knows of one project's lock (plan 2026-12-01-one-station-lock.md, task 3): read before each turn,
-// taken when it has never existed, logged when it changes. In this first release it blocks nothing.
 import { markOf, moveLock, readLock, STOPPED } from "./lock.ts";
 import type { Git } from "../shared/index.ts";
 
-// `unknown`'s reason is private: it goes to the log only, never to `en-service`.
 export type LockState = { state: "held" | "elsewhere" | "stopped" } | { state: "unknown"; reason: string };
 
 const NOT_ENFORCED = "this station still cooks (not enforced yet)";
@@ -20,7 +17,6 @@ export function projectLock(options: { git: Git; clone: string; id: () => string
     try { id = options.id(); } catch (error) { return { state: "unknown", reason: `the station's ID is unusable — ${reasonOf(error)}` }; }
     try {
       let mark = await readLock(options.git, options.clone);
-      // Taken only if it has never existed; after that, only its holder or the user moves it.
       if (mark === null) mark = (await moveLock(options.git, options.clone, null, id)) === "moved" ? markOf(id) : await readLock(options.git, options.clone);
       return mark === markOf(id) ? { state: "held" } : { state: mark === markOf(STOPPED) ? "stopped" : "elsewhere" };
     } catch (error) {
@@ -28,7 +24,6 @@ export function projectLock(options: { git: Git; clone: string; id: () => string
     }
   };
   return {
-    // Never throws: what cannot be told is `unknown`.
     async check() {
       const now = await read().catch((error: unknown): LockState => ({ state: "unknown", reason: reasonOf(error) }));
       if (last === null || lineOf(last) !== lineOf(now)) options.log(lineOf(now));

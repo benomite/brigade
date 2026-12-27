@@ -72,8 +72,8 @@ describe("sous Linux", { skip: sansSystemd }, () => {
     writeFileSync(join(lib, "node/bin/node"), `#!/bin/sh\necho "node $*" >>"${appels}"\nexit ${code}\n`);
     chmodSync(join(lib, "node/bin/node"), 0o755);
     if (etape) {
-      mkdirSync(join(lib, "runtime/src/connexion-max"), { recursive: true });
-      writeFileSync(join(lib, "runtime/src/connexion-max/connecter-cli.ts"), "// l'étape de connexion Max\n");
+      mkdirSync(join(lib, "runtime/src/max-connection"), { recursive: true });
+      writeFileSync(join(lib, "runtime/src/max-connection/connect-cli.ts"), "// l'étape de connexion Max\n");
     }
     return lib;
   }
@@ -150,7 +150,7 @@ describe("sous Linux", { skip: sansSystemd }, () => {
         `${compte} gh auth status --hostname github.com`,
         `${compte} gh auth login --hostname github.com --web --git-protocol https`,
         `${compte} gh auth setup-git`,
-        `node ${lib}/runtime/src/connexion-max/connecter-cli.ts`,
+        `node ${lib}/runtime/src/max-connection/connect-cli.ts`,
       ],
     );
     assert.match(rendu.sortie, /la station est connectée à GitHub et à Claude/);
@@ -164,7 +164,7 @@ describe("sous Linux", { skip: sansSystemd }, () => {
     const appels = machine.appels();
     assert.ok(!appels.some((a) => a.includes("gh auth login")), appels.join("\n"));
     assert.ok(appels.some((a) => a.endsWith("gh auth setup-git")), appels.join("\n"));
-    // L'étape Max ne refait pas un jeton déjà rangé (connexion-max/connecter-cli.ts).
+    // L'étape Max ne refait pas un jeton déjà rangé (max-connection/connect-cli.ts).
     assert.ok(appels.some((a) => a.startsWith("node ")), appels.join("\n"));
     assert.ok(!appels.some((a) => /^systemctl (stop|restart|disable)/.test(a)), appels.join("\n"));
     assert.match(rendu.sortie, /GitHub : déjà connecté — rien à refaire/);
@@ -181,8 +181,8 @@ describe("sous Linux", { skip: sansSystemd }, () => {
 
   // Une connexion Max qui ne se fait pas : l'étape échoue, ou le paquet ne la porte pas. Dite, avec de quoi la reprendre.
   const sansConnexionMax: Array<[string, { code?: number; etape?: boolean }, (lib: string) => RegExp, (lib: string) => string[]]> = [
-    ["une connexion Max ratée est dite, avec de quoi la reprendre : rejouer la même commande", { code: 1 }, () => /la station est installée, mais sa connexion Max n'est pas faite.*relance la même commande pour la reprendre/, (lib) => [`node ${lib}/runtime/src/connexion-max/connecter-cli.ts`]],
-    ["un paquet sans l'étape de connexion Max le dit, sans rien lancer, et dit de rejouer la même commande", { etape: false }, (lib) => new RegExp(`la station est installée, mais l'étape de sa connexion Max manque au paquet \\(${lib}/runtime/src/connexion-max/connecter-cli\\.ts\\).*relance la même commande`), () => []],
+    ["une connexion Max ratée est dite, avec de quoi la reprendre : rejouer la même commande", { code: 1 }, () => /la station est installée, mais sa connexion Max n'est pas faite.*relance la même commande pour la reprendre/, (lib) => [`node ${lib}/runtime/src/max-connection/connect-cli.ts`]],
+    ["un paquet sans l'étape de connexion Max le dit, sans rien lancer, et dit de rejouer la même commande", { etape: false }, (lib) => new RegExp(`la station est installée, mais l'étape de sa connexion Max manque au paquet \\(${lib}/runtime/src/max-connection/connect-cli\\.ts\\).*relance la même commande`), () => []],
   ];
   for (const [nom, options, dit, appelsNode] of sansConnexionMax) {
     test(nom, (t) => {

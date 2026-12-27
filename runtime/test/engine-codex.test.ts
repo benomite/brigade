@@ -10,7 +10,7 @@ import { claude } from "../src/engine/claude/claude.ts";
 import { ENGINES, missingSafeguard, SAFEGUARDS, startAgent } from "../src/engine/index.ts";
 import { deniedOn } from "../src/code-host/denied.ts";
 import { launcherOf } from "../src/launch/kitchen-launch.ts";
-import { masquerIdentifiants } from "../src/relay/identifiants.ts";
+import { maskCredentials } from "../src/relay/credentials.ts";
 
 const lines = (...events: object[]) => events.map((one) => JSON.stringify(one)).join("\n") + "\n";
 const message = (text: string) => ({ type: "item.completed", item: { id: "i", type: "agent_message", text } });
@@ -129,12 +129,12 @@ test("Codex's credential is read from its file at each launch, handed to that ag
   assert.equal(launch.env.CODEX_API_KEY, "sk-second-key-12345678");
   assert.deepEqual([launch.env.OPENAI_API_KEY, launch.env.BRIGADE_CODEX_CREDENTIAL_FILE, launch.env.PATH], [undefined, undefined, "/bin"]);
   codex.retainCredential(env);
-  assert.ok(!masquerIdentifiants("log sk-second-key-12345678 end").texte.includes("sk-second-key"));
+  assert.ok(!maskCredentials("log sk-second-key-12345678 end").texte.includes("sk-second-key"));
   // A ChatGPT login goes to a private home, not to the environment.
   writeFileSync(file, '{"tokens":{"access_token":"access-token-abcdef"}}');
   const login = start();
   assert.equal(login.env.CODEX_API_KEY, undefined);
   assert.equal(readFileSync(join(login.env.CODEX_HOME!, "auth.json"), "utf8"), '{"tokens":{"access_token":"access-token-abcdef"}}');
-  assert.ok(!masquerIdentifiants("x access-token-abcdef y").texte.includes("access-token-abcdef"));
+  assert.ok(!maskCredentials("x access-token-abcdef y").texte.includes("access-token-abcdef"));
   assert.ok(!existsSync(join(dir, "auth.json")));
 });

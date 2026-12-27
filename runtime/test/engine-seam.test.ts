@@ -9,7 +9,7 @@ import { join, relative, sep } from "node:path";
 import { test } from "node:test";
 import { engine, ENGINES, missingSafeguard, SAFEGUARDS, startAgent, type Engine, type Safeguard } from "../src/engine/index.ts";
 import { launcherOf } from "../src/launch/kitchen-launch.ts";
-import { masquerIdentifiants } from "../src/relay/identifiants.ts";
+import { maskCredentials } from "../src/relay/credentials.ts";
 import { hiddenOf } from "../src/launch/ticket-git.ts";
 
 const RULES = [
@@ -19,14 +19,14 @@ const RULES = [
   { what: "starts Codex", pattern: /--skip-git-repo-check|BRIGADE_CODEX_BIN|model_reasoning_effort|model_instructions_file|features\.codex_hooks|project_doc_max_bytes|"resume"\s*,\s*"--last"|\bexec\b\s*,\s*(?:\.\.\.[^,]*,\s*)?"--json"/ },
 ];
 // Files that still start Claude or read its token themselves, to move behind the engine: the list only shrinks (a file that no
-// longer matches must leave it). They are the sandbox's Claude settings (`bac-a-sable/`), the Max login of the station
-// (`connexion-max/`, whose path the installer runs), and the app's own `claude` calls (sign-in, setup, first launch).
+// longer matches must leave it). They are the sandbox's Claude settings (`sandbox/`), the Max login of the station
+// (`max-connection/`, whose path the installer runs), and the app's own `claude` calls (sign-in, setup, first launch).
 const LEGACY: string[] = [
-  "starts Claude:runtime/src/connexion-max/connecter.ts",
-  "starts Claude:runtime/src/bac-a-sable/local.ts",
-  "starts Claude:runtime/src/bac-a-sable/configuration.ts",
-  "starts Claude:runtime/src/bac-a-sable/echappement.ts",
-  "starts Claude:runtime/src/bac-a-sable/detection.ts",
+  "starts Claude:runtime/src/max-connection/connect.ts",
+  "starts Claude:runtime/src/sandbox/local.ts",
+  "starts Claude:runtime/src/sandbox/configuration.ts",
+  "starts Claude:runtime/src/sandbox/escape.ts",
+  "starts Claude:runtime/src/sandbox/detection.ts",
   "starts Claude:app/src/serve-here.ts",
   "starts Claude:app/src/account/local-copy.ts",
   "starts Claude:app/src/prerequisites.ts",
@@ -136,7 +136,7 @@ test("an agent on Claude with the API key gets the key and never the subscriptio
   assert.equal(withKey.env.CLAUDE_CODE_OAUTH_TOKEN, undefined);
   assert.equal(withKey.args.some((one) => one.includes(KEY)), false);
   assert.equal(withKey.args.includes("--setting-sources"), true);
-  assert.equal(masquerIdentifiants(`stream ${KEY} end`).texte.includes(KEY), false);
+  assert.equal(maskCredentials(`stream ${KEY} end`).texte.includes(KEY), false);
   const withToken = startAgent(engine, "claude", { ...REQUEST, environment });
   assert.equal(withToken.env.CLAUDE_CODE_OAUTH_TOKEN, TOKEN);
   assert.equal(withToken.env.ANTHROPIC_API_KEY, undefined);

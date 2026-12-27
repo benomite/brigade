@@ -1,5 +1,3 @@
-// The kitchen serves the tool requests of its cooks. The declaration AND the command come from the base branch (a pristine export),
-// never from the cook's worktree, which the kitchen never gives a tool (no BRIGADE_SOURCE): it would render the cook's own JavaScript outside the sandbox. A cook that rewrote a script or the declaration would otherwise run its own code with the secret.
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { readText, execFileSync, TOOLS_DECLARATION, readTools } from "../shared/index.ts";
@@ -8,7 +6,6 @@ import { SPOOL, servePending } from "./spool.ts";
 
 export type ServeOptions = { clone: string; base: string; worktrees: string; secretsFile?: string; stateDir: string; log: (line: string) => void };
 
-// The base branch exported to a temporary directory: its tools, and the files their commands are.
 function exportBase(clone: string, base: string, into: string): void {
   const tar = join(into, "base.tar"), tree = join(into, "tree");
   mkdirSync(tree);
@@ -26,7 +23,7 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
       exportBase(options.clone, options.base, scratch);
       const root = join(scratch, "tree");
       const { tools } = readTools(readText(join(root, TOOLS_DECLARATION), `{"tools":[]}`));
-      const secrets = options.secretsFile && existsSync(options.secretsFile) ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {}; // no secrets file: a tool that needs one says so
+      const secrets = options.secretsFile && existsSync(options.secretsFile) ? readSecrets(readFileSync(options.secretsFile, "utf8")) : {};
       const result = await callTool({ tools, name, args, root, secrets, stateDir: options.stateDir, onRefused: (host, port) => options.log(`tool ${String(name)}: connection to ${host}:${port} refused, it is not one of the tool's hosts`) });
       options.log(`tool ${String(name).slice(0, 80)}: ${result.ok ? "done" : `failed (${result.error ?? `exit ${result.exit}`})`}`);
       return result;
@@ -36,7 +33,6 @@ export function handlerFor(options: Pick<ServeOptions, "clone" | "base" | "secre
   };
 }
 
-// Looks for requests in every worktree of the project, until stopped.
 export function serveTools(options: ServeOptions): { stop(): void } {
   let busy = false;
   const served = new Map<string, Set<string>>();

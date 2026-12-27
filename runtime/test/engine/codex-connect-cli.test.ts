@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { posixOnly } from "../support/plateforme.ts";
-import { Sortie } from "../../src/connexion-max/appel.ts";
+import { Output } from "../../src/max-connection/call.ts";
 import { principal, type Machine } from "../../src/engine/codex/connect-cli.ts";
 
 function jouer(args: string[], machine: Partial<Machine>, entree = "") {
@@ -24,7 +24,7 @@ function jouer(args: string[], machine: Partial<Machine>, entree = "") {
     ...machine,
   };
   return principal({ args, env: {}, dire: (l) => dit.push(l), redire: (l) => redit.push(l) }, complete, async () => entree)
-    .then(() => null, (e) => (e instanceof Sortie ? e.code : Promise.reject(e)))
+    .then(() => null, (e) => (e instanceof Output ? e.code : Promise.reject(e)))
     .then((code) => ({ code, dit, redit, lances, chowns, dossier }));
 }
 

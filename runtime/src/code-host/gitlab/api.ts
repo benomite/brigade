@@ -1,8 +1,5 @@
-// The GitLab transport (REST v4), as `ghCli` is the GitHub one: what the ticket store and the code host speak GitLab through (`ticket-store/gitlab/gitlab.ts`, `code-host/gitlab.ts`).
-// The kitchen's token is the station's `GITLAB_TOKEN` (kitchen/secrets.ts), read the way `gh` reads its own from the environment.
 export type GlMethod = "GET" | "POST" | "PUT" | "DELETE";
 export type GlCall = { method?: GlMethod; path: string; query?: Record<string, string | number>; body?: unknown };
-// `call`: the parsed JSON answer (null without a body); `text`: a plain-text answer (a job's trace); `pages`: every page of a list by `x-next-page`; `user`: the account the kitchen acts as; `project`: the API path of a project addressed by its path (`group/sub/project`), then what is under it.
 export type Gl = { call: (call: GlCall) => Promise<unknown>; text: (call: Pick<GlCall, "path" | "query">) => Promise<string>; pages: (call: Omit<GlCall, "method" | "body">) => Promise<unknown[]>; user: () => Promise<{ id: number; username: string }>; project: (repo: string, rest?: string) => string };
 export const GITLAB_API = "https://gitlab.com/api/v4", GITLAB_TOKEN_MISSING = "GITLAB_TOKEN is not set: sign in to GitLab (glab auth login) so the app gives the station its token";
 

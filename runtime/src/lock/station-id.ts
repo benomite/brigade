@@ -1,7 +1,3 @@
-// The station's own random ID: what its projects' lock will name (plan 2026-12-01-one-station-lock.md, task 1).
-// `<stationDir>/kitchen/station-id.json` holds `{"format":1,"id":"<32 hex>","machine":"<64 hex>"|null}`, mode 0600, created
-// once. `machine` is a SHA-256 of what identifies the computer (never logged): a station folder copied to another computer
-// gets a new ID, and the old file is kept aside. An unreadable or invalid file is an error, never replaced by a new ID.
 import { createHash, randomBytes } from "node:crypto";
 import { closeSync, existsSync, fsyncSync, linkSync, lstatSync, mkdirSync, openSync, readFileSync, renameSync, unlinkSync, writeSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -14,7 +10,6 @@ type IdFile = { format: 1; id: string; machine: string | null };
 const ID = /^[0-9a-f]{32}$/;
 const MACHINE = /^[0-9a-f]{64}$/;
 
-// What identifies this computer, or null when it cannot tell: Linux's machine-id, macOS's IOPlatformUUID, nothing on Windows.
 function thisMachine(): string | null {
   try {
     if (process.platform === "linux") return /^[0-9a-f]{32}$/.exec(readFileSync("/etc/machine-id", "utf8").trim())?.[0] ?? null;
@@ -28,7 +23,6 @@ function thisMachine(): string | null {
 
 const fingerprint = (machine: string | null) => (machine === null ? null : createHash("sha256").update(`brigade station\n${machine}`).digest("hex"));
 
-// The file's content, or null if it does not exist. Only a plain file is read: never a link's, a folder's or a pipe's.
 function readIdFile(path: string): IdFile | null {
   let text: string;
   try {
@@ -48,8 +42,6 @@ function readIdFile(path: string): IdFile | null {
   return { format: 1, id: read.id, machine: read.machine };
 }
 
-// A new ID, written whole under a temporary name, then linked to `path`: the link fails if `path` exists, so two first
-// starts keep one ID and a crash leaves no partial file. False if another start wrote it first.
 function create(path: string, machine: string | null): boolean {
   const temporary = `${path}.${process.pid}-${randomBytes(6).toString("hex")}.tmp`;
   const fd = openSync(temporary, "wx", 0o600);
@@ -70,8 +62,6 @@ function create(path: string, machine: string | null): boolean {
   }
 }
 
-// Puts a file that came from another computer aside, as `station-id.copied-<time>.json`. If what was moved is not that
-// file (another start had already replaced it), it goes back.
 function setAside(path: string, stale: IdFile, machine: string): void {
   let aside: string;
   for (let n = 0; existsSync((aside = join(dirname(path), `station-id.copied-${new Date().toISOString().replaceAll(":", "-")}${n ? `-${n}` : ""}.json`))); n++);
@@ -84,7 +74,6 @@ function setAside(path: string, stale: IdFile, machine: string): void {
   if (moved?.machine === machine) try { linkSync(aside, path); unlinkSync(aside); } catch {}
 }
 
-// The station's ID: 32 lowercase hex characters. Throws a StationIdProblem when the file cannot be read or is invalid.
 export function stationId(stationDir: string, machine: () => string | null = thisMachine): string {
   const path = join(stationDir, "kitchen", "station-id.json");
   const here = fingerprint(machine());

@@ -6,23 +6,23 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { configurer, type Cook, type Reglages } from "../../src/bac-a-sable/configuration.ts";
-import { estUneVerification } from "../../src/bac-a-sable/verification.ts";
-import { DECLARATION_BAC_A_SABLE, DeclarationRefusee, lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
+import { configure, type Cook, type Settings } from "../../src/sandbox/configuration.ts";
+import { isACheck } from "../../src/sandbox/verification.ts";
+import { SANDBOX_DECLARATION, RefusedDeclaration, readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
 import { InvalidConfig } from "../../src/shared/invalid-config.ts";
-import { SEATBELT, type Sondes } from "../../src/bac-a-sable/detection.ts";
-import { dansLeBacASableLocal, PLATEFORME_LOCALE, verifier, type BacASableLocal, type Declaree, type Lieux } from "../../src/bac-a-sable/local.ts";
+import { SEATBELT, type Probes } from "../../src/sandbox/detection.ts";
+import { inLocalSandbox, LOCAL_PLATFORM, checkLocalSandbox, type LocalSandbox, type Declared, type Places } from "../../src/sandbox/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
-import { reglesDuProjet, type Regle } from "../../src/bac-a-sable/reseau.ts";
-import type { ServiceLocal } from "../../src/bac-a-sable/services-locaux.ts";
+import { projectRules, type HostRule } from "../../src/sandbox/network.ts";
+import type { ServiceLocal } from "../../src/sandbox/local-services.ts";
 import { ENV_GIT, git, lireALaBase, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 
 // Le bac à sable de la cuisine d'un projet. Nul hors de macOS : la cuisine
 // n'est pas locale, et la cloison de sa machine la garde. Sous macOS, une
 // vérification qui échoue est un refus : la cuisine ne s'ouvre pas.
-export function configBacASableLocal(sondes: Sondes, lieux: Lieux, hotes: () => Regle[], services?: () => ServiceLocal[], declaree?: Declaree): BacASableLocal | null {
-  if (sondes.plateforme !== PLATEFORME_LOCALE) return null;
-  const verification = verifier(sondes, lieux);
+export function configBacASableLocal(sondes: Probes, lieux: Places, hotes: () => HostRule[], services?: () => ServiceLocal[], declaree?: Declared): LocalSandbox | null {
+  if (sondes.plateforme !== LOCAL_PLATFORM) return null;
+  const verification = checkLocalSandbox(sondes, lieux);
   if (!verification.ok) throw new InvalidConfig(`sur ce Mac, chaque cook part dans le bac à sable, et il n'est pas utilisable — ${verification.raison}`, "sandbox-unusable");
   return { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes, services, ...declaree };
 }
@@ -32,12 +32,12 @@ const rienNeReste = temporaireDuFichier();
 const HOME = "/Users/chef";
 const ETAT = "/Users/chef/Library/Application Support/brigade";
 const WORKTREE = "/Users/chef/brigade-wt/850-bac-a-sable";
-const HOTES = reglesDuProjet(["registry.npmjs.org"]);
+const HOTES = projectRules(["registry.npmjs.org"]);
 const cook = (): Cook => ({ worktree: WORKTREE, caches: [], hotes: HOTES, home: HOME, etat: ETAT });
-const avec = (texte: string) => configurer({ ...cook(), declaration: lireDeclarationBacASable(texte) ?? undefined }).reglages;
-const MAC: Sondes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, versionDeClaude: () => "2.1.300 (Claude Code)\n", temporaire: () => "/private/var/folders/xy/T" };
+const avec = (texte: string) => configure({ ...cook(), declaration: readSandboxDeclaration(texte) ?? undefined }).reglages;
+const MAC: Probes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, versionDeClaude: () => "2.1.300 (Claude Code)\n", temporaire: () => "/private/var/folders/xy/T" };
 const ARGS = argumentsClaude({ model: "sonnet", effort: "low" });
-const reglagesDe = (args: string[]) => JSON.parse(args[args.indexOf("--settings") + 1] ?? "") as Reglages;
+const reglagesDe = (args: string[]) => JSON.parse(args[args.indexOf("--settings") + 1] ?? "") as Settings;
 
 // Le bac à sable de Claude Code n'a pas de champ par port : `allowLocalBinding`
 // ouvre toute la boucle locale, et #3541 l'ouvre déjà pour chaque cook. Un port
@@ -45,21 +45,21 @@ const reglagesDe = (args: string[]) => JSON.parse(args[args.indexOf("--settings"
 // manager sur #3549, option (a), dans sa réponse au blocage du 2026-11-14, qui
 // réécrit le critère 1 ainsi.
 test("`ports` : avec {\"ports\":[5037]}, la liaison reste sur la boucle locale seule, sans hôte ajouté ni exposition au réseau", () => {
-  assert.deepEqual(lireDeclarationBacASable('{"ports":[5037]}'), { ports: [5037], ecriture: [], verification: [] });
-  assert.deepEqual(lireDeclarationBacASable('{"ports":["127.0.0.1:8080","[::1]:9000","localhost:5037",5037]}'), { ports: [8080, 9000, 5037], ecriture: [], verification: [] });
+  assert.deepEqual(readSandboxDeclaration('{"ports":[5037]}'), { ports: [5037], ecriture: [], verification: [] });
+  assert.deepEqual(readSandboxDeclaration('{"ports":["127.0.0.1:8080","[::1]:9000","localhost:5037",5037]}'), { ports: [8080, 9000, 5037], ecriture: [], verification: [] });
   const reglages = avec('{"ports":[5037]}');
-  const sans = configurer(cook()).reglages;
+  const sans = configure(cook()).reglages;
   assert.deepEqual(reglages.sandbox.network.allowedDomains, sans.sandbox.network.allowedDomains);
   assert.equal(reglages.sandbox.network.allowLocalBinding, true);
   assert.equal(reglages.sandbox.network.allowAllUnixSockets, false);
   assert.equal(reglages.sandbox.network.strictAllowlist, true);
   assert.deepEqual(reglages.sandbox.network, sans.sandbox.network);
-  assert.deepEqual(configurer({ ...cook(), declaration: lireDeclarationBacASable('{"ports":[5037]}') ?? undefined }), configurer(cook()));
+  assert.deepEqual(configure({ ...cook(), declaration: readSandboxDeclaration('{"ports":[5037]}') ?? undefined }), configure(cook()));
 });
 
 test("`ecriture` : `~/.gradle` est ouvert à l'écriture en plus du worktree, au bac à sable comme aux outils de `claude`", () => {
   const reglages = avec('{"ecriture":["~/.gradle"]}');
-  const sans = configurer(cook()).reglages;
+  const sans = configure(cook()).reglages;
   assert.deepEqual(reglages.sandbox.filesystem.allowWrite, [...sans.sandbox.filesystem.allowWrite, "/Users/chef/.gradle"]);
   assert.equal(reglages.sandbox.filesystem.allowWrite[0], WORKTREE);
   assert.ok(reglages.permissions.allow.includes("Edit(//Users/chef/.gradle/**)"));
@@ -105,7 +105,7 @@ test("une déclaration hors des limites est refusée en entier, et le refus nomm
     assert.throws(
       () => avec(texte),
       (erreur: unknown) => {
-        assert.ok(erreur instanceof DeclarationRefusee, `${texte} : ${String(erreur)}`);
+        assert.ok(erreur instanceof RefusedDeclaration, `${texte} : ${String(erreur)}`);
         assert.match(erreur.message, motif, texte);
         assert.match(erreur.message, /^`\.claude\/brigade\/bac-a-sable\.json`, .* — la déclaration est refusée en entier$/);
         return true;
@@ -113,34 +113,34 @@ test("une déclaration hors des limites est refusée en entier, et le refus nomm
     );
   }
   // Une seule entrée hors des limites refuse toute la déclaration.
-  assert.throws(() => avec('{"ports":[5037],"ecriture":["~/.gradle","~/.ssh"]}'), DeclarationRefusee);
+  assert.throws(() => avec('{"ports":[5037],"ecriture":["~/.gradle","~/.ssh"]}'), RefusedDeclaration);
 });
 
 test("sans déclaration, la configuration est celle d'avant, à l'identique", () => {
-  assert.equal(lireDeclarationBacASable(null), null);
-  assert.equal(lireDeclarationBacASable(undefined), null);
+  assert.equal(readSandboxDeclaration(null), null);
+  assert.equal(readSandboxDeclaration(undefined), null);
   const { etat: _etat, ...avant } = cook();
-  assert.deepEqual(configurer(cook()), configurer(avant));
-  const bac: BacASableLocal = { version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES };
+  assert.deepEqual(configure(cook()), configure(avant));
+  const bac: LocalSandbox = { version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES };
   const avertis: string[] = [];
-  const declare: BacASableLocal = { ...bac, declaration: () => null, etat: ETAT, avertir: (m) => void avertis.push(m) };
-  assert.deepEqual(dansLeBacASableLocal(declare, ARGS, WORKTREE), dansLeBacASableLocal(bac, ARGS, WORKTREE));
+  const declare: LocalSandbox = { ...bac, declaration: () => null, etat: ETAT, avertir: (m) => void avertis.push(m) };
+  assert.deepEqual(inLocalSandbox(declare, ARGS, WORKTREE), inLocalSandbox(bac, ARGS, WORKTREE));
   assert.deepEqual(avertis, []);
 });
 
 test("refusée ou illisible, la déclaration ne s'applique pas du tout : le lancement part comme avant, et le refus se dit", () => {
   const avertis: string[] = [];
   let texte: () => string | null = () => '{"ports":[5037],"ecriture":["~/.gradle","~/.ssh"]}';
-  const bac: BacASableLocal = { version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES, declaration: () => texte(), etat: ETAT, avertir: (m) => void avertis.push(m) };
-  const avant = dansLeBacASableLocal({ version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES, etat: ETAT }, ARGS, WORKTREE);
-  assert.deepEqual(dansLeBacASableLocal(bac, ARGS, WORKTREE), avant);
-  assert.equal(reglagesDe(dansLeBacASableLocal(bac, ARGS, WORKTREE)).sandbox.filesystem.allowWrite.includes("/Users/chef/.gradle"), false);
+  const bac: LocalSandbox = { version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES, declaration: () => texte(), etat: ETAT, avertir: (m) => void avertis.push(m) };
+  const avant = inLocalSandbox({ version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES, etat: ETAT }, ARGS, WORKTREE);
+  assert.deepEqual(inLocalSandbox(bac, ARGS, WORKTREE), avant);
+  assert.equal(reglagesDe(inLocalSandbox(bac, ARGS, WORKTREE)).sandbox.filesystem.allowWrite.includes("/Users/chef/.gradle"), false);
   assert.match(avertis[0] ?? "", /^brigade : la déclaration de bac à sable du projet ne s'applique pas, ce lancement part sans elle — `\.claude\/brigade\/bac-a-sable\.json`, ecriture « ~\/\.ssh » : /);
   texte = () => {
     throw new Error("git ls-tree : délai dépassé");
   };
   avertis.length = 0;
-  assert.deepEqual(dansLeBacASableLocal(bac, ARGS, WORKTREE), avant);
+  assert.deepEqual(inLocalSandbox(bac, ARGS, WORKTREE), avant);
   assert.match(avertis[0] ?? "", /ne s'applique pas.*git ls-tree : délai dépassé/);
 });
 
@@ -152,7 +152,7 @@ test("la déclaration est relue sur la branche d'intégration à chaque lancemen
   git(amont, "init", "-q", "-b", "main");
   const declarer = (texte: string) => {
     mkdirSync(join(amont, ".claude/brigade"), { recursive: true });
-    writeFileSync(join(amont, DECLARATION_BAC_A_SABLE), texte);
+    writeFileSync(join(amont, SANDBOX_DECLARATION), texte);
     git(amont, "add", "-A");
     git(amont, "commit", "-q", "-m", "déclaration");
   };
@@ -160,11 +160,11 @@ test("la déclaration est relue sur la branche d'intégration à chaque lancemen
   git(racine, "clone", "-q", amont, clone);
   const avertis: string[] = [];
   const bac = configBacASableLocal(MAC, { home: HOME, worktrees: "/Users/chef/brigade-wt", caches: [] }, () => HOTES, undefined, {
-    declaration: () => lireALaBase({ clone, base: "main" }, DECLARATION_BAC_A_SABLE, ENV_GIT),
+    declaration: () => lireALaBase({ clone, base: "main" }, SANDBOX_DECLARATION, ENV_GIT),
     etat: ETAT,
     avertir: (m) => void avertis.push(m),
   });
-  const ecrits = () => reglagesDe(dansLeBacASableLocal(bac, ARGS, WORKTREE)).sandbox.filesystem.allowWrite;
+  const ecrits = () => reglagesDe(inLocalSandbox(bac, ARGS, WORKTREE)).sandbox.filesystem.allowWrite;
   assert.ok(ecrits().includes("/Users/chef/.gradle"));
   declarer('{"ecriture":["~/.m2"]}');
   git(clone, "fetch", "-q", "origin");
@@ -176,19 +176,19 @@ test("la déclaration est relue sur la branche d'intégration à chaque lancemen
 test("declaration.test.ts ne laisse rien dans le répertoire temporaire", rienNeReste);
 
 test("une commande de test déclarée est une vérification, avec des arguments, et rien d'autre (#6284)", () => {
-  const declaration = lireDeclarationBacASable('{"verification":["./bin/engine test"]}');
+  const declaration = readSandboxDeclaration('{"verification":["./bin/engine test"]}');
   assert.deepEqual(declaration?.verification, ["./bin/engine test"]);
   const declarees = declaration?.verification ?? [];
-  assert.equal(estUneVerification("./bin/engine test", declarees), true);
-  assert.equal(estUneVerification("CI=1 ./bin/engine test --filter=a", declarees), true);
-  assert.equal(estUneVerification("./bin/engine test; ls", declarees), true);
-  assert.equal(estUneVerification("./bin/engine test", []), false);
-  assert.equal(estUneVerification("./bin/engine run", declarees), false);
-  assert.equal(estUneVerification("./bin/engine test ../x", declarees), false);
-  assert.equal(estUneVerification("./bin/engine test | sh", declarees), false);
-  assert.equal(estUneVerification("PATH=/x ./bin/engine test", declarees), false);
-  for (const large of ["/bin/sh -c x", "../x test", "a; b"]) assert.equal(estUneVerification(large, [large]), false, `${large} déclarée n'ouvre rien`);
-  for (const mauvaise of ['{"verification":[""]}', '{"verification":[3]}']) assert.throws(() => lireDeclarationBacASable(mauvaise), DeclarationRefusee, mauvaise);
+  assert.equal(isACheck("./bin/engine test", declarees), true);
+  assert.equal(isACheck("CI=1 ./bin/engine test --filter=a", declarees), true);
+  assert.equal(isACheck("./bin/engine test; ls", declarees), true);
+  assert.equal(isACheck("./bin/engine test", []), false);
+  assert.equal(isACheck("./bin/engine run", declarees), false);
+  assert.equal(isACheck("./bin/engine test ../x", declarees), false);
+  assert.equal(isACheck("./bin/engine test | sh", declarees), false);
+  assert.equal(isACheck("PATH=/x ./bin/engine test", declarees), false);
+  for (const large of ["/bin/sh -c x", "../x test", "a; b"]) assert.equal(isACheck(large, [large]), false, `${large} déclarée n'ouvre rien`);
+  for (const mauvaise of ['{"verification":[""]}', '{"verification":[3]}']) assert.throws(() => readSandboxDeclaration(mauvaise), RefusedDeclaration, mauvaise);
 });
 
 test("le crochet du cook reçoit les commandes de test déclarées (#6284)", () => {

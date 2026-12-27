@@ -7,7 +7,7 @@ import { test } from "node:test";
 import { claude } from "../src/engine/claude/claude.ts";
 import type { Engine } from "../src/engine/index.ts";
 import { engineSwitch } from "../src/engine/switch.ts";
-import { annoncerEnService, lireEnService } from "../src/mise-a-jour/en-service.ts";
+import { announceInService, readInService } from "../src/update/in-service.ts";
 
 // A fake engine: its stream says "out until <epoch ms>" when its quota is used up.
 const fake = (id: string): Engine => ({ ...claude, id, name: id, readQuotaEnd: (stream: string) => { const found = /out until (\d+)/.exec(stream); return found === null ? null : Number(found[1]); } });
@@ -67,9 +67,9 @@ test("the station's state carries the engine cooking now, and reads back", () =>
     sw.observe("A", "out until 5000");
     const dir = mkdtempSync(join(tmpdir(), "en-service-"));
     try {
-      const stop = annoncerEnService(dir, () => ({ servis: [], refuses: {}, engine: sw.state() }), { version: "1", pid: 1 });
+      const stop = announceInService(dir, () => ({ servis: [], refuses: {}, engine: sw.state() }), { version: "1", pid: 1 });
       stop();
-      assert.deepEqual(lireEnService(dir)?.engine, { id: "B", fallback: true, until: 5000 });
+      assert.deepEqual(readInService(dir)?.engine, { id: "B", fallback: true, until: 5000 });
     } finally { rmSync(dir, { recursive: true, force: true }); }
   });
 });

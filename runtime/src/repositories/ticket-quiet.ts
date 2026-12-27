@@ -1,22 +1,14 @@
-// No process of a cook runs while the kitchen writes in the ticket's folder. On Linux the cook's enclosure has its own
-// process namespace: nothing outlives it. On macOS there is none, and the relay (`relais.ts`) signals only the cook's process
-// group: a process that left it (`setsid`, a second fork) may write while the kitchen does. So before the kitchen writes in
-// a folder, on macOS, every process with a file or its current directory under it, or naming it on its command line, is
-// killed; the step goes on only once none is left.
 import { execFile, Undecided } from "../shared/index.ts";
 
-// The folder could not be looked at (no permission, no tool): not an answer about what runs in it.
 export class ListingFailed extends Error {}
 
 export type Quiet = (folder: string) => Promise<void>;
 
 export type Probes = {
   platform: NodeJS.Platform;
-  // The pids of the processes that hold something under `folder`, or name it.
   holders: (folder: string) => Promise<number[]>;
   kill: (pid: number) => void;
   wait: (ms: number) => Promise<void>;
-  // How many times the folder is looked at, and the pause between two looks.
   rounds: number;
   pause: number;
 };
@@ -27,10 +19,7 @@ const run = (file: string, args: string[]): Promise<string> =>
 
 export const pidsOf = (text: string): number[] => [...new Set(text.split("\n").map((line) => /^\s*(\d+)\b/.exec(line)?.[1]).filter((pid): pid is string => pid !== undefined).map(Number))];
 
-// `lsof +D` lists the open files and working directories under the folder (it exits 1 when there is none); `ps` the processes
-// whose command line names it.
 export async function macHolders(folder: string, self = process.pid): Promise<number[]> {
-  // One after the other: `lsof` itself names the folder on its command line, and `ps` must not see it.
   const named = await run("/bin/ps", ["-axo", "pid=,command="]), open = await run("/usr/sbin/lsof", ["-t", "+D", folder]);
   if (open === FAILED || named === FAILED) throw new ListingFailed(`the processes under ${folder} cannot be listed`);
   return [...new Set([...pidsOf(open), ...named.split("\n").filter((line) => line.includes(folder)).flatMap((line) => pidsOf(line))])].filter((pid) => pid !== self && pid !== process.ppid);
@@ -39,7 +28,7 @@ export async function macHolders(folder: string, self = process.pid): Promise<nu
 const real: Probes = {
   platform: process.platform,
   holders: macHolders,
-  kill: (pid) => { try { process.kill(pid, "SIGKILL"); } catch { /* gone */ } },
+  kill: (pid) => { try { process.kill(pid, "SIGKILL"); } catch { } },
   wait: (ms) => new Promise((done) => setTimeout(done, ms)),
   rounds: 5,
   pause: 200,

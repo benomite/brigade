@@ -28,10 +28,15 @@ export async function codeLines(source: string): Promise<number> {
   return count;
 }
 
+type Comment = { start: number; end: number; loc: { start: { line: number } } };
+
+export async function commentsIn(source: string): Promise<Comment[]> {
+  return ((await babel.parsers["babel-ts"].parse(source, OPTIONS as never)) as { comments: Comment[] }).comments;
+}
+
 async function countCodeLines(source: string): Promise<number> {
-  const ast = (await babel.parsers["babel-ts"].parse(source, OPTIONS as never)) as { comments: { start: number; end: number }[] };
   let bare = source;
-  for (const { start, end } of [...ast.comments].sort((a, b) => b.start - a.start)) bare = bare.slice(0, start) + bare.slice(end);
+  for (const { start, end } of [...(await commentsIn(source))].sort((a, b) => b.start - a.start)) bare = bare.slice(0, start) + bare.slice(end);
   const formatted = await format(bare, OPTIONS);
   return formatted.split("\n").filter((line) => line.trim() !== "").length;
 }

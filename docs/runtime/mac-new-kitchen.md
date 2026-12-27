@@ -34,7 +34,7 @@ To stop serving a project, remove its line from `kitchen/projects`.
 On macOS the kitchen launches every agent (cook, pass, manager, supervisor) inside Claude Code's sandbox, with
 the project's network allowlist (the hosts of the tools in `.brigade/tools.json` on its base branch). See
 [`bac-a-sable.md`](bac-a-sable.md), "The kitchen on a Mac". The detection
-(`runtime/src/bac-a-sable/detection.ts`) needs:
+(`runtime/src/sandbox/detection.ts`) needs:
 
 - Seatbelt: `/usr/bin/sandbox-exec` exists;
 - a `claude` recent enough to read the sandbox configuration (`MINIMUM_VERSION` in `shared/sandbox-probes.ts`);

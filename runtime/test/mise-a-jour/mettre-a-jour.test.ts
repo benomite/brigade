@@ -5,14 +5,14 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { annoncerEnService } from "../../src/mise-a-jour/en-service.ts";
-import { ecrireEtatMiseAJour, ISSUES, lireEtatMiseAJour, type Issue } from "../../src/mise-a-jour/etat.ts";
-import { passer } from "../../src/mise-a-jour/mettre-a-jour.ts";
-import type { Publication, Publications } from "../../src/mise-a-jour/publications.ts";
-import type { Systeme } from "../../src/mise-a-jour/systeme.ts";
+import { announceInService } from "../../src/update/in-service.ts";
+import { writeUpdateState, ISSUES, readUpdateState, type Outcome } from "../../src/update/state.ts";
+import { runUpdate } from "../../src/update/update.ts";
+import type { Publication, Publications } from "../../src/update/publications.ts";
+import type { System } from "../../src/update/system.ts";
 import { jusqua, repertoireTemporaire } from "../outils.ts";
 
-const estIssue = (lu: unknown): lu is Issue => {
+const estIssue = (lu: unknown): lu is Outcome => {
   const issue = lu as Partial<Record<string, unknown>> | null;
   if (typeof issue !== "object" || issue === null || typeof issue.le !== "string") return false;
   if (issue.quoi === "passee") return typeof issue.version === "string";
@@ -20,7 +20,7 @@ const estIssue = (lu: unknown): lu is Issue => {
 };
 
 // The issues noted, in order; an unreadable line (a cut write) is skipped.
-function lireIssues(dossier: string): Issue[] {
+function lireIssues(dossier: string): Outcome[] {
   let texte: string;
   try {
     texte = readFileSync(join(dossier, ISSUES), "utf8");
@@ -57,11 +57,11 @@ function machine(t: TestContext, version: string, demarrage: (version: string) =
     if (quoi === "tombe") return void (actif = "failed");
     actif = "active";
     if (quoi === "muette") return;
-    const arreter = annoncerEnService(racine, () => ({ servis: quoi.servis, refuses: quoi.refuses ?? {} }), { version, pid });
+    const arreter = announceInService(racine, () => ({ servis: quoi.servis, refuses: quoi.refuses ?? {} }), { version, pid });
     arreter();
   };
   demarrer(version);
-  const systeme: Systeme = {
+  const systeme: System = {
     installee: () => installee,
     lirePaquet: (fichier) => {
       const [paquet = "", version = ""] = readFileSync(fichier, "utf8").split(" ");
@@ -110,7 +110,7 @@ function publiees(versions: string[], options: { illisibles?: string; autrePaque
 }
 
 function passage(m: ReturnType<typeof machine>, publications: Publications, dites: string[] = [], options: { maintenant?: () => Date } = {}) {
-  return passer({ racine: m.racine, dossier: m.dossier, systeme: m.systeme, publications, dire: (ligne) => dites.push(ligne), gardeMs: 2000, pasMs: 5, ...options });
+  return runUpdate({ racine: m.racine, dossier: m.dossier, systeme: m.systeme, publications, dire: (ligne) => dites.push(ligne), gardeMs: 2000, pasMs: 5, ...options });
 }
 
 test("une version publiée s'installe au passage suivant, quel que soit le temps écoulé depuis la dernière installation (#4420)", async (t) => {
@@ -134,7 +134,7 @@ test("une version plus récente publiée est installée, et gardée quand la sta
   assert.deepEqual(issue?.quoi === "passee" && [issue.version, issue.depuis], ["1.1.0", "1.0.0"]);
   assert.deepEqual([etat.installee, etat.disponible, etat.gelee, etat.retenue, etat.verification], ["1.1.0", "1.1.0", false, null, null]);
   assert.deepEqual(lireIssues(m.dossier), [issue]);
-  assert.deepEqual(lireEtatMiseAJour(m.dossier), etat);
+  assert.deepEqual(readUpdateState(m.dossier), etat);
   assert.ok(dites.includes("brigade : mise à jour — passée en version 1.1.0"), dites.join("\n"));
   // Le paquet de 1.0.0, pour revenir en arrière la prochaine fois, et celui de 1.1.0.
   assert.equal(readFileSync(join(m.dossier, "paquets/1.0.0.deb"), "utf8"), "brigade-station 1.0.0");
@@ -202,7 +202,7 @@ async function passageJusquAuBoutDeLaGarde(t: TestContext, m: ReturnType<typeof 
 }
 
 // La station dit maintenant servir `servis`, sous le même pid, en `version`.
-const direServis = (m: ReturnType<typeof machine>, version: string, servis: string[], refuses: Record<string, string> = {}) => annoncerEnService(m.racine, () => ({ servis, refuses }), { version, pid: m.pid() })();
+const direServis = (m: ReturnType<typeof machine>, version: string, servis: string[], refuses: Record<string, string> = {}) => announceInService(m.racine, () => ({ servis, refuses }), { version, pid: m.pid() })();
 
 test("un projet que la station relancée ouvre plus de 120 s après n'empêche pas de garder la version qui le sert (#6149)", async (t) => {
   const m = machine(t, "1.0.0", (version) => (version === "1.1.0" ? { servis: ["brigade"] } : { servis: ["brigade", "espace"] }));
@@ -317,7 +317,7 @@ test("un paquet qui n'est pas installé tout à fait n'est pas mis à jour", asy
 const essaiNote = (dossier: string, essai: { visee: string; depuis: string; servis: string[] }) => {
   mkdirSync(join(dossier, "paquets"), { recursive: true });
   writeFileSync(join(dossier, "paquets", `${essai.depuis}.deb`), `brigade-station ${essai.depuis}`);
-  ecrireEtatMiseAJour(dossier, { installee: essai.depuis, disponible: essai.visee, gelee: false, verifieeLe: "2026-10-15T14:00:00.000Z", verification: null, retenue: null, ratees: [], derniere: null, essai });
+  writeUpdateState(dossier, { installee: essai.depuis, disponible: essai.visee, gelee: false, verifieeLe: "2026-10-15T14:00:00.000Z", verification: null, retenue: null, ratees: [], derniere: null, essai });
 };
 
 test("un essai interrompu dont la version tourne est conclu au passage suivant : elle est gardée, et l'issue le dit", async (t) => {

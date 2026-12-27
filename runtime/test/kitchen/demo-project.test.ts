@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
-import { lireDeclarationBacASable } from "../../src/bac-a-sable/declaration.ts";
+import { readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { readGeneratedFiles } from "../../src/shared/generated-files.ts";
@@ -29,7 +29,7 @@ test("the demonstration project declares everything a kitchen reads, in its own 
   const tools = readTools(text(".brigade/tools.json"));
   assert.deepEqual([tools.problemes, tools.tools.map((one) => one.name)], [[], ["report"]]);
   assert.ok(existsSync(join(DEMO, tools.tools[0]?.command ?? "missing")));
-  assert.deepEqual(lireDeclarationBacASable(text(".claude/brigade/bac-a-sable.json"))?.verification, ["make", "make test", "make clean", "tools/proof.sh"]);
+  assert.deepEqual(readSandboxDeclaration(text(".claude/brigade/bac-a-sable.json"))?.verification, ["make", "make test", "make clean", "tools/proof.sh"]);
   const generated = readGeneratedFiles(text(".claude/brigade/projet.json"));
   assert.deepEqual([generated.refused, generated.keep(["build/test_clamp", "build/clamp.o", "build/libdemo.a", "src/wrap.c"].join("\0"))], [[], ["src/wrap.c"]]);
   if (process.platform !== "win32") for (const path of EXECUTABLE) assert.ok(statSync(join(DEMO, path)).mode & 0o100, `${path} is not executable`);

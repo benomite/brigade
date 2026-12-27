@@ -9,7 +9,7 @@ import { test, type TestContext } from "node:test";
 import { LOCK_REF, markOf, STOPPED, moveLock } from "../../src/lock/lock.ts";
 import { projectLock, type LockState } from "../../src/lock/project-lock.ts";
 import { StationIdProblem, stationId } from "../../src/lock/station-id.ts";
-import { annoncerEnService, lireEnService } from "../../src/mise-a-jour/en-service.ts";
+import { announceInService, readInService } from "../../src/update/in-service.ts";
 import { gitCli, type Git } from "../../src/shared/worktree-git.ts";
 import { depotGit, ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, git, jusqua, repertoireTemporaire } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
@@ -125,22 +125,22 @@ function olderReader(root: string) {
 test("en-service reports each project's lock; a file from an older version still reads", (t) => {
   const root = repertoireTemporaire(t);
   const locks: Record<string, LockState["state"]> = { one: "held", other: "elsewhere", third: "stopped", fourth: "unknown" };
-  const stop = annoncerEnService(root, () => ({ servis: ["one", "other", "third", "fourth"], refuses: {}, locks }), { version: "1.2.0", pid: 4242, maintenant: () => new Date("2026-12-01T10:00:00.000Z"), intervalleMs: 60_000 });
+  const stop = announceInService(root, () => ({ servis: ["one", "other", "third", "fourth"], refuses: {}, locks }), { version: "1.2.0", pid: 4242, maintenant: () => new Date("2026-12-01T10:00:00.000Z"), intervalleMs: 60_000 });
   t.after(stop);
   const base = { version: "1.2.0", pid: 4242, depuis: "2026-12-01T10:00:00.000Z", servis: ["fourth", "one", "other", "third"], refuses: {} };
-  assert.deepEqual(lireEnService(root), { ...base, locks });
+  assert.deepEqual(readInService(root), { ...base, locks });
   assert.deepEqual(olderReader(root), base, "an older reader still reads the file, and ignores the locks");
   assert.ok(!readFileSync(join(root, "en-service"), "utf8").includes("reason"), "the private reason stays in the log");
   // A file from an older station: no locks, read as absent.
   writeFileSync(join(root, "en-service"), JSON.stringify(base));
-  assert.deepEqual(lireEnService(root), base);
+  assert.deepEqual(readInService(root), base);
   // An invalid value reads as absent too; an unknown state is left out.
   for (const value of [null, "held", ["held"], 3]) {
     writeFileSync(join(root, "en-service"), JSON.stringify({ ...base, locks: value }));
-    assert.deepEqual(lireEnService(root), base, JSON.stringify(value));
+    assert.deepEqual(readInService(root), base, JSON.stringify(value));
   }
   writeFileSync(join(root, "en-service"), JSON.stringify({ ...base, locks: { one: "held", other: "mine", third: 1 } }));
-  assert.deepEqual(lireEnService(root), { ...base, locks: { one: "held" } });
+  assert.deepEqual(readInService(root), { ...base, locks: { one: "held" } });
 });
 
 // A station with the given projects, each a copy of its clone at `<station>/<name>/depot`, run by the real kitchen.
@@ -162,7 +162,7 @@ function kitchenOn(t: TestContext, projects: Record<string, string>, setup: (sta
     // The project's turns that ran: each reaches GitHub, whose fake answers nothing.
     turns: (name: string) => (said.match(new RegExp(`\\b${name}: turn failed — gh `, "g")) ?? []).length,
     lockLines: (name: string) => said.split("\n").filter((line) => line.includes(` ${name}: the lock `)).map((line) => line.slice(line.indexOf(`${name}: `) + name.length + 2)),
-    locks: () => lireEnService(station)?.locks,
+    locks: () => readInService(station)?.locks,
   };
 }
 

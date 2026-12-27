@@ -1,68 +1,33 @@
-// Le jeton longue durée de la connexion Max : celui que `claude setup-token`
-// crée sous le compte du service, et que le binaire officiel lit dans
-// `CLAUDE_CODE_OAUTH_TOKEN`. C'est ici, et nulle part ailleurs, que le runtime
-// sait où il vit.
-//
-// Son emplacement : le fichier que nomme `BRIGADE_CLAUDE_TOKEN_FILE`, hors du
-// dépôt et de l'état, lisible du seul compte du service (`chmod 600`), le
-// jeton seul dedans. Le chemin se lit au démarrage ; le contenu se relit à
-// chaque lancement de `claude` — un jeton remplacé sert au lancement suivant.
-//
-// Le jeton ne passe qu'aux `claude` que le runtime lance — cooks, reviewer,
-// juges, closer, et `claude auth status` —, ni au setup, ni aux gates, qui
-// exécutent le code du projet. Sans la variable, ou sans jeton lisible au
-// lancement, rien ne change : `claude` porte la connexion Max du compte.
-// `CLAUDE_CODE_OAUTH_TOKEN` posé dans l'environnement du runtime n'est pas cet
-// emplacement : il ne refuse pas le démarrage, mais n'est transmis à aucun
-// `claude`.
-//
-// Chaque valeur lue ici (fichier, ou `CLAUDE_CODE_OAUTH_TOKEN` d'où qu'il vienne)
-// est retenue par `identifiants.ts` : masquée, comme la forme des identifiants,
-// dans tout ce que le runtime garde ou publie (journal, flux des cooks,
-// comptes-rendus, sortie des gates, GitHub, sa propre sortie). Le fichier, la
-// cloison le cache aux lancements (`cloison.ts`). L'étape de connexion Max range
-// la date de création du jeton à côté de lui (`<fichier>.cree`, sans le jeton).
 import { readFileSync } from "node:fs";
 import { format } from "node:util";
 import { maskCredentials, holdToken } from "../../relay/index.ts";
 
-// La variable du service qui nomme le fichier.
-export const FICHIER_DU_JETON = "BRIGADE_CLAUDE_TOKEN_FILE";
-// Celle par laquelle `claude` reçoit le jeton.
-export const VARIABLE_DU_JETON = "CLAUDE_CODE_OAUTH_TOKEN";
-// Le fichier de la date de création, à côté du jeton : une date ISO 8601, sur
-// une ligne, et rien d'autre.
-export const fichierDeCreation = (jeton: string) => `${jeton}.cree`;
+export const TOKEN_FILE_VARIABLE = "BRIGADE_CLAUDE_TOKEN_FILE";
+export const TOKEN_VARIABLE = "CLAUDE_CODE_OAUTH_TOKEN";
+export const creationFileOf = (token: string) => `${token}.cree`;
 
-// Le jeton du fichier, ou null s'il n'y en a pas de lisible.
-function lire(fichier: string): string | null {
+function read(file: string): string | null {
   try {
-    const jeton = readFileSync(fichier, "utf8").trim() || null;
-    if (jeton !== null) holdToken(jeton);
-    return jeton;
+    const token = readFileSync(file, "utf8").trim() || null;
+    if (token !== null) holdToken(token);
+    return token;
   } catch {
     return null;
   }
 }
 
-// L'environnement d'un `claude` que le runtime lance : `base`, avec le jeton
-// lu à cet instant dans le fichier que nomme `env`. Sans jeton, `base` sans
-// `CLAUDE_CODE_OAUTH_TOKEN` : rien d'autre que l'emplacement ne le fournit.
-export function environnementClaude(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>): NodeJS.ProcessEnv {
-  const { [VARIABLE_DU_JETON]: ecarte, ...sans } = base;
+export function claudeEnvironment(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>): NodeJS.ProcessEnv {
+  const { [TOKEN_VARIABLE]: ecarte, ...without } = base;
   holdToken(ecarte);
-  holdToken(env[VARIABLE_DU_JETON]);
-  const fichier = env[FICHIER_DU_JETON];
-  const jeton = fichier ? lire(fichier) : null;
-  return jeton === null ? sans : { ...sans, [VARIABLE_DU_JETON]: jeton };
+  holdToken(env[TOKEN_VARIABLE]);
+  const file = env[TOKEN_FILE_VARIABLE];
+  const token = file ? read(file) : null;
+  return token === null ? without : { ...without, [TOKEN_VARIABLE]: token };
 }
 
-// La sortie du runtime — ce que journald garde — passe par le même masque : une
-// erreur qui citerait le jeton ne l'y écrit pas. Le message est mis en forme
-// comme `console` l'aurait fait (pile et propriétés comprises), puis masqué.
-export function masquerLaConsole(sortie: Pick<Console, "log" | "info" | "warn" | "error"> = console): void {
-  for (const methode of ["log", "info", "warn", "error"] as const) {
-    const ecrire = sortie[methode].bind(sortie);
-    sortie[methode] = (...valeurs: unknown[]) => ecrire("%s", maskCredentials(format(...valeurs)).texte);
+export function maskConsole(output: Pick<Console, "log" | "info" | "warn" | "error"> = console): void {
+  for (const method of ["log", "info", "warn", "error"] as const) {
+    const write = output[method].bind(output);
+    output[method] = (...values: unknown[]) => write("%s", maskCredentials(format(...values)).texte);
   }
 }
