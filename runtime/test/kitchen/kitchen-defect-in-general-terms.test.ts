@@ -41,7 +41,8 @@ test("a general defect given the number of an earlier one named after a project 
 });
 
 test("a kitchen defect's repair adds no code, name or test of the observed project's language or engine, and the pass refuses one that does (#6469, 5)", () => {
-  assert.match(generic, /A kitchen defect's repair adds no code, name or test that knows the language or engine of the project it was observed on; the pass refuses one that does\./);
+  assert.match(generic, /Each ticket and change states Brigade's behaviour for any project, code host, engine, language and machine/);
+  assert.match(generic, /The pass refuses code or tests recognising one project, language or tool \(names, output\) where a general rule does, and names the rule\./);
   const pass = prompts().pass({ issue: 1, base: "main", pr: 100, ticket: "# #1 T", description: "Closes #1" });
   assert.ok(pass.includes("- Une règle que le `CLAUDE.md` du projet adresse au pass, que le diff enfreint : ton refus nomme la règle."), "the pass applies the rules Brigade's CLAUDE.md addresses to it");
 });

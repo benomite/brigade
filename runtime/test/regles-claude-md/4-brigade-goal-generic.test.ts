@@ -57,7 +57,7 @@ test("a failed, malformed or third rewrite, or one of an unknown ticket, leaves 
 test("the pass refuses a delivery that breaks a rule a project's CLAUDE.md addresses to it, and this one refuses one-case code, naming the rule (#6332, 3)", () => {
   const pass = prompts().pass({ issue: 1, base: "main", pr: 100, ticket: "# #1 T", description: "Closes #1" });
   assert.ok(pass.includes("- Une règle que le `CLAUDE.md` du projet adresse au pass, que le diff enfreint : ton refus nomme la règle."), pass);
-  assert.match(generic, /The pass refuses code recognising one project, language or tool \(names, output\) where a general rule does, and names the rule/);
+  assert.match(generic, /The pass refuses code or tests recognising one project, language or tool \(names, output\) where a general rule does, and names the rule/);
 });
 
 test("no kitchen role carries the generic rule itself: the other projects are served as before (#6332, 4)", () => {
