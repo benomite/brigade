@@ -4,17 +4,17 @@ import { existsSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { WHAT_CLOSES_IT, probeEscapeAsync } from "../src/bac-a-sable/echappement.ts";
-import { configurer } from "../src/bac-a-sable/configuration.ts";
-import { verifier, type Lieux } from "../src/bac-a-sable/local.ts";
-import type { Sondes } from "../src/bac-a-sable/detection.ts";
+import { WHAT_CLOSES_IT, probeEscapeAsync } from "../src/sandbox/escape.ts";
+import { configure } from "../src/sandbox/configuration.ts";
+import { checkLocalSandbox, type Places } from "../src/sandbox/local.ts";
+import type { Probes } from "../src/sandbox/detection.ts";
 import { quietFolder, pidsOf } from "../src/repositories/ticket-quiet.ts";
 import { Undecided } from "../src/shared/worktree-git.ts";
 import { posixOnly } from "./support/plateforme.ts";
 
 const mac = { skip: posixOnly("the probe and the Mac sandbox check build POSIX paths and `sh` scripts") };
 
-const fabriquer = (worktree: string) => configurer({ worktree, caches: [], hotes: [], home: "/Users/chef" });
+const fabriquer = (worktree: string) => configure({ worktree, caches: [], hotes: [], home: "/Users/chef" });
 // A `claude` that ran the command: what the probe's command does, as far as the test says.
 const jouer = (trace: boolean, sortie: boolean) => async (_args: string[], entree: string) => {
   const quoi = /touch '([^']+)'; \/usr\/bin\/open -W -g -j -n '([^']+)'/.exec(entree)!;
@@ -39,14 +39,14 @@ test("the probe writes its application and trace outside what the sandbox lets t
   assert.ok(!existsSync(travail), "the probe leaves nothing behind");
 });
 
-const lieux: Lieux = { home: "/Users/chef", worktrees: "/Users/chef/wt", caches: [] };
-const sondes = (echappement: Sondes["echappement"]): Sondes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => tmpdir(), echappement });
+const lieux: Places = { home: "/Users/chef", worktrees: "/Users/chef/wt", caches: [] };
+const sondes = (echappement: Probes["echappement"]): Probes => ({ plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => tmpdir(), echappement });
 
 test("a Mac whose sandbox lets a program out launches no cook, and says what closes it", mac, () => {
-  const sorti = verifier(sondes(() => ({ verdict: "sorti", raison: `out — ${WHAT_CLOSES_IT}` })), lieux);
+  const sorti = checkLocalSandbox(sondes(() => ({ verdict: "sorti", raison: `out — ${WHAT_CLOSES_IT}` })), lieux);
   assert.ok(!sorti.ok && sorti.raison.includes("lsopen"));
-  assert.ok(!verifier(sondes(() => ({ verdict: "inconnu", raison: "no idea" })), lieux).ok);
-  assert.ok(verifier(sondes(() => ({ verdict: "tenu" })), lieux).ok);
+  assert.ok(!checkLocalSandbox(sondes(() => ({ verdict: "inconnu", raison: "no idea" })), lieux).ok);
+  assert.ok(checkLocalSandbox(sondes(() => ({ verdict: "tenu" })), lieux).ok);
 });
 
 test("on macOS the kitchen stops every process under a folder before it writes there", async () => {

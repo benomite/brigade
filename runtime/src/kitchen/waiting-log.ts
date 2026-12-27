@@ -1,5 +1,3 @@
-// A ready ticket that waits says so in the kitchen's log once, and again only when what it waits for changes:
-// the open tickets it depends on, or the epic that holds its group's place.
 import { has, isParked, LABELS, type Action, type Issue, type PullRequest, type Running } from "./decide.ts";
 import { epicPlaces } from "../epics/index.ts";
 
@@ -18,11 +16,9 @@ export function waitingLog(log: (line: string) => void) {
   };
 }
 
-// Why each ready ticket that is free of any agent is not taken: the idle line of the kitchen and the supervisor's facts say it (#5911, #5919).
 export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest[], context: { places: number; running: Running }, taking = 0): Map<number, string> {
   const open = new Set(issues.map((one) => one.number)), { waits } = epicPlaces(issues, prs), publishing = new Set(context.running.publishing ?? []);
   const reasons = new Map<number, string>(), byNumber = new Map(issues.map((one) => [one.number, one]));
-  // A dependency that is itself parked says for whom: a wait by design is told apart from an idle by defect (#6041).
   const heldFor = (dep?: Issue) => (dep === undefined ? "" : has(dep, LABELS.parkedChef) ? " (parked for the chef)" : isParked(dep) ? " (parked)" : "");
   for (const one of issues.filter((issue) => has(issue, LABELS.ready) && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !has(issue, LABELS.epic) && !isParked(issue))) {
     const on = one.dependsOn.filter((n) => open.has(n)).map((n) => `#${n}${heldFor(byNumber.get(n))}`).join(", ");
@@ -33,9 +29,7 @@ export function readyReasons(issues: readonly Issue[], prs: readonly PullRequest
   return reasons;
 }
 
-// An agent runs, or this turn takes or reviews a ticket.
 const busy = ({ cooks, passes, manager, supervisor }: Running, actions: readonly Action[]) => cooks.length + passes.length > 0 || manager || supervisor || actions.some((action) => action.kind === "take" || action.kind === "review");
-// A kitchen with no agent running that takes none of its ready tickets says why, once, and again only when the reason changes (#5911).
 export function idleLog(log: (line: string) => void) {
   let said = "";
   return (issues: readonly Issue[], prs: readonly PullRequest[], actions: readonly Action[], context: { places: number; running: Running }) => {
@@ -47,7 +41,6 @@ export function idleLog(log: (line: string) => void) {
   };
 }
 
-// A kitchen with no agent running that holds a ready ticket says so on the ticket, once per reason: the hold is never silent there either (#5927).
 export function heldNotice({ comments, comment, log }: { comments: (n: number) => Promise<string[]>; comment: (n: number, body: string, marker: string) => Promise<unknown>; log: (line: string) => void }) {
   const said = new Map<number, string>();
   return async (reasons: ReadonlyMap<number, string>, context: { running: Running }, actions: readonly Action[]) => {

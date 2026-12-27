@@ -1,6 +1,6 @@
 # Naming rule — identifiers are English
 
-**The identifiers of the code are English.** `CLAUDE.md` says that code, docs and issues are in English; this page says what that means for names, and which French word becomes which English word. The dialogue with the chef and with the agents stays French, and so do comments: the rule covers identifiers only.
+**The identifiers of the code are English.** `CLAUDE.md` says that code, docs and issues are in English; this page says what that means for names, and which French word becomes which English word. The dialogue with the chef and with the agents stays French, and the code holds no comments (`CLAUDE.md`, "The code is its own documentation"): the rule covers identifiers only.
 
 A French reader finds the English word of each object of the product in [docs/glossary.md](glossary.md), the French reader's map. The table below is the same correspondence, cut into the words a name is made of.
 

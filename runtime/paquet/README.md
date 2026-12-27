@@ -47,7 +47,7 @@ de l'outil de preuve aussi (`xvfb`, `xauth`, `libgl1-mesa-dri`) : sans lui, un p
 fenêtre (Godot) n'a aucune image en revue.
 
 La commande du guide finit par la connexion Max du compte `brigade`, quand un terminal est là :
-`runtime/src/connexion-max/connecter-cli.ts`, que le paquet porte avec le reste du runtime, pose
+`runtime/src/max-connection/connect-cli.ts`, que le paquet porte avec le reste du runtime, pose
 `claude` s'il manque, lance `claude setup-token` sous le compte, et range le jeton sans l'afficher :
 `/etc/brigade/claude-token` (600, au compte `brigade`), la date de sa création dans
 `/etc/brigade/claude-token.cree` (sans le jeton), et `/etc/brigade/jeton.env`, que l'unité lit pour
@@ -70,7 +70,7 @@ d'elle-même en démarrant (`/var/lib/brigade/en-service`).
 ## La porte réseau
 
 L'unité de la station ne joint que la boucle locale (`IPAddressDeny=any`, `IPAddressAllow=localhost`).
-Sa seule sortie est `brigade-station-porte.service` (`runtime/src/station/tenir-portes.ts`), une
+Sa seule sortie est `brigade-station-porte.service` (`runtime/src/station/hold-doors.ts`), une
 unité à côté, sans filtre, qui ne lance rien : elle tient la porte de la station — Anthropic et
 GitHub seulement — et une porte par projet de `/var/lib/brigade/kitchen/projects`, ouverte quand le
 projet y entre, fermée quand il en sort. La porte d'un projet ne laisse passer que sa liste blanche :
@@ -94,7 +94,7 @@ son port, et les tunnels ouverts sont coupés le temps de la relance.
 (`Wants=`), il s'arrête avec elle (`PartOf=`). Une station installée par un paquet qui ne le
 connaissait pas le prend donc à sa première relance, sans que `postinst` ait à l'activer.
 
-Chaque passage (`runtime/src/mise-a-jour/`) lit les releases `station-<version>` du dépôt, prend la
+Chaque passage (`runtime/src/update/`) lit les releases `station-<version>` du dépôt, prend la
 plus récente — dans l'ordre de dpkg — et, si elle est plus récente que la version installée, la
 remet à `apt-get install --allow-downgrades`. C'est le `postinst` du paquet qui recharge systemd —
 une unité changée est prise — et relance la station, son seul process (`KillMode=process`) : les

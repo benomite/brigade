@@ -9,12 +9,12 @@ import { mkdtempSync, existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { dansLeBacASableLocal, type BacASableLocal } from "../../src/bac-a-sable/local.ts";
+import { inLocalSandbox, type LocalSandbox } from "../../src/sandbox/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
 const FAUX_COOK = join(import.meta.dirname, "../aides/faux-cook.ts");
-const BAC: BacASableLocal = { version: "2.1.300", home: "/Users/chef", caches: [], hotes: () => [] };
+const BAC: LocalSandbox = { version: "2.1.300", home: "/Users/chef", caches: [], hotes: () => [] };
 const git = (cwd: string, ...args: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
 
 // Un worktree, un cook lancé pour un ticket qui livre `corps`, et ce que git y
@@ -23,7 +23,7 @@ function cuire(corps: string, brigade: boolean) {
   const worktree = realpathSync(mkdtempSync(join(tmpdir(), "ecriture-brigade-")));
   git(worktree, "init", "-q");
   git(worktree, "commit", "-q", "--allow-empty", "-m", "base");
-  const args = dansLeBacASableLocal(BAC, argumentsClaude({ model: "sonnet", effort: "low" }), worktree, [], brigade);
+  const args = inLocalSandbox(BAC, argumentsClaude({ model: "sonnet", effort: "low" }), worktree, [], brigade);
   const identite = { GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" };
   const cook = spawnSync(process.execPath, [FAUX_COOK, ...args], { cwd: worktree, encoding: "utf8", env: { ...process.env, ...identite, FAUX_COOK: "ecrit-brigade" } });
   return { cook, worktree, commits: git(worktree, "log", "--format=%s").stdout.trim().split("\n"), suivis: git(worktree, "ls-files").stdout.trim() };

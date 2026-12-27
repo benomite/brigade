@@ -1,6 +1,3 @@
-// The ticket store, GitLab's: issues of a project on gitlab.com, through the transport (`../../code-host/gitlab/api.ts`), a ticket being its project-scoped number (`iid`).
-// Trusted: the project's owner or a member at Developer (30) and above, inherited group members included. Only their text leaves this module; every text posted has its markers made inert.
-// What the free tier lacks is replaced: no "blocked by" links (the `Depends on #N` lines are read and written), no closing reason (the `not-planned` label says it).
 import { inert } from "../../design/index.ts";
 import type { Gl, HostReader } from "../../code-host/index.ts";
 import type { Issue } from "../../kitchen/index.ts";
@@ -12,7 +9,6 @@ import type { TicketStore } from "../store.ts";
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
 type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number; updated_at?: string };
 type Note = { id: number; body: string; system: boolean; author?: { id: number; username: string } | null };
-// The epic branches and the open deliveries are the code host's to say (it may be GitHub or GitLab): `../code-host/reader.ts`.
 const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
 
 export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async () => ({ prs: [], epicBranches: [] })): TicketStore {
@@ -20,7 +16,6 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
   const issue = (n: number, rest = "") => at(`/issues/${n}${rest}`);
   const read = async (n: number) => (await gl.call({ path: issue(n) })) as Raw;
   const writers = async () => new Set(((await gl.pages({ path: at("/members/all") })) as Array<{ id: number; access_level: number }>).filter((one) => one.access_level >= DEVELOPER).map((one) => one.id));
-  // `accepted` counts only when the last event on that label is an add by a writer: a Reporter labelling their own issue does not make it trusted.
   const acceptedByWriter = async (raw: Raw, members: Set<number>) => {
     if (!raw.labels.includes(ACCEPTED)) return false;
     const events = (await gl.pages({ path: issue(raw.iid, "/resource_label_events") })) as Array<{ action: string; label?: { name: string } | null; user?: { id: number } | null }>;
@@ -48,7 +43,6 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
       const issues: Issue[] = [];
       for (const raw of await listed({ state: "opened", order_by: "created_at", sort: "asc" })) {
         const body = raw.description ?? "";
-        // Split: its split comment is among its notes, or its branch `epic/N` exists.
         const said = raw.labels.includes("epic") ? (await notes(raw.iid).catch(() => [])).find((one) => SPLIT.test(one.body)) : undefined;
         issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, saidAt: Date.parse(raw.updated_at ?? "") || undefined, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, zones: zonesOf(body), dependsOn: dependsOn(body) });
       }
@@ -72,7 +66,6 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
       await put().catch(async (error) => { if (add.length === 0) throw error; await ensureLabels(add); await put(); });
     },
     ensureLabels,
-    // Closed, read back, then said: a refused closing says why on the ticket and throws. `not planned` is the label `not-planned`: GitLab has no closing reason.
     close: async (n, text, reason = "not planned") => {
       const why = await edit(n, { state_event: "close", ...(reason === "not planned" ? { add_labels: NOT_PLANNED } : {}) }).then(
         () => read(n).then((now) => (now.state === "closed" ? "" : "the close succeeded, but GitLab still shows the ticket open"), (error: Error) => `its state could not be read after closing: ${error.message.slice(0, 500)}`),
@@ -80,7 +73,6 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
       );
       if (why === "") return void (await postNote(n, inert(text)));
       const failure = inert(`The kitchen could not close this ticket: ${why}\n\nThe closing it was for:\n\n${text.split("\n").map((line) => `> ${line}`).join("\n")}`);
-      // A retry of the same closing that fails the same way does not say it again.
       if (!(await notes(n).catch(() => [])).some((one) => one.body.trim() === failure.trim())) await postNote(n, failure);
       throw new Error(`#${n} not closed — ${why}`);
     },

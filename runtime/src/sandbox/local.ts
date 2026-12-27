@@ -1,0 +1,68 @@
+import { isAbsolute, posix } from "node:path";
+import { BASE_RULES, type HostRule } from "./network.ts";
+import { sandboxArguments, InvalidSandbox, configure, type SandboxConfig, type Cook } from "./configuration.ts";
+import { readSandboxDeclaration } from "./declaration.ts";
+import { detect, type Probes } from "./detection.ts";
+import type { ServiceLocal } from "./local-services.ts";
+
+export const CACHES_VARIABLE = "BRIGADE_SANDBOX_CACHES";
+
+export const LOCAL_PLATFORM = "darwin";
+
+export type Verification = { ok: true; version: string } | { ok: false; raison: string };
+
+export type LocalSandbox = { version: string; home: string; caches: string[]; hotes: () => HostRule[]; services?: () => ServiceLocal[] } & Partial<Declared>;
+
+export type Declared = { declaration: () => string | null; etat: string; avertir: (message: string) => void };
+
+export type Places = { home: string | undefined; worktrees: string; caches: string[] };
+
+export function readCaches(env: Record<string, string | undefined>): string[] {
+  return (env[CACHES_VARIABLE] ?? "").split(":").filter(Boolean);
+}
+
+export function checkLocalSandbox(sondes: Probes, places: Places, hosts: HostRule[] = BASE_RULES): Verification {
+  const detection = detect(sondes);
+  if (!detection.disponible) return { ok: false, raison: detection.raison };
+  const { home, worktrees, caches } = places;
+  if (home === undefined || !isAbsolute(home)) return { ok: false, raison: "HOME n'est pas un chemin absolu : le bac à sable ne sait pas quel compte protéger" };
+  const relative = caches.find((cache) => !isAbsolute(cache));
+  if (relative !== undefined) return { ok: false, raison: `${CACHES_VARIABLE} nomme « ${relative} » : un cache du projet se donne en chemin absolu` };
+  const attempt = posix.join(worktrees, "essai");
+  try {
+    configure({ worktree: attempt, caches, hotes: hosts, home, lit: [`${attempt}.ticket.md`] });
+  } catch (error) {
+    if (!(error instanceof InvalidSandbox)) throw error;
+    return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac — ${error.message}` };
+  }
+  try {
+    configure({ worktree: sondes.temporaire(), caches, hotes: hosts, home });
+  } catch (error) {
+    return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac pour les jugements du manager — ${error instanceof Error ? error.message : String(error)}` };
+  }
+  const output = sondes.echappement?.((worktree) => configure({ worktree, caches, hotes: hosts, home }));
+  if (output !== undefined && output.verdict !== "tenu") return { ok: false, raison: output.raison };
+  return { ok: true, version: detection.version };
+}
+
+export function setUpSandbox(args: readonly string[], config: SandboxConfig): string[] {
+  const mode = args.indexOf("--permission-mode");
+  if (mode !== -1 && mode + 1 < args.length) return [...args.slice(0, mode), ...sandboxArguments(config), ...args.slice(mode + 2)];
+  const sources = args.indexOf("--setting-sources");
+  if (sources === -1) throw new Error("arguments de `claude` sans `--permission-mode` ni `--setting-sources` : le bac à sable ne s'y pose pas");
+  return [...args.slice(0, sources), ...sandboxArguments(config), ...args.slice(sources)];
+}
+
+export function inLocalSandbox(sandbox: LocalSandbox | null | undefined, args: string[], or: string, reads: string[] = [], brigade = false, written = true): string[] {
+  if (!sandbox) return args;
+  const cook: Cook = { worktree: or, caches: sandbox.caches, hotes: sandbox.hotes(), home: sandbox.home, lit: reads, brigade, services: sandbox.services?.(), ...(sandbox.etat === undefined ? {} : { etat: sandbox.etat }), ...(written ? {} : { lecture: true }) };
+  if (sandbox.declaration !== undefined) {
+    try {
+      const declaration = readSandboxDeclaration(sandbox.declaration());
+      if (declaration !== null) return setUpSandbox(args, configure({ ...cook, declaration }));
+    } catch (error) {
+      sandbox.avertir?.(`brigade : la déclaration de bac à sable du projet ne s'applique pas, ce lancement part sans elle — ${error instanceof Error ? error.message : String(error)}`);
+    }
+  }
+  return setUpSandbox(args, configure(cook));
+}

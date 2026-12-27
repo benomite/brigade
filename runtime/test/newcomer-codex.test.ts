@@ -49,7 +49,7 @@ test("a Codex station's setup signs in to Codex and never asks for Claude: no `c
   mkdirSync(join(lib, "node/bin"), { recursive: true });
   writeFileSync(join(lib, "node/bin/node"), `#!/bin/sh\necho "node $*" >>"${join(m.bin, "appels")}"\n`);
   chmodSync(join(lib, "node/bin/node"), 0o755);
-  for (const step of ["connexion-max/connecter-cli.ts", "engine/codex/connect-cli.ts"]) {
+  for (const step of ["max-connection/connect-cli.ts", "engine/codex/connect-cli.ts"]) {
     mkdirSync(join(lib, "runtime/src", step, ".."), { recursive: true });
     writeFileSync(join(lib, "runtime/src", step), "// a step\n");
   }

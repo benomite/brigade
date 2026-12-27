@@ -6,10 +6,10 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync,
 import { tmpdir } from "node:os";
 import { join, posix } from "node:path";
 import { test } from "node:test";
-import type { Sondes } from "../src/bac-a-sable/detection.ts";
+import type { Probes } from "../src/sandbox/detection.ts";
 import { launcherOf } from "../src/launch/kitchen-launch.ts";
 import { ticketSandbox } from "../src/launch/ticket-sandbox.ts";
-import { configCloison, envelopper, sous } from "../src/launch/cloison.ts";
+import { partitionConfig, wrap, under } from "../src/launch/partition.ts";
 import { prompts } from "../src/kitchen/agents.ts";
 import { ticketCooks } from "../src/repositories/ticket-cook.ts";
 import { ListingFailed } from "../src/repositories/ticket-quiet.ts";
@@ -44,9 +44,9 @@ test("a cook's enclosure on Linux gives it its own ticket folder to write and th
     const [one, two] = [await tickets.prepare(1, "cook/1", "main"), await tickets.prepare(2, "cook/2", "main")];
     const home = join(s.root, "home");
     mkdirSync(home);
-    const cloison = configCloison({ BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(s.root, "hidden"), HOME: home, PATH: process.env.PATH }, { repertoireEtat: s.state, clone: s.clone });
+    const cloison = partitionConfig({ BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: join(s.root, "hidden"), HOME: home, PATH: process.env.PATH }, { repertoireEtat: s.state, clone: s.clone });
     const inside = (script: string) => {
-      const { commande, args } = envelopper(cloison, { commande: "sh", args: ["-c", script] }, { cwd: one, depot: "ecriture" });
+      const { commande, args } = wrap(cloison, { commande: "sh", args: ["-c", script] }, { cwd: one, depot: "ecriture" });
       return execFileSync(commande, args, { env: { PATH: process.env.PATH }, encoding: "utf8", stdio: ["ignore", "pipe", "pipe"] });
     };
     // Its own folder is its to write, and git there reads the clone's objects.
@@ -64,7 +64,7 @@ test("a cook's enclosure on Linux gives it its own ticket folder to write and th
 });
 
 // A Mac: Claude Code's sandbox, where a cook writes only where its launch lists.
-const mac: Sondes = { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T" };
+const mac: Probes = { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T" };
 
 test("a cook's sandbox on macOS lets it write only in its own ticket folder: not in the clone, nor in another ticket's folder (#5218)", () => {
   const [root, home] = ["/Users/chef/Library/Application Support/brigade", "/Users/chef"];
@@ -76,8 +76,8 @@ test("a cook's sandbox on macOS lets it write only in its own ticket folder: not
   const written = sandbox.filesystem.allowWrite;
   assert.ok(written.includes(own));
   // Nothing written is the clone or another ticket's folder, nor a folder over them.
-  for (const place of written) for (const guarded of [clone, other, worktrees]) assert.equal(sous(place, guarded) && place !== own, false, `${place} would cover ${guarded}`);
-  for (const place of written) assert.equal(sous(clone, place) || sous(other, place), false, `${place} lies in the clone or another ticket's folder`);
+  for (const place of written) for (const guarded of [clone, other, worktrees]) assert.equal(under(place, guarded) && place !== own, false, `${place} would cover ${guarded}`);
+  for (const place of written) assert.equal(under(clone, place) || under(other, place), false, `${place} lies in the clone or another ticket's folder`);
   // Its read-only launches (the pass, the manager) write nowhere.
   const read = JSON.parse((args => args[args.indexOf("--settings") + 1] as string)(launcher.launch("pass", own, false, { model: "opus", effort: "low" }, "input").args)) as { sandbox: { filesystem: { allowWrite: string[] } } };
   assert.deepEqual(read.sandbox.filesystem.allowWrite, []);

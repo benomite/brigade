@@ -1,5 +1,3 @@
-// The sandbox of a ticket repository's git: the runners of `ticket-git.ts`, and the `upload-pack` the clone's fetch
-// reads a ticket repository through (`ticket-fetch.ts`), in the same enclosure, read-only, with no network.
 import { realpathSync } from "node:fs";
 import type { TicketSandbox } from "../repositories/index.ts";
 import { SEATBELT } from "../shared/index.ts";
@@ -11,10 +9,8 @@ export function ticketSandbox(clone: string, env: NodeJS.ProcessEnv = process.en
   return {
     write: ticketGit(clone, true, { env, platform, bin: mac ? seatbelt : bin }),
     read: ticketGit(clone, false, { env, platform, bin: mac ? seatbelt : bin }),
-    // Nothing of the kitchen's environment goes in: only what git needs to find its programs.
     uploadPack: (folder) => {
       if (mac) {
-        // On macOS the same read-only enclosure is Seatbelt's: no bwrap there.
         refusal ??= seatbeltRefusal(seatbelt);
         if (refusal !== null) throw new Error(refusal);
         return [

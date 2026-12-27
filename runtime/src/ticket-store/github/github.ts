@@ -1,5 +1,3 @@
-// The ticket store, GitHub's: issues, labels and comments, through `gh`; the turn's state is one paged GraphQL query (it answers the code host's
-// open pull requests too). Only text from trusted authors leaves this module; every text it posts has its markers made inert.
 import { inert } from "../../design/index.ts";
 import { deliveriesOf, OPEN_PRS_QUERY, type RawPr, type Gh, type HostReader } from "../../code-host/index.ts";
 import { toolsOf } from "../../tools/index.ts";
@@ -11,7 +9,6 @@ import type { TicketStore } from "../store.ts";
 const query = (host: boolean) => `query($owner: String!, $name: String!, $cursor: String) { viewer { login } repository(owner: $owner, name: $name) { issues(states: OPEN, first: 100, after: $cursor, orderBy: {field: CREATED_AT, direction: ASC}) { pageInfo { hasNextPage endCursor } nodes { number title body author { login __typename } authorAssociation labels(first: 30) { nodes { name } } blockedBy(first: 20) { nodes { number state } } comments(last: 5) { totalCount nodes { body createdAt } } } } ${host ? "" : `refs(refPrefix: "refs/heads/epic/", first: 100) { pageInfo { hasNextPage endCursor } nodes { name } } ${OPEN_PRS_QUERY}`} } }`;
 type RawIssue = { number: number; title: string; body: string; author?: { login: string; __typename?: string } | null; authorAssociation: string; labels: { nodes: Array<{ name: string }> }; blockedBy?: { nodes: Array<{ number: number; state: string }> }; comments?: { totalCount?: number; nodes: Array<{ body: string; createdAt?: string }> } };
 
-// Every `epic/<n>` branch, not the first hundred: a child of an epic whose branch is not listed is cooked from the base branch (#6361).
 type Refs = { pageInfo?: { hasNextPage: boolean; endCursor: string }; nodes?: Array<{ name: string }> } | undefined;
 async function epicBranchesOf(gh: Gh, owner: string | undefined, name: string | undefined, first: Refs): Promise<number[]> {
   const found: number[] = [];
@@ -23,7 +20,6 @@ async function epicBranchesOf(gh: Gh, owner: string | undefined, name: string | 
   }
 }
 
-// `host`: the open deliveries and the epic branches are another code host's to say (GitLab), not this repository's.
 export async function readState(gh: Gh, repo: string, host?: HostReader): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }> {
   const [owner, name] = repo.split("/");
   const issues: Issue[] = [];
@@ -36,7 +32,6 @@ export async function readState(gh: Gh, repo: string, host?: HostReader): Promis
     if (cursor === null) epicBranches = host !== undefined ? (await host()).epicBranches : await epicBranchesOf(gh, owner, name, data.refs);
     for (const raw of data.issues.nodes as RawIssue[]) {
       const labels = raw.labels.nodes.map((label) => label.name);
-      // Split: its split comment is among its last five, or its branch `epic/N` exists (a busy epic's comment is older).
       const said = labels.includes("epic") ? (raw.comments?.nodes ?? []).find((one) => /^(?:The kitchen's manager: split|Split by the manager) into /.test(one.body)) : undefined;
       issues.push({ number: raw.number, title: raw.title, labels, author: raw.author?.login, comments: raw.comments?.totalCount, saidAt: Date.parse(raw.comments?.nodes.at(-1)?.createdAt ?? "") || undefined, trusted: trustedIssue({ association: raw.authorAssociation, labels, title: raw.title, login: raw.author?.login, bot: raw.author?.__typename === "Bot" }), split: said === undefined && !epicBranches.includes(raw.number) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing(raw) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(raw.body)?.[1]) || undefined, tools: toolsOf(raw.body ?? "").length > 0 ? toolsOf(raw.body ?? "") : undefined, zones: zonesOf(raw.body ?? ""), dependsOn: dependenciesOf(raw.body, (raw.blockedBy?.nodes ?? []).filter((one) => one.state === "OPEN").map((one) => one.number)) });
     }
@@ -46,7 +41,6 @@ export async function readState(gh: Gh, repo: string, host?: HostReader): Promis
   return { issues, prs, epicBranches, viewer };
 }
 export async function ticketText(gh: Gh, repo: string, issue: number): Promise<string> {
-  // The REST API, not `gh issue view`: only it says each author's association.
   const raw = JSON.parse(await gh(["api", `repos/${repo}/issues/${issue}`])) as { title: string; body: string | null; author_association: string; user?: { login: string; type: string } | null; labels: Array<{ name: string }> };
   const trusted = trustedIssue({ association: raw.author_association, labels: raw.labels.map((label) => label.name), title: raw.title, login: raw.user?.login, bot: raw.user?.type === "Bot" });
   const comments = (await trustedComments(gh, repo, issue)).map((one) => `--- ${one.author} ---\n${one.body}`);
@@ -56,7 +50,6 @@ export async function trustedComments(gh: Gh, repo: string, issue: number): Prom
   const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`])) as Array<Array<{ user: { login: string } | null; author_association: string; body: string }>>;
   return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body }));
 }
-// The trusted comments of every ticket of the repository posted since `since` (ms), with when each was (#6276).
 export async function saidSince(gh: Gh, repo: string, since: number): Promise<Array<{ body: string; at: number }>> {
   const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/comments?since=${new Date(since).toISOString()}&per_page=100`])) as Array<Array<{ author_association: string; body: string; created_at: string }>>;
   return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ body: one.body, at: Date.parse(one.created_at) }));
@@ -82,7 +75,6 @@ export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): Tick
       });
     },
     ensureLabels,
-    // `gh issue close --comment` posted its comment first, so a refused closing left a ticket saying "Closed" while it stayed open: close, read the state back, then say why.
     close: async (issue, text, reason = "not planned") => {
       const state = async () => (await api<{ state?: string }>(`issues/${issue}`)).state;
       const why = await gh(["issue", "close", String(issue), ...r, "--reason", reason]).then(
@@ -91,7 +83,6 @@ export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): Tick
       );
       if (why === "") return void (await gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], inert(text)));
       const failure = inert(`The kitchen could not close this ticket: ${why}\n\nThe closing it was for:\n\n${text.split("\n").map((line) => `> ${line}`).join("\n")}`);
-      // A retry of the same closing that fails the same way does not say it again.
       const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`]).catch(() => "[]")) as Array<Array<{ body: string }>>;
       if (!pages.flat().some((one) => one.body.trim() === failure.trim())) await gh(["issue", "comment", String(issue), ...r, "--body-file", "-"], failure);
       throw new Error(`#${issue} not closed — ${why}`);
@@ -111,7 +102,6 @@ export function githubTicketStore(gh: Gh, repo: string, host?: HostReader): Tick
   };
 }
 
-// The open deliveries and the epic branches alone: what a ticket store elsewhere needs of a GitHub code host to build its queue.
 export async function readHost(gh: Gh, repo: string): Promise<{ prs: PullRequest[]; epicBranches: number[] }> {
   const [owner, name] = repo.split("/");
   const { repository } = JSON.parse(await gh(["api", "graphql", "-f", `query=query($owner: String!, $name: String!) { repository(owner: $owner, name: $name) { refs(refPrefix: "refs/heads/epic/", first: 100) { pageInfo { hasNextPage endCursor } nodes { name } } ${OPEN_PRS_QUERY} } }`, "-F", `owner=${owner}`, "-F", `name=${name}`])).data;

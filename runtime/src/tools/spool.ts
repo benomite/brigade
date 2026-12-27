@@ -1,6 +1,3 @@
-// How a cook asks the kitchen for a tool: a request file in `.brigade-tools/` of its worktree. The kitchen never writes into the worktree:
-// it reads the request as data and writes the answer (what `callTool` returns, already masked) into a file beside the worktree, which the
-// cook only reads. The cook's own command creates the tool's files in the worktree from that answer, with the cook's own rights.
 import { existsSync, lstatSync, mkdirSync, readdirSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { randomBytes } from "node:crypto";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
@@ -11,10 +8,8 @@ export const SPOOL = ".brigade-tools";
 const ID = /^[a-f0-9]{16,64}$/;
 const is = (path: string, kind: "isDirectory" | "isFile") => attempt(() => lstatSync(path)[kind](), false);
 
-// Where the kitchen puts the answers to a worktree: beside it, out of the cook's writing reach (a map from request id to answer).
 export const answersOf = (worktree: string) => `${worktree}.tools.json`;
 
-// The root of the worktree a command runs in: the nearest parent that has a `.git`.
 export function worktreeOf(from: string): string | null {
   for (let dir = from; ; dir = dirname(dir)) {
     if (existsSync(join(dir, ".git"))) return dir;
@@ -22,7 +17,6 @@ export function worktreeOf(from: string): string | null {
   }
 }
 
-// The files of an answer, created in the worktree by the cook's own process: a path that leaves the worktree or reaches `.git` is skipped.
 export function materialize(worktree: string, result: ToolResult): string[] {
   const made: string[] = [];
   for (const { path, data } of result.written ?? []) {
@@ -35,7 +29,6 @@ export function materialize(worktree: string, result: ToolResult): string[] {
   return made;
 }
 
-// The cook's side: ask, wait for the answer, create the files.
 export async function askTool(worktree: string, name: string, args: string[], options: { timeoutMs?: number; pollMs?: number } = {}): Promise<ToolResult> {
   const spool = join(worktree, SPOOL);
   mkdirSync(join(spool, "requests"), { recursive: true });
@@ -57,9 +50,6 @@ export async function askTool(worktree: string, name: string, args: string[], op
   return { ok: false, exit: null, output: "", error: "the kitchen did not answer: it is not serving tools for this worktree", files: [] };
 }
 
-// The kitchen's side: answers every request waiting in the worktree it has not served yet, one at a time. A spool that is a link, or a
-// request that is not a plain small file, is ignored. The answer goes into the file beside the worktree, rewritten in place (the cook's
-// sandbox holds that very file, read-only).
 export async function servePending(worktree: string, handle: (...call: [unknown, unknown, string]) => Promise<ToolResult>, served = new Set<string>()): Promise<number> {
   const spool = join(worktree, SPOOL);
   const requests = join(spool, "requests");
@@ -71,7 +61,7 @@ export async function servePending(worktree: string, handle: (...call: [unknown,
     const path = join(requests, file);
     if (!is(path, "isFile") || lstatSync(path).size > 1 << 20) continue;
     served.add(id);
-    const request = readJson<{ name?: unknown; args?: unknown }>(path, {}); // an unreadable request is refused below
+    const request = readJson<{ name?: unknown; args?: unknown }>(path, {});
     let result: ToolResult;
     try { result = await handle(request.name, request.args, worktree); } catch { result = { ok: false, exit: null, output: "", error: "the kitchen could not run the tool", files: [] }; }
     const answers = readJson<Record<string, ToolResult>>(answersOf(worktree), {});

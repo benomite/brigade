@@ -26,7 +26,7 @@ export type DocumentStation = {
 
 export type UpdateBack = { visee: string; restauree: string; le: string; retourRate: boolean };
 export type PublishedConnection = { etat: "connectee" | "perdue" | "inconnue"; depuis: string | null };
-// The engine the station says is cooking now: what its `en-service` file holds as `engine` (runtime/src/mise-a-jour/en-service.ts).
+// The engine the station says is cooking now: what its `en-service` file holds as `engine` (runtime/src/update/in-service.ts).
 export type PublishedEngine = { id: string; fallback: boolean; until: number | null };
 export type StatesPublished = { miseAJour: UpdateBack | null; connexionMax: PublishedConnection | null; moteur?: PublishedEngine };
 

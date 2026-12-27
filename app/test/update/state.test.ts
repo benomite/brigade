@@ -1,4 +1,4 @@
-// La mise à jour de l'app installée (mise-a-jour/etat.ts) : ses états — à jour, disponible, en
+// La mise à jour de l'app installée (update/state.ts) : ses états — à jour, disponible, en
 // téléchargement, prête, en erreur —, « installer maintenant », et l'installation au lancement
 // suivant. Contre un faux flux local qui répond comme GitHub : ni réseau, ni installeur réel. Sous
 // Windows (#1156), le même chemin, sur le `latest.yml` et le setup .exe des mêmes releases.

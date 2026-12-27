@@ -1,8 +1,3 @@
-// A project whose pull requests have no CI is told once, in one `parked:chef` issue; an alert that no longer holds closes itself.
-// The ten minutes a CI has to start run from when the kitchen first saw a pull request's current head (GitHub's query gives
-// no push time, a commit's own date can be long before it), kept on disk across restarts; a conflicting head gets them again
-// once the conflict is gone, since GitHub may start no check on it.
-// Everything is read from the turn's state: this module makes no GitHub call, but to open or close the alert.
 import { readState, writeState, LABELS } from "../shared/index.ts";
 import type { Issue, PullRequest, Gestures } from "../kitchen/index.ts";
 
@@ -10,8 +5,6 @@ export const NO_CI_GRACE_MS = 10 * 60_000, RECENT_CI_MS = 24 * 60 * 60_000;
 export const NO_CI_TITLE = "Pull requests have no CI: their deliveries wait";
 const NO_CI_BODY = "The kitchen's pull requests on this project have no check: it can tell no good delivery from a bad one, so it neither reviews nor merges them, and they wait.\n\nFix: a workflow on `pull_request` that plays the project's tests, with `permissions: contents: read` and no secret. This is the chef's decision: it can cost money on a private repository, and it runs the cooks' code.";
 
-// `heads`: each open pull request's head (and whether it conflicts), with when the kitchen first saw it.
-// `checks`: the last pull request seen with a check, and when.
 type Memory = { heads: Record<string, { head: string; at: number }>; checks: { pr: number; at: number } | null };
 type State = { issues: Issue[]; prs: PullRequest[]; viewer?: string };
 type Context = { file: string; act: Pick<Gestures, "open" | "close">; now: () => number; log: (line: string) => void };
@@ -29,7 +22,6 @@ export function noCiWatch({ file, act, now, log }: Context) {
     const checks = checked === undefined ? memory.checks : { pr: checked.number, at };
     writeState(file, { heads, checks });
     const alerts = issues.filter((one) => one.title === NO_CI_TITLE);
-    // Only the kitchen's own alert, and only while nobody has said a word on it.
     for (const alert of checked === undefined ? [] : alerts.filter((one) => viewer !== undefined && one.author === viewer && one.comments === 0)) {
       await act.close(alert.number, `Closed by the kitchen: PR #${checked?.number} has a check, so this project has a CI and this alert no longer holds.`)
         .then(() => log(`#${alert.number} closed: PR #${checked?.number} has a check, this project has a CI`), (error: Error) => log(`the no-CI issue #${alert.number} could not be closed — ${error.message}`));

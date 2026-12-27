@@ -18,10 +18,10 @@ import { settingsOfBase } from "../src/design/settings-of-base.ts";
 import { reviewRepos } from "../src/repositories/review-repo.ts";
 import type { KitchenSettings } from "../src/shared/design/review-file.ts";
 import { projectsOfTheKitchen, worktreesOf } from "../src/shared/projects.ts";
-import { spawnSync } from "../src/shared/sans-invite.ts";
+import { spawnSync } from "../src/shared/no-prompt.ts";
 import type { Tool } from "../src/shared/tools-declaration.ts";
-import { lirePortes } from "../src/station/portes.ts";
-import { SYSTEMD_PATH } from "../src/connexion-max/systemd-path.ts";
+import { readDoors } from "../src/station/doors.ts";
+import { SYSTEMD_PATH } from "../src/max-connection/systemd-path.ts";
 import { declaredTools } from "../src/tools/ticket-tools.ts";
 import { gitCli, type Git } from "../src/shared/worktree-git.ts";
 
@@ -95,7 +95,7 @@ if (import.meta.main) {
   const { clone, base } = project, git = gitCli(process.env, clone), branch = given ?? branchOf(issue), ports = process.env.BRIGADE_STATION_PORTES;
   const read = await settingsOfBase(git, clone, base), settings = "unreadable" in read ? null : read;
   // The project's own gate, read as the kitchen reads it at each launch (kitchen/main.ts).
-  const run = proofRun(clone, process.env, process.platform, () => (ports && existsSync(ports) ? (lirePortes(ports).projets[project.name] ?? null) : null));
+  const run = proofRun(clone, process.env, process.platform, () => (ports && existsSync(ports) ? (readDoors(ports).projets[project.name] ?? null) : null));
   console.log(`The proof of ${branch} on ${base}, replayed on this station as the pass makes it:`);
   try {
     const sides = await replayProof({ git, clone, worktrees: worktreesOf(project), base, branch, issue, settings, declared: await declaredTools(git, clone, base), run });

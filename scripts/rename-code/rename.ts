@@ -39,11 +39,11 @@ let ONLY: string | undefined;
 // Code that only follows: it imports the renamed code, its references and the
 // paths it names follow, its own names do not change. Under `--only`, the
 // other zone follows too (`runtime/test` imports `app/src`).
-let FOLLOWERS = ["scripts/capture-ecran", "scripts/app-release", "app/packaging"];
+let FOLLOWERS = ["scripts/capture-ecran", "scripts/app-release", "app/packaging", "runtime/commands"];
 // Text whose paths follow the renamed files. History (the CHANGELOG, the
 // dated specs) is left as it was written; the role files are the agents'
 // voice and name no renamed file.
-const PATH_TEXT = ["runtime", "app", "scripts/capture-ecran", "scripts/app-release", ".claude/brigade", "docs", "README.md", "CLAUDE.md"];
+const PATH_TEXT = ["runtime", "app", "scripts/capture-ecran", "scripts/app-release", ".claude/brigade", ".github", ".brigade/kitchen.json", "agents", "docs", "README.md", "CLAUDE.md"];
 const PATH_TEXT_SKIPPED = ["docs/superpowers/"];
 // The zones whose dependencies the program's types come from: those
 // `.claude/brigade/worktree-setup.sh` installs.
@@ -757,19 +757,20 @@ function copy(dir: string, commit: string) {
   }
 }
 
-const USAGE = "usage: scripts/rename-code/rename.sh [--keep <dir> | --apply | --check] [--only runtime|app]";
+const USAGE = "usage: scripts/rename-code/rename.sh [--keep <dir> | --apply | --check] [--only runtime|app|runtime/src|app/src]";
 
 function main(args: string[]): number {
   const onlyAt = args.indexOf("--only");
   const only = onlyAt === -1 ? undefined : args[onlyAt + 1];
   if (onlyAt !== -1) {
-    if (only === undefined || !ZONES.includes(only)) {
+    const zone = only?.replace(/\/src$/, "");
+    if (only === undefined || zone === undefined || !ZONES.includes(zone)) {
       console.error(USAGE);
       return 2;
     }
     ONLY = only;
-    OWN = [`${only}/src`, `${only}/test`];
-    FOLLOWERS = [...FOLLOWERS, ...ZONES.filter((zone) => zone !== only).flatMap((zone) => [`${zone}/src`, `${zone}/test`])];
+    OWN = only === zone ? [`${zone}/src`, `${zone}/test`] : [only];
+    FOLLOWERS = [...FOLLOWERS, ...ZONES.flatMap((other) => [`${other}/src`, `${other}/test`]).filter((part) => !OWN.includes(part))];
     args = args.filter((_, index) => index !== onlyAt && index !== onlyAt + 1);
   }
   if (args.includes("--check")) return check();

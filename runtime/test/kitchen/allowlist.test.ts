@@ -8,9 +8,9 @@ import { test } from "node:test";
 import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
-import type { OptionsPorte, Porte } from "../../src/station/porte.ts";
-import { autorise } from "../../src/bac-a-sable/reseau.ts";
-import { tenirPortes } from "../../src/station/portes.ts";
+import type { DoorOptions, Door } from "../../src/station/door.ts";
+import { allows } from "../../src/sandbox/network.ts";
+import { holdDoors } from "../../src/station/doors.ts";
 import { repertoireTemporaire } from "../outils.ts";
 
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-C", cwd, "-c", "user.email=s@s", "-c", "user.name=s", ...args], { stdio: "pipe" }).toString();
@@ -37,19 +37,19 @@ test("a host of a tool without a secret added to .brigade/tools.json on the base
 
   mkdirSync(join(racine, "kitchen"), { recursive: true });
   writeFileSync(join(racine, "kitchen", "projects"), "calcul o/calcul main\n");
-  const lists = new Map<string, OptionsPorte["regles"]>();
-  const gates = await tenirPortes({
+  const lists = new Map<string, DoorOptions["regles"]>();
+  const gates = await holdDoors({
     racine,
     fichier: join(racine, "portes.json"),
     dire: () => {},
     relectureMs: 3_600_000,
     ouvrir: async (options) => {
       lists.set(options.projet, options.regles);
-      return { port: 1 + lists.size, fermer: async () => {} } as unknown as Porte;
+      return { port: 1 + lists.size, fermer: async () => {} } as unknown as Door;
     },
   });
   t.after(() => gates.arreter());
-  const allowed = (host: string) => autorise((lists.get("calcul") as OptionsPorte["regles"])(true), host, 443);
+  const allowed = (host: string) => allows((lists.get("calcul") as DoorOptions["regles"])(true), host, 443);
 
   let broken = false;
   const git = gitCli(process.env, clone);

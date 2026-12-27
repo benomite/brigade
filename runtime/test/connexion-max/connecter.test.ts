@@ -6,8 +6,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 import { userInfo } from "node:os";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { principal, type Machine } from "../../src/connexion-max/connecter-cli.ts";
-import { connecterMax, ConnexionNonFaite, extraireLeJeton, MasqueDuJeton, type Lancement } from "../../src/connexion-max/connecter.ts";
+import { principal, type Machine } from "../../src/max-connection/connect-cli.ts";
+import { connectMax, ConnectionNotMade, extractToken, TokenMask, type LaunchResult } from "../../src/max-connection/connect.ts";
 import { appeler, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
@@ -139,13 +139,13 @@ test("un `setup-token` muet est arrêté, et l'étape le dit en une ligne avec l
 test("le masque coupe le jeton même découpé en morceaux, et ne retient rien d'autre", () => {
   const entree = `lien https://x\nesc sk-ant-oat01-${"A".repeat(30)}\nfin`;
   for (let pas = 1; pas <= 12; pas++) {
-    const masque = new MasqueDuJeton();
+    const masque = new TokenMask();
     let vu = "";
     for (let i = 0; i < entree.length; i += pas) vu += masque.passer(entree.slice(i, i + pas));
     vu += masque.fin();
     assert.equal(vu, "lien https://x\nesc sk-ant-…\nfin", `pas ${pas}`);
   }
-  const fin = new MasqueDuJeton();
+  const fin = new TokenMask();
   assert.equal(fin.passer("sk"), "");
   assert.equal(fin.fin(), "sk");
 });
@@ -202,24 +202,24 @@ test("l'étape ne passe à `claude` aucune variable de jeton ou de clé : le jet
 test("l'étape lance seulement `claude setup-token` et range ce qu'il a imprimé, daté à son lancement", async () => {
   const lances: string[] = [];
   const rangements: string[] = [];
-  const lancerFaux = async (commande: string, args: string[]): Promise<Lancement> => {
+  const lancerFaux = async (commande: string, args: string[]): Promise<LaunchResult> => {
     lances.push([commande, ...args].join(" "));
     return { code: 0, sortie: `${JETON}\n` };
   };
-  await connecterMax({ lancer: lancerFaux, claude: "claude", jetonRange: () => false, ranger: async (jeton, creation) => void rangements.push(`${jeton === JETON} ${creation}`), dire: () => {}, maintenant: () => new Date("2026-10-16T10:00:00Z") });
+  await connectMax({ lancer: lancerFaux, claude: "claude", jetonRange: () => false, ranger: async (jeton, creation) => void rangements.push(`${jeton === JETON} ${creation}`), dire: () => {}, maintenant: () => new Date("2026-10-16T10:00:00Z") });
   assert.deepEqual(lances, ["claude setup-token"]);
   assert.deepEqual(rangements, ["true 2026-10-16T10:00:00.000Z"]);
 });
 
 test("le jeton se lit dans la sortie de `setup-token`, codes d'écran compris", () => {
-  assert.equal(extraireLeJeton(`\u001b[1mvoici\u001b[0m\n${JETON}\n`), JETON);
-  assert.equal(extraireLeJeton("rien de lisible\n"), null);
+  assert.equal(extractToken(`\u001b[1mvoici\u001b[0m\n${JETON}\n`), JETON);
+  assert.equal(extractToken("rien de lisible\n"), null);
 });
 
 test("une commande `claude` introuvable est dite comme telle", async () => {
   await assert.rejects(
-    connecterMax({ lancer: async () => ({ code: 127, sortie: "" }), claude: "claude", jetonRange: () => false, ranger: async () => {}, dire: () => {} }),
-    (erreur: unknown) => erreur instanceof ConnexionNonFaite && /ne se lance pas/.test(erreur.message),
+    connectMax({ lancer: async () => ({ code: 127, sortie: "" }), claude: "claude", jetonRange: () => false, ranger: async () => {}, dire: () => {} }),
+    (erreur: unknown) => erreur instanceof ConnectionNotMade && /ne se lance pas/.test(erreur.message),
   );
 });
 

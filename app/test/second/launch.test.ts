@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, realpath
 import { tmpdir } from "node:os";
 import { join, relative, sep } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { ligneDeCmd } from "../../../runtime/src/shared/sans-invite.ts";
+import { cmdLine } from "../../../runtime/src/shared/no-prompt.ts";
 import { hooksOfTurns, openTurns, settingsFile } from "../../src/input.ts";
 import { settingsOfSecond, ROLE_OF_SECOND } from "../../src/second/launch.ts";
 import { argumentsOfSecond } from "../../src/engine/claude.ts";
@@ -156,7 +156,7 @@ describe("l'onglet Second lance `claude` avec le rôle dans son prompt système"
     });
 
     assert.ok(args.every((arg) => !/[\r\n]/.test(arg)));
-    const line = ligneDeCmd("C:\\Users\\chef\\AppData\\Roaming\\npm\\claude.cmd", args);
+    const line = cmdLine("C:\\Users\\chef\\AppData\\Roaming\\npm\\claude.cmd", args);
     assert.ok(line.includes("role.md"));
     assert.ok(line.length < 8191, `la ligne de cmd.exe tient sous sa limite : ${line.length}`);
   });

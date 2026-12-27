@@ -1,7 +1,7 @@
 {
   "reviews": [
     {
-      "paths": ["runtime/src/bac-a-sable/", "runtime/src/launch/", "runtime/src/station/porte", "runtime/src/tenir-porte.ts", "runtime/src/station/tenir-portes.ts", "runtime/src/kitchen/main.ts", "runtime/deploy/", "runtime/paquet/", ".brigade/kitchen.json", ".brigade/try.json", "runtime/src/design/chef-approval.ts", "runtime/src/lock/", ".github/"],
+      "paths": ["runtime/src/sandbox/", "runtime/src/launch/", "runtime/src/station/door", "runtime/src/tenir-porte.ts", "runtime/src/station/hold-doors.ts", "runtime/src/kitchen/main.ts", "runtime/deploy/", "runtime/paquet/", ".brigade/kitchen.json", ".brigade/try.json", "runtime/src/design/chef-approval.ts", "runtime/src/lock/", ".github/"],
       "proof": null,
       "judge": "chef"
     },

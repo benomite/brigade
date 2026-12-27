@@ -1,4 +1,3 @@
-// Les décisions, nommées par la variable qu'elles remplacent.
 export const DECISIONS = [
   "BRIGADE_STATIONS",
   "BRIGADE_DRIFT_TICKET_TOKENS", "BRIGADE_DRIFT_LOST_TOKENS",

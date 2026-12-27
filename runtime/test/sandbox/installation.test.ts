@@ -7,13 +7,13 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, statSync
 import { tmpdir } from "node:os";
 import { join, sep } from "node:path";
 import { after, test } from "node:test";
-import { configurer } from "../../src/bac-a-sable/configuration.ts";
+import { configure } from "../../src/sandbox/configuration.ts";
 import { posixOnly } from "../support/plateforme.ts";
-import { CACHES_DES_PAQUETS, droitsDInstallation } from "../../src/bac-a-sable/installation.ts";
+import { PACKAGE_CACHES, installRights } from "../../src/sandbox/installation.ts";
 
 const HOME = "/Users/chef";
 const WORKTREE = "/Users/chef/brigade-wt/3054-installation";
-const config = () => configurer({ worktree: WORKTREE, caches: [], hotes: [], home: HOME }).reglages;
+const config = () => configure({ worktree: WORKTREE, caches: [], hotes: [], home: HOME }).reglages;
 
 test("le cook du Mac écrit et retire node_modules de son worktree et les caches des paquets — et nulle part ailleurs", () => {
   const { sandbox, permissions } = config();
@@ -22,14 +22,14 @@ test("le cook du Mac écrit et retire node_modules de son worktree et les caches
   for (const lieu of [`${WORKTREE}/node_modules`, `${WORKTREE}/node_modules/.pnpm/lock.yaml`, `${HOME}/Library/pnpm/store/v10`, `${HOME}/Library/Caches/pnpm/metadata`, `${HOME}/.npm/_cacache`, `${HOME}/.local/share/pnpm`, `${HOME}/.cache/ms-playwright/chromium-1100/chrome-linux/chrome`, `${HOME}/Library/Caches/ms-playwright/chromium-1100`]) {
     assert.equal(ouvert(lieu), true, lieu);
   }
-  for (const relatif of CACHES_DES_PAQUETS) assert.ok(allowWrite.includes(`${HOME}/${relatif}`), relatif);
+  for (const relatif of PACKAGE_CACHES) assert.ok(allowWrite.includes(`${HOME}/${relatif}`), relatif);
   assert.ok(permissions.allow.includes(`Edit(/${WORKTREE}/**)`));
   // Hors du worktree et de ces caches, rien ne s'écrit.
   for (const lieu of [`${HOME}/Documents`, `${HOME}/.zshrc`, `${HOME}/.ssh/id_ed25519`, `${HOME}/Library/Keychains`, `${HOME}/.cache/autre`, `${HOME}/brigade-wt/3055-autre/node_modules`, "/etc/hosts", HOME]) {
     assert.equal(ouvert(lieu), false, lieu);
   }
   assert.ok(denyWrite.includes(`${HOME}/.ssh`));
-  assert.deepEqual(droitsDInstallation(HOME).filter((lieu) => !lieu.startsWith(`${HOME}/`)), []);
+  assert.deepEqual(installRights(HOME).filter((lieu) => !lieu.startsWith(`${HOME}/`)), []);
 });
 
 // Un projet dont le setup lance `pnpm install` : ses dépendances sont des
@@ -64,7 +64,7 @@ function fichiers(dossier: string): string[] {
   });
 }
 function nonCouverts(racine: string, worktree: string, home: string): string[] {
-  const { allowWrite } = configurer({ worktree, caches: [], hotes: [], home }).reglages.sandbox.filesystem;
+  const { allowWrite } = configure({ worktree, caches: [], hotes: [], home }).reglages.sandbox.filesystem;
   const ouvert = (lieu: string) => allowWrite.some((ouverte) => lieu === ouverte || lieu.startsWith(`${ouverte}${sep}`));
   return [...fichiers(home), ...fichiers(worktree)].filter((lieu) => !ouvert(lieu));
 }

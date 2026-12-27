@@ -1,7 +1,3 @@
-// A red base branch whose runs are all over has its failed jobs run again once per commit, by the kitchen itself: a flaky
-// test that passes on rerun never holds the kitchen until a person reruns it. The commits already rerun are kept in
-// `main-reruns.json` in the project's state, so a restart does not rerun one twice; a rerun that is red again is left to
-// the supervisor's reading of the base.
 import { readState, writeState } from "../shared/index.ts";
 import type { Gestures } from "../kitchen/index.ts";
 
@@ -15,7 +11,6 @@ export function mainRerun({ file, head, act, log }: Deps) {
     const done: string[] = readState(file, [], log);
     if (done.includes(sha)) return;
     const runs = await act.runs(sha);
-    // Still running, or green: nothing to rerun yet. Only the latest run of each workflow counts.
     if (runs.length === 0 || runs.some((run) => run.status !== "completed")) return;
     const latest = [...new Map([...runs].sort((a, b) => a.id - b.id).map((run) => [run.name, run])).values()];
     const red = latest.filter((run) => RED.has(run.conclusion ?? ""));
