@@ -145,6 +145,26 @@ test("a red `gates` job alone is read: its steps and its whole log reach the coo
   assert.equal(job?.log, ["== Test ==", ...Array.from({ length: 100 }, (_, i) => `line ${i + 1}`)].join("\n"));
 });
 
+test("`gates` is read when the other red job only says it was cancelled: the failed jobs are never listed empty (#6325)", async () => {
+  const runs = [
+    { name: "tests", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/11" },
+    { name: "gates", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/13" },
+  ];
+  const gh = async (args: string[]) => {
+    const path = args.join(" ");
+    if (path.includes("/pulls/7")) return JSON.stringify({ head: { sha: "abc" } });
+    if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: runs });
+    if (path.endsWith("actions/jobs/13")) return JSON.stringify({ steps: [{ name: "Gates", conclusion: "failure" }] });
+    if (args.includes("--job") && args.includes("13")) return "gates\tGates\tFAILED test_x";
+    if (args[0] === "run") throw new Error("failed to get run log: zip: not a valid zip file");
+    if (path.includes("check-runs/11/annotations")) return JSON.stringify([{ message: 'The strategy configuration was canceled because "x" failed' }]);
+    throw new Error(`unexpected ${path}`);
+  };
+  const jobs = await gestures(gh, "o/r").failedLogs(7);
+  assert.deepEqual(jobs.map((job) => job.name), ["gates"]);
+  assert.match(jobs[0]?.log ?? "", /FAILED test_x/);
+});
+
 const RUN = (workflow_id: number, name: string, event: string, conclusion: string, updated_at: string) => ({ workflow_id, name, event, conclusion, updated_at });
 const host = (gh: Gh) => ({ ...githubCodeHost(gh, "o/r"), comments: async () => [] });
 const factsOf = (runs: () => unknown) => mainFacts(host(async (args) => (args[1]?.includes("/actions/runs") ? JSON.stringify(runs()) : args[1]?.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "2026-11-27T11:00:00Z" } } }]) : "[]")), "main", []);
@@ -881,4 +901,17 @@ test("readState lists every epic branch past the first hundred, so a child of ep
   };
   assert.deepEqual((await readState(gh, "o/r")).epicBranches, [1, 2, 6339]);
   assert.equal(calls.length, 2);
+});
+
+test("a ticket that depends on an open pull request that is no ticket's delivery is not taken while it is open, and is taken once it is merged (#6471)", async () => {
+  const node = (number: number, labels: string[], body: string) => ({ number, title: "t", body, authorAssociation: "OWNER", labels: { nodes: labels.map((name) => ({ name })) }, comments: { nodes: [] } });
+  const read = async (pulls: number[]) => (await readState(async () => JSON.stringify({ data: { repository: {
+    issues: { pageInfo: { hasNextPage: false, endCursor: null }, nodes: [node(7, ["fire"], "Depends on #50 (noted by its cook).")] },
+    pullRequests: { nodes: pulls.map((number) => ({ number, headRefName: "someone/feature", mergeable: "MERGEABLE", commits: { nodes: [] } })) },
+    refs: { nodes: [] },
+  } } }), "o/r")).issues;
+  const context = { places: 3, running: { cooks: [], passes: [], manager: false, supervisor: false }, now: 0, lastSupervisor: 0, supervisorEveryMs: 1e9 };
+  const taking = (issues: Awaited<ReturnType<typeof read>>) => decide(issues, [], context).filter((action) => action.kind === "take");
+  assert.deepEqual(taking(await read([50])), []);
+  assert.deepEqual(taking(await read([])), [{ kind: "take", issue: 7 }]);
 });

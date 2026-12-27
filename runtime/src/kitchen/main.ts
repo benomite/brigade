@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
 import { machineProbes, startTurn, BASE_RULES, throughTheDoor, type HostRule } from "../sandbox/index.ts";
-import { projectHosts, launcherOf, ticketSandbox, proofRun } from "../launch/index.ts";
+import { projectHosts, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
@@ -26,7 +26,7 @@ function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env, project.clone));
   const portOf = () => (portsFile ? (readDoors(portsFile).projets[project.name] ?? null) : null);
-  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, log: log(project.name) });
+  serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, screen: screenRun(project.clone), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: HostRule[] = BASE_RULES;
   const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });

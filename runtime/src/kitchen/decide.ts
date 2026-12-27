@@ -7,6 +7,7 @@ export type Issue = {
   labels: string[];
   trusted: boolean;
   dependsOn: number[];
+  dependsOnPulls?: number[];
   epic?: number;
   split?: boolean;
   children?: number[];
@@ -60,8 +61,9 @@ export const priority = (issue: Issue): number => {
   return label === undefined ? 9 : Number(label.slice(5));
 };
 export const byPriorityThenAge = (a: Issue, b: Issue) => priority(a) - priority(b) || a.number - b.number;
+export const waitingOn = (issue: Issue, open: ReadonlySet<number>) => issue.dependsOn.filter((n) => open.has(n) || issue.dependsOnPulls?.includes(n));
 export const free = (issue: Issue, open: ReadonlySet<number>) =>
-  issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !isParked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && issue.dependsOn.every((n) => !open.has(n));
+  issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !isParked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && waitingOn(issue, open).length === 0;
 
 export function decide(issues: readonly Issue[], prs: readonly PullRequest[], context: Context): Action[] {
   const actions: Action[] = [];

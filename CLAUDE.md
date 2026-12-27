@@ -18,7 +18,7 @@ No comments, no commented-out code, no dead or outdated code: a name, a type or 
 
 - **Language** : code, docs and issues are in English. The conversation with the chef is in French, and so is every dialogue with the agents. The word for each object is in `docs/glossary.md`.
 - **Acteurs** : the chef, the second (local) and the kitchen (runtime, manager, cooks, pass)
-- **Interface** : the project declares its tools, a ticket states those it needs, and a cook calls one by name: `node runtime/src/tools/ask.ts <tool> [argument…]` (`capture --gallery <dir>` draws every screen, never committed; `drive <screen> <step>…` drives the real view). They run in your sandbox, on your worktree. `docs/feature-map.md` names the app's features.
+- **Interface** : the project declares its tools, a ticket states those it needs, and a cook runs one: `node runtime/src/tools/ask.ts <tool> [argument…]` (`capture --gallery <dir>` draws every screen, never committed; `drive <screen> <step>…` drives the real view). Run on your worktree (`display`: by the kitchen). `docs/feature-map.md` names the app's features.
 - **Branche d'intégration** : `main`
 - **Worktrees** : `<parent of the repo>/brigade-wt/<n>-<slug>` — a sibling of the repo, the parent is computed (`dirname "$(git rev-parse --show-toplevel)"`)
 - **Setup worktree** : `.claude/brigade/worktree-setup.sh <n> <WT>`

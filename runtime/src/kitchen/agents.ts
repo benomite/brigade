@@ -58,7 +58,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
   const known = (n: unknown): n is number => typeof n === "number" && issues.get(n)?.trusted === true;
   const held = (n: number) => [LABELS.approved, LABELS.parkedChef].every((label) => issues.get(n)?.labels.includes(label));
   const movable = (n: unknown): n is number => known(n) && !held(n);
-  const waits = (n: number) => context.proofs?.includes(n) || issues.get(n)?.dependsOn.some((d) => issues.has(d)), free = (n: number) => !held(n) && !waits(n);
+  const waits = (n: number) => context.proofs?.includes(n) || issues.get(n)?.dependsOn.some((d) => issues.has(d) || issues.get(n)?.dependsOnPulls?.includes(d)), free = (n: number) => !held(n) && !waits(n);
   const refuses = (n: number, label: string) => LOCKED(label) || (label === LABELS.parkedChef && held(n)) || (label === LABELS.epic && issues.get(n)?.split === true);
   const refusedOf = (action: AgentAction) => ("labels" in action && known(action.labels) ? [...(action.add ?? []), ...(action.remove ?? [])].filter((label) => refuses(action.labels, label)) : []);
   const splits = (n: number) => who === "manager" || issues.get(n)?.epic !== undefined || issues.get(n)?.split === true;
