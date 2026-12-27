@@ -38,7 +38,7 @@ test("an in-pass ticket with a green, conflict-free PR while the pass places are
   const tickets = [fake.add("First delivery", ["fire", "in-pass"]), fake.add("Second delivery", ["fire", "in-pass"])];
   sh(seed, "checkout", "-q", "-b", "work");
   for (const n of tickets) { sh(seed, "-c", "user.email=s@s", "-c", "user.name=s", "commit", "-q", "--allow-empty", "-m", `#${n} — work`); sh(seed, "push", "-q", "origin", `HEAD:refs/heads/cook/${n}`); }
-  fake.prs.push(...tickets.map((n, index) => ({ number: 100 + index, head: `cook/${n}`, checks: "SUCCESS", merged: false, base: "main" })));
+  fake.prs.push(...tickets.map((n, index) => ({ number: 100 + index, head: `cook/${n}`, checks: "SUCCESS" as const, merged: false, base: "main" })));
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const passes: string[] = [];
   const read = readSettings(readFileSync(join(import.meta.dirname, "..", "..", "..", ".brigade", "kitchen.json"), "utf8"));
