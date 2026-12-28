@@ -8,7 +8,6 @@ import { describe, test } from "node:test";
 import { forTheBar } from "../../../src/bar.ts";
 import { EXAMPLE } from "../../../src/config.ts";
 import { PALETTE } from "../../../src/colors.ts";
-
 import { HEADINGS } from "../../../src/tabs.ts";
 import { calibrationRecommended, EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import type { StationVue } from "../../../src/stations/stations.ts";

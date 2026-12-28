@@ -53,7 +53,7 @@ const environment = (): Record<string, string> =>
 export function openPty(launch: Launch): Pty {
   // node-pty charge son binaire dès qu'il est importé, et lève là où il n'en a
   // pas : il n'est donc chargé qu'ici, à l'usage. Ce module, lui, se charge
-  // partout — c'est ce qui laisse `ptyDisponible` répondre sur Linux.
+  // partout — c'est ce qui laisse `ptyAvailable` répondre sur Linux.
   const { spawn } = require("node-pty") as typeof import("node-pty");
   // Une ligne déjà écrite pour Windows (le plan du second) part telle quelle : node-pty la prend en une chaîne.
   const pty = spawn(launch.commande, launch.verbatim === true ? launch.args.join(" ") : launch.args, {

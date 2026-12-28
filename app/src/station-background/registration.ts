@@ -16,7 +16,7 @@ export const ARGUMENT_BACKGROUND = "--station-fond";
 const KEY_RUN = "HKCU\\Software\\Microsoft\\Windows\\CurrentVersion\\Run";
 const VALUE_RUN = "brigade-station";
 // Ce que l'app écrit dans le dossier de la station Windows quand c'est elle qui l'inscrit : l'icône de fond la sait
-// installée (tray-background/system.ts, `stationDeFondInstallee`), et « Quit the station » arrête son hôte (`station.pid`).
+// installée (tray-background/system.ts, `stationOfBackgroundInstalled`), et « Quit the station » arrête son hôte (`station.pid`).
 export const REGISTERED_BY_THE_APP = "inscrite-par-l-app";
 const BRAND = "Written by the brigade app (app/src/station-background/registration.ts)";
 // Ce que l'app écrivait avant le renommage en anglais : ces plists sont les siens, ils sont réécrits.
