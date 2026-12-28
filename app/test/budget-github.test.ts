@@ -14,7 +14,7 @@ import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "../src/b
 import { readConditional, type MemoryOfReads } from "../src/board/rail-github.ts";
 import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../src/vue/served/freshness.ts";
 import { holdReadsOfBoard } from "../src/board/rail.ts";
-import { shareOfCardsAssigned } from "../src/vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned } from "../src/vue/connection-github/cards-assigned.ts";
 
 const START = Date.parse("2026-11-09T08:00:00.000Z");
 const MINUTE = 60_000;

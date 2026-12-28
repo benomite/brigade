@@ -1,7 +1,7 @@
 // @ts-check
 // Le rail d'un projet, posé dans la page : l'onglet Stations, Agents, Know-how, ou le rail lu sur GitHub — TODO en tête, le
 // kanban dessous. La vue lui prête ce qu'elle tient (`env`) ; il ne tient que la rangée des colonnes et son défilement.
-import { setThePause } from "../cooks/github-pause.js";
+import { setThePause } from "../agents/github-pause.js";
 import { waitExhausted, RAIL_NOT_READ } from "../wait-of-rail.js";
 import { nameOfStep } from "../name-of-step.js";
 import { hourOf, ageOfRail } from "../rail-age.js";

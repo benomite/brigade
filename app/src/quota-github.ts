@@ -1,10 +1,10 @@
 // Le quota GitHub du compte, lu de GitHub lui-même : `GET /rate_limit`, que GitHub ne compte pas sur le budget
 // horaire du jeton. Aucun runtime ne donne plus `quotaGithub` : c'est l'app qui le lit, hors du budget de ses
 // lectures (budget-github.ts) — la pause ne le retient pas, et il ne s'y compte pas. Au plus une lecture par minute ;
-// une lecture ratée garde la dernière bonne. La jauge de l'onglet Stations le dessine (vue/stations-quota/).
+// une lecture ratée garde la dernière bonne. La jauge de l'onglet Stations le dessine (vue/stations/).
 import type { CallGitHub } from "./account/board/client.ts";
 import type { ReadOfBoardOfRepository } from "./board/read.ts";
-import type { QuotaGithub } from "./vue/stations-quota/quota-read.ts";
+import type { QuotaGithub } from "./vue/stations/quota-read.ts";
 
 // Le seul chemin que GitHub ne compte pas : https://docs.github.com/en/rest/rate-limit/rate-limit
 const RATE_LIMIT = "/rate_limit";

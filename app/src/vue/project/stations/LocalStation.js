@@ -1,5 +1,5 @@
 // @ts-check
-// La station locale : sur l'onglet Stations, dans « Details » de la carte de cet ordinateur (stations-tab/). Ce que la
+// La station locale : sur l'onglet Stations, dans « Details » de la carte de cet ordinateur (stations/). Ce que la
 // station de cet ordinateur a de plus que les autres : ses dossiers — le clone du projet et les worktrees de ses cooks
 // —, son bac à sable — les tickets ordinaires qu'elle y prend, et combien de cooks à la fois — et sa connexion à
 // Claude. Une autre station n'en montre que sa connexion à Claude, telle qu'elle la publie (`connexionALaStation`).
@@ -13,14 +13,14 @@
 import { block, hover } from "../../bricks.js";
 import { lineError } from "../../components/line-error/line-error.js";
 import { rowOfSetting, saysOfSetting } from "../../components/setting/setting.js";
-import { nameOf, WORDS } from "../../engine/engines.js";
+import { nameOf, WORDS } from "../../stations/engines.js";
 import { levelOf } from "../../levels.js";
 import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../../projects/projects.ts").FoldersOfTheStation} Folders */
 /** @typedef {Pick<import("../../../stations/stations.ts").StationVue, "id" | "nom" | "max">} Station */
-/** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../engine/engines.js").EngineShown[] }} EnginesOffered */
+/** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../stations/engines.js").EngineShown[] }} EnginesOffered */
 /**
  * Ce que le bloc montre. `poste` : le nom que l'écran donne à cet ordinateur (« this Mac »). `station` : la station de
  * cet ordinateur telle que GitHub la publie — indéfinie tant qu'elle n'est pas lue, nulle quand cet appareil n'en a pas
