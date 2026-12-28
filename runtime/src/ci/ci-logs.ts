@@ -7,8 +7,8 @@ import { attempt } from "../shared/index.ts";
 type Logs = Pick<Gestures, "failedLogs">;
 type Red = { number: number; checks: string };
 export const LOG_LIMIT = 4_000_000;
-export const TAIL_LINES = 40;
-export const TAIL_CHARACTERS = 6000;
+const TAIL_LINES = 40;
+const TAIL_CHARACTERS = 6000;
 export const ciLogsDir = (worktree: string) => `${worktree}.ci`;
 export const ciLogPaths = (worktree: string): string[] => attempt(() => readdirSync(ciLogsDir(worktree)), []).sort().map((name) => join(ciLogsDir(worktree), name));
 
@@ -18,10 +18,10 @@ export function boundedLog(log: string, limit = LOG_LIMIT): string {
   return `${log.slice(0, head)}[… the kitchen cut ${cut.split("\n").length - 1} lines (${cut.length} characters) here: a job's log is kept to ${limit} characters, its start and its end …]\n${log.slice(tail)}`;
 }
 
-export const logTail = (log: string): string => log.trimEnd().split("\n").slice(-TAIL_LINES).join("\n").slice(-TAIL_CHARACTERS);
+const logTail = (log: string): string => log.trimEnd().split("\n").slice(-TAIL_LINES).join("\n").slice(-TAIL_CHARACTERS);
 
 export const ciLogsOf = (act: Logs, mask: (raw: string) => string) => (pr: number): Promise<string> =>
-  act.failedLogs(pr).then((logs) => logs.length === 0 ? "\n\nNo failed job could be named: the check runs of the PR head hold no red job with a readable log." : `\n\nThe failed jobs (their cook gets each one's whole log as a file):${logs.map((one) => `\n- ${one.name}${one.steps ? ` — ${mask(one.steps)}` : ""}\n\n\`\`\`\`\n${mask(logTail(one.log))}\n\`\`\`\``).join("")}`,
+  act.failedLogs(pr).then((logs) => logs.length === 0 ? "\n\nNo failed job could be named: the check runs of the PR head hold no red job with a readable log." : `\n\nThe failed jobs (their cook gets each one's whole log as a file):${logs.map((one) => `\n- ${one.name}${one.steps ? ` — ${mask(one.steps)}` : ""}\n\n\`\`\`\`\n${logTail(mask(one.log))}\n\`\`\`\``).join("")}`,
     (error: Error) => `\n\nThe logs of the failed jobs could not be read: ${mask(error.message).slice(0, 300)}`);
 
 export const ciLogFiles = (act: Logs, mask: (raw: string) => string) => async (worktree: string, pr?: Red, epic?: number): Promise<string> => {
