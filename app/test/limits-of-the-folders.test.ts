@@ -1,10 +1,3 @@
-// The folders have limits (#5509): the view (app/src/vue/), the main process (the rest of app/src), the runtime (runtime/src) and
-// the one place they share, runtime/src/shared/ (types included). An import that crosses a limit fails here, and says where the code lives.
-//   - main and view reach the runtime only through runtime/src/shared/;
-//   - the runtime never imports the app;
-//   - shared imports nothing but shared (and Node): the phone and the station both carry it.
-// View and main still read each other in the files listed below, as they did before the limits: the lists only shrink. A new import
-// of one file from the other fails; move the code it needs to runtime/src/shared/ instead of adding it to a list.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, normalize, relative, sep } from "node:path";
@@ -28,8 +21,6 @@ export const zoneOf = (path: string): Zone | null =>
     : path.startsWith("runtime/src/") ? "runtime"
     : null;
 
-// Files of the view that the main process reads, and files of the main process that the view reads (paths under app/src/): the
-// crossings that were there when the limits were set.
 const MAIN_READS_THE_VIEW = new Set([
   "vue/addition-project/installation-of-repository.js",
   "vue/bridge.d.ts",
@@ -82,8 +73,6 @@ const VIEW_READS_THE_MAIN = new Set([
   "update/state.ts",
 ]);
 
-// What a source imports by a relative path (`from "…"`, `import("…")`, a JSDoc `import("…")`), and what it loads of the runtime
-// folder with `ofRuntime("shared", "projects.ts")`, as paths under the repository.
 export const importsOf = (file: string, source: string): string[] => [
   ...[...source.matchAll(/(?:\bfrom\s*|\bimport\s*\(\s*|\bimport\s+)["'](\.{1,2}\/[^"'\n]+)["']/g)].map(([, specifier]) => normalize(join(dirname(file), specifier as string))),
   ...[...source.matchAll(/ofRuntime(?:<[^>]*>)?\(((?:\s*"[^"]*"\s*,?)+)\)/g)].map(([, args]) =>
@@ -91,7 +80,6 @@ export const importsOf = (file: string, source: string): string[] => [
   ),
 ].map(toPosix);
 
-// The problem of one import, in words that say where the code should live; null when it stays within the limits.
 export const problemOf = (file: string, target: string): string | null => {
   const from = zoneOf(file);
   const to = zoneOf(target);

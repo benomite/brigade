@@ -1,5 +1,3 @@
-// Le geste d'une carte de TODO (#3132) : une commande longue se lit en entier sur la carte, son bouton « copy » met la
-// commande exacte dans le presse-papiers et dit « copied » ; une carte sans geste n'a pas de bouton.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";

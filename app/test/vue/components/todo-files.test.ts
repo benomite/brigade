@@ -1,5 +1,3 @@
-// The answer field of a TODO card takes files (#6013): the control, the list, the files asked for, what is said before sending, and
-// the whole answer on the branch.
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
@@ -54,7 +52,6 @@ describe("le champ de réponse d'une carte de TODO prend des fichiers (#6013)", 
     input.declencher("change");
     await repos();
     assert.deepEqual(added, [[{ nom: "b.ogg", octets: new Uint8Array([1, 2]) }]]);
-    // The row's own `Add` gives the file for that path.
     buttons(root, ADD_THIS_FILE)[1]!.click();
     Object.assign(input, { files: [{ name: "voice.ogg", arrayBuffer: async () => new Uint8Array([9]).buffer }] });
     input.declencher("change");
@@ -101,7 +98,6 @@ describe("le champ de réponse d'une carte de TODO prend des fichiers (#6013)", 
   });
 });
 
-// A fake GitHub: the Git Data API of one branch, the issue's comments and labels.
 function fakeGitHub() {
   const written = new Map<string, string>();
   const comments: string[] = [];
@@ -140,8 +136,6 @@ describe("la réponse avec deux fichiers, de bout en bout (#6013)", () => {
   test("sur le téléphone, le champ est le même, et la WebView garde le sélecteur de fichiers du système", () => {
     const java = fileURLToPath(new URL("../../../android/natif/app/src/main/java/com/github/benomite/brigade", import.meta.url));
     const activity = readFileSync(`${java}/MainActivity.java`, "utf8");
-    // Capacitor's own web chrome client implements `onShowFileChooser` for `<input type="file">`: the activity must not replace it
-    // with one that does not.
     assert.doesNotMatch(activity, /setWebChromeClient/);
     assert.doesNotMatch(activity, /WebChromeClient/);
     assert.match(readFileSync(new URL("../../../src/vue/home/question.js", import.meta.url), "utf8"), /components\/card\/todo\.js/);

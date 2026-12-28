@@ -1,14 +1,9 @@
-// La fiche du projet sous Settings (#4240) : les huit articles de `.brigade/fiche-projet.json`, chacun dans son champ — un
-// texte sur une ligne, une liste une entrée par ligne —, changés et écrits par « Save ». Un article requis laissé vide est
-// refusé en le nommant, rien n'est écrit ; une fiche absente ne montre rien et ne crée rien ; une fiche qui ne se lit pas le dit
-// et n'offre aucun champ. L'écran est joué devant un faux document (helpers/false-vue.ts), sur des fichiers en mémoire.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { openProjectSheet } from "../../../src/vue/settings/project-sheet.js";
 import { Fake, repos } from "../../helpers/false-vue.ts";
 
 const CARD = ".brigade/fiche-projet.json";
-// Les mots de l'écran, tels que le chef les lit.
 const WORDS = {
   enregistrer: "Save",
   enCours: "Saving…",
@@ -30,7 +25,6 @@ const FULL = {
   humans: ["the chef"],
 };
 
-// Un dossier en mémoire : ce que `lire` rend, ce que `ecrire` reçoit — une écriture que le test tient, s'il le demande.
 function project(text: string | null | Error, { tenir: hold = false } = {}) {
   let content = text;
   const readings: string[] = [];

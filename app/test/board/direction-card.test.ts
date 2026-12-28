@@ -1,5 +1,3 @@
-// The long-term question card (#6386): shown when no second is open, the rail and backlog are empty and the Direction says nothing
-// more; gone as soon as one of those stops holding; never on a doc that cannot be read.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { readDirectionQuestion, readDirection, productDocPath, type ReadFile } from "../../src/board/direction-card.ts";

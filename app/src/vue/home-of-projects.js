@@ -19,8 +19,6 @@ const block = (document, balise, text) => {
   return created;
 };
 
-// L'accueil : les projets dans l'ordre du fichier, puis les stations, puis la santé — tels que le
-// process principal les a dits (home.ts). Un projet qu'il ne dit pas encore attend sa première lecture.
 /** @param {Project} project */
 export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.onglet) === undefined ? {} : { couleur: couleurs?.accent ?? couleurs?.onglet };
 
@@ -57,16 +55,13 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  * }} EnvOfTheHome
  */
 
-// Where the project's tickets and code live, in chips — only a project with a GitLab service has them, so a GitHub project's row is the one it always was.
 /** @param {{ tickets?: string, code?: string }} project */
 const chipsOfTheProject = (project) => {
   const services = servicesOf({ ticketStore: project.tickets, codeHost: project.code });
   return usesGitLab(services) ? { puces: chipsOf(services) } : {};
 };
 
-// What the pass merged and the chef looks at afterwards, one list per project read (todo/look.js): beside the questions, never counted
-// in « need a human ». A project that is read only shows none.
-/** The projects whose cards to look at the chef unfolded here. @type {Set<string>} */
+/** @type {Set<string>} */
 const looksUnfolded = new Set();
 
 /** @param {Document} document @param {EnvOfTheHome} env */
@@ -76,18 +71,13 @@ function looksOfProjects(document, env) {
     if (held === undefined || !("tableau" in held) || held.tableau.lectureSeule !== undefined) return [];
     const looks = setTheLooks(document, { cartes: held.tableau.toLookAt ?? [], projet: project.nom, lire: (ticket) => env.brigade.readLook(project.nom, ticket), ecarter: (ticket) => env.brigade.dismissLook(project.nom, ticket), remarquer: (ticket, remark) => env.brigade.remarkOnLook(project.nom, ticket, remark), brouillons: env.draftsOfLooks, deplie: looksUnfolded.has(project.nom), deplier: (opened) => void (opened ? looksUnfolded.add(project.nom) : looksUnfolded.delete(project.nom)), telephone: env.narrow() });
     if (looks === undefined) return [];
-    // The name goes in the <summary>, which stays visible folded: the home shows one such line per project.
     const [summary] = looks.querySelectorAll("summary");
     if (summary !== undefined) summary.textContent = `${project.nom} — ${summary.textContent}`;
     return [looks];
   });
 }
 
-// What awaits the chef on every project, under the head: each project's TODO as it sits at the top of the project
-// (kitchen/kitchen.js), its name and color above it, every card unfolded with its ticket, its question and its gestures. A
-// project that is read only shows its cards without a button. On a narrow window a card's number opens it full screen
-// (home/question.js); on a wide one it opens the project and the card's sheet, a design review its full-screen view.
-/** The projects whose TODO the chef folded here. @type {Set<string>} */
+/** @type {Set<string>} */
 const todosFolded = new Set();
 
 /** @param {Document} document @param {EnvOfTheHome} env */
@@ -120,8 +110,6 @@ function todosOfProjects(document, env) {
 /** @param {Document} document @param {EnvOfTheHome} env */
 export function holdTheHome(document, env) {
   const { heldOnes } = env;
-  // Le N de « TODO (N) » d'un projet dont le rail est lu, que l'accueil montre aussi : le même compte, des mêmes cartes.
-  // Rien tant que ce qui attend le chef n'est pas lu : l'accueil garde alors ce que le process principal en dit (home.ts).
   /** @param {string} name @returns {number | undefined} */
   function accountOfTodo(name) {
     const held = heldOnes.get(name);
@@ -132,7 +120,6 @@ export function holdTheHome(document, env) {
 
   function setHome() {
     const lines = new Map((env.homeSeen()?.projets ?? []).map((line) => [line.nom, line]));
-    // Une ligne par projet (home/projects/) : son état parmi les quatre, ses stations, et toute la ligne l'ouvre.
     const actionsOfBlock = { ouvrir: (/** @type {string} */ name) => {
         const project = env.configuration().projets.find((oneOf) => oneOf.nom === name);
         if (project !== undefined) void env.open(project);
@@ -146,7 +133,6 @@ export function holdTheHome(document, env) {
         const expected = { nom: project.nom, ton: "gris", dit: "first read in progress…", survol: "" };
         const told = lines.get(project.nom);
         const reading = readings.get(project.nom) ?? { kind: "waiting" };
-        // The head counts from this reading: a row not told yet, or told quiet while the reading has cooks or questions, says the reading.
         const ofReading = lineOfReading(project.nom, reading, awaitingOf.get(project.nom) ?? 0);
         const line = ofReading !== undefined && (told === undefined || (stateOfTheLine(told) === "idle" && stateOfTheLine(ofReading) !== "idle")) ? ofReading : (told ?? expected);
         const server = env.serverOf(project)?.nom;
@@ -158,7 +144,6 @@ export function holdTheHome(document, env) {
       }),
       actionsOfBlock,
     );
-    // La cuisine de cet ordinateur arrêtée se dit une fois, en tête : dans la carte de la démo quand elle est là, sinon seule.
     const stopped = env.phoneSeen() === undefined ? kitchenStopped(env.configuration().projets) : undefined;
     const demo = env.phoneSeen() === undefined ? env.demo(document, ofProjects.length === 0, stopped) : undefined;
     env.headOfTheHome.replaceChildren(
@@ -167,8 +152,6 @@ export function holdTheHome(document, env) {
         projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
       }), ...todosOfProjects(document, env), ...looksOfProjects(document, env)]),
     );
-    // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github/connection-github.js) : la section dit ce
-    // qui manque à leur liste.
     env.projectsOfTheHome.replaceChildren(
       ...(env.phoneSeen()?.github !== undefined
         ? [...setTheListGitHub(document, /** @type {NonNullable<ReturnType<typeof env.phoneSeen>>} */ (env.phoneSeen()), ofProjects.length, () => void env.forgetThePhone()), ...ofProjects]

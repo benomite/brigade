@@ -1,6 +1,3 @@
-// La fiche du projet dans l'app (#4240) : le projet ouvert montre sa fiche sous Settings, lue et écrite par le pont
-// (`lireUnFichierDuProjet`, `ecrireUnFichierDuProjet`, que main.ts sert depuis le dossier du projet). La vue est jouée telle
-// qu'elle est, devant un faux document et un faux pont (helpers/false-vue.ts).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../../../src/bar.ts";
