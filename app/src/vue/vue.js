@@ -465,7 +465,6 @@ function show() {
           ...(narrow() ? [ofPage(CONVERSATION_TAB)] : []),
         ]),
   );
-  // Sur un écran étroit, la rangée défile : l'onglet choisi — Second, le dernier — y reste en vue.
   [...tabsOfProject.children].find((one) => one.ariaSelected === "true")?.scrollIntoView?.({ inline: "nearest", block: "nearest" });
   /** @param {string} title @param {number | undefined} id */
   const terminal = (title, id) => tab(title, () => showARight(id), current !== undefined && (id === undefined ? right === undefined || right.terminal.genre === "second" : id === right?.terminal.id));
