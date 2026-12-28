@@ -8,11 +8,14 @@ import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCod
 import type { StartRequest } from "../engine/index.ts";
 import { cookStart } from "../worktree-setup/index.ts";
 
-export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof projectRules>[1]): Promise<HostRule[]> {
-  const read = (file: string) => git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
+export const baseReader = (git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string) => (file: string) =>
+  git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
     if (timedOut(error)) throw error;
     return null;
   });
+
+export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof projectRules>[1]): Promise<HostRule[]> {
+  const read = baseReader(git, clone, base);
   return projectRules(projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE)).hosts, services);
 }
 
