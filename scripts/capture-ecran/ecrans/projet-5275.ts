@@ -8,7 +8,7 @@ import { carteDe, configuration, cuisine, demarrage, type Ecran, type Envoi, MAI
 import { PROJETS as BASE, RENDUS as FIGEES } from "./cuisine-figee.ts";
 import { RENDUS as EPOPEES } from "./cuisine-epopees.ts";
 
-const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "fil repris : la session d'hier", arrete: false };
+const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "thread resumed: yesterday's session", arrete: false };
 const MIN = 60_000;
 const il_y_a = (ms: number) => Date.parse(MAINTENANT) - ms;
 const issue = (n: number) => `https://github.com/chef/parade/issues/${n}`;

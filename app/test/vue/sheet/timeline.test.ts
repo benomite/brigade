@@ -33,6 +33,17 @@ describe("a ticket's life on one line (#4045)", () => {
     assert.deepEqual(stretches.map(({ style }) => style.getPropertyValue("--duree")), ["0.1", "0.3", "0.1", "0", "0.5", "0"]);
   });
 
+  test("a legend under the line names its marks: a step, a send-back when there is one, a stretch as long as its step (#6435)", () => {
+    const legendOf = (steps: Event[]) => (renderTimeline(doc, `orchard#${++sheets}`, steps) as Fake[])[3];
+    const full = legendOf(LIFE) ?? assert.fail("no legend");
+    assert.equal(full.className, "legende");
+    assert.deepEqual(full.children.map(({ textContent }) => textContent), ["a step", "sent back by the pass", "as long as its step lasted"]);
+    assert.deepEqual(full.children.map((item) => item.children[0]?.dataset.event), [undefined, "sent back", undefined]);
+    const smooth = legendOf(LIFE.filter(({ event }) => event !== "sent back")) ?? assert.fail("no legend");
+    assert.deepEqual(smooth.children.map(({ textContent }) => textContent), ["a step", "as long as its step lasted"]);
+    assert.equal(legendOf(LIFE.slice(0, 1)), undefined);
+  });
+
   test("it opens on the last step, the ticket's state now: no duration for it", () => {
     const { said, line, shown } = draw();
     assert.equal(shown(), 5);

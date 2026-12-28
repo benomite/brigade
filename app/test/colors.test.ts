@@ -354,7 +354,7 @@ describe("les couleurs dans la vue", () => {
     await repos();
     assert.equal(caseOf(vue, 1).style.getPropertyValue("--teinte"), "#f28cbf");
     assert.equal(accent(), "#f2994a");
-    assert.deepEqual(pills(vue, 0).filter(({ ariaPressed }) => ariaPressed === "true").map(({ title }) => title), ["tab, in the bar: pink"]);
+    assert.deepEqual(pills(vue, 0).filter(({ ariaPressed }) => ariaPressed === "true").map(({ title }) => title), ["Tab, in the bar: pink"]);
   });
 
   test("un choix refusé le dit sous les couleurs ; une couleur libre se montre au bout de la palette, pressée, sans geste", async () => {
@@ -364,7 +364,7 @@ describe("les couleurs dans la vue", () => {
     await openRead(vue, "Settings");
     const own = pills(vue, 0).at(-1);
     assert.equal(own?.style.getPropertyValue("--teinte"), "#b08fd0");
-    assert.equal(own?.title, "tab, in the bar: #b08fd0, your own color");
+    assert.equal(own?.title, "Tab, in the bar: #b08fd0, your own color");
     assert.equal(own?.ariaPressed, "true");
     assert.equal(own?.disabled, true);
     assert.equal(pills(vue, 0).length, PALETTE.length + 1);
@@ -382,8 +382,8 @@ describe("les couleurs dans la vue", () => {
     await openRead(vue, "Settings");
     const free = vue.element("couleurs").dessous("input");
     assert.deepEqual(free.map(({ type, title, value }) => [type, title, value]), [
-      ["color", "tab, in the bar: another color…", "#a98cf2"],
-      ["color", "accent, in the space: another color…", "#25c0c5"],
+      ["color", "Tab, in the bar: another color…", "#a98cf2"],
+      ["color", "Accent, in the space: another color…", "#25c0c5"],
     ]);
     assert.deepEqual(vue.element("couleurs").dessous("label").map(({ textContent }) => textContent), ["other…", "other…"]);
     const [tab, accentFree] = free;
@@ -408,7 +408,7 @@ describe("les couleurs dans la vue", () => {
     // Chaque avertissement sous la ligne de son rôle.
     assert.deepEqual(
       vue.element("couleurs").children.map((line) => line.dessous("p").filter(({ className }) => className === "dit refus").map(({ textContent }) => textContent)),
-      [["tab, in the bar: close to green, a state color — kept anyway"], ["accent, in the space: close to the tab of fanfare — kept anyway"]],
+      [["Tab, in the bar: close to green, a state color — kept anyway"], ["Accent, in the space: close to the tab of fanfare — kept anyway"]],
     );
     // Gardée : pressée au bout de sa rangée, et sur la case de la barre.
     assert.equal(pills(vue, 0).at(-1)?.ariaPressed, "true");
@@ -417,7 +417,7 @@ describe("les couleurs dans la vue", () => {
     // Une teinte de la palette choisie à sa place : plus rien à dire.
     vue.dire("surConfiguration", forTheBar({ chemin: "/tmp/app.json", projets: [{ ...near, couleurs: { onglet: "#a98cf2", accent: "#f08dbe" } }, FANFARE] }, () => true), []);
     await repos();
-    assert.deepEqual(saidOnes(vue), ["accent, in the space: close to the tab of fanfare — kept anyway"]);
+    assert.deepEqual(saidOnes(vue), ["Accent, in the space: close to the tab of fanfare — kept anyway"]);
   });
 
   test("la vue ne pose que deux variables — l'accent et la teinte d'un projet — et aucune règle d'état ne les nomme", () => {

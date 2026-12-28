@@ -42,7 +42,13 @@ test("waiting for a human: a child that needs one, the chef's merge, the chef's 
 
 test("held with nothing for the chef: with the reason, `parked` only for an epic that carries the label", () => {
   const g = groupEpics(board([epic(1, { isParked: true }), epic(2, { left: [{ ticket: 8, why: "depends", on: 5 }, { ticket: 9, why: "idle" }] })]));
-  assert.deepEqual(g.held.map((one) => one.reason), ["parked", "#8 waits for #5, #9 has nothing ready"]);
+  assert.deepEqual(g.held.map((one) => one.reason), ["parked", "waits for #5 · 1 not ready"]);
+});
+
+test("a held epic's reason says what holds it in one line, never each child the rail already shows (#6435)", () => {
+  const left = [{ ticket: 8, why: "depends", on: 5 }, { ticket: 9, why: "depends", on: 5 }, { ticket: 10, why: "depends", on: 8 }, { ticket: 11, why: "parked" }, { ticket: 12, why: "idle" }, { ticket: 13, why: "idle" }] as const;
+  const g = groupEpics(board([epic(2, { left: [...left] }), epic(3, { left: [{ ticket: 14, why: "parked" }] })]));
+  assert.deepEqual(g.held.map((one) => one.reason), ["waits for #5, #8 · 1 parked · 2 not ready", "1 parked"]);
 });
 
 test("an epic not split yet: on the rail (`fire`), the manager will split it; without `fire`, it is off the rail (#5634)", () => {

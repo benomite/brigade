@@ -42,12 +42,11 @@ export function checkLocalSandbox(sondes: Probes, places: Places, hosts: HostRul
 
 export function setUpSandbox(args: readonly string[], given: SandboxConfig): string[] {
   const own = args.indexOf("--settings");
-  const mine = own !== -1 && own + 1 < args.length ? (JSON.parse(args[own + 1] as string) as { hooks?: Record<string, unknown[]> }) : null;
-  if (own !== -1 && mine === null) throw new Error("arguments de `claude` avec un `--settings` sans valeur");
+  const mine = own === -1 ? {} : (JSON.parse(args[own + 1] as string) as { hooks?: Record<string, unknown[]> });
   const hooks: Record<string, unknown[]> = { ...(given.reglages.hooks as Record<string, unknown[]>) };
-  for (const [event, more] of Object.entries(mine?.hooks ?? {})) hooks[event] = [...(hooks[event] ?? []), ...more];
-  const config: SandboxConfig = mine === null ? given : { ...given, reglages: { ...given.reglages, hooks: hooks as unknown as typeof given.reglages.hooks } };
-  const rest = mine === null ? args : [...args.slice(0, own), ...args.slice(own + 2)];
+  for (const [event, more] of Object.entries(mine.hooks ?? {})) hooks[event] = [...(hooks[event] ?? []), ...more];
+  const config: SandboxConfig = { ...given, reglages: { ...given.reglages, hooks: hooks as unknown as typeof given.reglages.hooks } };
+  const rest = own === -1 ? args : [...args.slice(0, own), ...args.slice(own + 2)];
   const mode = rest.indexOf("--permission-mode");
   if (mode !== -1 && mode + 1 < rest.length) return [...rest.slice(0, mode), ...sandboxArguments(config), ...rest.slice(mode + 2)];
   const sources = rest.indexOf("--setting-sources");

@@ -8,5 +8,5 @@ export const ecran: Ecran = {
   largeur: 1440,
   hauteur: 900,
   etapes: [OUVRIR, ONGLET_STATIONS, DEMENAGER, { cliquer: '#stations-du-projet .demenagement button[data-vers="macbook"]' }],
-  donnees: () => donnees(SUR_LA_BOX, { demenagerLaCuisine: { refus: "la configuration du bac à sable ne tient pas sur ce Mac — sandbox-exec is missing" } }),
+  donnees: () => donnees(SUR_LA_BOX, { demenagerLaCuisine: { refus: "the sandbox configuration does not hold on this Mac: sandbox-exec is missing" } }),
 };
