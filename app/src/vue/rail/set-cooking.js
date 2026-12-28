@@ -1,5 +1,5 @@
 // @ts-check
-import { lineOfAlert } from "../stations-of-cooking.js";
+import { lineOfAlert } from "../stations/line-of-alert.js";
 
 // La ligne d'alerte de Rail, d'après les derniers faits du projet — rien tant que sa box ne répond pas — et ce que la station publie
 // de l'accès à son dépôt et de son refus (projets/demande.ts) ; elle ouvre Stations, qui le détaille.

@@ -41,7 +41,7 @@ import { providerOf } from "./ticket-store/provider.ts";
 import { withTheDirectionQuestion, messageToSecond } from "./board/direction-card.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
-import { shareOfCardsAssigned, holdTheLogin } from "./vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned, holdTheLogin } from "./vue/connection-github/cards-assigned.ts";
 import { tokenOfGh } from "./account/board/token-gh.ts";
 import { holdTheMigration } from "./shared-list/migration.ts";
 import { readTheProjectsOfAccount } from "./account/read-github-phone.ts";

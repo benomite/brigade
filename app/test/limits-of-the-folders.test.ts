@@ -25,11 +25,11 @@ const MAIN_READS_THE_VIEW = new Set([
   "vue/add-project/installation-of-repository.js",
   "vue/bridge.d.ts",
   "vue/card-project/card-project-folder.ts",
-  "vue/cards-assigned/cards-assigned.ts",
+  "vue/connection-github/cards-assigned.ts",
   "vue/know-how/know-how-github.ts",
   "vue/lexicon.js",
   "vue/projects-served/freshness.ts",
-  "vue/stations-quota/quota-read.ts",
+  "vue/stations/quota-read.ts",
   "vue/wait/input.ts",
   "vue/wait/wait-github.ts",
 ]);

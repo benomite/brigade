@@ -1,5 +1,5 @@
 // @ts-check
-import { sentenceOfTop } from "../stations-tab/state.js";
+import { sentenceOfTop } from "../stations/state.js";
 
 /**
  * @param {{ stationsViews: unknown, projectsSeen: unknown, topOfProject: (project: any, now: number) => { haut: any } }} read

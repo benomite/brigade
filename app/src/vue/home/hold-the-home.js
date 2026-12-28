@@ -1,5 +1,5 @@
 // @ts-check
-import { setTheListGitHub } from "../connection-github.js";
+import { setTheListGitHub } from "../connection-github/connection-github.js";
 import { tidyTheRail } from "../todo/todo.js";
 import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./projects/projects.js";
 import { setAddition } from "./projects/ProjectsBlock.js";

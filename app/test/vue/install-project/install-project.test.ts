@@ -10,7 +10,7 @@ import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import type { SeenOfStations } from "../../../src/stations/stations.ts";
 import type { Terminal } from "../../../src/terminals.ts";
 import { CLOSE, NOBODY, LATER, setTheRequestOfStation, QUESTION, SERVED_HERE, SERVED_BY, holdTheRequestsOfStation } from "../../../src/vue/install-project/install-project.js";
-import { HERE, type Choice } from "../../../src/vue/stations-tab/choice.js";
+import { HERE, type Choice } from "../../../src/vue/stations/choice.js";
 import { Fake, playTheVue, type Played, type Answers, repos } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
