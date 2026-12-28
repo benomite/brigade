@@ -4,23 +4,23 @@
 // Un clic sur un choix envoie la réponse, et la carte la dit envoyée, en attente de la cuisine, sans autre clic. Ce que
 // la vue sait montrer d'une réponse lue — jouée, ou pas jouée et pourquoi — se joue sur le module seul, une réponse
 // écrite à la main.
-// Le module de la carte est aussi lu seul, sur un faux document (vue/card-todo.js).
+// Le module de la carte est aussi lu seul, sur un faux document (vue/components/card/todo.js).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { forTheBar } from "../../src/bar.ts";
-import { cardOfChefOfTodo, type CardRead, type SendSeen, type Rendered } from "../../src/card-todo.ts";
-import type { CardOfChef } from "../../src/board/todo-github.ts";
-import { EXAMPLE } from "../../src/config.ts";
-import { PALETTE } from "../../src/colors.ts";
-import { readWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
-import { holdFacts, type Facts } from "../../src/facts.ts";
-import { HEADINGS } from "../../src/tabs.ts";
-import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
-import type { Reading } from "../../src/box.ts";
-import { WITHOUT_DONE } from "../../src/actions-github.ts";
-import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../src/vue/components/card-todo/card-todo.js";
-import { Fake, type Played, playTheVue, type Answers, repos } from "../helpers/false-vue.ts";
-import { red } from "../helpers/red.ts";
+import { forTheBar } from "../../../src/bar.ts";
+import { cardOfChefOfTodo, type CardRead, type SendSeen, type Rendered } from "../../../src/card-todo.ts";
+import type { CardOfChef } from "../../../src/board/todo-github.ts";
+import { EXAMPLE } from "../../../src/config.ts";
+import { PALETTE } from "../../../src/colors.ts";
+import { readWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
+import { holdFacts, type Facts } from "../../../src/facts.ts";
+import { HEADINGS } from "../../../src/tabs.ts";
+import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
+import type { Reading } from "../../../src/box.ts";
+import { WITHOUT_DONE } from "../../../src/actions-github.ts";
+import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../../src/vue/components/card/todo.js";
+import { Fake, type Played, playTheVue, type Answers, repos } from "../../helpers/false-vue.ts";
+import { red } from "../../helpers/red.ts";
 
 const A = "2026-10-21T10:04:12.000Z";
 const PARADE = "parade";

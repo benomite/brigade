@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { writeInTheProject, readInTheProject } from "../../src/vue/card-project/card-project-folder.ts";
+import { writeInTheProject, readInTheProject } from "../src/vue/settings/project-sheet-folder.ts";
 
 function folder() {
   const path = mkdtempSync(join(tmpdir(), "fiche-projet-dossier-"));

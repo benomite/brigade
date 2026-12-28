@@ -98,7 +98,7 @@ export type Bridge = {
   // Ouvre dans le navigateur une page où autoriser brigade sur GitHub — une de celles qu'une station a publiées —, ou une page que le parcours d'un projet neuf montre : son geste, son ticket de préparation, sa PR.
   autoriserSurGitHub(url: string): Promise<boolean>;
   ouvrirLaProposition(url: string): Promise<boolean>;
-  // La fiche du projet, sous Settings : un fichier du projet, le chemin relatif à son dossier — seul `.brigade/fiche-projet.json` (card-project/card-project-folder.ts). `null` : il n'y est pas. Optionnels : un pont qui ne les porte pas (le téléphone) ne montre pas la section.
+  // La fiche du projet, sous Settings : un fichier du projet, le chemin relatif à son dossier — seul `.brigade/fiche-projet.json` (settings/project-sheet-folder.ts). `null` : il n'y est pas. Optionnels : un pont qui ne les porte pas (le téléphone) ne montre pas la section.
   lireUnFichierDuProjet?(project: string, path: string): Promise<string | null>;
   ecrireUnFichierDuProjet?(project: string, path: string, text: string): Promise<void>;
   reglagesDeLaCuisine?(project: string): Promise<import("../../../runtime/src/shared/kitchen-settings-of-project.ts").ShownSettings>;

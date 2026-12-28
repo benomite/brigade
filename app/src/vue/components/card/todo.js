@@ -1,19 +1,12 @@
 // @ts-check
-// The TODO card, built on the board's card component (components/card): its frame (number, title, size) with the body of one
-// of its forms (docs/design.md, spec 7.4). Skin: `card-todo.css`; the gestures' bookkeeping: `answer.js`.
-//   question  context, the choices (the recommended one first, with its reason), free text, `Ask the second`, `Open on GitHub`
-//   task      a `human` task: its title and `See what to do on GitHub`
-//   sending, sent, not sent: `Sending "<answer>"…`, a small two-line record, `Nothing was sent. Your answer is still here.`
-// A click on a choice is the answer; its price is on hover. The text leaves by its button, never by Enter. This module does not
-// touch `document`: it receives what creates an element and what each gesture calls.
 
 import { buttonAction, priceSays, recommendationOf, hover } from "../../bricks.js";
 import { button as buttonOfTheFamily } from "../button/button.js";
-import { card as cardOfTheBoard } from "../card/card.js";
+import { card as cardOfTheBoard } from "./card.js";
 import { OPEN_DESIGN, RETRY, ADD_FILES } from "../../lexicon.js";
-import { givenFor, problemsOfFiles, sizeSaid } from "../../todo-card/files.js";
-import { rowOfSecond } from "../../todo-card/ask-at-second.js";
-import { blockOfAction, actionOfTheQuestion } from "../../todo-card/action.js";
+import { givenFor, problemsOfFiles, sizeSaid } from "./todo-files.js";
+import { rowOfSecond } from "./todo-ask-at-second.js";
+import { blockOfAction, actionOfTheQuestion } from "./todo-action.js";
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../../card-todo.ts").CardOfTodo} CardOfTodo */
@@ -21,9 +14,6 @@ import { blockOfAction, actionOfTheQuestion } from "../../todo-card/action.js";
 /** @typedef {import("../../../card-todo.ts").Rendered} Rendered */
 /** @typedef {import("../../../card-todo.ts").SendSeen} SendSeen */
 
-// The gesture on its way from this view: `postee` waits for the kitchen until the board says what became of that comment or a
-// newer one; `refus` did not (all) go: `reponse` to try again, `incertain` when something may be written (a retry then reads GitHub
-// first and finishes the missing step; absent, nothing was written).
 /**
  * @typedef {{ etape: "repos" }
  *   | { etape: "envoi", reponse: Answer }
@@ -60,8 +50,7 @@ export const REMOVE_FILE = "Remove";
 export const GIVEN = "given";
 export const MISSING = "missing";
 export const ADD_THIS_FILE = "Add";
-export { REQUEST_IN_ROUTE, ASK } from "../../todo-card/ask-at-second.js";
-// The free-text field, as the view recognises it to give the keyboard back when the rail is drawn again.
+export { REQUEST_IN_ROUTE, ASK } from "./todo-ask-at-second.js";
 export const FIELD_OF_CARD = "reponse-carte";
 
 /** @param {Answer} answer @param {Rendered | undefined} rendered @returns {State} */
@@ -81,7 +70,6 @@ function seenOfBoard(sending) {
   return { vu: "refus", dit: `${NOT_PLAYED}: ${sending.raison}`, detail: sending.dit };
 }
 
-// What the card shows: the gesture on its way from here first, else what the board says of the last answer.
 /** @param {CardOfTodo} card @param {State} state @returns {Seen} */
 export function seenOfTheCard(card, state) {
   const { envoi: sending } = card;
@@ -108,7 +96,6 @@ function created(doc, tag, text, className) {
   return made;
 }
 
-// The files of an answer: the ones the card asks for, each given or missing (with its own `Add`), the ones attached (name, size,
 
 /** @param {Fabrique} doc @param {readonly { chemin: string, quoi: string }[]} asked @param {import("../../../card-todo.ts").AnswerFile[]} attached @param {{ joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions */
 function setFiles(doc, asked, attached, actions) {
@@ -159,8 +146,6 @@ function setFiles(doc, asked, attached, actions) {
   return block;
 }
 
-// The TODO card of a ticket, in its state. `brouillon`: what the chef typed; `cle` marks the field, so a redrawn rail gives it the
-// keyboard back. Without `fiche` the card has no frame (on the sheet, the title is there). `second`: the request to the second.
 /**
  * @param {Fabrique} doc
  * @param {number} ticket
@@ -175,7 +160,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   const answerInRoute = state.etape === "envoi" ? state.reponse : undefined;
   const { question, resume } = card;
   const sentOne = seenOne.vu === "attente" || seenOne.vu === "jouee";
-  // A refusal that carries its answer is a send that did not (all) go; one from the kitchen (not played) leaves the choices back.
   const notSent = seenOne.vu === "refus" && seenOne.reponse !== undefined;
   const form = card.tache === true ? "task" : inRoute ? "sending" : sentOne ? "sent" : notSent ? "not-sent" : "question";
   const gestures = { openCard: (/** @type {any} */ _, /** @type {any} */ element) => actions.fiche?.(element), openIssue: () => actions.ouvrir?.(), showCard: () => undefined };
@@ -204,7 +188,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     return [root];
   }
 
-  // In this order: what happens, the question, the recommended answer, the buttons; the rest is behind "details".
   const head = [];
   if (resume !== undefined) head.push(created(doc, "p", resume, "resume-carte"));
   const action = actionOfTheQuestion(question);
@@ -214,7 +197,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
   if (recommended !== null) head.push(created(doc, "p", `${RECOMMENDED}: ${recommended.texte}${recommended.pourquoi === null ? "" : ` (${recommended.pourquoi})`}`, "recommandation-carte"));
   const remains = card.contexte === undefined ? [] : [detailsOfCard(doc, card.contexte)];
 
-  // A card that takes files: a missing expected file or one over the limit is said in the field, and nothing is sent.
   const takesFiles = card.fichiers !== undefined && card.design === undefined && !readOnly;
   const asked = card.fichiers ?? [];
   const refusedFiles = created(doc, "p", undefined, "refus refus-fichiers");
@@ -256,7 +238,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     if (sendButton !== undefined) sendButton.disabled = nothingToSend(input.value);
   });
   sentence.append(input, send);
-  // A card with choices folds its field behind a button; without choice, or with a typed text, it stays open.
   const folded = card.choix.length > 0 && draft === "";
   sentence.hidden = folded;
   const openTheField = buttonOfTheFamily(doc, IN_MY_WORDS, undefined, { sorte: "discret" });
@@ -275,7 +256,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
 
   const refusal = (/** @type {string} */ text, /** @type {string} */ detail) => Object.assign(created(doc, "p", text, "refus"), { title: detail });
   if (seenOne.vu === "refus" && notSent) {
-    // Only when nothing was written does the card say so, with both gestures; otherwise it says what may be written.
     const uncertain = seenOne.incertain === true;
     const reason = created(doc, "p", seenOne.dit.replace(/^nothing was sent: (.)/, (_, first) => first.toUpperCase()), "refus-raison");
     const retry = buttonOfTheFamily(doc, RETRY, () => actions.repondre(/** @type {Answer} */ (seenOne.reponse)), { sorte: "recommande" });
@@ -283,7 +263,6 @@ export function setCardOfTodo(doc, ticket, card, state, { brouillon: draft, cle:
     why.append(refusal(uncertain ? seenOne.dit : NOTHING_SENT, seenOne.detail), ...(uncertain ? [retry] : [reason, retry, buttonOfTheFamily(doc, CHANGE_ANSWER, actions.changer, { sorte: "secondaire" })]));
     root.append(...head, why, ...onGithub);
   } else if (readOnly) root.append(...head, ...onGithub, ...remains);
-  // A design review has no choice and no field: one button opens its screen.
   else if (card.design !== undefined && actions.revue !== undefined) root.append(...head, buttonOfTheFamily(doc, OPEN_DESIGN[card.design], actions.revue, { sorte: "recommande" }), ...onGithub, ...remains);
   else root.append(...head, choice, openTheField, sentence, ...files, ...onGithub, ...remains);
   if (seenOne.vu === "refus" && !notSent) root.append(refusal(seenOne.dit, seenOne.detail));

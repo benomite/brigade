@@ -1,9 +1,7 @@
 // @ts-check
-// The long-term question of a project whose kitchen has no work (board/direction-card.ts): one TODO card, with no ticket. Its only
-// gesture is « ask the second », which writes the question in the second without Enter. This module does not touch `document`.
 
-import { button } from "../components/button/button.js";
-import { lineError } from "../components/line-error/line-error.js";
+import { button } from "../button/button.js";
+import { lineError } from "../line-error/line-error.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 

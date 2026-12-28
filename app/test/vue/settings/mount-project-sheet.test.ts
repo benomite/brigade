@@ -3,16 +3,16 @@
 // qu'elle est, devant un faux document et un faux pont (helpers/false-vue.ts).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { forTheBar } from "../../src/bar.ts";
-import { EXAMPLE } from "../../src/config.ts";
-import { PALETTE } from "../../src/colors.ts";
+import { forTheBar } from "../../../src/bar.ts";
+import { EXAMPLE } from "../../../src/config.ts";
+import { PALETTE } from "../../../src/colors.ts";
 
-import { HEADINGS } from "../../src/tabs.ts";
-import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
-import { mountTheCardProject } from "../../src/vue/card-project/mount-card-project.js";
+import { HEADINGS } from "../../../src/tabs.ts";
+import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
+import { mountTheProjectSheet } from "../../../src/vue/settings/mount-project-sheet.js";
 
 const CARD = ".brigade/fiche-projet.json";
-import { Fake, playTheVue, repos } from "../helpers/false-vue.ts";
+import { Fake, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const PARADE = "parade";
 const startup = () => ({
@@ -63,7 +63,7 @@ describe("monterLaFicheProjet", () => {
       const container = new Fake("div");
       container.append(new Fake("section"));
       container.hidden = false;
-      await mountTheCardProject(doc, container, { projet: PARADE, pont: bridge });
+      await mountTheProjectSheet(doc, container, { projet: PARADE, pont: bridge });
       assert.equal(container.hidden, true);
       assert.equal(container.children.length, 0);
     }
@@ -74,8 +74,8 @@ describe("monterLaFicheProjet", () => {
     let release = (_text: string) => {};
     const slow = { lireUnFichierDuProjet: () => new Promise<string>((render) => (release = render)), ecrireUnFichierDuProjet: async () => undefined };
     const bright = { lireUnFichierDuProjet: async () => null, ecrireUnFichierDuProjet: async () => undefined };
-    const quits = mountTheCardProject(doc, container, { projet: "autre", pont: slow });
-    await mountTheCardProject(doc, container, { projet: PARADE, pont: bright });
+    const quits = mountTheProjectSheet(doc, container, { projet: "autre", pont: slow });
+    await mountTheProjectSheet(doc, container, { projet: PARADE, pont: bright });
     release(JSON.stringify(FULL));
     await quits;
     assert.equal(container.dataset.projet, PARADE);

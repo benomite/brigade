@@ -1,9 +1,9 @@
 // @ts-check
 // A question of Home, full screen on a narrow window: a back button with the ticket and its project, then the
-// TODO card of that ticket (components/card-todo), which says the answer's way: `Sending "<answer>"…`, the sent record, or
+// TODO card of that ticket (components/card/todo.js), which says the answer's way: `Sending "<answer>"…`, the sent record, or
 // `Nothing was sent. Your answer is still here.` with `Try again`. The cards that wait for the chef are listed here too.
 // It touches no `document`: it receives what creates an element. Its skin is `question.css`.
-import { seenOfTheCard } from "../components/card-todo/card-todo.js";
+import { seenOfTheCard } from "../components/card/todo.js";
 import { button } from "../components/button/button.js";
 import { nameOf } from "./home.js";
 
@@ -18,7 +18,7 @@ export const BACK = "Back to Home";
  * @param {{ nom: string }[]} projects
  * @param {(project: any) => import("../../facts.ts").Drawable | undefined} heldOf
  * @param {string} column
- * @param {(project: any, ticket: number, todo: Card["todo"]) => import("../components/card-todo/card-todo.js").State} stateOf
+ * @param {(project: any, ticket: number, todo: Card["todo"]) => import("../components/card/todo.js").State} stateOf
  * @returns {Card[]}
  */
 export function cardsAwaiting(projects, heldOf, column, stateOf) {

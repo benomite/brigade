@@ -35,7 +35,7 @@ export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.o
  *   phoneSeen: () => import("./bridge.d.ts").Phone | undefined,
  *   serverOf: (project: Project) => { nom: string } | undefined,
  *   narrow: () => boolean,
- *   stateOfTheCard: (project: Project, ticket: number, todo: import("../card-todo.ts").CardOfTodo) => import("./components/card-todo/card-todo.js").State,
+ *   stateOfTheCard: (project: Project, ticket: number, todo: import("../card-todo.ts").CardOfTodo) => import("./components/card/todo.js").State,
  *   answerAtTheCard: (project: Project, ticket: number, answer: import("../card-todo.ts").Answer) => unknown,
  *   foldsOfTodo: Map<string, { answered: Map<number, string>, later: Set<number> }>,
  *   openCard: (project: Project, card: import("../facts.ts").Card) => unknown,

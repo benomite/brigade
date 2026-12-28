@@ -4,8 +4,8 @@
 // et n'offre aucun champ. L'écran est joué devant un faux document (helpers/false-vue.ts), sur des fichiers en mémoire.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { openCardProject } from "../../src/vue/card-project/card-project.js";
-import { Fake, repos } from "../helpers/false-vue.ts";
+import { openProjectSheet } from "../../../src/vue/settings/project-sheet.js";
+import { Fake, repos } from "../../helpers/false-vue.ts";
 
 const CARD = ".brigade/fiche-projet.json";
 // Les mots de l'écran, tels que le chef les lit.
@@ -46,7 +46,7 @@ function project(text: string | null | Error, { tenir: hold = false } = {}) {
     writes.push({ chemin: path, texte: written });
     content = written;
   };
-  return { lectures: readings, ecritures: writes, tenues: heldEntries, ouvrir: () => openCardProject(doc, { lire: read, ecrire: write }) as unknown as Promise<Fake>, contenu: () => content };
+  return { lectures: readings, ecritures: writes, tenues: heldEntries, ouvrir: () => openProjectSheet(doc, { lire: read, ecrire: write }) as unknown as Promise<Fake>, contenu: () => content };
 }
 const card = (value: unknown = FULL) => project(JSON.stringify(value));
 

@@ -9,7 +9,7 @@ import { button as buttonOfTheFamily } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting as rowOfTheFamily } from "../components/setting/setting.js";
 import { toggleSwitch } from "../components/switch/switch.js";
-import { mountTheCardProject } from "../card-project/mount-card-project.js";
+import { mountTheProjectSheet } from "./mount-project-sheet.js";
 import { rowsOfKitchenSettings } from "../kitchen-settings/kitchen-settings.js";
 import { levelOf } from "../levels.js";
 import { CANCEL, NOT_STILL, YES } from "../lexicon.js";
@@ -247,7 +247,7 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
       statesOfProjects.set(project.nom, kitchenStates);
       void readKitchenSettings(project);
       repositoryGroup.hidden = true;
-      void mountTheCardProject(doc, sheet, { projet: project.nom, pont: brigade }).then(() => (repositoryGroup.hidden = sheet.hidden));
+      void mountTheProjectSheet(doc, sheet, { projet: project.nom, pont: brigade }).then(() => (repositoryGroup.hidden = sheet.hidden));
     },
     setMenuBar,
     readTheIcon,

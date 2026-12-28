@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { readDirectionQuestion, readDirection, productDocPath, type ReadFile } from "../../src/board/direction-card.ts";
-import { setTheDirectionCard } from "../../src/vue/todo-card/direction-card.js";
+import { setTheDirectionCard } from "../../src/vue/components/card/todo-direction.js";
 import type { KitchenBoard } from "../../src/board/kitchen-board.ts";
 
 const card = (ticket: number, kind?: "idea") => ({ ticket, title: "t", url: "u", tries: 0, pr: null, ...(kind === undefined ? {} : { kind }) });

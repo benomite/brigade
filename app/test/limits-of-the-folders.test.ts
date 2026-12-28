@@ -33,7 +33,7 @@ export const zoneOf = (path: string): Zone | null =>
 const MAIN_READS_THE_VIEW = new Set([
   "vue/addition-project/installation-of-repository.js",
   "vue/bridge.d.ts",
-  "vue/card-project/card-project-folder.ts",
+  "vue/settings/project-sheet-folder.ts",
   "vue/cards-assigned/cards-assigned.ts",
   "vue/know-how/know-how-github.ts",
   "vue/lexicon.js",

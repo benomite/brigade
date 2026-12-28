@@ -11,7 +11,7 @@
 /* Only the first open question shows; the line under it unfolds the others. */
 :is(#rail, #tous) .avis-du-todo:not([data-autres]) .entree-du-todo:not([data-plie]) ~ .entree-du-todo:not([data-plie]) { display: none; }
 :is(#rail, #tous) .avis-du-todo .ligne-du-todo { font-weight: 600; color: var(--rouge-clair); }
-/* The long-term question of an empty kitchen (todo-card/direction-card.js): the same frame, the question in bold. */
+/* The long-term question of an empty kitchen (components/card/todo-direction.js): the same frame, the question in bold. */
 #rail .avis-du-todo.carte-de-direction { background: var(--human); color: var(--human-ink); }
 #rail .avis-du-todo.carte-de-direction p.question { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 :is(#rail, #tous) .todo-du-rail .tete-du-todo { flex: none; align-self: center; font-weight: 600; color: var(--rouge-clair); }

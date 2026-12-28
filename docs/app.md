@@ -375,7 +375,7 @@ propose the change by pull request (`app/src/vue/know-how/`).
 One page over the rail, in two parts and a removal (`app/src/vue/settings/`). **In this app**, applied as soon as a control
 changes, one row each (`app/src/vue/components/setting/`): the label in the bar, the two colors, `Menu bar` (`Notification
 area` on Windows); every label starts with a capital. **In the repository**, shared by the project: the project sheet (`.brigade/fiche-projet.json`, eight items
-and `Save`, `app/src/vue/card-project/`), shown only where the project's files can be read and the project has a sheet: with none, the part is absent (#6435). Last, `Remove from the app…`, which
+and `Save`, `app/src/vue/settings/project-sheet.js`), shown only where the project's files can be read and the project has a sheet: with none, the part is absent (#6435). Last, `Remove from the app…`, which
 asks `Yes, remove "<name>" from the app` first. A color warning is a line under its row ([colors](#a-projects-colors)). The
 project's own settings change by pull request ([reglages.md](reglages.md)); the look is in [design.md](design.md).
 
@@ -463,7 +463,7 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
   something without a TODO question), its number, its title, one line of words, at most one signal line, the `parked` line, then
   `awaits <logins>`; a click on the card opens its sheet. The answers kept after a card left TODO (`setTheCardsResolved` in
   `app/src/vue/vue.js`) are a large card with no title: the number, the question it asked, the text to copy or `dismiss`.
-- **The TODO card** (`app/src/vue/components/card-todo/`): the board's card with the body of one of four forms (spec 7.4, and
+- **The TODO card** (`app/src/vue/components/card/todo.js`, the `todo` variant): the board's card with the body of one of four forms (spec 7.4, and
   `docs/design.md` section 3). A **question**: context, the choices (the recommended one first, with its reason), a field folded
   behind `answer in my own words`, `ask the second`, `Open on GitHub`. A **merge**: why it waits, the PR, the protected files by
   path, `Merge`, `Read the change` and a field to ask for a change. A **task** (`human`, read like `parked:chef` from the open issues, no comment needed): the title and `See what to do on GitHub`.

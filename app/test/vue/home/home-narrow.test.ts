@@ -167,7 +167,7 @@ describe("the skin, read: targets of 44px, body text of 15px, fields of 16px", (
     assert.match(css, /#tous \{[^}]*font-size: var\(--taille-intertitre\)/);
   });
   test("the card's choices are 15px and its field 16px on a narrow window", () => {
-    const css = narrowPart(read("components/card-todo/card-todo.css"));
+    const css = narrowPart(read("components/card/todo.css"));
     assert.match(css, /choix-carte[^{]*\{[^}]*font-size: var\(--taille-intertitre\)/);
     assert.match(css, /textarea \{[^}]*min-height: 44px;[^}]*font-size: var\(--size-field\)/);
     assert.match(read("tokens.css"), /--size-field: 16px/);

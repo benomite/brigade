@@ -21,9 +21,9 @@ import { heldCardOf } from "./components/card/held.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
-import { FIELD_OF_CARD, detailsOfCard } from "./components/card-todo/card-todo.js";
-import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
-import { rowOfSecond } from "./todo-card/ask-at-second.js";
+import { FIELD_OF_CARD, detailsOfCard } from "./components/card/todo.js";
+import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card/todo-answer.js";
+import { rowOfSecond } from "./components/card/todo-ask-at-second.js";
 import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
 import { LIST_OF_CHEF, isRed } from "./todo/todo.js";
@@ -240,7 +240,7 @@ const foldsOfTodo = new Map();
 const unfoldsOfTop = new Map();
 /** @param {string} project */
 const unfoldsOf = (project) => unfoldsOfTop.get(project) ?? unfoldsOfTop.set(project, new Set()).get(project) ?? new Set();
-/** @type {Map<string, { question: string | null, etat: import("./components/card-todo/card-todo.js").State }>} */
+/** @type {Map<string, { question: string | null, etat: import("./components/card/todo.js").State }>} */
 const answersAtCards = new Map();
 /** @type {Map<string, string>} */
 const draftsOfCards = new Map();

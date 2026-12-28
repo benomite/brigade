@@ -29,7 +29,7 @@ import { discussionOfGitHub } from "./card-github.ts";
 import { pathConfiguration, EXAMPLE, type Project } from "./config.ts";
 import { quietUntil, withoutLateWhenQuiet } from "./first-launch-quiet.ts";
 import { readTheAgents } from "./team-of-the-box.ts";
-import { writeInTheProject, readInTheProject } from "./vue/card-project/card-project-folder.ts";
+import { writeInTheProject, readInTheProject } from "./vue/settings/project-sheet-folder.ts";
 import { choice, whole, PALETTE, ROLES } from "./colors.ts";
 import { sharedList, READ_EVERY_MS } from "./shared-list/gist.ts";
 import { transportOfGh } from "./account/shared-list/transport-gh.ts";
@@ -821,7 +821,7 @@ ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   return read;
 });
 ipcMain.handle("openAgentLink", (_, url: unknown) => opens(typeof url === "string" && linksOfAgents.has(url) ? url : undefined));
-// La fiche du projet, sous Settings : `.brigade/fiche-projet.json` dans le dossier du projet (vue/card-project/card-project-folder.ts).
+// La fiche du projet, sous Settings : `.brigade/fiche-projet.json` dans le dossier du projet (vue/settings/project-sheet-folder.ts).
 ipcMain.handle("lireUnFichierDuProjet", (_, name: unknown, path: unknown) => readInTheProject(knownOne(name), path));
 ipcMain.handle("ecrireUnFichierDuProjet", (_, name: unknown, path: unknown, text: unknown) => writeInTheProject(knownOne(name), path, text));
 ipcMain.handle("ouvrirLaProposition", (_, url: unknown) => {

@@ -8,6 +8,8 @@
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
     <link rel="stylesheet" href="/src/vue/components/role-mark/role-mark.css" />
     <link rel="stylesheet" href="/src/vue/components/card/card.css" />
+    <link rel="stylesheet" href="/src/vue/components/card/todo.css" />
+    <link rel="stylesheet" href="/src/vue/kitchen/kitchen.css" />
     <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
     <link rel="stylesheet" href="/src/vue/components/line-error/line-error.css" />
@@ -49,6 +51,8 @@
       import { heldCardOf } from "/src/vue/components/card/held.js";
       import { cardOfBoard } from "/src/vue/components/card/of-board.js";
       import { openCardOf } from "/src/vue/components/card/opened.js";
+      import { REPOS, setCardOfTodo } from "/src/vue/components/card/todo.js";
+      import { setTheDirectionCard } from "/src/vue/components/card/todo-direction.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
@@ -142,6 +146,24 @@
       const sheetOfTheRail = openCardOf({ card: document.createElement("div"), rail: document.createElement("div"), forgotten: [], readConversation: none, readActions: none, readDetails: none, render: none });
       sheetOfTheRail.open({ nom: "parade" }, cardOfBoard(waitingCard, "pass"), openedElement);
       show("card", "opened, the sheet is laid over the rail", list(openedElement));
+
+      const todoGestures = { repondre: none, ecrire: none, demander: none, ouvrir: none, revue: none, changer: none };
+      const todoPlaced = { brouillon: "", cle: "gallery" };
+      const todoCard = { sorte: "product-question", question: "Keep the CSV export in the free tier, or reserve it to paid plans?", resume: "The export ships next week.", choix: [{ texte: "Keep it free", prix: "" }, { texte: "Paid plans only", prix: "" }], prixDuTexte: "", surGithub: true };
+      const mergeCard = { sorte: "parked-chef", question: "PR #34 touches a risk zone: merge it?", resume: "The pass approves PR #34, but it waits for you to merge.", choix: [{ texte: "Merge", prix: "" }, { texte: "Read the change", prix: "" }], prixDuTexte: "" };
+      const todoCards = [
+        ["todo, question", todoCard, REPOS],
+        ["todo, task", { sorte: "human-task", question: "Create the repository secret SIRET_API_KEY", choix: [], prixDuTexte: "", tache: true }, REPOS],
+        ["todo, merge", mergeCard, REPOS],
+        ["todo, sending", todoCard, { etape: "envoi", reponse: { question: todoCard.question, choix: 1 } }],
+        ["todo, sent", todoCard, { etape: "postee", reponse: { question: todoCard.question, choix: 1 }, commentaire: 1 }],
+        ["todo, not sent", todoCard, { etape: "refus", dit: "nothing was sent: GitHub is not reachable", detail: "HTTP 502", reponse: { question: todoCard.question, choix: 1 } }],
+      ];
+      for (const [label, item, state] of todoCards) show("card", label, list(...setCardOfTodo(document, 12, item, state, todoPlaced, todoGestures)));
+      const direction = document.createElement("div");
+      direction.id = "rail";
+      direction.append(setTheDirectionCard(document, { question: "What should the kitchen cook next for this project?" }, { ask: none }));
+      show("card", "todo, direction", direction);
 
       const drawn = (band, cards) => {
         const canvas = document.createElement("canvas");
