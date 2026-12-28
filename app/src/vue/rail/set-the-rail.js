@@ -1,5 +1,5 @@
 // @ts-check
-import { setThePause } from "../cooks/github-pause.js";
+import { setThePause } from "../agents/github-pause.js";
 import { waitExhausted, RAIL_NOT_READ } from "../wait/wait-of-rail.js";
 import { nameOfStep } from "./name-of-step.js";
 import { hourOf, ageOfRail } from "./age-of-rail.js";

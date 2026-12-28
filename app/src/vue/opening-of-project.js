@@ -159,7 +159,7 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     setTheFirst();
   });
   // Le login de Claude Code fini : l'ouverture qu'il retenait repart — connecté, la cuisine démarre ; sinon, « log in » revient.
-  // Sur le téléphone, la connexion à GitHub est celle de son premier écran (connection-github.js) : elle n'est pas d'ici.
+  // Sur le téléphone, la connexion à GitHub est celle de son premier écran (connection-github/connection-github.js) : elle n'est pas d'ici.
   brigade.surConnexionGitHub?.((end) => {
     if (phone() !== undefined) return;
     if ("connecte" in end) return connectedAGitHub();

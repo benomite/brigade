@@ -14,7 +14,7 @@ import type { CallGitHub, AnswerGitHub } from "../../../src/account/board/client
 import { readTheBoardOfRepository } from "../../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
 import { readOfBoard, FACTS, STATUS } from "../../../src/board/rail.ts";
-import { shareOfCardsAssigned } from "../../../src/vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned } from "../../../src/vue/connection-github/cards-assigned.ts";
 import { FakeScreen, type Played, type Fake, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const PARADE = "parade";

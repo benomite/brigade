@@ -1,10 +1,4 @@
 // @ts-check
-// The Agents tab of a project's view beside Rail, Stations and Settings: every agent of the kitchen (manager, cook, pass,
-// supervisor, closer), even when none is at work, each in a raised block: its role's mark and what it is for in one line, what it
-// does now with its ticket or that it is idle and since when, and its last actions, dated, in plain words, each opening its
-// ticket. All of it is read from GitHub (agents/source.js); a reading that fails says the agents were not reached, its detail
-// on hover. Nothing is made up in place of a reading.
-// This module does not touch `document`: it receives what creates an element (bricks.js).
 
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
@@ -12,7 +6,7 @@ import { READING, NOT_REACHED, NOT_STILL } from "../lexicon.js";
 import { durationInClear } from "../project/delay.js";
 import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 import { source } from "./source.js";
-import { sentenceOfTop } from "../stations-tab/state.js";
+import { sentenceOfTop } from "../stations/state.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("./source.js").Agent} Agent */
@@ -48,9 +42,7 @@ const isReading = (readOne) => {
 const detailOf = (error) => (error instanceof Error ? error.message : String(error));
 const since = (/** @type {string} */ at, /** @type {number} */ now) => durationInClear(now - Date.parse(at));
 
-// The tab, laid in `element`. `lire(project)` reads the agents again; `montrer(project)` reads them only for another project than the one read.
-// `stations(project)`: what the Stations tab says of the project (its three-way state, stations-tab/state.js), asked when this computer's station does not serve it.
-/** @typedef {{ lues: boolean, haut: import("../stations-tab/state.js").Top, servantes: readonly { nom: string, ici: boolean }[] }} OfStations */
+/** @typedef {{ lues: boolean, haut: import("../stations/state.js").Top, servantes: readonly { nom: string, ici: boolean }[] }} OfStations */
 /** @param {Fabrique} doc @param {{ maintenant?: () => number, stations?: (project: string) => OfStations | undefined }} [options] */
 export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}) {
   const element = doc.createElement("section");
@@ -70,7 +62,6 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
     if (text !== undefined) created.textContent = text;
     return created;
   };
-  // A ticket's link: it opens the address the reading gave, or says it was not opened.
   /** @param {string} text @param {number} ticket @param {string} url */
   const link = (text, ticket, url) => {
     const created = made("button", "agent-lien", text);
@@ -85,7 +76,6 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
     return created;
   };
 
-  // Why the closer shows no state of its own: nothing read, no station at all, or another station that cooks the project.
   const withoutHere = () => {
     const of = project === undefined ? undefined : stations?.(project);
     if (of === undefined || !of.lues) return NOT_READ;
@@ -99,7 +89,6 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
     const created = made("li", "agent");
     created.dataset.agent = agent.agent;
     const head = made("div", "agent-entete");
-    // The role's mark stands in place of its word (said on hover and to screen readers by the mark); every cook shares the cook mark.
     const name = made("h3", "agent-nom");
     const role = /** @type {import("../components/role-mark/role-mark.js").AgentRole} */ (agent.agent);
     if (AGENT_ROLES.includes(role)) name.append(roleMark(doc, role));

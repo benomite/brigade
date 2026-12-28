@@ -1,7 +1,4 @@
 // @ts-check
-// Where the Agents tab's agents come from: the bridge's `agentsAtWork`, answered from GitHub alone (team-of-the-box.ts), and
-// `openAgentLink`, which opens a ticket that reading gave. The view calls them through the `source` object at each use: a test
-// puts a fake in its place.
 
 /** @typedef {{ ticket: number, url: string }} Ticket */
 /** @typedef {Ticket & { since: string | null, station: string | null }} Work */

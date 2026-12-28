@@ -1,0 +1,15 @@
+export type CallOfQuota = { station: string; projet: string; typeAppel: string; nombre: number };
+export type QuotaGithub = { limite: string; pauseJusqua: string | null; utilise: number; maximum: number; renouvellement: string | null; parStationEtProjet?: CallOfQuota[] };
+const text = (value: unknown): string | null => (typeof value === "string" ? value : null);
+const count = (value: unknown): number => (typeof value === "number" ? value : Number.NaN);
+
+export function quotaRead(value: unknown): { quotaGithub?: QuotaGithub } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const { limite: limit, pauseJusqua: pauseUntil, utilise, maximum, renouvellement: renewal, parStationEtProjet: byStationAndProject } = value as Record<string, unknown>;
+  const calls = byStationAndProject === undefined ? undefined : (Array.isArray(byStationAndProject) ? byStationAndProject : []).flatMap((call: unknown): CallOfQuota[] => {
+    if (typeof call !== "object" || call === null) return [];
+    const { station, projet: project, typeAppel: typeCall, nombre: n } = call as Record<string, unknown>;
+    return typeof station === "string" && typeof project === "string" && typeof typeCall === "string" && typeof n === "number" ? [{ station, projet: project, typeAppel: typeCall, nombre: n }] : [];
+  });
+  return { quotaGithub: { limite: text(limit) ?? "", pauseJusqua: text(pauseUntil), utilise: count(utilise), maximum: count(maximum), renouvellement: text(renewal), ...(calls === undefined ? {} : { parStationEtProjet: calls }) } };
+}

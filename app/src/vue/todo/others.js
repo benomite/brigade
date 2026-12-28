@@ -1,6 +1,6 @@
 // @ts-check
 // « Awaiting others » à côté de l'entrée « TODO (N) », hors des colonnes : les cartes qui attendent un autre humain du projet que le compte
-// connecté (vue/cards-assigned/), repliées par défaut sous leur nombre, après les siennes. L'assignation sert à prévenir et
+// connecté (vue/connection-github/), repliées par défaut sous leur nombre, après les siennes. L'assignation sert à prévenir et
 // à lire, jamais à empêcher : dépliée, chacune est une carte de TODO — elle s'ouvre, se répond, se tranche, par les mêmes
 // gestes —, et dit en plus qui elle attend, leurs logins GitHub. Rien n'attend un autre humain : la section n'est pas posée.
 

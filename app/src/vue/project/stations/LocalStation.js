@@ -3,14 +3,14 @@
 import { block, hover } from "../../bricks.js";
 import { lineError } from "../../components/line-error/line-error.js";
 import { rowOfSetting, saysOfSetting } from "../../components/setting/setting.js";
-import { nameOf, WORDS } from "../../engine/engines.js";
+import { nameOf, WORDS } from "../../stations/engines.js";
 import { levelOf } from "../../components/levels/levels.js";
 import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
 
 /** @typedef {import("../../bricks.js").Fabrique} Fabrique */
 /** @typedef {import("../../../projects/projects.ts").FoldersOfTheStation} Folders */
 /** @typedef {Pick<import("../../../stations/stations.ts").StationVue, "id" | "nom" | "max">} Station */
-/** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../engine/engines.js").EngineShown[] }} EnginesOffered */
+/** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../stations/engines.js").EngineShown[] }} EnginesOffered */
 /** @typedef {{ poste: string, projet: string, station?: Station | null, dossiers?: Folders, moteurs?: EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, }} StateOfTheStationLocale */
 export { READING };
 export const CLONE = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station keeps ${project}'s clone. The station chooses it: it is read here, it does not change`;
