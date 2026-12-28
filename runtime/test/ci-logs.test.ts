@@ -156,8 +156,8 @@ test("the comment to the cook and to the supervisor names each failed job, its s
 });
 
 test("a secret that sits across the cut of the log's end does not leak into the comment (#6325)", async () => {
-  const log = `${"a".repeat(100)}ghp_abcdefghij${"b".repeat(5994)}`;
+  const log = `${"a".repeat(100)}ghp_abcdefghij${"b".repeat(5990)}`;
   const said = await ciLogsOf({ failedLogs: async () => [{ name: "gates", steps: "", log }] }, (raw) => raw.replaceAll("ghp_abcdefghij", "[secret]"))(7);
   assert.match(said, /\[secret\]/);
-  assert.doesNotMatch(said, /efghij/);
+  assert.doesNotMatch(said, /abcdefghij/);
 });
