@@ -1,7 +1,6 @@
-// The sheet laid over the rail (vue/card-open.js): opening, closing, and following the redraws.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { openCardOf } from "../src/vue/card-open.js";
+import { openCardOf } from "../../../src/vue/components/card/opened.js";
 
 const project = { nom: "p" } as never;
 const cardOf = (ticket: number, extra: object = {}) => ({ ticket, ouvrable: true, attendu: false, attend: [], dit: [], fiche: {}, ...extra }) as never;
@@ -53,15 +52,15 @@ describe("card open", () => {
     const entry = { n: 1 } as unknown as HTMLElement;
     const same = cardOf(1);
     sheet.follow([same], new Map([[same, entry]]));
-    assert.equal(sheet.one?.carte, same);
-    assert.equal(sheet.one?.retour, entry);
+    assert.equal(sheet.one?.card, same);
+    assert.equal(sheet.one?.back, entry);
     assert.deepEqual(log, []);
     const changed = cardOf(1, { attendu: true, fiche: { titre: "x" } });
     sheet.follow([changed], new Map());
     assert.deepEqual(log, ["actions 1", "render"]);
     log.length = 0;
     sheet.follow([cardOf(9)], new Map());
-    assert.equal(sheet.one?.carte, changed);
+    assert.equal(sheet.one?.card, changed);
     assert.deepEqual(log, []);
   });
   it("a board card's sheet is not followed by the rail, and finds its new title button by column and ticket", () => {
@@ -71,9 +70,9 @@ describe("card open", () => {
     const item = { dataset: { ticket: "7" }, querySelectorAll: () => [title] };
     const column = { dataset: { colonne: "done" }, querySelectorAll: () => [item] };
     sheet.followBoard({ children: [column] } as never);
-    assert.equal(sheet.one?.retour, title as never);
+    assert.equal(sheet.one?.back, title as never);
     const other = cardOf(7, { tableau: { colonne: "Done" } });
     sheet.follow([other], new Map());
-    assert.notEqual(sheet.one?.carte, other);
+    assert.notEqual(sheet.one?.card, other);
   });
 });

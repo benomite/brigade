@@ -1,7 +1,6 @@
-// La carte du tableau de cuisine, telle que la fiche la prend (vue/card-of-board.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { cardOfBoard } from "../src/vue/card-of-board.js";
+import { cardOfBoard } from "../../../src/vue/components/card/of-board.js";
 
 describe("card of board", () => {
   it("keeps the board card whole, names its column, and says a PR only when there is one", () => {
