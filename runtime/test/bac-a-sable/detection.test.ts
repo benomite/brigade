@@ -6,13 +6,14 @@ import { chmodSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { atLeast, detect, SEATBELT, machineProbes, MIN_VERSION, type Probes } from "../../src/sandbox/detection.ts";
+import { detect, machineProbes, type Probes } from "../../src/sandbox/detection.ts";
+import { atLeast, SEATBELT, MINIMUM_VERSION } from "../../src/shared/index.ts";
 
 const MAC: Probes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, temporaire: () => "/tmp", versionDeClaude: () => "2.1.300 (Claude Code)\n" };
 
 test("un Mac avec Seatbelt et un `claude` récent : le bac à sable est disponible, et la version est dite", () => {
   assert.deepEqual(detect(MAC), { disponible: true, version: "2.1.300" });
-  assert.deepEqual(detect({ ...MAC, versionDeClaude: () => MIN_VERSION }), { disponible: true, version: MIN_VERSION });
+  assert.deepEqual(detect({ ...MAC, versionDeClaude: () => MINIMUM_VERSION }), { disponible: true, version: MINIMUM_VERSION });
 });
 
 test("hors de macOS, le bac à sable des cooks est indisponible, et la raison nomme la plateforme — même si tout le reste y est", () => {
@@ -41,7 +42,7 @@ test("un Mac dont le `claude` ne répond pas, ou ne dit pas sa version : indispo
 test("un `claude` plus ancien que la version qui lit toute la configuration : indisponible, la raison dit laquelle il faut", () => {
   const detection = detect({ ...MAC, versionDeClaude: () => "2.1.245 (Claude Code)" });
   assert.equal(detection.disponible, false);
-  assert.match(!detection.disponible ? detection.raison : "", new RegExp(`2\\.1\\.245 est trop ancien.*${MIN_VERSION.replaceAll(".", "\\.")}`));
+  assert.match(!detection.disponible ? detection.raison : "", new RegExp(`2\\.1\\.245 est trop ancien.*${MINIMUM_VERSION.replaceAll(".", "\\.")}`));
 });
 
 test("les versions se comparent nombre par nombre, pas comme du texte", () => {

@@ -1,6 +1,6 @@
 // La configuration du bac à sable d'un cook du Mac : il n'écrit que dans son
 // worktree et les caches du projet, ne lit ni `~/.ssh`, ni les identifiants du
-// chef, ni ses accès de prod, et ne joint que les hôtes de la liste du projet.
+// chef, ni ses secrets, et ne joint que les hôtes de la liste du projet.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { createHash } from "node:crypto";
@@ -115,16 +115,14 @@ test("un lieu d'écriture qui ouvrirait le compte ou un accès interdit est refu
   refuse({ caches: ["/Users/chef/.ssh"] }, /\/Users\/chef\/\.ssh/);
   refuse({ caches: ["/Users/chef/.ssh/../.ssh/agent"] }, /qu'il ne doit pas même lire/);
   refuse({ caches: ["/Users/chef/.config"] }, /\/Users\/chef\/\.config\/gh/);
-  refuse({ caches: ["/srv/prod-secrets/cache"], prod: ["/srv/prod-secrets"] }, /\/srv\/prod-secrets/);
   refuse({ caches: ["node_modules/.cache"] }, /chemin absolu est attendu/);
   refuse({ worktree: "/Users/chef/wt/*" }, /motif/);
   refuse({ caches: ["/Users/chef/cache) Edit(//**"] }, /parenthèse/);
   refuse({ home: "Users/chef" }, /chemin absolu est attendu/);
 });
 
-test("la lecture de `~/.ssh`, des identifiants du chef et de ses accès de prod est interdite — au bac à sable comme aux outils de `claude`", () => {
-  const prod = ["/Users/chef/prod/acces", "~/.config/scaleway", "/etc/brigade-prod"];
-  const { reglages } = configure({ ...projet(), prod });
+test("la lecture de `~/.ssh`, des identifiants du chef est interdite — au bac à sable comme aux outils de `claude`", () => {
+  const { reglages } = configure(projet());
   const { denyRead, denyWrite } = reglages.sandbox.filesystem;
   const interdits = [
     "/Users/chef/.ssh",
@@ -136,9 +134,6 @@ test("la lecture de `~/.ssh`, des identifiants du chef et de ses accès de prod 
     "/Users/chef/.aws",
     "/Users/chef/.kube",
     "/Users/chef/.claude/.credentials.json",
-    "/Users/chef/prod/acces",
-    "/Users/chef/.config/scaleway",
-    "/etc/brigade-prod",
   ];
   for (const interdit of interdits) {
     assert.ok(denyRead.includes(interdit), `${interdit} se lit dans le bac à sable`);

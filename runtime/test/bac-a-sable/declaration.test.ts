@@ -10,21 +10,21 @@ import { configure, type Cook, type Settings } from "../../src/sandbox/configura
 import { isACheck } from "../../src/sandbox/verification.ts";
 import { SANDBOX_DECLARATION, RefusedDeclaration, readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
 import { InvalidConfig } from "../../src/shared/invalid-config.ts";
-import { SEATBELT, type Probes } from "../../src/sandbox/detection.ts";
+import type { Probes } from "../../src/sandbox/detection.ts";
+import { SEATBELT } from "../../src/shared/index.ts";
 import { inLocalSandbox, LOCAL_PLATFORM, checkLocalSandbox, type LocalSandbox, type Declared, type Places } from "../../src/sandbox/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 import { projectRules, type HostRule } from "../../src/sandbox/network.ts";
-import type { ServiceLocal } from "../../src/sandbox/local-services.ts";
 import { ENV_GIT, git, lireALaBase, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 
 // Le bac à sable de la cuisine d'un projet. Nul hors de macOS : la cuisine
 // n'est pas locale, et la cloison de sa machine la garde. Sous macOS, une
 // vérification qui échoue est un refus : la cuisine ne s'ouvre pas.
-export function configBacASableLocal(sondes: Probes, lieux: Places, hotes: () => HostRule[], services?: () => ServiceLocal[], declaree?: Declared): LocalSandbox | null {
+export function configBacASableLocal(sondes: Probes, lieux: Places, hotes: () => HostRule[], declaree?: Declared): LocalSandbox | null {
   if (sondes.plateforme !== LOCAL_PLATFORM) return null;
   const verification = checkLocalSandbox(sondes, lieux);
   if (!verification.ok) throw new InvalidConfig(`sur ce Mac, chaque cook part dans le bac à sable, et il n'est pas utilisable — ${verification.raison}`, "sandbox-unusable");
-  return { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes, services, ...declaree };
+  return { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes, ...declaree };
 }
 
 const rienNeReste = temporaireDuFichier();
@@ -159,7 +159,7 @@ test("la déclaration est relue sur la branche d'intégration à chaque lancemen
   declarer('{"ecriture":["~/.gradle"]}');
   git(racine, "clone", "-q", amont, clone);
   const avertis: string[] = [];
-  const bac = configBacASableLocal(MAC, { home: HOME, worktrees: "/Users/chef/brigade-wt", caches: [] }, () => HOTES, undefined, {
+  const bac = configBacASableLocal(MAC, { home: HOME, worktrees: "/Users/chef/brigade-wt", caches: [] }, () => HOTES, {
     declaration: () => lireALaBase({ clone, base: "main" }, SANDBOX_DECLARATION, ENV_GIT),
     etat: ETAT,
     avertir: (m) => void avertis.push(m),

@@ -3,7 +3,6 @@ import { fileURLToPath } from "node:url";
 import type { HostRule } from "./network.ts";
 import { refusal as declarationRefusal, type SandboxDeclaration } from "./declaration.ts";
 import { installRights } from "./installation.ts";
-import type { ServiceLocal } from "./local-services.ts";
 
 export const FORBIDDEN_READS = [
   ".ssh",
@@ -23,7 +22,7 @@ export const FORBIDDEN_READS = [
   ".config/brigade",
 ];
 
-export type Cook = { worktree: string; caches: string[]; hotes: HostRule[]; home: string; prod?: string[]; lit?: string[]; brigade?: boolean; services?: ServiceLocal[]; declaration?: SandboxDeclaration; etat?: string; lecture?: boolean; exports?: string };
+export type Cook = { worktree: string; caches: string[]; hotes: HostRule[]; home: string; lit?: string[]; brigade?: boolean; declaration?: SandboxDeclaration; etat?: string; lecture?: boolean; exports?: string };
 
 export type Settings = {
   env: { npm_config_manage_package_manager_versions: "false"; CLAUDE_ENV_FILE?: string };
@@ -107,7 +106,7 @@ export const REFUSAL_INSTRUCTION =
 
 export function configure(cook: Cook): SandboxConfig {
   const home = path(cook.home, cook.home, "répertoire du compte");
-  const forbiddenPaths = unique([...FORBIDDEN_READS.map((relative) => posix.join(home, relative)), ...(cook.prod ?? []).map((access) => path(access, home, "accès de prod"))]);
+  const forbiddenPaths = unique(FORBIDDEN_READS.map((relative) => posix.join(home, relative)));
   const worktree = path(cook.worktree, home, "worktree");
   const declares = cook.lecture === true ? [] : (cook.declaration?.ecriture ?? []).map((entry) => declaredWriting(entry, { worktree, home, interdits: forbiddenPaths, etat: cook.etat }));
   const written = cook.lecture === true ? [] : unique([worktree, ...cook.caches.map((cache) => path(cache, home, "cache du projet")), ...installRights(home), ...declares]);
@@ -136,7 +135,7 @@ export function configure(cook: Cook): SandboxConfig {
         enableWeakerNestedSandbox: false,
         enableWeakerNetworkIsolation: false,
         filesystem: { allowWrite: written, denyWrite: forbiddenPaths, denyRead: forbiddenPaths },
-        network: { allowedDomains: unique([...hosts.flatMap(({ noms: names }) => names), ...(cook.services ?? []).map((service) => `${service.hote}:${service.port}`)]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
+        network: { allowedDomains: unique(hosts.flatMap(({ noms: names }) => names)), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
       },
       hooks: { PreToolUse: hookBash(cook.declaration?.verification ?? []), ...(setup ? { PermissionRequest: hookBrigade(written[0]!) } : {}) },
       permissions: {

@@ -3,7 +3,6 @@ import { BASE_RULES, type HostRule } from "./network.ts";
 import { sandboxArguments, InvalidSandbox, configure, type SandboxConfig, type Cook } from "./configuration.ts";
 import { readSandboxDeclaration } from "./declaration.ts";
 import { detect, type Probes } from "./detection.ts";
-import type { ServiceLocal } from "./local-services.ts";
 
 export const CACHES_VARIABLE = "BRIGADE_SANDBOX_CACHES";
 
@@ -11,7 +10,7 @@ export const LOCAL_PLATFORM = "darwin";
 
 export type Verification = { ok: true; version: string } | { ok: false; raison: string };
 
-export type LocalSandbox = { version: string; home: string; caches: string[]; hotes: () => HostRule[]; services?: () => ServiceLocal[] } & Partial<Declared>;
+export type LocalSandbox = { version: string; home: string; caches: string[]; hotes: () => HostRule[] } & Partial<Declared>;
 
 export type Declared = { declaration: () => string | null; etat: string; avertir: (message: string) => void };
 
@@ -57,7 +56,7 @@ export function setUpSandbox(args: readonly string[], given: SandboxConfig): str
 }
 
 function localConfig(sandbox: LocalSandbox, or: string, reads: string[], brigade: boolean, written: boolean, exports?: string): SandboxConfig {
-  const cook: Cook = { worktree: or, caches: sandbox.caches, hotes: sandbox.hotes(), home: sandbox.home, lit: reads, brigade, services: sandbox.services?.(), ...(sandbox.etat === undefined ? {} : { etat: sandbox.etat }), ...(written ? {} : { lecture: true }), ...(exports === undefined ? {} : { exports }) };
+  const cook: Cook = { worktree: or, caches: sandbox.caches, hotes: sandbox.hotes(), home: sandbox.home, lit: reads, brigade, ...(sandbox.etat === undefined ? {} : { etat: sandbox.etat }), ...(written ? {} : { lecture: true }), ...(exports === undefined ? {} : { exports }) };
   if (sandbox.declaration !== undefined) {
     try {
       const declaration = readSandboxDeclaration(sandbox.declaration());
