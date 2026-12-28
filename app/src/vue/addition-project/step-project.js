@@ -1,10 +1,6 @@
 // @ts-check
-// L'étape « projet » du parcours d'ajout : le chef choisit le dépôt à ajouter parmi ceux de son compte et de ses
-// organisations — `gh api /user/repos` les rend tous —, filtrés par un champ de recherche, ou colle une URL GitHub ou
-// `owner/repo` : n'importe quel dépôt, y compris public. Tout est lu par le process principal : ce module reçoit
-// `resoudre` et `ajouter`, et une fabrique d'éléments (bricks.js) sans toucher `document`.
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ depot: string, base: string }} Repository */
 /** @typedef {{ depot: string, base: string } | { refus: string }} Resolved */
 
@@ -20,8 +16,6 @@ const REPOSITORY = "[A-Za-z0-9._-]+";
 const SHAPE = new RegExp(`^(${NAME})/(${REPOSITORY})$`);
 const SUFFIX_GIT = /\.git$/;
 
-// Ce que le chef a collé : `owner/repo`, ou une URL de GitHub (https, avec ou sans `www.`, un
-// suffixe `.git`, une page du dépôt derrière). Le nom du dépôt, ou rien : ce n'est pas un dépôt.
 /** @param {string} text @returns {string | null} */
 export function repositoryPastesBy(text) {
   let raw = text.trim();

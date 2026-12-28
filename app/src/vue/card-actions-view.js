@@ -1,10 +1,8 @@
 // @ts-check
-// The gestures of the sheet: open the issue, the PR, ask the second (card-actions.ts), one button each. What a click does is read on
-// the right, in the second; what does not leave is said under the list. What the view owns comes in `env`.
 
 import { lineError } from "./components/line-error/line-error.js";
-import { buttonAction } from "./bricks.js";
-import { READ_OF, NOT_REACHED } from "./lexicon.js";
+import { buttonAction } from "./components/action-button/action-button.js";
+import { READ_OF, NOT_REACHED } from "./lexicon/lexicon.js";
 
 /** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
 /** @typedef {import("../facts.ts").Card} Card */
@@ -28,7 +26,6 @@ export function renderCardActions(env, project, cardItem) {
     return section;
   }
   const list = document.createElement("ul");
-  // The field of the conversation is the way to the second now: no `Ask the second` button.
   for (const suggests of proposes.filter(({ id }) => id !== "second")) {
     const line = document.createElement("li");
     line.dataset.geste = suggests.id;
@@ -39,7 +36,6 @@ export function renderCardActions(env, project, cardItem) {
   return section;
 }
 
-// What a gesture of the sheet lays: its button, its price on hover.
 /** @param {Env} env @param {Project} project @param {number} ticket @param {import("../card-actions.ts").Proposes} suggests @returns {HTMLElement[]} */
 export function renderCardAction(env, project, ticket, suggests) {
   const { id, libelle: wording, prix: price } = suggests;
@@ -52,8 +48,6 @@ export function renderCardAction(env, project, ticket, suggests) {
   return [id === "issue" ? action(() => void env.openIssue(project, ticket), `open issue #${ticket} in the browser`) : action(() => void env.openPr(project, ticket), `open #${ticket}'s merged PR in the browser`)];
 }
 
-// The gestures of this card's sheet, asked of the main process. An answer that is no longer the open card's — the reading changed it
-// meanwhile — is not laid.
 /** @param {Env} env @param {Project} project @param {Card} cardItem */
 export async function readActions(env, project, cardItem) {
   const { ticket, ouvrable: openable, attendu: expected } = cardItem;

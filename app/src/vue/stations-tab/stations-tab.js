@@ -1,11 +1,14 @@
-// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu et les gestes.
+// @ts-check
 
-import { buttonAction, created, folded, hover } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { folded } from "../components/folded/folded.js";
+import { hover } from "../components/hover/hover.js";
 import { confirmationOfAction } from "../components/confirmation/confirmation.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { brand } from "../components/pill/pill.js";
-import { CANCEL, THIS_COMPUTER, RECORDING, READ_OF, YES } from "../lexicon.js";
+import { CANCEL, THIS_COMPUTER, RECORDING, READ_OF, YES } from "../lexicon/lexicon.js";
 import { setTheQuota } from "../stations-quota/stations-quota.js";
 import { setTheChoice } from "./choice.js";
 import { BLOCKED, CHOOSE, COOK_HERE, sentenceOfTop, TO_HERE } from "./state.js";
@@ -18,22 +21,6 @@ import { nameOfRun } from "../engine/engines.js";
 /** @typedef {import("./state.js").Kind} Kind */
 /** @typedef {import("./choice.js").Choice} Choice */
 /**
- * Ce que l'onglet montre.
- * `projet` son nom ; `poste` : le nom que l'écran donne à cet ordinateur (« this Mac »).
- * `lues` les stations sont lues : sans elles, l'onglet ne dit ni qui cuit ni que personne ne cuit.
- * `haut` la ligne du haut ; `ramener` : comment ramener la station hors ligne — ou, éteint, l'allumer —, au survol ;
- * `versIci` : le bouton qui déménage la cuisine ici est offert ; `cuireIci` : personne ne le cuit et cet ordinateur
- * peut le servir, « Cook it on this computer » est offert.
- * `servantes` une carte chacune ; `enCuisson` : la lecture de leurs cooks dit encore vrai (la poêle).
- * `choix` le choix ouvert : titre, choix, s'il déménage la cuisine (son prix se dit), celui qui s'écrit, le refus du
- * dernier. `dit` ce que le dernier geste a rendu, en une ligne — refusé, son détail au survol.
- * `deplacable` le déménagement est offert ; sinon, pourquoi, au survol du bouton.
- * `arret` la station dont « Stop cooking here » attend sa confirmation, ou qui s'arrête (`enCours`).
- * `details` les lignes de « Details » de chaque station, par sa clé (`cleDe`) ; `ouverts` : celles dont « Details » est
- * déplié. `lecture` l'écran étroit : il se lit sans rien régler.
- * `quota` le quota GitHub du compte (`quotaGithub` des faits), en tête, détail par station et projet (stations-quota/).
- * `moteurIci` le moteur sur lequel la station de cet ordinateur cuit (ses réglages) : sa carte le dit. `quiCuit` « Choose who cooks it » est offert et, quand une station le sert déjà, « Add a station ».
- * `serveur`, `avertir` : le serveur où le projet est réglé pour cuire, et l'avertissement qui remplace les gestes.
  * @typedef {{
  * projet: string,
  * poste: string,
@@ -125,7 +112,6 @@ function lineOfTop(doc, seenOne, actions) {
     blocked.className = "bloque";
     line.append(blocked);
   }
-  // Les gestes : le cuire ici d'un clic, ou choisir qui le cuit ; ou, rien ne cuisant, le déménager ici d'un clic — vers une autre station, c'est le geste de sa carte. Un choix ouvert les remplace, comme le panneau de « Add a server ». Cet ordinateur choisi pour un projet réglé pour cuire sur un serveur : il le dit, puis demande confirmation.
   if (seenOne.avertir !== undefined) {
     line.append(confirmationOfAction(doc, { titre: seenOne.avertir, oui: YES("cook it here anyway"), non: CANCEL }, { oui: actions.confirmerIci, non: actions.renoncerIci }));
     return line;
@@ -148,7 +134,6 @@ function lineOfTop(doc, seenOne, actions) {
   return line;
 }
 
-// « Move to another station » : offert, il ouvre le choix ; sinon il attend, et dit pourquoi au survol.
 /** @param {Fabrique} doc @param {SeenOfTheTab} vu @param {ActionsOfTheTab} actions */
 function buttonOfDisplacement(doc, { deplacable: movable }, actions) {
   const action = buttonAction(doc, DISPLACE, actions.deplacer);
@@ -190,11 +175,9 @@ function theChoice(doc, choice, actions) {
 export const stateSays = ({ etat: state, dit: said }) =>
   state === "en-ligne" ? { mot: IN_LINE, ton: "vert" } : state === "demarre" ? { mot: STARTS, ton: "jaune" } : state === "redemarre" ? { mot: said, ton: "jaune" } : { mot: said, ton: state === "illisible" ? "gris" : "rouge" };
 
-// La clé d'une station de l'onglet : son gist, sinon son nom — une que le projet nomme sans que l'app la connaisse.
 /** @param {Pick<Serving, "id" | "nom">} station */
 export const keyOf = ({ id, nom: name }) => (id === "" ? name : id);
 
-// The engine another station says is cooking (its `en-service`, published on its gist): it cannot be changed from here.
 /** @param {Serving} station */
 const engineOfRemote = ({ moteur }) => (moteur === undefined ? undefined : { name: nameOfRun(moteur.id), fallback: moteur.fallback, until: moteur.until });
 
@@ -231,14 +214,12 @@ function card(doc, seenOne, station, actions) {
   whatItIs.className = "ce-qu-elle-est";
   root.append(head, whatItIs);
   root.append(...linesOfEngine(doc, station.ici ? seenOne.moteurIci : engineOfRemote(station)));
-  // Ce qu'elle n'a pas pu cuire — les dépendances qui ne s'installent pas — se dit en une ligne : le chef sait quoi réparer ou décocher.
   if (station.lacks !== undefined) {
     const lack = created(doc, "p", `Could not run a ticket: ${station.lacks}`);
     lack.className = "manque";
     root.append(lack);
   }
   root.append(lineEmpty(doc, AT_REST, { classe: "au-repos" }));
-  // Ses gestes, ou la confirmation de son arrêt — puis, confirmé, qu'il s'écrit. La station où la cuisine déménage n'en a pas tant qu'elle démarre : la ligne du haut suit le déménagement.
   if (seenOne.arret?.id === key && seenOne.arret.enCours) {
     const inProgress = created(doc, "p", RECORDING);
     inProgress.className = "dit";

@@ -1,16 +1,14 @@
 // @ts-check
-// The GitLab account of this computer, as « Add a project » says it when GitLab is the service picked: read through `compteGitLab`
-// (connection-gitlab.ts), never typed. Signed out, one button, « Sign in with GitLab », which opens the gitlab.com page `glab` asks for;
-// its end arrives by `surConnexionGitLab`. Nothing here runs unless the chef picks GitLab, and nothing asks for GitHub then.
-// Like account.js, this module does not touch `document`: it receives what creates an element (bricks.js), and returns elements.
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { buttonOfThePage, actions } from "./connection.js";
 import { holdTheReadingOfAccount } from "./account.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon.js";
+import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-gitlab.ts").AccountGitLab} AccountGitLab */
 /** @typedef {{ enRoute: true } | import("../../account/connection-gitlab.ts").StartOfGitLab} ConnectionOfGitLab */
 /**
@@ -63,7 +61,6 @@ export function setTheAccountOfGitLab(doc, state, action) {
   ];
 }
 
-// The account read, kept for the screen: one reading at a time — the last one asked wins — and `rendre` at each change.
 /**
  * @param {{ pont: { compteGitLab?(): Promise<AccountGitLab> }, rendre: () => void }} options
  * @returns {{ etat: StateOfGitLab, lire: () => Promise<void>, lireUneFois: () => void }}

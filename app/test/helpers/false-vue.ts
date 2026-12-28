@@ -41,7 +41,7 @@ export class Fake {
   ariaChecked = "";
   // L'entrée de la barre qui est affichée, et celle qui se glisse.
   ariaCurrent = "";
-  // Le nom accessible d'un élément : le texte d'un survol (bricks.js) y est lu.
+  // Le nom accessible d'un élément : le texte d'un survol (components/hover/) y est lu.
   ariaLabel = "";
   draggable = false;
   // Couvert par une page, le rail ne se clique pas au travers.
@@ -337,7 +337,7 @@ export class FakeScreen {
 }
 
 // Le module de la vue, tel qu'il est — moins ses deux imports de xterm, que le navigateur résout par
-// l'import map de index.html : ici, les faux prennent leur place. Ses modules à elle (`./bricks.js`,
+// l'import map de index.html : ici, les faux prennent leur place. Ses modules à elle (`./components/hover/hover.js`,
 // `./log/log.js`), le navigateur les résout à côté d'elle : ici, ils sont chargés par leur adresse sur
 // le disque, une fois par process comme dans la page, et chacun de ses imports devient la lecture
 // du module chargé — une ligne pour une ligne, les lignes d'une erreur restent celles de vue.js.

@@ -1,37 +1,22 @@
 // @ts-check
-// Le choix d'une station : la seule pièce qui demande au chef qui cuit un projet — sur l'onglet Stations, quand
-// personne ne le cuit (« Choose who cooks it ») ou que sa cuisine déménage (« Move to another station »), et sur la
-// page d'un projet pas encore prêt (« 1 of 2: who cooks it », parcours-premier-projet/). Ce que le choix dit des
-// machines vient de choix-station/ : cet ordinateur d'abord, son nom d'hôte après lui ; une station hors ligne n'est
-// jamais recommandée, et dit depuis quand, et comment la ramener. Un bouton par machine ; un choix qui s'écrit grise
-// les boutons ; un refus se dit en une ligne, son détail au survol. Ce module ne touche pas `document` : il reçoit de
-// quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { THIS_COMPUTER, RECORDING } from "../lexicon.js";
+import { THIS_COMPUTER, RECORDING } from "../lexicon/lexicon.js";
 import { OUTSIDE_LINE_SINCE } from "../choice-station/choice-station.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../stations/stations.ts").StationVue} StationVue */
-// Un choix de station : `cle` — `ICI`, ou l'id de la station appairée —, son nom, si elle est hors ligne, si c'est le
-// choix recommandé. `hote` : le nom d'hôte de cet ordinateur, dit après « this computer ». `absente` : hors ligne,
-// depuis quand et le geste qui la ramène (choix-station/).
 /** @typedef {{ cle: string, nom: string, horsLigne: boolean, recommande: boolean, hote?: string, absente?: string }} Choice */
 
 export const HERE = "ici";
 
-// Les choix de « qui le cuit » : cet ordinateur — s'il a une station (`ici`), son nom d'hôte (`hote`) après lui —, recommandé.
-// Jamais recommandé quand le projet est réglé pour cuire sur un serveur (`serveur`).
 /** @param {{ ici: boolean, hote?: string, serveur?: string }} offerts @returns {Choice[]} */
 export function choiceOfStation({ ici: here, hote: host = "", serveur: server }) {
   return here ? [{ cle: HERE, nom: THIS_COMPUTER, horsLigne: false, recommande: server === undefined, ...(host === "" ? {} : { hote: host }) }] : [];
 }
 
-// Les choix d'un déménagement : les stations où la cuisine peut aller, cet ordinateur d'abord — « this computer », son nom
-// d'hôte après lui —, puis les autres, en ligne d'abord. Le recommandé est cet ordinateur s'il est en ligne, sinon la
-// première en ligne ; une station hors ligne dit depuis quand, et le geste qui la ramène sur sa machine (`ordinateur` : elle
-// tourne sur un ordinateur, pas sur une box).
 /** @param {readonly StationVue[]} destinations @param {{ locale?: string | null, ordinateur: (station: StationVue) => boolean }} lu @returns {Choice[]} */
 export function choiceOfDisplacement(destinations, { locale, ordinateur: computer }) {
   const here = destinations.filter(({ id }) => id === locale);
@@ -51,9 +36,6 @@ export function choiceOfDisplacement(destinations, { locale, ordinateur: compute
   });
 }
 
-// La liste des choix : un bouton par machine, le recommandé distingué, son nom d'hôte à côté de « this computer » ; une
-// station hors ligne dit depuis quand et comment la ramener. `enCours` : la clé du choix qui s'écrit, les boutons
-// attendent. `refus` : pourquoi le dernier choix n'a rien écrit.
 /**
  * @param {Fabrique} doc
  * @param {{ choix: readonly Choice[], enCours?: string, refus?: { ligne: string, detail: string } }} etat

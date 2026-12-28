@@ -1,14 +1,7 @@
 // @ts-check
-// Le quota GitHub affiché du compte, en tête de l'onglet Stations : combien est utilisé sur combien, quand la fenêtre
-// se renouvelle, et — d'un clic — les appels de la dernière heure, par station et par projet, du plus gros utilisateur
-// au plus petit. Elle vire à l'orange quand le quota est près de manquer, avant toute pause : ni le jaune de la pause,
-// ni le rouge d'une panne. `quotaGithub` vient des faits, que l'app lit de GitHub (quota-github.ts) : `{ limite: 'core'
-// | 'ecriture', pauseJusqua, utilise, maximum, renouvellement, parStationEtProjet?: [{ station, projet, typeAppel,
-// nombre }] }`. Rien n'y est cru sur parole : un compte qui ne se lit pas (maximum absent ou nul, utilisé illisible) se
-// dit en une ligne, sans chiffre inventé. Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique
-// (bricks.js).
 
-import { created, folded } from "../bricks.js";
+import { created } from "../components/element/element.js";
+import { folded } from "../components/folded/folded.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -24,7 +17,6 @@ export const DETAIL_RESUME = "per station and per project";
 const LIMITS = /** @type {Record<string, string>} */ ({ core: "reads and writes", ecriture: "writes" });
 
 const numberFinished = (/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n);
-// L'heure locale en 24 h, « 14:32 », comme `heureHM` (format.ts, que la vue ne charge pas : elle ne lit que des .js).
 const hourHM = (/** @type {string} */ iso) => new Date(iso).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 const instant = (/** @type {unknown} */ v) => (typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : undefined);
 

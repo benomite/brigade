@@ -1,15 +1,17 @@
-// @ts-check L'écran « Add a project » : il ne fait que choisir le dépôt. La liste des dépôts du compte GitHub de cet ordinateur — les siens et ceux de ses organisations, les plus récemment poussés d'abord (`depotsDuChef`, projects/github.ts) —, un champ qui la filtre, et de quoi coller le lien ou le `owner/name` d'un dépôt public qui n'est pas à lui. Un clic sur l'un l'ouvre — sa copie reprise ou clonée par le runtime, le projet ajouté à la colonne de gauche (first-launch.ts) —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la branche par défaut que GitHub donne du dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
+// @ts-check
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { ADD_ONE_PROJECT, READ_OF, NOT_REACHED, RETRY } from "../lexicon.js";
+import { ADD_ONE_PROJECT, READ_OF, NOT_REACHED, RETRY } from "../lexicon/lexicon.js";
 import { setTheAccount, ITSELF_CONNECT } from "./account.js";
 import { actions, buttonOfThePage, connectionSaid } from "./connection.js";
 import { filter } from "./step-project.js";
 import { setTheAccountOfGitLab, SIGN_IN_GITLAB, SIGNING_IN_GITLAB } from "./gitlab.js";
 import { NAMES_OF_PROVIDERS, otherOf } from "./services.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../first-launch.ts").Opening} Opened */
 /** @typedef {import("../../first-launch.ts").Progress} Progress */
 /** @typedef {import("./services.js").Provider} Provider */
@@ -18,14 +20,6 @@ import { NAMES_OF_PROVIDERS, otherOf } from "./services.js";
 /** @typedef {{ station: string, projet: string, depot: string, base?: string, ou?: Where, etape?: Progress, echec?: Extract<Opened, { state: "failed" | "login" }> }} Opening */
 /** @typedef {{ depot: string, base: string }} Repository */
 /**
- * Ce que l'écran tient. `compte` : le compte GitHub de cet ordinateur — absent, sa lecture est en route ; `connexion` :
- * la connexion à GitHub lancée. `depots` : ceux du compte — absents, leur lecture est en route ; `{ refus }`, elle a
- * échoué. `saisie` : la recherche et le collage, gardés d'un affichage à l'autre. `refus` : ce qu'un collage a rendu.
- * `ouverture` : le dépôt choisi, que la copie ouvre — l'étape où elle en est, puis, ratée, ce que le runtime en dit.
- * `service` : celui des deux, GitHub ou GitLab, que le chef a choisi — GitHub par défaut — ; `mixte` : il a demandé que les tickets vivent
- * chez l'autre, et `codeChoisi` le projet de son code, choisi, qui attend celui des tickets ; `gitlab` : le compte GitLab de cet
- * ordinateur et ses projets, lus seulement quand GitLab est choisi.
- * `telephone` : l'app Android, qui n'ajoute aucun projet — elle lit ceux d'un ordinateur sur GitHub.
  * @typedef {{
  *   telephone?: boolean,
  *   compte?: import("../../account/connection-github.ts").AccountGitHub,
@@ -41,8 +35,6 @@ import { NAMES_OF_PROVIDERS, otherOf } from "./services.js";
  * }} StateOfTheAddition
  */
 /**
- * Les gestes de l'écran. `choisir` : ouvrir ce dépôt ; `coller` : lire ce qui a été collé, puis l'ouvrir ; `relire` :
- * relire les dépôts ; `ouvrir` : rouvrir le dépôt dont l'ouverture a raté. Puis ceux de la connexion à GitHub.
  * @typedef {{
  *   choisir: (repository: Repository) => void,
  *   coller: (text: string) => void,
@@ -92,7 +84,6 @@ export const TICKETS_WHERE = (service) => `Where are the tickets? Pick the proje
 export const CODE_ON = (code, service) => `The code: ${code}, on ${NAMES_OF_PROVIDERS[service]}.`;
 export const ADD = "add";
 export const SINCE_ONE_COMPUTER = "A project is added from a computer, and this phone reads it from GitHub.";
-// La ligne qui dit où le dépôt choisi vient d'être cloné : dans le dossier que l'app gère, `~/Brigade/<name>` — le dossier du compte écrit `~`, sous macOS, Linux ou Windows.
 const HOME = /^(?:\/home|\/Users)\/[^/]+(?=\/|$)|^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i;
 /** @param {string} folder */
 export const CLONE_IN = (folder) => `Cloned into ${folder.replace(HOME, "~")}`;
@@ -109,7 +100,6 @@ export function setTheScreenOfAddition(doc, state, action) {
     root.append(created(doc, "p", SINCE_ONE_COMPUTER));
     return root;
   }
-  // Le service du projet : GitHub par défaut, GitLab si le chef le dit. Le projet de son code choisi, le mixte demande celui de ses tickets, chez l'autre.
   const service = state.service ?? "github";
   const picking = state.codeChoisi === undefined ? service : otherOf(service);
   const gitlab = state.gitlab ?? {};
@@ -133,12 +123,10 @@ export function setTheScreenOfAddition(doc, state, action) {
   } else {
     root.append(Object.assign(created(doc, "p", CODE_ON(state.codeChoisi.depot, service)), { className: "dit" }), created(doc, "p", TICKETS_WHERE(picking)), actions(doc, [buttonAction(doc, GO_BACK, action.renoncerAuCode, { sorte: "discret" })]));
   }
-  // GitLab : son compte, jamais celui de GitHub — rien n'est demandé à GitHub tant que ni les tickets ni le code n'y sont.
   if (picking === "gitlab" && (account === undefined || !("login" in account))) {
     root.append(...setTheAccountOfGitLab(doc, gitlab, { seConnecter: action.seConnecterAGitLab, relireLeCompte: action.relireLeCompteGitLab, ouvrirLaPage: action.ouvrirLaPage }));
     return root;
   }
-  // Le compte d'abord : sa lecture en route, la connexion qui manque, ou pourquoi il ne se lit pas.
   if (picking === "github" && (account === undefined || !("login" in account))) {
     if (account !== undefined && "nonConnecte" in account) root.append(created(doc, "p", WITHOUT_ACCOUNT));
     root.append(...setTheAccount(doc, state, action));
@@ -228,7 +216,6 @@ export function setTheScreenOfAddition(doc, state, action) {
   return root;
 }
 
-// Ce que le chef a tapé, lu : un dépôt `owner/repo` — ou un nom seul, complété par le compte connecté —, sinon pourquoi rien ne s'ouvre. Rien n'est deviné : l'adresse de GitHub se reconnaît, le reste se refuse. Le nom du projet est celui du dépôt, en minuscules : l'écran « Add a project » (addition-project/addition.js) le nomme de même.
 /** @param {string} account @param {string} project @returns {{ depot: string, nom: string } | { refus: string }} */
 export function readTheProject(account, project) {
   const said = project.trim();
@@ -242,7 +229,6 @@ export function readTheProject(account, project) {
   return name === "" ? { refus: PROJECT_UNREADABLE } : { depot: complete, nom: name };
 }
 
-// A clone that GitLab refused for want of a sign-in: the same button as the project list's, and what the sign-in said when it failed.
 /** @param {Fabrique} doc @param {import("./gitlab.js").StateOfGitLab["connexion"]} connection @param {{ seConnecterAGitLab?: () => void }} action */
 function signInToGitLabSaid(doc, connection, action) {
   const inRoute = connection !== undefined && ("enRoute" in connection || "page" in connection);
@@ -250,7 +236,6 @@ function signInToGitLabSaid(doc, connection, action) {
   button.children[0].disabled = inRoute;
   return [actions(doc, [button]), ...(connection !== undefined && "refus" in connection ? [lineError(doc, sentence(doc, "span", connection.refus), connection.detail, { classe: "refus" })] : [])];
 }
-// Où en est le projet qu'un clic ouvre — sa copie en cours, ou ce qui l'a empêchée, avec ses gestes. Sous sa station, le formulaire (station vide) ou la liste de « Add a project ».
 /**
  * @param {Fabrique} doc @param {Opening} opening @param {{ connexion?: Connection, gitlab?: import("./gitlab.js").StateOfGitLab }} state
  * @param {{ ouvrir: (station: string, project: string, repository: string, base?: string, where?: Where) => void, seConnecter: () => void, seConnecterAGitLab?: () => void, seConnecterAClaude?: () => void, ouvrirLaPage: (url: string) => void }} action
@@ -264,7 +249,6 @@ export function openingSaid(doc, opening, state, action) {
   }
   const { echec: failure } = opening;
   const retry = buttonAction(doc, RETRY, () => action.ouvrir(opening.station, opening.projet, opening.depot, opening.base, opening.ou));
-  // Claude Code pas connecté : rien n'a commencé. « log in » lance son login ; la copie repart quand il finit.
   if (failure.state === "login") {
     return [
       lineError(doc, sentence(doc, "span", failure.reason), undefined, { classe: "refus" }),
@@ -275,7 +259,6 @@ export function openingSaid(doc, opening, state, action) {
   const link = "link" in failure ? failure.link : undefined;
   return [
     refusal,
-    // Le bouton de la connexion, dit des mots du compte : un même geste, un même nom sur l'écran.
     ...("action" in failure && failure.action?.id === "gitlab-sign-in" ? signInToGitLabSaid(doc, state.gitlab?.connexion, action) : "action" in failure && failure.action !== undefined ? connectionSaid(doc, state.connexion, ITSELF_CONNECT, action) : []),
     actions(doc, [
       ...(link === undefined ? [] : [buttonAction(doc, buttonOfThePage(link), () => action.ouvrirLaPage(link), { recommande: !("action" in failure && failure.action !== undefined) })]),

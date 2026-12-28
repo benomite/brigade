@@ -1,7 +1,4 @@
 // @ts-check
-// Le champ où le chef écrit garde le clavier, et sa sélection, quand la vue repose sa carte : avant de redessiner, on note
-// quel champ est en main (`data-champ`) et où sont son curseur et sa sélection ; une fois posée, on les rend au champ neuf.
-// Ce module ne touche pas `document` : il reçoit l'élément en main et la zone redessinée.
 
 /**
  * @param {any} inMain l'élément qui a le clavier (`document.activeElement`)

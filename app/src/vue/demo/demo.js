@@ -1,13 +1,11 @@
 // @ts-check
-// L'écran de la démo, sur l'accueil : sans projet, l'offre « Try Brigade on a demo repository » ; un clic crée le dépôt, l'ouvre et lance
-// la cuisine sur cet ordinateur ; puis le ticket est suivi à chaque étape, `Merge` une fois sa PR prête, et `Add your own project`.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
-import { buttonAction, created } from "../bricks.js";
-import { RETRY, THIS_COMPUTER } from "../lexicon.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { RETRY, THIS_COMPUTER } from "../lexicon/lexicon.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { setKitchenStopped } from "../components/kitchen-stopped/kitchen-stopped.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Step} Step */
 /** @typedef {import("../bridge.d.ts").Stopped} Stopped */
 /** @typedef {{ state: "ready", repository: string, issue: { url: string } } | { state: "failed", reason: string, signIn?: true }} Created */
@@ -22,7 +20,6 @@ export const MERGE = "Merge";
 export const ADD_OWN = "Add your own project";
 export const SERVED = "Served: that was the whole loop.";
 export const UNANSWERED = `The demo could not be created: the app gave no answer. ${RETRY}.`;
-// A ticket the kitchen does not serve says what failed, in the kitchen's words, then what happens next: never a silent wait.
 const NO_REASON = "the kitchen left no reason on the ticket";
 /** @param {Stopped} stopped @returns {[string, string]} */
 export function saysStopped(stopped) {
@@ -35,8 +32,6 @@ export function saysStopped(stopped) {
 /** @type {ReadonlyArray<readonly [Step, string]>} */
 export const STEPS = [["queued", "Queued"], ["cooking", `Taken by a cook on ${THIS_COMPUTER}`], ["pr-open", "Pull request open"], ["ready", "Ready to merge"], ["merged", "Served"]];
 
-// `kitchen` : la cuisine de cet ordinateur est arrêtée (components/kitchen-stopped/) — rien n'y prendra le ticket ; la carte le dit, avec
-// le bouton qui la relance.
 /** @param {Fabrique} doc @param {State} state @param {Actions} action @param {{ why: string }} [kitchen] */
 export function setTheDemo(doc, state, action, kitchen) {
   const root = created(doc, "section");
@@ -73,10 +68,7 @@ export function setTheDemo(doc, state, action, kitchen) {
   return root;
 }
 
-/**
- * Ce que la démo tient : son étape, le ticket suivi toutes les `every` ms tant qu'il n'est pas servi. `render` redessine l'accueil.
- * @param {{ pont: import("../bridge.d.ts").Bridge, render: () => void, openAddition: () => void, every?: (poll: () => void, ms: number) => unknown, stop?: (timer: unknown) => void }} env
- */
+/** @param {{ pont: import("../bridge.d.ts").Bridge, render: () => void, openAddition: () => void, every?: (poll: () => void, ms: number) => unknown, stop?: (timer: unknown) => void }} env */
 export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll, ms) => setInterval(poll, ms), stop = (timer) => clearInterval(/** @type {any} */ (timer)) }) {
   /** @type {State} */
   let state = { stage: "offer" };
@@ -111,7 +103,6 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
     timer = every(() => void follow(), 5_000);
     void follow();
   }
-  // Se reconnecter depuis la carte d'échec : connecté, la démo repart ; sinon la raison du refus reste à l'écran.
   async function signIn() {
     set({ stage: "creating" });
     const start = await brigade.seConnecterAGitHub?.().catch(() => undefined);
@@ -128,7 +119,6 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
     if (merged?.state === "merged") return done();
     set({ ...before, merging: false, reason: merged?.reason ?? "The app gave no answer." });
   }
-  // Under the welcome sheet the offer is not seen yet: `hold()` while it is open, `release()` when the newcomer goes on.
   let held = false;
   /** @param {boolean} noProject */
   function offered(noProject) {

@@ -1,14 +1,8 @@
 // @ts-check
-// One screen change, as the review read it (design-review/read-review.ts): its name, what changed, and its images. On a
-// computer before and after are side by side (or one of them, by its tab); on a phone one at a time, Before or After. A
-// new or removed screen shows its only image and says why; an image that cannot be read says so, with its reason. The
-// only place of the view that draws before and after: the design review and the card to look at both use it. Skin:
-// `screen-change.css`. Names, notes and reasons are set as text. This module does not touch `document`: it receives
-// what creates an element (a fake in the tests).
 
 import { button } from "../button/button.js";
 import { lineError } from "../line-error/line-error.js";
-import { READING, RETRY } from "../../lexicon.js";
+import { READING, RETRY } from "../../lexicon/lexicon.js";
 
 /** @typedef {{ createElement(tag: string): any }} Fabrique */
 /** @typedef {import("../../../design-review/read-review.ts").Picture} Picture */
@@ -42,7 +36,6 @@ export function screenChange(doc, { screen, phone, retry, changed }) {
   const pair = kind === "changed";
   /** @type {Mode} */
   let mode = phone ? "before" : "side";
-  // What happens while it is built is no news: the caller reads `ready()` once it has the element.
   let built = false;
   const tell = () => void (built && changed?.(mode));
 

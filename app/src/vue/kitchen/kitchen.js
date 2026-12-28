@@ -1,12 +1,11 @@
 // @ts-check
-// Il ne touche pas `document` : il reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
-import { recommendationOf } from "../bricks.js";
+import { recommendationOf } from "../recommendation/recommendation.js";
 import { answerSaid, seenOfTheCard } from "../components/card-todo/card-todo.js";
 import { button } from "../components/button/button.js";
 import { parkedTodo } from "../parked/parked-todo.js";
 import { CHEF, chefRecords } from "../parked/records.js";
-import { OPEN_DESIGN } from "../lexicon.js";
+import { OPEN_DESIGN } from "../lexicon/lexicon.js";
 import { isRed } from "../todo/todo.js";
 
 /** @typedef {import("../../facts.ts").Card} Card */
@@ -21,7 +20,6 @@ export const whatAwaitingYou = (columns) => {
 
 const MONTH = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 const two = (/** @type {number} */ n) => String(n).padStart(2, "0");
-// Une date de la box, en UTC : « 28 Nov, 09:00 UTC ». Illisible, elle est dite telle quelle.
 /** @param {string} iso */
 const dayUtc = (iso) => {
   const date = new Date(iso);
@@ -39,40 +37,24 @@ export function lineParked(doc, parked) {
   return line;
 }
 
-// Les gestes qui tranchent une carte du TODO d'un clic, chacun par son nom (vue.js les joue) : répondre d'un choix.
 /** @typedef {"repondre"} KindOfAction */
 /** @typedef {{ texte: string, recommande: boolean, sorte: KindOfAction, reponse?: import("../../card-todo.ts").Answer, ouvre?: true }} ActionOfTodo */
-/**
- * Ce que le TODO sait de la vue pour trancher ses cartes : où en est la réponse d'une carte (`etat`), et de quoi jouer un geste (`jouer`).
- * @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card-todo/card-todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo
- */
+/** @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card-todo/card-todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo */
 
 const READ_ONLY = "read-only: nothing is decided from here";
 
-/**
- * Les boutons d'une carte du TODO, ceux de sa carte : un par choix d'une question — le recommandé plein d'accent —,
- * tant que sa réponse n'est pas partie d'ici. Aucun sur une carte qui ne se tranche qu'en mots : un clic sur son entrée
- * ouvre sa carte et son champ.
- * @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]}
- */
+/** @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]} */
 export function actionsOfTodo(card, actions) {
   const { todo } = card;
   if (todo === undefined) return [];
   if (!["repos", "refus"].includes(seenOfTheCard(todo, actions.etat(card.ticket, todo)).vu)) return [];
-  // A design review has no choice: its button opens the full-screen view.
   if (todo.design !== undefined) return [{ texte: OPEN_DESIGN[todo.design], recommande: true, sorte: "repondre", ouvre: true }];
-  // Une carte qui ne se répond qu'en mots (`parked:chef`) : son bouton ouvre sa carte, où le chef écrit sa réponse.
   if (todo.choix.length === 0 && todo.repondre !== undefined) return [{ texte: todo.repondre, recommande: true, sorte: "repondre", ouvre: true }];
   const recommended = recommendationOf(todo)?.rang;
   return todo.choix.map(({ texte: text }, rank) => ({ texte: text, recommande: rank + 1 === recommended, sorte: "repondre", reponse: { question: todo.question, choix: rank + 1 } }));
 }
 
 /**
- * Le TODO du chef, en tête du projet : sa première question, avec ses boutons, et sous elle une ligne « 2 more wait for you » dont un clic montre une entrée par autre ticket
- * parked pour lui (parked/) : numéro et titre (un clic ouvre sa carte), ce qui lui est demandé, qui, jusqu'à quand, ses
- * boutons. Rien quand rien ne l'attend. `deplie` garde d'un rendu à l'autre qu'il est ouvert ; sans `gestes` (lecture
- * seule), pas de bouton. `answered` et `later` gardent les entrées répondues d'ici (repliées sur la réponse) et celles
- * remises à plus tard : une carte partie du TODO les quitte, une réponse refusée rend ses boutons.
  * @param {Fabrique} doc @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo,
  * deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
  */
@@ -109,7 +91,6 @@ export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, 
     });
   const opinion = doc.createElement("div");
   opinion.className = "avis-du-todo";
-  // The first question shows with its buttons; the others (CSS: the entries after the first one still open) unfold from one line.
   const list = entries();
   opinion.append(list);
   if (cards.length > 1) {

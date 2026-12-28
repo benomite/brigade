@@ -1,23 +1,13 @@
 // @ts-check
-// La ligne d'une version plus haute, en tête de l'app sur un Mac, sous Windows et sur Android : « Brigade 1.4.0 is
-// running — 1.5.0 is out », puis où en est la mise à jour de l'app installée — `downloading 1.5.0, 40 %`, `1.5.0 is
-// downloaded: it installs at the next launch`, `installing 1.5.0 — the app relaunches itself…`, avec « Update now »
-// tant qu'elle n'est pas lancée —, ou, quand elle ne se fait pas d'elle-même (une release sans `latest-mac.yml`, une
-// mise à jour en échec, Android), le lien « Download » du paquet de ce poste — .dmg, .exe ou .apk —, jamais la page des
-// releases. Elle reste tant que l'app ne tourne pas sur la dernière version. Sans version plus haute, rien n'est posé.
-// Ce que la ligne montre vient du process principal — l'avis (update/opinion.ts) et l'état de la mise à jour
-// (update/state.ts) : la vue ne lit pas GitHub. Ce module ne touche pas `document` et n'ouvre rien : il reçoit de
-// quoi créer un élément (bricks.js) et ce que chaque geste appelle, et rend un élément — ou rien.
 
-import { buttonAction } from "../bricks.js";
-import { PUT_A_DAY } from "../lexicon.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { PUT_A_DAY } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../update/opinion.ts").Opinion} Opinion */
 /** @typedef {import("../../update/opinion.ts").Hint} Hint */
 /** @typedef {import("../../update/state.ts").StateOfUpdate} StateOfUpdate */
 
-// Le premier lancement, par poste, au survol du lien : une app non signée ne s'ouvre pas d'un double-clic la première fois.
 /** @type {Record<Hint, string>} */
 export const HINTS = {
   "mac-right-click-open": "First open of this unsigned build: right-click Brigade, then Open.",
@@ -27,7 +17,6 @@ export const HINTS = {
 /** @param {string} url */
 const packageOf = (url) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
 
-// Deux versions par leurs nombres, comme update/flux.ts : ce qui suit `+` ne compte pas. Négatif : `a` est plus ancienne.
 /** @param {string} a @param {string} b */
 export function compare(a, b) {
   /** @param {string} version */
@@ -43,8 +32,6 @@ export function compare(a, b) {
 /** @param {StateOfUpdate | undefined} state */
 const newOf = (state) => (state !== undefined && "nouvelle" in state ? state.nouvelle : undefined);
 
-// Ce que la ligne dit : la version qui tourne, la dernière publiée, et ce que la mise à jour en fait. Rien quand l'app
-// tourne sur la dernière version qu'elle connaît.
 /** @param {Opinion | undefined} opinion @param {StateOfUpdate | undefined} state */
 export function lineOfVersion(opinion, state) {
   const newEntry = newOf(state);
@@ -54,8 +41,6 @@ export function lineOfVersion(opinion, state) {
   return { courante: current, derniere: last, nouvelle: newEntry };
 }
 
-// La ligne : la phrase, puis la suite que donne l'état de la mise à jour — « Update now », ou « Download » quand l'app ne se met pas à jour d'elle-même. `refus` : pourquoi « Update now » n'a pas installé ; `demande` : cliqué, il attend la fin du téléchargement.
-// Jamais deux versions à venir : une mise à jour moins haute que la dernière publiée n'en dit rien, et « Update now » va chercher la dernière.
 /** @param {Fabrique} doc @param {{ courante: string, derniere: string, nouvelle?: string }} line @param {Opinion | undefined} opinion @param {StateOfUpdate | undefined} state @param {{ telecharger: (url: string) => void, installer: () => void }} gestes @param {string} [refusal] @param {boolean} [asked] */
 export function setBanner(doc, line, opinion, state, { telecharger: fetchDownload, installer }, refusal, asked = false) {
   const root = doc.createElement("div");
@@ -84,7 +69,6 @@ export function setBanner(doc, line, opinion, state, { telecharger: fetchDownloa
   } else link = true;
   if (suite !== undefined) sentence.append(` · ${suite}`);
   if (link && opinion !== undefined) {
-    // Un lien ne navigue pas dans l'app : le clic demande au pont de l'ouvrir dans le navigateur.
     const download = doc.createElement("a");
     download.className = "telecharger";
     download.href = opinion.url;
@@ -97,7 +81,6 @@ export function setBanner(doc, line, opinion, state, { telecharger: fetchDownloa
     sentence.append(" — ", download);
   }
   root.append(sentence);
-  // « Update now » installe la dernière version : prête, ou à la fin de son téléchargement, sans second clic.
   if (!asked && (state?.etat === "prete" || state?.etat === "telechargement" || state?.etat === "disponible")) root.append(buttonAction(doc, PUT_A_DAY, installer, { recommande: true, prix: `closes the app's terminals, then relaunches it on ${latest}` }));
   return root;
 }
@@ -111,8 +94,6 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
   /** @type {string | undefined} */
   let refusal;
   let asked = false;
-  // The end of the quiet first minutes of a fresh install: no banner until then.
-  // `undefined` until the main process has answered: the banner waits for the answer instead of flashing before it.
   /** @type {number | null | undefined} */
   let quietUntil;
   const set = () => {
@@ -157,14 +138,12 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
   };
 }
 
-// The main process answers the end of the quiet minutes; a failed answer means no quiet, so the banner is never lost.
 /** @param {{ taire: (end: number | null) => void }} banner @param {unknown} answer */
 export function waitForQuiet(banner, answer) {
   return Promise.resolve(answer).then(
     (end) => {
       const until = typeof end === "number" ? end : null;
       banner.taire(until);
-      // The banner shows itself when the quiet minutes end.
       if (until !== null) setTimeout(() => banner.taire(until), Math.max(0, until - Date.now()) + 500);
     },
     () => banner.taire(null),

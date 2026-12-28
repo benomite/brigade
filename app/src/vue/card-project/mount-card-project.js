@@ -2,11 +2,8 @@
 
 import { openCardProject } from "./card-project.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 
-// Monte l'écran dans son conteneur de Settings, pour le projet ouvert, par le pont : sans de quoi lire et écrire un
-// fichier du projet (un téléphone), la section ne se pose pas. Le conteneur retient le projet qu'il montre : une lecture
-// qui arrive pour un autre, quitté depuis, ne s'y pose pas.
 /**
  * @param {Fabrique} doc
  * @param {any} container

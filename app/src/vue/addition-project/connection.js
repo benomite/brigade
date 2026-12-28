@@ -1,25 +1,22 @@
 // @ts-check
-// La connexion de cet ordinateur à GitHub, d'un bouton : le code à taper sur la page ouverte, ou pourquoi elle n'a pas
-// abouti. Une phrase y garde ses mots entre accents graves en code, son détail au survol. Ce module ne touche pas
-// `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { RETRY } from "../lexicon.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-github.ts").StartOfConnection} StartOfConnection */
 /** @typedef {import("../../account/connection-github.ts").EndOfConnection} EndOfConnection */
 /** @typedef {{ enRoute: true } | StartOfConnection | EndOfConnection} Connection */
 
 export const CONNECTION_IN_ROUTE = "signing in…";
 export const REOPEN_THE_PAGE = "open the GitHub page again";
-// Le bouton d'une page qu'un échec nomme : « get the GitHub CLI » pour `gh`, « get Git » pour `git`, sinon la page de GitHub.
 /** @param {string} url */
 export const buttonOfThePage = (url) => (url.startsWith("https://cli.github.com") ? "get the GitHub CLI" : url.startsWith("https://git-scm.com") ? "get Git" : "open the page on GitHub");
 /** @param {string} code */
 export const tapeTheCode = (code) => `Type the code ${code} on the GitHub page that opened in your browser.`;
-// Le code est aussi sur le presse-papiers (le bureau le copie) : la page du navigateur le cache à l'app, le coller suffit.
 export const COPIED_CODE = " It is also copied to your clipboard: paste it.";
 
 /** @param {Fabrique} doc @param {any[]} buttons */
@@ -30,7 +27,6 @@ export function actions(doc, buttons) {
   return pose;
 }
 
-// geste recommandé, sauf là où un autre l'est (changer de compte, quand un compte est déjà connecté).
 /**
  * @param {Fabrique} doc @param {Connection | undefined} connection @param {string} wording
  * @param {{ seConnecter: () => void, ouvrirLaPage: (url: string) => void }} action @param {{ recommande?: boolean, sorte?: import("../components/button/button.js").Kind }} [options]

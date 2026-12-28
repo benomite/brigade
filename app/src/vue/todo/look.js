@@ -1,11 +1,7 @@
 // @ts-check
-// « To look at (N) » next to the TODO, outside the columns: what the pass merged on its proof, which the chef looks at afterwards
-// (board/look-github.ts). A card blocks nothing and is counted nowhere: the ticket and the merged delivery as links, the screens before
-// and after (components/screen-change/, as the design review shows them), `Dismiss` (one gesture) and a remark field that files a new ticket. Text is set as text, never as HTML. This module does
-// not touch `document`: it receives what creates an element; the screens are read once per card and kept.
 import { button } from "../components/button/button.js";
 import { screenChange } from "../components/screen-change/screen-change.js";
-import { RETRY } from "../lexicon.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../../../../runtime/src/shared/to-look-at.ts").ToLookAt} ToLookAt */
 /** @typedef {import("../../../../runtime/src/shared/to-look-at.ts").LookSent} LookSent */
@@ -37,7 +33,6 @@ function screensOf(doc, card, seen, phone) {
   const gallery = made(doc, "div", { className: "a-regarder-images" });
   const screens = "refused" in seen || seen.kind !== "review" ? [] : seen.screens;
   for (const screen of screens) gallery.append(screenChange(doc, { screen, phone }));
-  // The screens could not be read from the repository: the images the kitchen's comment shows are links, and the reason is said.
   if (screens.length === 0) {
     if ("refused" in seen) gallery.append(made(doc, "p", { className: "a-regarder-image-illisible" }, `The screens were not read: ${seen.refused}`));
     else gallery.append(made(doc, "p", { className: "a-regarder-explication" }, card.said));

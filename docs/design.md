@@ -54,7 +54,7 @@ The size depends on importance, never on the column. Inside a card (the chef cho
 ## 4. States and words
 
 - A state is told by its shape before its color (`app/src/vue/components/pill/`). A state word the app does not know is shown as is, with no color.
-- One word per thing, from `app/src/vue/lexicon.js`; a view imports it and never copies it (`app/test/lexicon.test.ts`). Interface text has no em dash.
+- One word per thing, from `app/src/vue/lexicon/lexicon.js`; a view imports it and never copies it (`app/test/lexicon.test.ts`). Interface text has no em dash.
 - Names, notes, questions and reasons are shown as text, never as markup.
 
 ## 4b. Settings

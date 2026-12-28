@@ -1,23 +1,12 @@
 // @ts-check
-// Un projet dont la mise en place vient de passer, et qu'aucune station ne sert : sa page demande aussitôt qui le sert.
-// Sans cela, ses tickets `fire` attendent sur le rail sans que rien ne le dise.
-// - Quand : la vue a lu le projet pas préparé pour Brigade (`checkRepoSetup`), puis préparé — la PR de mise en place
-// mergée, ou « Set up for Brigade » fait d'ici. Une lecture prête d'emblée ne demande rien.
-// - Pas si une station le sert déjà : rien n'est forcé. Tant que ce qui sert le projet n'est pas lu, rien n'est décidé.
-// - Le choix est celui de « qui le cuit » (stations-tab/choice.js) : cet ordinateur en tête, par le geste
-// de Settings « projects this Mac serves » (`servirUnProjet`, projets-servis/) ; puis les stations du compte.
-// - « not now » range la question : elle ne revient pas tant que l'app tourne. Ce module ne touche pas `document` : il
-//   reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
 import { AT_RETURN } from "../choice-station/choice-station.js";
 import { setTheChoice } from "../stations-tab/choice.js";
 import { refusalSays } from "../projects-served/projects-served.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../stations-tab/choice.js").Choice} Choice */
-// Où en est la question d'un projet : `a-juger` (mise en place passée), `question` (aucune station ne le sert : la page demande laquelle), `enCours` (`cle` : la machine choisie),
-// `refus` (non écrit : une ligne, détail au survol) et `servi` (`nom`, `ici`, `absente` : choisie hors ligne).
 /**
  * @typedef {{ etape: "a-juger" }
  *   | { etape: "question" }
@@ -31,7 +20,6 @@ export const QUESTION = (/** @type {string} */ repository) => `Which station ser
 export const NOBODY = (/** @type {string} */ repository) => `${repository} is set up for Brigade, but no station serves it: its fire tickets wait on the rail until one does.`;
 export const LATER = "not now";
 export const CLOSE = "close";
-// Cet ordinateur choisi : sa station relit la liste à son tour suivant, dans les deux minutes (projets-servis/, `AIDE`).
 export const SERVED_HERE = (/** @type {string} */ repository) => `This computer serves ${repository}: its station takes its fire tickets at its next turn, within two minutes.`;
 export const SERVED_BY = (/** @type {string} */ name, /** @type {string} */ repository) => `${repository} is chosen for ${name}: it serves it once it has read the choice.`;
 
@@ -41,7 +29,6 @@ const NOT_READY = new Set(["manque", "en-route", "refus"]);
 export function holdTheRequestsOfStation({ rendre: render }) {
   /** @type {Map<string, State>} */
   const heldEntries = new Map();
-  // Les projets lus pas préparés, puis ceux dont la question a été rangée : celle-ci ne revient pas.
   /** @type {Set<string>} */
   const notReady = new Set();
   /** @type {Set<string>} */
@@ -55,8 +42,6 @@ export function holdTheRequestsOfStation({ rendre: render }) {
   return {
     /** @param {string} project @returns {State | undefined} */
     de: (project) => heldEntries.get(project),
-    // Ce que la lecture de la mise en place dit du projet (repository-not-prepare.js, `etape`) : pas préparé, il est retenu ;
-    // préparé après l'avoir été, la question est à juger.
     /** @param {string} project @param {string} step */
     preparation(project, step) {
       if (NOT_READY.has(step)) notReady.add(project);
@@ -108,8 +93,6 @@ function actions(doc, buttons) {
   return row;
 }
 
-// La question, au-dessus du rail : ce qui est attendu, pourquoi en une phrase, un bouton par machine — cet ordinateur en
-// tête —, et « not now ». Servi : une phrase, et « close ». `etat` n'est jamais `a-juger` ici : rien ne se pose encore.
 /** @param {Fabrique} doc @param {{ depot: string, etat: Exclude<State, { etape: "a-juger" }>, choix: readonly Choice[] }} donnees @param {Actions} action */
 export function setTheRequestOfStation(doc, { depot: repository, etat: state, choix: choice }, action) {
   const root = created(doc, "section", "installation-projet carte");
@@ -132,7 +115,6 @@ export function setTheRequestOfStation(doc, { depot: repository, etat: state, ch
 
 export const UNREACHABLE = (/** @type {string} */ name) => `${name} could not be given the project.`;
 
-// La station choisie par le geste que l'app a déjà : ce qu'il rend en devient l'état — ajoutée, ou son refus en une ligne.
 /** @param {string} name @param {() => Promise<{ refus: string, detail?: string } | object>} write @returns {Promise<"ajoutee" | { ligne: string, detail: string }>} */
 export async function addTheStation(name, write) {
   try {

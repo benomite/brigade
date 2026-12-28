@@ -1,11 +1,8 @@
 // @ts-check
-// The ticket sheet, a popup: a title band, the card's facts on the left, the conversation with its second on the right: what the board knows, then what the main process read on GitHub when it opened
-// (details-github.ts). GitHub's text goes in with `textContent`: never HTML, never an image. This module does not touch
-// `document`: it receives what creates an element (a fake in the tests). Skin: `sheet.css`.
 
-import { RETRY } from "../lexicon.js";
+import { RETRY } from "../lexicon/lexicon.js";
 import { renderTimeline } from "./timeline.js";
-import { block } from "../bricks.js";
+import { created } from "../components/element/element.js";
 import { WORDS, nameOfRun } from "../engine/engines.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -19,7 +16,7 @@ export const waitsForRow = (tickets) => ["waits for", `${tickets.map((n) => `#${
 /** @param {Fabrique} doc @param {string} title @param {any[]} body */
 const section = (doc, title, body) => {
   const made = doc.createElement("section");
-  made.append(block(doc, "h4", title), ...body);
+  made.append(created(doc, "h4", title), ...body);
   return made;
 };
 
@@ -33,13 +30,13 @@ function renderConversation(doc, m) {
   const thread = doc.createElement("div");
   thread.className = "fil";
   thread.ariaLive = "polite";
-  if (messages.length === 0) thread.append(block(doc, "p", "Nothing said yet. Your first message starts the second on this card.", "vide"));
+  if (messages.length === 0) thread.append(created(doc, "p", "Nothing said yet. Your first message starts the second on this card.", "vide"));
   for (const { de: from, texte: text } of messages) {
-    thread.append(from === "chef" ? block(doc, "p", text, "message-chef") : from === "second" ? secondsLine(doc, text) : block(doc, "p", text, "note-fil"));
+    thread.append(from === "chef" ? created(doc, "p", text, "message-chef") : from === "second" ? secondsLine(doc, text) : created(doc, "p", text, "note-fil"));
   }
   const waiting = talk?.enCours === true;
   if (waiting) {
-    const line = block(doc, "p", "The second is answering…", "attente");
+    const line = created(doc, "p", "The second is answering…", "attente");
     line.dataset.etat = "attente";
     thread.append(line);
   }
@@ -49,7 +46,7 @@ function renderConversation(doc, m) {
     lost.className = "erreur-fil";
     lost.dataset.etat = "erreur";
     const last = messages.findLast(({ de: from }) => from === "chef");
-    lost.append(block(doc, "span", `The second could not answer: ${reason}`));
+    lost.append(created(doc, "span", `The second could not answer: ${reason}`));
     if (last !== undefined) lost.append(m.bouton(RETRY, () => m.envoyer(last.texte)));
     thread.append(lost);
   }
@@ -85,7 +82,7 @@ function renderConversation(doc, m) {
 function secondsLine(doc, text) {
   const made = doc.createElement("div");
   made.className = "message-second";
-  made.append(block(doc, "span", "second", "qui"), block(doc, "p", text, "texte"));
+  made.append(created(doc, "span", "second", "qui"), created(doc, "p", text, "texte"));
   return made;
 }
 
@@ -101,35 +98,35 @@ export function renderSheet(doc, m) {
   const list = doc.createElement("dl");
   for (const [name, value] of rows) {
     const row = doc.createElement("div");
-    row.append(block(doc, "dt", name), block(doc, "dd", value));
+    row.append(created(doc, "dt", name), created(doc, "dd", value));
     list.append(row);
   }
   const out = [];
   if (rows.length > 0) out.push(list);
-  if (d === undefined) out.push(block(doc, "p", "Reading the details on GitHub…", "lecture"));
+  if (d === undefined) out.push(created(doc, "p", "Reading the details on GitHub…", "lecture"));
   else if ("sans" in d) {
     const lost = doc.createElement("p");
     lost.className = "sans";
-    lost.append(block(doc, "span", `The rest could not be read: ${d.sans.replace(/^not read: /, "")}`), m.bouton(RETRY, m.relire));
+    lost.append(created(doc, "span", `The rest could not be read: ${d.sans.replace(/^not read: /, "")}`), m.bouton(RETRY, m.relire));
     out.push(lost);
   } else {
-    if (d.refusal !== undefined) out.push(section(doc, "Latest refusal", [block(doc, "p", d.refusal, "texte")]));
-    out.push(section(doc, "What it asks", [block(doc, "p", d.asks, "texte")]));
-    if (d.done !== undefined) out.push(section(doc, "What was done", [block(doc, "p", d.done, "texte")]));
-    out.push(section(doc, "History", d.history.length === 0 ? [block(doc, "p", "No dated fact.")] : renderTimeline(doc, `${m.projet}#${m.ticket}`, d.history)));
+    if (d.refusal !== undefined) out.push(section(doc, "Latest refusal", [created(doc, "p", d.refusal, "texte")]));
+    out.push(section(doc, "What it asks", [created(doc, "p", d.asks, "texte")]));
+    if (d.done !== undefined) out.push(section(doc, "What was done", [created(doc, "p", d.done, "texte")]));
+    out.push(section(doc, "History", d.history.length === 0 ? [created(doc, "p", "No dated fact.")] : renderTimeline(doc, `${m.projet}#${m.ticket}`, d.history)));
   }
   const head = doc.createElement("header");
   const title = doc.createElement("div");
   title.className = "titre-fiche";
-  title.append(block(doc, "p", `${m.projet} · #${m.ticket}${m.colonne === undefined ? "" : ` · ${m.colonne}`}`, "numero mono"));
-  if (m.titre !== undefined) title.append(block(doc, "h3", m.titre));
+  title.append(created(doc, "p", `${m.projet} · #${m.ticket}${m.colonne === undefined ? "" : ` · ${m.colonne}`}`, "numero mono"));
+  if (m.titre !== undefined) title.append(created(doc, "h3", m.titre));
   const gestures = doc.createElement("div");
   gestures.className = "gestes-bandeau";
   gestures.append(m.gestes, m.fermer);
   head.append(title, gestures);
   const facts = doc.createElement("div");
   facts.className = "faits";
-  facts.append(...(m.fait === undefined ? [] : [block(doc, "p", m.fait, "fait")]), ...out, ...m.pied);
+  facts.append(...(m.fait === undefined ? [] : [created(doc, "p", m.fait, "fait")]), ...out, ...m.pied);
   const body = doc.createElement("div");
   body.className = "corps";
   body.append(facts, renderConversation(doc, m));

@@ -1,25 +1,16 @@
 // @ts-check
-// Le compte GitHub de cet ordinateur, tel que son `gh` le tient (`compteGitHub`, connection-github.ts) — jamais tapé.
-// Connecté, le premier lancement le dit (« Connected to GitHub as … », login en évidence) et offre d'en changer en
-// petit lien discret ; sans compte, un bouton « connect to GitHub » ; illisible, une phrase, son détail au survol, la
-// page qui le lève et « read again ». L'écran « Add a project » (addition.js) n'en pose que la connexion qui manque, ou
-// pourquoi il ne se lit pas : connecté, il ne dit pas le compte, qui se change dans les réglages. Ce module ne touche
-// pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { buttonOfThePage, connectionSaid, actions } from "./connection.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { READ_OF, THIS_COMPUTER } from "../lexicon.js";
+import { READ_OF, THIS_COMPUTER } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-github.ts").AccountGitHub} AccountGitHub */
+/** @typedef {{ compte?: AccountGitHub, connexion?: import("./connection.js").Connection }} StateOfAccount */
 /**
- * Ce que le compte dit. `compte` : absent, sa lecture est en route ; `connexion` : la connexion à GitHub lancée — la même
- * partout dans l'app (connection.js).
- * @typedef {{ compte?: AccountGitHub, connexion?: import("./connection.js").Connection }} StateOfAccount
- */
-/**
- * Ses gestes. `changerDeCompte` : se connecter d'un autre compte — le compte est relu au bout.
  * @typedef {{
  *   seConnecter: () => void,
  *   changerDeCompte: () => void,
@@ -57,7 +48,6 @@ export function setTheAccount(doc, state, action) {
     login.className = "mono";
     said.append(before, login, after);
     const [change, ...suite] = connectionSaid(doc, connection, CHANGE_OF_ACCOUNT, { seConnecter: action.changerDeCompte, ouvrirLaPage: action.ouvrirLaPage }, { recommande: false, sorte: "discret" });
-    // Un petit lien sous le compte, pas un bouton : la suite du parcours est d'ajouter un projet.
     change.className = "gestes changer-de-compte";
     change.dataset.boutons = "lien";
     change.children[0].children[0].title = CHANGE_OF_ACCOUNT_HOVER;
@@ -78,8 +68,6 @@ export function setTheAccount(doc, state, action) {
   ];
 }
 
-// Le compte lu, tenu pour l'écran : une lecture à la fois — la dernière demandée l'emporte —, et `rendre` à chaque
-// changement. `ask` le demande (à `gh` ici, à `glab` pour gitlab.js) ; sans réponse, `withoutAnswer` dit pourquoi.
 /**
  * @param {() => Promise<AccountGitHub> | undefined} ask
  * @param {string} withoutAnswer
@@ -107,8 +95,6 @@ export function holdTheReadingOfAccount(ask, withoutAnswer, render) {
   return { etat: state, lire: read, lireUneFois: () => void (reading === 0 && void read()) };
 }
 
-// `lireUneFois` à l'ouverture du premier lancement ou de l'ajout ; `apresLaConnexion` au bout d'une connexion, ou d'un changement
-// de compte : l'ordinateur en tient peut-être un autre.
 /**
  * @param {{ pont: { compteGitHub?(): Promise<AccountGitHub> }, rendre: () => void }} options
  * @returns {{ etat: { compte?: AccountGitHub }, lire: () => Promise<void>, lireUneFois: () => void, apresLaConnexion: () => void }}

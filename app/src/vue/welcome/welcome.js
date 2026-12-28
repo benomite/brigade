@@ -1,14 +1,9 @@
 // @ts-check
-// The welcome: at the first opening, with no project yet, a sheet laid over the app
-// before anything else. One line says what Brigade is, then one row per prerequisite (prerequisites.ts) with its state and,
-// when it is missing, its gesture: a button the app runs itself (`Sign in with GitHub`, `Log in to Claude`), or the page to
-// install it from with `I installed it`, which checks again, or the exact words of what to do. All ready, it says so and
-// offers to go on. It touches no `document`: it takes what creates an element, and the bridge.
 import { button } from "../components/button/button.js";
-import { THIS_COMPUTER } from "../lexicon.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 import { connectionSaid } from "../addition-project/connection.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Prerequisites} Prerequisites */
 /** @typedef {import("../bridge.d.ts").StateOfPrerequisite} StateOfPrerequisite */
 /** @typedef {import("../../account/connection-github.ts").StartOfConnection} StartOfConnection */
@@ -42,7 +37,6 @@ export async function holdWelcome(place, doc, { pont: bridge, apres: after }) {
   const made = (tag, className, text = "") => Object.assign(doc.createElement(tag), { className, textContent: text });
   /** @type {Prerequisites | undefined} */
   let seen;
-  // What each row says under its name after a gesture: a cancelled or failed log in, the GitHub code or refusal.
   /** @type {Map<string, string>} */
   const said = new Map();
   /** @type {{ enRoute: true } | StartOfConnection | EndOfConnection | undefined} */
@@ -87,7 +81,6 @@ export async function holdWelcome(place, doc, { pont: bridge, apres: after }) {
     github = end;
     draw();
   }
-  // The end of the login is awaited only once it has started: listening from the first draw would shadow the other screens' listeners.
   let listening = false;
   const listenToGitHub = () => {
     if (listening) return;

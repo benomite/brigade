@@ -1,13 +1,9 @@
 // @ts-check
-// « Awaiting others » à côté de l'entrée « TODO (N) », hors des colonnes : les cartes qui attendent un autre humain du projet que le compte
-// connecté (vue/cards-assigned/), repliées par défaut sous leur nombre, après les siennes. L'assignation sert à prévenir et
-// à lire, jamais à empêcher : dépliée, chacune est une carte de TODO — elle s'ouvre, se répond, se tranche, par les mêmes
-// gestes —, et dit en plus qui elle attend, leurs logins GitHub. Rien n'attend un autre humain : la section n'est pas posée.
 
 export const TITLE = "Awaiting others";
 
 /**
- * @param {import("../bricks.js").Fabrique} doc
+ * @param {import("../components/element/element.js").Fabrique} doc
  * @param {{ autres: readonly import("../../facts.ts").Card[] | undefined, cartes: (cards: import("../../facts.ts").Card[]) => HTMLElement, deplie: boolean, deplier: (opened: boolean) => void }} options
  * `cartes` : la liste de cartes que le rail dessine, pour ses propres cartes ; `deplie` : le chef l'a dépliée, et la lecture suivante
  * la garde dépliée ; `deplier` : il l'ouvre ou la referme.

@@ -72,7 +72,7 @@ const cardLines = (vue: Played) => card(vue).dessous("dl")[0]?.children.map((ran
 const cardValue = (vue: Played, wording: string): Fake => card(vue).dessous("div").find((rank) => rank.children[0]?.textContent === wording)?.children[1] ?? assert.fail(`pas de ligne « ${wording} » sur la fiche`);
 const requests = (vue: Played) => card(vue).dessous("button").filter((pose) => pose.className === "demander");
 // Les gestes de la fiche ouverte (#639) : chacun, son nom, ce que son bouton dit, puis son prix —
-// celui de son survol (bricks.js), qui n'est écrit nulle part ailleurs : absent, il ne coûte rien.
+// celui de son survol (components/hover/), qui n'est écrit nulle part ailleurs : absent, il ne coûte rien.
 const helpers = (or: Fake) => or.dessous("button").filter((pose) => pose.className === "aide");
 const openCardActions = (vue: Played) =>
   (card(vue).dessous("section").find((pose) => pose.className === "gestes-fiche")?.dessous("li") ?? []).map((line) => [

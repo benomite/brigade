@@ -1,20 +1,12 @@
 // @ts-check
-// La connexion du téléphone à GitHub : le premier écran de l'app Android sur une
-// installation neuve. Le téléphone lit les projets du chef sur GitHub, sous son compte, sans station : il n'y a ni code
-// d'appairage à taper, ni QR à scanner, ni adresse de station. Ce qu'on attend du chef, en tête, en une phrase ; dessous,
-// un bouton, « sign in with GitHub ». Le pont du téléphone (app/android/web/pont.js) mène le login avec GitHub : la vue
-// montre le code à taper sur la page de GitHub qu'il a ouverte, comme le premier lancement du desktop le montre — la même
-// brique, `connexionDite` (addition-project/connection.js). Connecté, l'app passe à ses projets ; refusé sur GitHub, le code
-// expiré ou GitHub injoignable, une ligne le dit sous le bouton, le détail au survol, et le chef recommence d'un clic.
-// Ce module ne touche pas `document` et ne joint rien : il reçoit de quoi créer un élément (bricks.js) et le pont, et
-// rend la carte qu'il tient.
 
-import { buttonAction, hover } from "./bricks.js";
+import { buttonAction } from "./components/action-button/action-button.js";
+import { hover } from "./components/hover/hover.js";
 import { lineError } from "./components/line-error/line-error.js";
 import { connectionSaid } from "./addition-project/connection.js";
-import { NOT_STILL } from "./lexicon.js";
+import { NOT_STILL } from "./lexicon/lexicon.js";
 
-/** @typedef {import("./bricks.js").Fabrique} Fabrique */
+/** @typedef {import("./components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../account/connection-github.ts").StartOfConnection} StartOfConnection */
 /** @typedef {import("../account/connection-github.ts").EndOfConnection} EndOfConnection */
 /** @typedef {{ seConnecterAGitHub?(): Promise<StartOfConnection>, surConnexionGitHub?(receive: (end: EndOfConnection) => void): void, ouvrirLaPage?(url: string): Promise<boolean> }} BridgeOfConnection */
@@ -26,9 +18,6 @@ export const HELP =
 export const ITSELF_CONNECT = "sign in with GitHub";
 export const NOT_OF_CONNECTION = "The GitHub sign-in could not be started on this phone.";
 
-// L'écran, tenu : la carte est posée une fois, et seul ce qui suit l'attendu change — le bouton, puis le code à taper,
-// ou la ligne qui dit pourquoi le chef n'est pas connecté. `apres` : connecté, ce que la vue fait ensuite — passer aux
-// projets —, avec le compte GitHub, nul quand GitHub ne l'a pas dit.
 /** @param {HTMLElement} place @param {Fabrique} doc @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options */
 export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after }) {
   const card = doc.createElement("section");
@@ -81,14 +70,12 @@ export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after })
     connection = start;
     set();
   }
-  // La fin n'est attendue que d'un login parti : une autre, venue d'ailleurs, est laissée.
   bridge.surConnexionGitHub?.((end) => {
     if (awaiting()) finish(end);
   });
   set();
 }
 
-// Connecté : une ligne, en tête des projets, qui dit sous quel compte GitHub — ce que cela fait, au survol.
 /** @param {Fabrique} doc @param {string | null} account */
 export function setConnected(doc, account) {
   const line = doc.createElement("p");
@@ -104,10 +91,6 @@ export function setConnected(doc, account) {
   return line;
 }
 
-// Connecté, « All projects » liste les projets lus sur GitHub. Au-dessus de leurs lignes, la section dit
-// en une phrase ce qui manque à la liste — rien quand elle vient d'être lue et en porte : sa première lecture en cours,
-// un compte dont aucune station ne sert de projet, ou ce qui l'empêche ; les projets déjà connus restent dessous. Une
-// connexion que GitHub refuse le dit, avec le geste qui la refait. `reconnecter` : ce geste.
 /** @param {Fabrique} doc @param {{ liste?: import("./bridge.d.ts").ListOfPhone }} telephone @param {number} projects @param {() => void} reconnecter @returns {HTMLElement[]} */
 export function setTheListGitHub(doc, { liste: list }, projects, reconnecter) {
   /** @param {string} text */
@@ -129,8 +112,6 @@ export function setTheListGitHub(doc, { liste: list }, projects, reconnecter) {
   return [line];
 }
 
-// Le premier écran du téléphone : sans compte, la carte de connexion prend la place de l'app (`cadre`, caché) ; connecté,
-// une ligne dit sous quel compte. `apres` : ce que la vue fait une fois le compte connu — retenir le téléphone, ouvrir l'app.
 /** @param {HTMLElement} place @param {HTMLElement} frame @param {Fabrique} doc @param {{ github?: { compte: string | null } } | undefined} phone @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options */
 export function holdConnectionOfPhone(place, frame, doc, phone, { pont: bridge, apres: after }) {
   if (phone === undefined) return;

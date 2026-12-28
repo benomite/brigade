@@ -1,20 +1,9 @@
 // @ts-check
-// Le dépôt choisi dans le parcours d'ajout est-il prêt pour brigade ? Le parcours le vérifie (`checkRepoSetup`) et le
-// dit :
-// - prêt : la phrase, et le parcours continue comme avant, sans geste de plus ;
-// - pas prêt : ce qui manque — ses bindings, ses labels, ou les deux, leur liste au survol — et un seul bouton qui
-// le prépare (`runRepoSetup`) : le chef ne voit ni ne tape jamais de commande de préparation ;
-// - en cours : une phrase, aucun bouton ;
-// - échoué : une phrase, la raison au survol, et « try again ». Ce module ne touche pas `document` : il reçoit de quoi
-//   créer un élément (bricks.js), et rend un élément.
 
-import { RETRY } from "../lexicon.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
-/**
- * Ce que la vérification et la préparation rendent : prêt, ou ce qui manque — une liste de noms, ou un oui.
- * @typedef {{ ready: boolean, missingBindings?: readonly string[] | boolean, missingLabels?: readonly string[] | boolean }} StateOfRepository
- */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
+/** @typedef {{ ready: boolean, missingBindings?: readonly string[] | boolean, missingLabels?: readonly string[] | boolean }} StateOfRepository */
 
 export const READY = (/** @type {string} */ repository) => `${repository} is set up for brigade.`;
 export const PREPARE = (/** @type {string} */ repository) => `${repository} is now set up for brigade.`;

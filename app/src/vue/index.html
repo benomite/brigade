@@ -2,39 +2,30 @@
 <html lang="en">
   <head>
     <meta charset="utf-8" />
-    <!-- Sur un téléphone (l'APK Android), la page prend la largeur de l'écran : la page étroite s'y pose. -->
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <!-- Rien ne vient du réseau : les scripts, les styles et les polices sont ceux de l'app. -->
     <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; font-src 'self'; img-src data:; media-src data:" />
     <title>brigade</title>
     <link rel="stylesheet" href="../../node_modules/@xterm/xterm/css/xterm.css" />
-    <!-- Les jetons d'abord — les couleurs et les polices, embarquées —, puis la peau qui les nomme. -->
     <link rel="stylesheet" href="tokens.css" />
-    <!-- Le bouton, une seule famille : avant la peau, qu'une règle d'écran (`.mono`) le précise sans le redessiner. -->
     <link rel="stylesheet" href="components/button/button.css" />
-    <!-- La pastille, un seul état de ticket pour tous les écrans : avant la peau. -->
     <link rel="stylesheet" href="components/pill/pill.css" />
-    <!-- La marque d'un rôle d'agent, une pour tous les écrans : avant la peau. -->
     <link rel="stylesheet" href="components/role-mark/role-mark.css" />
-    <!-- La carte du tableau : avant la peau, qui ne la redessine pas. -->
     <link rel="stylesheet" href="components/card/card.css" />
-    <!-- La poêle qui grésille à côté de ce qu'un agent fait en ce moment. -->
-    <!-- La confirmation, la ligne vide et la ligne d'erreur : une de chaque, pour tous les écrans. -->
     <link rel="stylesheet" href="components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="components/line-empty/line-empty.css" />
     <link rel="stylesheet" href="components/line-error/line-error.css" />
     <link rel="stylesheet" href="components/kitchen-stopped/kitchen-stopped.css" />
-    <!-- L'interrupteur : un seul pour tout marche / arrêt de chaque écran. -->
     <link rel="stylesheet" href="components/switch/switch.css" />
-    <!-- La rangée de réglage : une seule pour chaque réglage de chaque écran, avant la peau. -->
     <link rel="stylesheet" href="components/setting/setting.css" />
     <link rel="stylesheet" href="settings/settings.css" />
     <link rel="stylesheet" href="home/question.css" />
     <link rel="stylesheet" href="components/card-todo/card-todo.css" />
     <link rel="stylesheet" href="home/home.css" />
-    <!-- Un changement d'écran, avant et après : le même dans la revue du design et dans les cartes à regarder. -->
     <link rel="stylesheet" href="components/screen-change/screen-change.css" />
     <link rel="stylesheet" href="design-review/design-review.css" />
+    <link rel="stylesheet" href="components/hover/hover.css" />
+    <link rel="stylesheet" href="components/action-button/action-button.css" />
+    <link rel="stylesheet" href="components/folded/folded.css" />
     <link rel="stylesheet" href="vue.css" />
     <link rel="stylesheet" href="addition-project/addition-project.css" />
     <link rel="stylesheet" href="connection-github.css" />
@@ -59,7 +50,6 @@
     <link rel="stylesheet" href="stations-tab/stations-tab.css" />
     <link rel="stylesheet" href="engine/engine.css" />
     <link rel="stylesheet" href="stations-quota/stations-quota.css" />
-    <!-- Pas de bundler : la vue importe xterm par son nom, le navigateur le trouve ici. -->
     <script type="importmap">
       {
         "imports": {
@@ -71,66 +61,33 @@
     <script type="module" src="vue.js"></script>
   </head>
   <body>
-    <!-- L'invite de mise à jour de l'app Android : vide, et cachée, tant qu'aucune version plus haute n'est offerte. -->
-    <!-- Le bandeau d'une version plus haute : vide, et caché, tant qu'aucune n'est publiée pour ce poste,
-         ou quand le chef a écarté celle-ci. -->
-    <!-- The welcome of the first opening, with no project yet (welcome/): over everything, empty and hidden otherwise. -->
     <section id="bienvenue" aria-label="Welcome" hidden></section>
     <section id="migration" aria-label="Your shared list" hidden></section>
     <section id="avis-de-fond" aria-label="Background activity" aria-live="polite" hidden></section>
     <section id="nouvelle-version" aria-label="New version" aria-live="polite" hidden></section>
-    <!-- La pause de quota GitHub du compte : une ligne calme, dite une fois pour tout le compte ; vide, et
-         cachée, hors pause. -->
-    <!-- La connexion du téléphone à GitHub (l'app Android) : sur une installation neuve, le premier écran —
-         l'app derrière reste cachée. Connecté, il ne garde qu'une ligne, en tête des projets, qui dit sous quel compte. -->
     <section id="connexion-github" aria-label="Sign in to GitHub" hidden></section>
-    <!-- The design review of a delivery's screens, full screen over the app (design-review/): empty and hidden until a card opens it. -->
     <section id="revue-du-design" aria-label="Design review" hidden></section>
     <div id="cadre">
     <nav id="projets" aria-label="Projects"></nav>
     <section id="tous" aria-label="All projects" hidden></section>
-    <!-- Les cartes qui attendent le chef, à la largeur d'un téléphone : elles prennent la place de « All projects ». -->
     <section id="question-ouverte" aria-label="Question" hidden></section>
-    <!-- L'écran « Add a project » (addition-project/addition.js) : le choix du dépôt, et rien d'autre. -->
     <section id="ajout" aria-label="Add a project" hidden></section>
     <main>
-      <!-- La bande d'alertes : est-ce que ça peut tourner ? Vide quand tout va bien — elle ne prend alors aucune place. -->
       <section id="alertes" aria-label="What stops it running" aria-live="polite" hidden></section>
       <section id="arret" aria-live="polite" hidden></section>
       <header>
         <strong id="espace" class="mono"></strong>
-        <!-- Le menu du projet : Rail · Stations · Agents · Know-how · Settings. Un seul onglet est montré au centre ; le
-             second, à droite, ne change pas de l'un à l'autre. Settings s'ouvre par-dessus. -->
         <div id="onglets-du-projet" role="tablist" aria-label="Project menu" hidden></div>
-        <!-- La station du projet et son état — cooking, stopped, paused —, à côté de l'onglet Stations. -->
         <span id="etiquette-de-station" hidden></span>
       </header>
-      <!-- Tant que le projet qu'« Add a project » vient d'ouvrir n'est pas prêt : à la place du rail, une question
-           à la fois — qui le cuit, puis sa mise en place s'il le faut —, ce qui est attendu et de qui. Prêt, une ligne au-dessus
-           du rail propose d'écrire son premier ticket avec le second. -->
-      <!-- Le premier ticket du premier projet du chef : une ligne à chaque vraie étape, à mesure qu'elle se passe —
-           pris, PR ouverte, en pass, renvoyé et pourquoi, servi avec le lien de sa PR. Rangé d'un geste, il ne revient plus. -->
-      <!-- Un projet dont la mise en place vient de passer, qu'aucune station ne sert : au-dessus du rail, la
-           question — quelle station le sert —, cet ordinateur en tête. -->
       <section id="installation-projet" aria-label="Which station serves this project" aria-live="polite" hidden></section>
-      <!-- Les stations qui font la cuisine du projet : nommées en une ligne, avec de quoi en ajouter
-           une ; s'il n'en a aucune, une phrase le dit, et le geste qui la lui confie est à côté. Elles sont de
-           l'onglet Cooks — sauf tant que le projet ne cuit nulle part : elles sont alors ce qui t'attend. -->
       <section id="stations-du-projet" aria-label="Its stations" hidden></section>
-      <!-- Ce qui manque à sa station pour ses tests : une carte par besoin, ses issues en boutons, ce qui
-           suit de chacune sous elle. Aucun choix qui t'attend, rien. -->
       <section id="choix-du-projet" aria-label="What its station lacks" aria-live="polite" hidden></section>
       <p id="note" aria-live="polite" hidden></p>
-      <!-- Le centre : l'onglet montré. Rail : ce qui t'attend, puis On the rail, TODO, WAITING, Served ;
-           Stations : ses stations et leurs réglages. Une page
-           ouverte se pose par-dessus, sans le défaire : fermée, elle rend l'onglet tel qu'il était. -->
       <div id="centre">
       <section id="rail" role="tabpanel" aria-label="The rail" hidden></section>
-      <!-- The ticket sheet (sheet/): a click on a card's title opens it over the second ; closed, the board is as it was. -->
       <section id="feuille" role="dialog" aria-label="The ticket's sheet" tabindex="-1" hidden></section>
       <section id="contenu" hidden>
-        <!-- Settings (settings/, spec 7.5) : deux parties, puis le retrait, le dernier. « In this app » s'applique dès qu'un
-             contrôle change ; « In the repository » est la fiche du projet, avec son « Save ». -->
         <section id="etat" aria-label="Settings" hidden>
           <section id="reglages-app" class="groupe" aria-label="In this app">
             <h2 class="niveau-du-groupe">In this app</h2>
@@ -148,8 +105,6 @@
           </section>
           <div id="retrait" class="groupe" aria-label="Remove this project from the app's sidebar" hidden></div>
         </section>
-        <!-- Ce qui était sous « This machine » n'est plus dans Settings, qui ne tient que les réglages du
-             projet : ses lignes attendent ici, cachées, que le ticket qui les range dans Stations les y pose. -->
         <div id="reglages-machine" hidden>
           <div id="projets-servis" aria-label="The projects this computer serves" hidden></div>
         </div>
@@ -157,14 +112,11 @@
       </div>
       <pre id="message" hidden></pre>
     </main>
-    <!-- Les terminaux : à droite, en permanence — le second, et à côté de lui les shells, au même niveau.
-         Un shell montré ne remplace pas le second : son onglet le rend, avec sa conversation. -->
     <aside id="second" aria-label="The second and the shells" hidden>
       <header id="tete-du-second">
         <div id="terminaux" role="tablist" aria-label="Terminals"></div>
         <button id="fermer-shell" type="button" data-bouton="discret" title="Closes this shell for good: its session is destroyed on its machine, and it will not come back" hidden></button>
       </header>
-      <!-- « + shell » : la machine où l'ouvrir — ce poste, la box, les stations du projet. -->
       <div id="machines" role="group" aria-label="Open a shell on" hidden></div>
       <p id="note-second" aria-live="polite"></p>
       <p id="bandeau" hidden></p>

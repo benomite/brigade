@@ -1,21 +1,16 @@
 // @ts-check
-// L'avis d'un projet qui n'est pas préparé pour Brigade : sur sa page et dans son TODO, une phrase — ce qui manque — et
-// un seul bouton, le geste de l'ajout d'un projet (`runRepoSetup`). Un projet préparé : aucun avis, aucune commande.
-// Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js) et ce que le clic appelle. La vue
-// tient l'état, projet par projet.
 
-import { buttonAction, hover } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { hover } from "../components/hover/hover.js";
+import { created } from "../components/element/element.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { RETRY } from "../lexicon.js";
-import { created } from "../bricks.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ ready: boolean, missingBindings: string[], missingLabels: string[] }} Preparation */
 
 /** @typedef {"page" | "todo"} Place */
 
-// L'état d'un projet, vu d'ici : `inconnu` et `prepare` ne disent rien ; `manque` (`verif`) : le bouton attend le chef ; `en-route` : le bouton attend ;
-// `refus` (`dit`, une phrase) : le bouton est rendu pour réessayer.
 /**
  * @typedef {{ etape: "inconnu" }
  *   | { etape: "prepare" }
@@ -40,7 +35,6 @@ export function afterTheRead(check) {
   return check.ready ? { etape: "prepare" } : { etape: "manque", verif: check };
 }
 
-// La phrase de ce qui manque ; les noms sont au survol (`detailDuManque`).
 /** @param {Preparation} verif */
 export function sentenceOfMissing({ missingBindings, missingLabels }) {
   const parts = [
@@ -54,7 +48,6 @@ export function sentenceOfMissing({ missingBindings, missingLabels }) {
 export const detailOfMissing = ({ missingBindings, missingLabels }) =>
   [...(missingBindings.length > 0 ? [`bindings: ${missingBindings.join(", ")}`] : []), ...(missingLabels.length > 0 ? [`labels: ${missingLabels.join(", ")}`] : [])].join(" — ");
 
-// La phrase d'un refus : une seule, jamais le détail brut d'une erreur.
 /** @param {unknown} error */
 export function sentenceOfRefusal(error) {
   const raw = (error instanceof Error ? error.message : typeof error === "string" ? error : "").trim();
@@ -62,7 +55,6 @@ export function sentenceOfRefusal(error) {
   return sentence === "" ? "The setup failed." : sentence;
 }
 
-// L'avis dans son état, ou rien : un projet préparé, ou pas encore lu, ne montre rien.
 /** @param {Fabrique} doc @param {Place} place @param {State} state @param {() => void} prepare @returns {any | undefined} */
 export function setOpinionOfRepository(doc, place, state, prepare) {
   if (state.etape === "inconnu" || state.etape === "prepare") return undefined;

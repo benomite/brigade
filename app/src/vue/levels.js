@@ -1,22 +1,14 @@
 // @ts-check
-// À quel niveau vit chaque réglage que l'app montre : « project » — dans le dépôt du
-// projet, il change par une PR —, « this machine » — sur la station, privé, jamais dans git — ou « you » — les
-// préférences du chef dans l'app, comme les couleurs d'un projet. Une seule table dit le niveau de chacun ; la vue
-// pose l'étiquette par `niveauDe`, qui lève sur un réglage que la table ne connaît pas : un réglage montré sans
-// niveau ne se rend pas, et le test le voit. Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
 
 import { LEVELS_SAID, levelSetting } from "./station/page/SettingLevel.js";
 
-// Les mots de chaque niveau, et sa marque, sont ceux de la marque partagée (station/page/SettingLevel.js).
 export { LEVELS_SAID };
 
-/** @typedef {import("./bricks.js").Fabrique} Fabrique */
+/** @typedef {import("./components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("./station/page/SettingLevel.js").Level} Level */
 
 /** @type {Readonly<Record<string, Level>>} */
 export const LEVELS = {
-    // Cette machine : le dossier de ses espaces de travail et la connexion à Claude de la station. Toi : les couleurs de chaque projet, son sigle dans la barre, l'état de la cuisine dans la barre des menus.
-    // Aucune autre préférence d'affichage : quand il y en aura une, sa ligne se posera ici, « you ».
   dossier: "machine",
   claude: "machine",
   moteur: "machine",
