@@ -10,7 +10,7 @@ const KEYS = ["ports", "ecriture", "verification"];
 
 const LOOP = /^(?:127\.0\.0\.1|\[::1\]|localhost):(.*)$/i;
 
-const refusal = (entry: string, limit: string) => new RefusedDeclaration(`\`${SANDBOX_DECLARATION}\`, ${entry} : ${limit} — la déclaration est refusée en entier`);
+export const refusal = (entry: string, limit: string) => new RefusedDeclaration(`\`${SANDBOX_DECLARATION}\`, ${entry} : ${limit} — la déclaration est refusée en entier`);
 
 function port(raw: unknown): number {
   const said = JSON.stringify(raw);

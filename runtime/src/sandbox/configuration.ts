@@ -1,9 +1,9 @@
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HostRule } from "./network.ts";
-import { SANDBOX_DECLARATION, RefusedDeclaration, type SandboxDeclaration } from "./declaration.ts";
+import { refusal as declarationRefusal, type SandboxDeclaration } from "./declaration.ts";
 import { installRights } from "./installation.ts";
-import { networkEntries, type ServiceLocal } from "./local-services.ts";
+import type { ServiceLocal } from "./local-services.ts";
 
 export const FORBIDDEN_READS = [
   ".ssh",
@@ -66,7 +66,7 @@ const SECRET = /credential|token|secret/i;
 
 function declaredWriting(entry: string, cook: { worktree: string; home: string; interdits: string[]; etat: string | undefined }): string {
   const { worktree, home } = cook;
-  const refusal = (limit: string) => new RefusedDeclaration(`\`${SANDBOX_DECLARATION}\`, ecriture « ${entry} » : ${limit} — la déclaration est refusée en entier`);
+  const refusal = (limit: string) => declarationRefusal(`ecriture « ${entry} »`, limit);
   const relative = entry !== "~" && !entry.startsWith("~/") && !posix.isAbsolute(entry);
   let place: string;
   try {
@@ -136,7 +136,7 @@ export function configure(cook: Cook): SandboxConfig {
         enableWeakerNestedSandbox: false,
         enableWeakerNetworkIsolation: false,
         filesystem: { allowWrite: written, denyWrite: forbiddenPaths, denyRead: forbiddenPaths },
-        network: { allowedDomains: unique([...hosts.flatMap(({ noms: names }) => names), ...networkEntries(cook.services ?? [])]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
+        network: { allowedDomains: unique([...hosts.flatMap(({ noms: names }) => names), ...(cook.services ?? []).map((service) => `${service.hote}:${service.port}`)]), strictAllowlist: true, allowLocalBinding: true, allowAllUnixSockets: false },
       },
       hooks: { PreToolUse: hookBash(cook.declaration?.verification ?? []), ...(setup ? { PermissionRequest: hookBrigade(written[0]!) } : {}) },
       permissions: {
