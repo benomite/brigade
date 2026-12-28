@@ -2,7 +2,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SANDBOX_DECLARATION } from "./declaration.ts";
 import { isACheck } from "./verification.ts";
-import { TOOLS_DECLARATION, readTools } from "../shared/tools-declaration.ts";
+import { TOOLS_DECLARATION, readTools } from "../shared/index.ts";
 
 export const GATES_SCRIPT = ".claude/brigade/gates.sh";
 
