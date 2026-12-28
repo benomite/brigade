@@ -6,7 +6,7 @@ import { ACCEPTED } from "../shared/index.ts";
 import { type Gestures } from "./gestures.ts"; import type { Gh } from "../code-host/index.ts";
 import type { Run } from "./runs.ts";
 import { parseActions } from "./final-answer.ts";
-import { askChef, askChefBlocked, type Block } from "./ask-chef.ts"; import { fileKitchenDefect } from "../ticket-store/index.ts";
+import { askChef, askChefBlocked, type Block } from "./ask-chef.ts"; import { fileObservedKitchenDefect, refusalOf, type ObservedDefect } from "../ticket-store/index.ts";
 import { isTemporary } from "./host-temporary.ts";
 export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -22,10 +22,10 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
       [role("pass", input), ownDocumentation(), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures || NO_PROOF] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     resumed: () => role("cook-resumed"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
-    supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[]; notTaken?: ReadonlyMap<number, string>; proofs?: readonly number[]; passWaits?: readonly number[]; failing?: readonly string[] }) =>
+    supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[]; notTaken?: ReadonlyMap<number, string>; proofs?: readonly number[]; passWaits?: readonly number[]; failing?: readonly string[]; refusedDefects?: readonly string[] }) =>
       [
         role("supervisor"), "# La branche principale", `maintenant : ${new Date(input.now).toISOString()}\n${input.main}`, "# Les tickets garés (`parked`, les bloqués sur la carte du chef par ton geste `blocked`, et ceux garés pour le chef sans question : `NO QUESTION`), leur dernier commentaire de la cuisine", input.parked.join("\n\n") || "aucun", "# Les PR ouvertes (lues par la cuisine : tu n'as pas de jeton GitHub)", input.pulls ?? "aucune", "# Les tickets ouverts",
-        input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}${input.notTaken?.has(issue.number) ? ` — prêt, la cuisine ne le prend pas : ${input.notTaken.get(issue.number)}` : ""}${issue.labels.includes(LABELS.inPass) && !input.running.some((run) => run.kind === "pass" && run.issue === issue.number) ? input.proofs?.includes(issue.number) ? " — sa preuve se fait ou attend son tour" : input.passWaits?.includes(issue.number) ? " — sa passe attend une place : les places des passes sont prises" : ` — aucune passe ne tourne pour lui${((pr) => (pr ? ` ; sa PR #${pr.number} : CI ${pr.checks}${pr.conflicting ? ", en conflit" : ", sans conflit"}` : ""))(input.prs?.find((pr) => pr.issue === issue.number))}` : ""}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Les étapes de la cuisine qui échouent de la même façon depuis une heure (dites une seule fois)", input.failing?.join("\n") || "aucune", "# Les agents qui tournent",
+        input.issues.map((issue) => `#${issue.number} [${issue.labels.join(", ")}] ${issue.title}${input.notTaken?.has(issue.number) ? ` — prêt, la cuisine ne le prend pas : ${input.notTaken.get(issue.number)}` : ""}${issue.labels.includes(LABELS.inPass) && !input.running.some((run) => run.kind === "pass" && run.issue === issue.number) ? input.proofs?.includes(issue.number) ? " — sa preuve se fait ou attend son tour" : input.passWaits?.includes(issue.number) ? " — sa passe attend une place : les places des passes sont prises" : ` — aucune passe ne tourne pour lui${((pr) => (pr ? ` ; sa PR #${pr.number} : CI ${pr.checks}${pr.conflicting ? ", en conflit" : ", sans conflit"}` : ""))(input.prs?.find((pr) => pr.issue === issue.number))}` : ""}`).join("\n"), "# Les défauts de la cuisine déjà déposés sur Brigade", input.defects ?? "aucun", "# Tes défauts de la cuisine que la cuisine a refusé de déposer, et pourquoi (redonne-les corrigés)", input.refusedDefects?.join("\n") || "aucun", "# Les étapes de la cuisine qui échouent de la même façon depuis une heure (dites une seule fois)", input.failing?.join("\n") || "aucune", "# Les agents qui tournent",
         input.running.map((run) => `${run.name} depuis ${Math.max(0, Math.round((input.now - run.started) / 60_000))} min, dernière activité il y a ${lastActivity(run, input.now)} min`).join("\n") || "aucun",
       ].join("\n\n"),
   };
@@ -42,7 +42,7 @@ export type AgentAction =
   | { split: number; tickets: Array<{ title: string; body: string }> }
   | { park: number; reason: string; after?: number[] }
   | { unpark: number }
-  | { chef: number; question: string } | { kitchen: { title: string; body: string; defect?: number } } | ({ blocked: number } & Block)
+  | { chef: number; question: string } | { kitchen: ObservedDefect } | ({ blocked: number } & Block)
   | { labels: number; add?: string[]; remove?: string[] }
   | { comment: number; body: string }
   | { close: number; reason: string }
@@ -51,7 +51,7 @@ export const parseAgentActions = (result: string): AgentAction[] => (parseAction
 const MODELS = new Set(["sonnet", "opus", "haiku"]);
 const EFFORTS = new Set(["low", "medium", "high", "xhigh"]);
 const LOCKED = (label: string) => /^try:/.test(label) || label === ACCEPTED || label === LABELS.taken || label === LABELS.inPass || label === LABELS.approved;
-export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; brigade?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string>; proofs?: readonly number[] }): Promise<Set<number>> {
+export async function applyAgentActions(actions: AgentAction[], context: { act: Gestures; issues: Map<number, Issue>; log: (line: string) => void; who: string; base?: string; gh?: Gh; repo?: string; brigade?: string; resume?: Applied; save?: (applied: Applied) => void; failed?: Map<number, string>; proofs?: readonly number[]; refuseDefect?: (why: string) => void }): Promise<Set<number>> {
   const acted = new Set<number>(context.resume?.acted);
   for (const [n, message] of context.resume?.failed ?? []) context.failed?.set(n, message);
   const { act, issues, log, who, base = "main" } = context;
@@ -92,7 +92,10 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`); did(action.park, `parked${forChef}`);
       } else if ("chef" in action && who === "supervisor" && known(action.chef) && free(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
       } else if ("blocked" in action && who === "supervisor" && known(action.blocked) && free(action.blocked) && [action.cause, action.who, action.gesture].every((one) => typeof one === "string" && one.trim() !== "")) { await askChefBlocked(act, action.blocked, says, action, context.brigade); did(action.blocked, "blocked, on the chef's card");
-      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && typeof action.kitchen.body === "string") { log(`${who}: ${await fileKitchenDefect(context.gh, action.kitchen, says, context.brigade)}`);
+      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && refusalOf(action.kitchen) !== null) {
+        const why = `« ${action.kitchen.title} » : ${refusalOf(action.kitchen)}`;
+        log(`${who}: kitchen defect refused — ${why}`), context.refuseDefect?.(why);
+      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string") { log(`${who}: ${await fileObservedKitchenDefect(context.gh, action.kitchen, says, context.repo ?? null, context.brigade)}`);
       } else if ("unpark" in action && movable(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
