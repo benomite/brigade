@@ -1,7 +1,7 @@
 // @ts-check
 // A ticket's life on one line: a mark for each step, each stretch as long as its step lasted, so a long wait or a
 // send-back shows at a glance. Scrubbed with the pointer (passing over a stretch shows its step) or the arrow keys; the line
-// under it says the step: when, what, how long, what it cost. Does not touch `document` (sheet.js). Skin: `sheet.css`.
+// under it says the step: when, what, how long, what it cost; a legend names its marks. Does not touch `document` (sheet.js). Skin: `sheet.css`.
 
 import { durationInClear } from "../project/delay.js";
 
@@ -17,6 +17,21 @@ const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).to
 /** @param {Event} step @param {number | null} lasted */
 const sentence = ({ event, at, try: n, tokens }, lasted) =>
   [`${at.slice(0, 10)} ${at.slice(11, 16)}`, `${WORDS[event]}${n === undefined ? "" : `, try ${n}`}`, ...(lasted === null ? [] : [durationInClear(lasted)]), ...(tokens === undefined ? [] : [`${tokensText(tokens)} tokens`])].join(" · ");
+
+const LEGEND = [["a step", "legende-marque"], ["sent back by the pass", "legende-marque", "sent back"], ["as long as its step lasted", "legende-trait"]];
+
+/** @param {Fabrique} doc @param {Event[]} steps */
+function legendOf(doc, steps) {
+  const legend = Object.assign(doc.createElement("ul"), { className: "legende", ariaLabel: "legend of the ticket's life" });
+  for (const [text, className, event] of LEGEND.filter(([, , event]) => event === undefined || steps.some((step) => step.event === event))) {
+    const mark = Object.assign(doc.createElement("span"), { className, ariaHidden: "true" });
+    if (event !== undefined) mark.dataset.event = event;
+    const item = doc.createElement("li");
+    item.append(mark, text);
+    legend.append(item);
+  }
+  return legend;
+}
 
 /** @param {Fabrique} doc @param {string} key the sheet's ticket @param {Event[]} steps in order, at least one */
 export function renderTimeline(doc, key, steps) {
@@ -62,5 +77,5 @@ export function renderTimeline(doc, key, steps) {
   });
   line.append(...stretches);
   show(chosen.get(key) ?? steps.length - 1);
-  return steps.length < 2 ? [line, said] : [total, line, said];
+  return steps.length < 2 ? [line, said] : [total, line, said, legendOf(doc, steps)];
 }

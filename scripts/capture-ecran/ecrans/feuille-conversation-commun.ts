@@ -5,7 +5,7 @@ import type { Terminal } from "../../../app/src/terminals.ts";
 import { carteDe, configuration, cuisine, demarrage, type Ecran, MAINTENANT, type Rendu } from "./commun.ts";
 import { PROJETS, RENDUS } from "./cuisine-figee.ts";
 
-const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "fil repris : la session d'hier", arrete: false };
+const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "thread resumed: yesterday's session", arrete: false };
 const RENDU = RENDUS.parade as Rendu;
 const QUESTION = "Why was this sent back? What would you change first?";
 

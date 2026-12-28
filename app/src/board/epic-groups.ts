@@ -12,9 +12,13 @@ const todoOf = (epic: BoardEpic, cards: readonly BoardCard[]): string | undefine
   return human === undefined ? undefined : `${cards.find((card) => card.ticket === human.ticket)?.title ?? "Do what the ticket says"} · #${human.ticket}`;
 };
 
-const WHY = { human: "needs a human", depends: "waits for", parked: "is parked", idle: "has nothing ready" } as const;
-const reasonOf = (epic: BoardEpic): string =>
-  epic.isParked ? "parked" : epic.left.length === 0 ? "nothing left to cook" : epic.left.map((one) => `#${one.ticket} ${WHY[one.why]}${one.on === undefined ? "" : ` #${one.on}`}`).join(", ");
+const whatHoldsTheEpic = (epic: BoardEpic): string => {
+  if (epic.isParked) return "parked";
+  if (epic.left.length === 0) return "nothing left to cook";
+  const on = [...new Set(epic.left.flatMap((one) => (one.on === undefined ? [] : [one.on])))];
+  const counted = (why: "parked" | "idle", word: string) => { const n = epic.left.filter((one) => one.why === why).length; return n === 0 ? [] : [`${n} ${word}`]; };
+  return [...(on.length === 0 ? [] : [`waits for ${on.map((n) => `#${n}`).join(", ")}`]), ...counted("parked", "parked"), ...counted("idle", "not ready")].join(" · ");
+};
 
 export function groupEpics(board: KitchenBoard): EpicGroups {
   const cards = board.columns.flatMap((column) => column.cards);
@@ -31,7 +35,7 @@ export function groupEpics(board: KitchenBoard): EpicGroups {
     else if (epic.children === 0 && !epic.isParked && epic.waitsOn !== undefined) groups.held.push({ ...entry, reason: `waits for epic #${epic.waitsOn}` });
     else if (epic.children === 0 && !epic.isParked && epic.onTheRail !== true) groups.offTheRail.push(epic);
     else if (epic.children === 0 && !epic.isParked) groups.held.push({ ...entry, reason: "will be split into tickets", holder: "manager" });
-    else groups.held.push({ ...entry, reason: reasonOf(epic) });
+    else groups.held.push({ ...entry, reason: whatHoldsTheEpic(epic) });
   }
   return groups;
 }

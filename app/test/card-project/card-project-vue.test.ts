@@ -12,7 +12,6 @@ import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
 import { mountTheCardProject } from "../../src/vue/card-project/mount-card-project.js";
 
 const CARD = ".brigade/fiche-projet.json";
-const EMPTY = "No project sheet yet.";
 import { Fake, playTheVue, repos } from "../helpers/false-vue.ts";
 
 const PARADE = "parade";
@@ -47,13 +46,13 @@ describe("Settings : la fiche du projet ouvert", () => {
     assert.equal(JSON.parse(String(written?.[2])).work, "a podcast");
   });
 
-  test("le projet sans fiche : la ligne vide, sous Settings", async () => {
+  test("the project with no sheet: nothing under Settings, nothing written", async () => {
     const vue = await playTheVue({ demarrage: startup, espace: () => [], lireUnFichierDuProjet: () => null });
     (vue.element("projets").children.at(1) ?? assert.fail("pas de case pour parade")).click();
     await repos();
     await repos();
-    assert.equal(vue.element("fiche-du-projet").hidden, false);
-    assert.ok(vue.element("fiche-du-projet").textContent.includes(EMPTY));
+    assert.equal(vue.element("fiche-du-projet").hidden, true);
+    assert.equal(vue.element("reglages-projet").hidden, true);
     assert.equal(vue.appels.filter(({ geste: action }) => action === "ecrireUnFichierDuProjet").length, 0);
   });
 });
@@ -80,8 +79,7 @@ describe("monterLaFicheProjet", () => {
     release(JSON.stringify(FULL));
     await quits;
     assert.equal(container.dataset.projet, PARADE);
-    assert.equal(container.hidden, false);
-    assert.ok(container.textContent.includes(EMPTY));
-    assert.equal([...container.descendants()].filter((pose) => pose.dataset.item !== undefined).length, 0);
+    assert.equal(container.hidden, true);
+    assert.equal(container.children.length, 0);
   });
 });

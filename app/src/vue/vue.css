@@ -241,30 +241,17 @@ main > header,
 #second[data-replie] > header { padding: 0 var(--pas-1); }
 #second[data-replie] #replier-second { margin: 0; }
 #second[data-replie] #replier-second svg { transform: scaleX(-1); }
+#second[data-opening] { flex: 0 0 auto; }
+#second[data-opening] > :is(#bord-du-second, #fil) { display: none; }
 #fermer-shell { white-space: nowrap; }
 #machines > span { color: var(--text-muted); }
 #bandeau { margin: 0; padding: var(--pas-2) var(--pas-4); font-weight: 700; color: var(--ink-on-project); background: var(--accent); }
 #note-second { overflow-wrap: anywhere; user-select: text; }
 #fil { flex: 1; min-height: 0; padding: var(--pas-2) 0 0 var(--pas-2); background: var(--surface-terminal); }
 #fil > div { height: 100%; }
-#lu-onglet {
-  position: sticky;
-  top: 0;
-  z-index: 1;
-  margin: var(--pas-3) 0 0;
-  padding: var(--pas-2) var(--pas-4);
-  min-height: 34px;
-  font-weight: 600;
-  background: var(--surface-raised);
-  border-top: 1px solid var(--line-list);
-  border-bottom: 1px solid var(--line-list);
-}
-#lecture-onglet { display: flex; flex-direction: column; gap: var(--pas-2); padding: var(--pas-3) var(--pas-4) var(--pas-5); }
-#lecture-onglet h3,
 #tous h3 { margin-top: var(--pas-2); font-size: var(--taille-corps); color: var(--text-muted); overflow-wrap: anywhere; }
 #tous { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: var(--pas-4); padding: var(--pas-4); overflow-y: auto; user-select: text; }
 [data-etat] { border-left: 4px solid transparent; }
-#lu-onglet[data-etat] { padding-left: var(--pas-3); }
 [data-etat="inconnu"] { color: var(--jaune); border-left-color: var(--jaune); }
 [data-etat="en-cours"] { color: var(--text-muted); }
 [data-etat="hors-ligne"],

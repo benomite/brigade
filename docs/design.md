@@ -59,7 +59,7 @@ The size depends on importance, never on the column. Inside a card (the chef cho
 
 ## 4b. Settings
 
-Two raised blocks and a removal, in this order (`app/src/vue/settings/`). **In this app** holds what the app keeps and applies as soon as it changes: the label in the bar, the tile and space colors, the menu bar or notification area; none has a `Save`. **In the repository** is the project sheet, shared by the project, with its `Save`; it is absent where the project's files cannot be read. `Remove from the app…` comes last, in red, and asks for a `Yes` before it acts. A color warning is a line under its row, as in section 1; the color is kept. The design setting is in the repository and changes by a pull request: the app has no control for it.
+Two raised blocks and a removal, in this order (`app/src/vue/settings/`). **In this app** holds what the app keeps and applies as soon as it changes: the label in the bar, the tile and space colors, the menu bar or notification area; none has a `Save`. A color row shows the color worn, its dot and its name; its palette is folded behind `Change`. Every row's label starts with a capital. **In the repository** is the project sheet, shared by the project, with its `Save`; it is absent where the project's files cannot be read, or where the project has no sheet. `Remove from the app…` comes last, in red, and asks for a `Yes` before it acts. A color warning is a line under its row, as in section 1; the color is kept. The design setting is in the repository and changes by a pull request: the app has no control for it.
 
 ## 5. What a visual change must deliver
 
