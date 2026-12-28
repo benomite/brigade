@@ -21,7 +21,7 @@ export function boundedLog(log: string, limit = LOG_LIMIT): string {
 const logTail = (log: string): string => log.trimEnd().split("\n").slice(-TAIL_LINES).join("\n").slice(-TAIL_CHARACTERS);
 
 export const ciLogsOf = (act: Logs, mask: (raw: string) => string) => (pr: number): Promise<string> =>
-  act.failedLogs(pr).then((logs) => logs.length === 0 ? "\n\nNo failed job could be named: the check runs of the PR head hold no red job with a readable log." : `\n\nThe failed jobs (their cook gets each one's whole log as a file):${logs.map((one) => `\n- ${one.name}${one.steps ? ` — ${mask(one.steps)}` : ""}\n\n\`\`\`\`\n${logTail(mask(one.log))}\n\`\`\`\``).join("")}`,
+  act.failedLogs(pr).then((logs) => logs.length === 0 ? "\n\nNo failed job could be named: the check runs of the PR head hold no red job with a readable log." : `\n\nThe failed jobs (their cook gets each one's whole log as a file):${logs.map((one) => `\n- ${one.name}${one.steps ? ` — ${mask(one.steps)}` : ""}${one.failures ? `\n\nThe job's own failure annotations:\n\n\`\`\`\`\n${mask(one.failures)}\n\`\`\`\`` : ""}\n\n\`\`\`\`\n${logTail(mask(one.log))}\n\`\`\`\``).join("")}`,
     (error: Error) => `\n\nThe logs of the failed jobs could not be read: ${mask(error.message).slice(0, 300)}`);
 
 export const ciLogFiles = (act: Logs, mask: (raw: string) => string) => async (worktree: string, pr?: Red, epic?: number): Promise<string> => {
@@ -30,9 +30,9 @@ export const ciLogFiles = (act: Logs, mask: (raw: string) => string) => async (w
   const logs = red ? await act.failedLogs(red).catch(() => []) : [];
   if (logs.length === 0) return "";
   mkdirSync(dir);
-  const files = logs.map(({ name, steps, log }, i) => {
+  const files = logs.map(({ name, steps, failures, log }, i) => {
     const path = join(dir, `${i + 1}-${name.replace(/[^\w.-]+/g, "-")}.log`);
-    const text = boundedLog(mask(steps ? `steps: ${steps}\n${log}` : log));
+    const text = boundedLog(mask(`${steps ? `steps: ${steps}\n` : ""}${failures ? `failure annotations:\n${failures}\n` : ""}${log}`));
     writeFileSync(path, `${text}\n`);
     return `- \`${path}\` — le job ${name}, ${text.split("\n").length} lignes`;
   });
