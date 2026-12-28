@@ -64,6 +64,10 @@ How it is judged, word by word, before each command:
 - A malformed entry (empty, not a string, with a forbidden character or a path out of the worktree, a leading
   assignment) refuses the whole declaration, and the message names the entry. An unknown key is refused too.
 
+A project with a `.claude/brigade/gates.sh` and no `bac-a-sable.json` is not left with reads only: the kitchen derives `verification` from the
+programs the gates script runs (`runtime/src/sandbox/project-declaration.ts`) and the commands of `.brigade/tools.json`, leaving out shells and
+escapes (`bash`, `env`, `rm`, `curl`, `git`…). The file, when present, wins.
+
 Brigade's own file lists its package scripts (`pnpm test`, `pnpm typecheck`…), the `.claude/brigade/gates.sh` gates and
 the `scripts/capture-ecran/outil.sh` proof tool.
 

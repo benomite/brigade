@@ -172,3 +172,6 @@ export {
   type Git,
   type GitLimits,
 } from "./worktree-git.ts";
+export {
+  programsOf,
+} from "./script-programs.ts";
