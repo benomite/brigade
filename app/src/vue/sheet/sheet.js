@@ -13,6 +13,9 @@ import { WORDS, nameOfRun } from "../engine/engines.js";
 /** @typedef {import("../../card-conversations.ts").Conversation} Conversation */
 /** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
 
+/** @param {readonly number[]} tickets @returns {[string, string]} */
+export const waitsForRow = (tickets) => ["waits for", `${tickets.map((n) => `#${n}`).join(", ")}, still open: this ticket depends on ${tickets.length === 1 ? "it" : "them"}`];
+
 /** @param {Fabrique} doc @param {string} title @param {any[]} body */
 const section = (doc, title, body) => {
   const made = doc.createElement("section");
@@ -93,7 +96,7 @@ export function renderSheet(doc, m) {
   if (d !== undefined && !("sans" in d)) {
     if (d.epic !== undefined && !rows.some(([name]) => name === "epic")) rows.push(["epic", `#${d.epic}`]);
     if (d.engine !== undefined && !rows.some(([name]) => name === WORDS.moteur)) rows.push([WORDS.moteur, nameOfRun(d.engine)]);
-    if (d.waitsFor !== undefined && d.waitsFor.length > 0 && !rows.some(([name]) => name === "waits for")) rows.push(["waits for", d.waitsFor.map((n) => `#${n}`).join(", ")]);
+    if (d.waitsFor !== undefined && d.waitsFor.length > 0 && !rows.some(([name]) => name === "waits for")) rows.push(waitsForRow(d.waitsFor));
   }
   const list = doc.createElement("dl");
   for (const [name, value] of rows) {

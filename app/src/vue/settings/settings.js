@@ -4,7 +4,7 @@
 // `Save`), then `Remove from the app…`, last, with its confirmation. Every row is components/setting; skin: `settings.css`.
 // The page holds what it shows and nothing else: the view gives it the open project, the bridge and what it reads (`options`).
 
-import { hover } from "../bricks.js";
+import { folded, hover } from "../bricks.js";
 import { button as buttonOfTheFamily } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting as rowOfTheFamily } from "../components/setting/setting.js";
@@ -36,6 +36,7 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
   let removalAsked = "";
   let notRemoved = { projet: "", refus: "" };
   let colorRefused = { projet: "", refus: "" };
+  let palettesOpen = { projet: "", roles: new Set() };
   let acronymRefused = { projet: "", refus: "" };
   let menuBarRefused = "";
   let iconRefused = "";
@@ -55,17 +56,23 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     if (fresh?.nom === project.nom) setColors(fresh);
   }
 
-  // One row per role: the color worn, a dot per palette color, and the system picker for a free color, shown pressed at the end of the palette
-  // (it is what the app offers, not what it requires). Too close to a state color, to cream or to another project's, or dark under the ink, it
-  // stays, and a line under its row says which (colors.ts, `proches`).
+  // One row per role: the color worn, and folded behind `Change`, a dot per palette color and the system picker for a free color, shown pressed at
+  // the end of the palette (it is what the app offers, not what it requires); a choice folds it again. Too close to a state color, to cream or to
+  // another project's, or dark under the ink, it stays, and a line under its row says which (colors.ts, `proches`).
   /** @param {Project} project */
   function setColors(project) {
     if (colorRefused.projet !== project.nom) colorRefused = { projet: "", refus: "" };
+    if (palettesOpen.projet !== project.nom) palettesOpen = { projet: project.nom, roles: new Set() };
     colors.hidden = false;
     /** @param {"onglet" | "accent"} role @param {string} wording */
     const rowOfRole = (role, wording) => {
       const scope = project.couleurs?.[role];
       const named = palette().find(({ valeur: value }) => value === scope)?.nom;
+      /** @param {string} color */
+      const choose = (color) => {
+        palettesOpen.roles.delete(role);
+        void colorIn(project, role, color);
+      };
       /** @param {string} label @param {() => void} gesture @param {string} value */
       const dot = (label, gesture, value) => {
         const created = doc.createElement("button");
@@ -76,23 +83,27 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
         created.ariaPressed = String(value === scope);
         return created;
       };
-      const dots = palette().map(({ nom: name, valeur: value }) => dot(`${wording}: ${name}`, () => void colorIn(project, role, name), value));
+      const dots = palette().map(({ nom: name, valeur: value }) => dot(`${wording}: ${name}`, () => choose(name), value));
       if (scope !== undefined && named === undefined) dots.push(Object.assign(dot(`${wording}: ${scope}, your own color`, () => {}, scope), { disabled: true }));
       const free = doc.createElement("input");
       free.type = "color";
       free.value = scope ?? palette()[0]?.valeur ?? "";
       free.title = free.ariaLabel = `${wording}: another color…`;
-      free.addEventListener("change", () => void colorIn(project, role, free.value));
+      free.addEventListener("change", () => choose(free.value));
       const other = doc.createElement("label");
       other.className = "libre";
       other.append(free, "other…");
       const palettes = doc.createElement("span");
       palettes.className = "rangee";
       palettes.append(...dots, other);
+      const change = folded(doc, { titre: "Change", resume: "", ouvert: palettesOpen.roles.has(role), basculer: (opened) => void (opened ? palettesOpen.roles.add(role) : palettesOpen.roles.delete(role)) }, [palettes]);
+      const worn = doc.createElement("span");
+      worn.className = "teinte-portee";
+      if (scope !== undefined) worn.style.setProperty("--teinte", scope);
       const near = project.proches?.[role];
-      return row(wording, [block("span", scope === undefined ? NOT_STILL("color") : (named ?? scope))], [palettes], near === undefined ? [] : refusal(`${wording}: ${near}`), { cle: "couleurs", niveau: levelOf(doc, "couleurs") });
+      return row(wording, [...(scope === undefined ? [] : [worn]), block("span", scope === undefined ? NOT_STILL("color") : (named ?? scope))], [change], near === undefined ? [] : refusal(`${wording}: ${near}`), { cle: "couleurs", niveau: levelOf(doc, "couleurs") });
     };
-    colors.replaceChildren(rowOfRole("onglet", "tab, in the bar"), rowOfRole("accent", "accent, in the space"), ...refusal(colorRefused.refus));
+    colors.replaceChildren(rowOfRole("onglet", "Tab, in the bar"), rowOfRole("accent", "Accent, in the space"), ...refusal(colorRefused.refus));
   }
 
   // The label of the project: the one its tile writes, derived from its name or yours, and the field to write it in. It leaves as soon as the

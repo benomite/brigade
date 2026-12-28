@@ -19,7 +19,7 @@ export async function mountTheCardProject(doc, container, { projet: project, pon
   const { lireUnFichierDuProjet: read, ecrireUnFichierDuProjet: write } = bridge;
   if (read === undefined || write === undefined) return;
   const screen = await openCardProject(doc, { lire: (path) => read(project, path), ecrire: (path, text) => write(project, path, text) });
-  if (container.dataset.projet !== project) return;
+  if (container.dataset.projet !== project || screen === undefined) return;
   container.replaceChildren(screen);
   container.hidden = false;
 }

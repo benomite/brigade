@@ -1,6 +1,8 @@
 // The top of a project's page (#5283): the state line (main only when a reading says it, the last merge, the age of the reading,
 // dimmed with its time when the reading failed), and the open epics in three counted groups. Fictional data.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { groupEpics, type EpicEntry, type StateLine } from "../../../src/board/epic-groups.ts";
 import { boardOf } from "../../../src/board/kitchen-board.ts";
@@ -69,9 +71,18 @@ describe("the open epics", () => {
     assert.match(off.textContent, /#4 Invoices.*Add the fire label on GitHub to put it on the rail; the manager then splits it into tickets\./);
     assert.doesNotMatch(band.textContent, /waits to be split/);
   });
-  test("with no epic off the rail, its group is not drawn", () => {
+  test("a group with no epic is not drawn, and with no open epic the band is empty: no line of zeros above the rail (#6435)", () => {
+    const one = setTheEpicBand(doc, { moving: [], waiting: [], held: [entry(epic(3, "Epic: Export", { cooking: 0 }), { reason: "1 parked" })], offTheRail: [] }, () => {}) as unknown as Fake;
+    assert.deepEqual(one.children.map((group) => group.dessous("h3")[0]?.textContent), ["Held (1)"]);
     const none = setTheEpicBand(doc, { moving: [], waiting: [], held: [], offTheRail: [] }, () => {}) as unknown as Fake;
-    assert.deepEqual(none.children.map((group) => group.dessous("h3")[0]?.textContent), ["Moving (0)", "Waiting for a human (0)", "Held (0)"]);
+    assert.equal(none.children.length, 0);
+    assert.match(readFileSync(join(import.meta.dirname, "../../../src/vue/project/top/top.css"), "utf8"), /\.bande-epopees:empty \{ display: none; \}/);
+  });
+  test("a moving epic no cook works on says nothing of cooks: no \"0 cooks at work\" (#6435)", () => {
+    const moving = setTheEpicBand(doc, { moving: [entry(epic(6, "Epic: Search", { cooking: 0, pass: 1 }))], waiting: [], held: [], offTheRail: [] }, () => {}) as unknown as Fake;
+    const group = moving.children[0]!;
+    assert.equal(group.dessous("progress").length, 1);
+    assert.doesNotMatch(group.textContent, /cook/);
   });
   test("an epic's title opens it", () => {
     groups[0]!.dessous("button")[0]!.click();

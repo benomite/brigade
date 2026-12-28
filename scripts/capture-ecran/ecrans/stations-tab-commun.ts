@@ -19,7 +19,7 @@ export const CONFIE: ProjectSeen = { nom: "parade", depot: "chef/parade", base: 
 export const VERS_CE_MAC: MoveInProgress = { de: "parade-box", vers: "macbook", demandeLe: IL_Y_A(3), etape: "demandee", dit: "" };
 
 // La box cuit #14 : sa ligne de cuisson, au nom de ses prises.
-const COOK_14 = { ticket: 14, titre: "Le journal en ajout seul", station: "parade-box/claude" };
+const COOK_14 = { ticket: 14, titre: "An append-only log", station: "parade-box/claude" };
 const ligne = { station: "parade-box/claude", distante: false, plafond: 2, ordinaires: false, bacASable: null, prendOrdinaires: true, cuisson: "cooking", arreteeDepuis: null, refus: null, presente: true, cooks: [COOK_14] };
 const faits = (cuit: boolean): Facts => ({ ...PARADE.facts, cooks: cuit ? [COOK_14] : [], stations: cuit ? [ligne] : [] }) as unknown as Facts;
 

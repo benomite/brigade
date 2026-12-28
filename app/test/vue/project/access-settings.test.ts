@@ -60,7 +60,7 @@ async function work(vue: Played, tab: Tab): Promise<number> {
 // dans le fichier — chaque groupe (`<section class="groupe">`) avec son niveau (le titre `niveau-…`) et les `id` qu'il porte.
 const GROUPS = (() => {
   const html = readFileSync(join(import.meta.dirname, "../../../src/vue/index.html"), "utf8");
-  const settings = html.slice(html.indexOf('<section id="etat"'), html.indexOf('<p id="lu-onglet"'));
+  const settings = html.slice(html.indexOf('<section id="etat"'), html.indexOf('<div id="reglages-machine"'));
   return settings
     .split('<section id="')
     .slice(2)

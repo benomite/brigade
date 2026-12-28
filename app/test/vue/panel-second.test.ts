@@ -3,6 +3,8 @@
 // replié sont retenus par projet, dans le stockage de la vue, et reposés à l'ouverture suivante de l'app. Le module est joué
 // seul, puis la vue entière devant le faux pont (helpers/false-vue.ts), l'app fermée puis rouverte sur le même stockage.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, test } from "node:test";
 import { forTheBar } from "../../src/bar.ts";
 import { EXAMPLE } from "../../src/config.ts";
@@ -269,6 +271,18 @@ describe("dans la vue : l'app fermée puis rouverte", () => {
     const still = await play(storage);
     await enter(still, "fanfare");
     assert.equal(folded(still), false);
+  });
+
+  test("while it only says the second is opening, the panel takes the width of its words, not 360px (#6435)", async () => {
+    const opening = await playTheVue({ demarrage: startup, espace: () => [] }, { stockage: new FakeStorage() });
+    await enter(opening, "parade");
+    assert.equal(opening.element("note-second").textContent, "the second is opening…");
+    assert.equal(opening.element("second").hasAttribute("data-opening"), true);
+    const css = readFileSync(join(import.meta.dirname, "../../src/vue/vue.css"), "utf8");
+    assert.match(css, /#second\[data-opening\] \{ flex: 0 0 auto; \}/);
+    const open = await play(new FakeStorage());
+    await enter(open, "parade");
+    assert.equal(open.element("second").hasAttribute("data-opening"), false);
   });
 
   test("sur un écran étroit, le panneau est un onglet : son état replié ne le cache pas", async () => {

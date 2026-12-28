@@ -7,7 +7,7 @@ import { QUESTION } from "./todo-card-commun.ts";
 
 const parade = RENDUS.parade as Rendu;
 const cantine = RENDUS.cantine as Rendu;
-const MENU = { ticket: 5, titre: "La carte du midi", url: "https://github.com/chef/cantine/issues/5", chef: { sorte: "product-question", texte: "Does the lunch menu show the prices?\n- [resume] Show them\n- [resume] Hide them\n\nThe menu is printed too: prices change every week." } };
+const MENU = { ticket: 5, titre: "The lunch menu", url: "https://github.com/chef/cantine/issues/5", chef: { sorte: "product-question", texte: "Does the lunch menu show the prices?\n- [resume] Show them\n- [resume] Hide them\n\nThe menu is printed too: prices change every week." } };
 
 // Ce que la box rend des deux projets, chacun avec une question pour le chef.
 export const AVEC_QUESTIONS: Record<string, Rendu> = {
