@@ -1,7 +1,6 @@
-// The conversation of each card, its draft and its refusals (vue/card-conversation.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { conversationsOfCards } from "../src/vue/card-conversation.js";
+import { conversationsOfCards } from "../../../src/vue/sheet/conversations.js";
 
 const project = { nom: "p" } as never;
 

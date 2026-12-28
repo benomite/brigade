@@ -1,8 +1,7 @@
-// The TODO card the keyboard holds (vue/card-held.js): held while the keyboard is on it, released when it leaves.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { heldCardOf } from "../src/vue/card-held.js";
-import { Fake } from "./helpers/false-vue.ts";
+import { heldCardOf } from "../../../src/vue/components/card/held.js";
+import { Fake } from "../../helpers/false-vue.ts";
 
 const project = { nom: "p" } as never;
 
@@ -22,7 +21,7 @@ describe("card held", () => {
     card.declencher("focusin");
     assert.equal(held.held()?.ticket, 3);
     assert.equal(held.held()?.question, "q?");
-    assert.equal(held.held()?.gele, false);
+    assert.equal(held.held()?.frozen, false);
   });
   it("the keyboard leaving the rail releases the card, and redraws the rail only if a reading came meanwhile", () => {
     const { held, card, redrawn } = make();
@@ -31,7 +30,7 @@ describe("card held", () => {
     assert.equal(held.held(), undefined);
     assert.deepEqual(redrawn, []);
     card.declencher("focusin");
-    (held.held() as { gele: boolean }).gele = true;
+    (held.held() as { frozen: boolean }).frozen = true;
     card.declencher("focusout", { relatedTarget: null });
     assert.deepEqual(redrawn, ["p"]);
   });
@@ -51,7 +50,7 @@ describe("card held", () => {
   it("a release that asks no redraw leaves the rail alone, even with a reading held", () => {
     const { held, card, redrawn } = make();
     card.declencher("focusin");
-    (held.held() as { gele: boolean }).gele = true;
+    (held.held() as { frozen: boolean }).frozen = true;
     held.release(card as never, false);
     assert.deepEqual(redrawn, []);
   });
