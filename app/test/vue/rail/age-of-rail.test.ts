@@ -1,7 +1,6 @@
-// L'âge du rail et l'heure courte (vue/rail-age.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { ageOfRail, hourOf, hourShort, staleSentence } from "../src/vue/rail-age.js";
+import { ageOfRail, hourOf, hourShort, staleSentence } from "../../../src/vue/rail/age-of-rail.js";
 
 describe("rail age", () => {
   it("says the age of what the box published, never negative", () => {

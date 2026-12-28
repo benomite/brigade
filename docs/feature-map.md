@@ -141,7 +141,7 @@ Move where a project is cooked between a station and this computer.
 
 - Reach: a project's space, `move the kitchen`.
 - Screens: `demenager-choix`, `demenager-refuse`, `demenager-sur-ce-mac`, `demenager-sur-ce-pc`
-- Tests: `app/test/move-of-kitchen.test.ts`, `app/test/move-step.test.ts`
+- Tests: `app/test/vue/kitchen/move-of-kitchen.test.ts`, `app/test/vue/kitchen/move-step.test.ts`
 
 ## Agents tab
 
