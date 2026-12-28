@@ -1,6 +1,6 @@
 import { SANDBOX_DECLARATION } from "./declaration.ts";
 import { isACheck } from "./verification.ts";
-import { TOOLS_DECLARATION, readTools } from "../shared/index.ts";
+import { TOOLS_DECLARATION, readTools, timedOut } from "../shared/index.ts";
 
 export const GATES_SCRIPT = ".claude/brigade/gates.sh";
 
@@ -24,4 +24,16 @@ export function projectDeclaration(read: (file: string) => string | null): strin
   const tools = readTools(read(TOOLS_DECLARATION) ?? "{}").tools.map((tool) => tool.command);
   const verification = [...new Set([GATES_SCRIPT, ...tools, ...programsOf(gates)])].filter((entry) => isACheck(entry, [entry]));
   return JSON.stringify({ verification });
+}
+
+type Git = (cwd: string, args: string[]) => Promise<string>;
+
+export const baseReader = (git: Git, clone: string, base: string) => (file: string) => git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
+  if (timedOut(error)) throw error;
+  return null;
+});
+
+export async function readProjectDeclaration(read: (file: string) => Promise<string | null>): Promise<string | null> {
+  const files = new Map(await Promise.all(PROJECT_DECLARATION_FILES.map(async (file) => [file, await read(file)] as const)));
+  return projectDeclaration((file) => files.get(file) ?? null);
 }

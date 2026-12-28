@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
-import { machineProbes, startTurn, BASE_RULES, throughTheDoor, type HostRule } from "../sandbox/index.ts";
-import { projectHosts, projectSandboxDeclaration, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
+import { machineProbes, startTurn, BASE_RULES, throughTheDoor, baseReader, readProjectDeclaration, type HostRule } from "../sandbox/index.ts";
+import { projectHosts, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
@@ -36,7 +36,7 @@ function kitchenOf(project: KitchenProject) {
     readBase: async () => {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
-      declaration = await projectSandboxDeclaration(git, project.clone, project.base);
+      declaration = await readProjectDeclaration(baseReader(git, project.clone, project.base));
     },
     kitchen: openKitchen({
       repo: project.repo,

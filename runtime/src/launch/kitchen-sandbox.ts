@@ -3,24 +3,11 @@ import { dirname } from "node:path";
 import { partitionConfig, wrap, under } from "./partition.ts";
 import { answersOf } from "../tools/index.ts";
 import { ciLogPaths } from "../ci/index.ts";
-import { projectRules, type HostRule, type Probes, inLocalSandbox, projectDeclaration, PROJECT_DECLARATION_FILES, readCaches, checkLocalSandbox, LOCAL_PLATFORM, type LocalSandbox } from "../sandbox/index.ts";
-import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCode, timedOut } from "../shared/index.ts";
+import { projectRules, type HostRule, type Probes, inLocalSandbox, baseReader, readCaches, checkLocalSandbox, LOCAL_PLATFORM, type LocalSandbox } from "../sandbox/index.ts";
+import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCode } from "../shared/index.ts";
 import type { StartRequest } from "../engine/index.ts";
 
-type Git = (cwd: string, args: string[]) => Promise<string>;
-
-const baseReader = (git: Git, clone: string, base: string) => (file: string) => git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
-  if (timedOut(error)) throw error;
-  return null;
-});
-
-export async function projectSandboxDeclaration(git: Git, clone: string, base: string): Promise<string | null> {
-  const read = baseReader(git, clone, base);
-  const files = new Map(await Promise.all(PROJECT_DECLARATION_FILES.map(async (file) => [file, await read(file)] as const)));
-  return projectDeclaration((file) => files.get(file) ?? null);
-}
-
-export async function projectHosts(git: Git, clone: string, base: string, services?: Parameters<typeof projectRules>[1]): Promise<HostRule[]> {
+export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof projectRules>[1]): Promise<HostRule[]> {
   const read = baseReader(git, clone, base);
   return projectRules(projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE)).hosts, services);
 }

@@ -3,7 +3,6 @@ export {
 } from "./kitchen-launch.ts";
 export {
   projectHosts,
-  projectSandboxDeclaration,
 } from "./kitchen-sandbox.ts";
 export {
   proofRun,

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
 import { isACheck } from "../../src/sandbox/verification.ts";
-import { projectDeclaration, GATES_SCRIPT } from "../../src/sandbox/project-declaration.ts";
+import { projectDeclaration, readProjectDeclaration, baseReader, GATES_SCRIPT } from "../../src/sandbox/project-declaration.ts";
 
 const GATES = `#!/usr/bin/env bash
 # python3 in a comment
@@ -40,14 +40,13 @@ test("a bac-a-sable.json the project wrote is used as is, and without gates scri
 });
 
 test("the declaration comes from the base branch: a gates script changed only in the cook's worktree widens nothing", async () => {
-  const { projectSandboxDeclaration } = await import("../../src/launch/kitchen-sandbox.ts");
-  const onBase: Record<string, string> = { [GATES_SCRIPT]: "python3 tools/check.py\n" };
+    const onBase: Record<string, string> = { [GATES_SCRIPT]: "python3 tools/check.py\n" };
   const git = async (_cwd: string, args: string[]) => {
     const file = args[1]?.replace("origin/main:", "") ?? "";
     if (!(file in onBase)) throw new Error("missing");
     return onBase[file] as string;
   };
-  const verification = readSandboxDeclaration(await projectSandboxDeclaration(git, "/clone", "main"))?.verification ?? [];
+  const verification = readSandboxDeclaration(await readProjectDeclaration(baseReader(git, "/clone", "main")))?.verification ?? [];
   assert.ok(isACheck("python3 tools/check.py", verification));
   assert.equal(isACheck("node evil.js", verification), false);
 });

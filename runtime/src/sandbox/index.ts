@@ -31,6 +31,6 @@ export {
   aimsAtACheck,
 } from "./verification.ts";
 export {
-  projectDeclaration,
-  PROJECT_DECLARATION_FILES,
+  baseReader,
+  readProjectDeclaration,
 } from "./project-declaration.ts";
