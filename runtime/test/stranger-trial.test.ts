@@ -79,10 +79,10 @@ test("the linux machine is an Ubuntu Desktop made by quickget, played by quickem
   assert.equal(existsSync(machineDir), false);
 });
 
-for (const [uname, arch, os, hypervisor, image] of [
-  ["Linux", "aarch64", "linux", "KVM", "quickget --arch aarch64 ubuntu 24.04"],
-  ["Darwin", "arm64", "macos", "Hypervisor.framework", "quickget --arch aarch64 ubuntu 24.04"],
-  ["Darwin", "x86_64", "macos", "Hypervisor.framework", "quickget ubuntu 24.04"],
+for (const [uname, arch, os, hypervisor, image, display] of [
+  ["Linux", "aarch64", "linux", "KVM", "quickget --arch aarch64 ubuntu 24.04", "gtk"],
+  ["Darwin", "arm64", "macos", "Hypervisor.framework", "quickget --arch aarch64 ubuntu 24.04", "cocoa"],
+  ["Darwin", "x86_64", "macos", "Hypervisor.framework", "quickget ubuntu 24.04", "cocoa"],
 ] as const) {
   test(`the linux trial on ${uname} ${arch} picks the ${image.includes("--arch") ? "arm64" : "x86_64"} image and ${hypervisor}`, () => {
     const log = join(mkdtempSync(join(tmpdir(), "stranger-log-")), "calls.log");
@@ -90,6 +90,7 @@ for (const [uname, arch, os, hypervisor, image] of [
     assert.equal(run.status, 0, run.stderr);
     assert.match(run.stdout, new RegExp(`linux trial on ${os}/.*hypervisor ${hypervisor.replace(".", "\\.")}`));
     assert.ok(readFileSync(log, "utf8").startsWith(image + " in "), readFileSync(log, "utf8"));
+    assert.match(readFileSync(log, "utf8"), new RegExp(`quickemu --vm ubuntu-24\\.04\\.conf --display ${display} in `));
   });
 }
 

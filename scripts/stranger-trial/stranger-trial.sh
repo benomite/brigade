@@ -56,11 +56,13 @@ case "$target" in
     case "$(host_os)" in
       linux)
         hypervisor="KVM"
+        display="gtk"
         kvm_device="${STRANGER_TRIAL_KVM_DEVICE:-/dev/kvm}"
         [ -r "$kvm_device" ] && [ -w "$kvm_device" ] || refuse "linux trial needs KVM: $kvm_device is missing or not usable by this user (turn on virtualization in the firmware, and add this user to the kvm group)"
         ;;
       macos)
         hypervisor="Hypervisor.framework"
+        display="cocoa"
         [ "$(sysctl -n kern.hv_support)" = "1" ] || refuse "linux trial needs Hypervisor.framework: this Mac does not offer it (kern.hv_support is not 1)"
         ;;
       windows)
@@ -77,7 +79,7 @@ case "$target" in
     destroy() { (cd "$machine_dir" && quickemu --vm "$vm_name.conf" --kill) >/dev/null 2>&1 || true; rm -rf "$machine_dir"; }
     create() { (cd "$machine_dir" && quickget "${image_args[@]}"); }
     play() {
-      (cd "$machine_dir" && quickemu --vm "$vm_name.conf" --display gtk)
+      (cd "$machine_dir" && quickemu --vm "$vm_name.conf" --display "$display")
       local pid poll="${STRANGER_TRIAL_POLL:-2}"
       pid="$(cat "$machine_dir/$vm_name/$vm_name.pid")"
       while kill -0 "$pid" 2>/dev/null; do sleep "$poll"; done
