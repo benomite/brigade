@@ -1,0 +1,38 @@
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import { test } from "node:test";
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+
+const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
+const SCRIPT = join(ROOT, "scripts", "stranger-trial", "stranger-trial.sh");
+const read = (path: string) => readFileSync(join(ROOT, path), "utf8");
+
+test("the stranger-trial script is valid bash, refuses an unknown target and says its usage", () => {
+  assert.equal(spawnSync("bash", ["-n", SCRIPT]).status, 0);
+  const run = spawnSync("bash", [SCRIPT, "windows"], { encoding: "utf8" });
+  assert.equal(run.status, 2);
+  assert.match(run.stderr, /usage: .*macos\|linux/);
+});
+
+test("the script makes each machine apart and destroys it on exit", () => {
+  const script = read("scripts/stranger-trial/stranger-trial.sh");
+  assert.match(script, /machine="stranger-trial-.*\$\(date .*\)-\$\$"/);
+  assert.match(script, /trap destroy EXIT/);
+  assert.match(script, /tart delete/);
+  assert.match(script, /multipass delete --purge/);
+});
+
+test("scripts/README.md gives the usage of both targets", () => {
+  const readme = read("scripts/README.md");
+  assert.match(readme, /stranger-trial\.sh macos/);
+  assert.match(readme, /stranger-trial\.sh linux/);
+});
+
+test("docs/stranger-trial.md gives the protocol, the snag record, the report path and the step times", () => {
+  const doc = read("docs/stranger-trial.md");
+  for (const phrase of ["repository page", "Never reads the source", "one ticket per snag", "the step", "what was seen", "what was expected", "docs/stranger-trial/<YYYY-MM-DD>-<os>.md", "newcomer-times.jsonl", "newcomer-times.md"]) {
+    assert.ok(doc.includes(phrase), phrase);
+  }
+});
