@@ -274,6 +274,17 @@ test("an epic approved and waiting only for the chef holds no place: the next ep
   assert.deepEqual(takes(decide(answered, mergeable, context({ places: 4 }))).includes(5759), true);
 });
 
+test("an epic whose every ticket left waits for a human holds no place: the next epic of its group is split and cooked, and it resumes when the human answers (#6497)", () => {
+  for (const waiting of [["fire", "parked:chef"], ["fire", "parked:chef", "approved"], ["human"], ["fire", "human"]]) {
+    const held = (labels: string[]) => [issue(6394, ["epic", "prio:1"], { split: true, children: [6408, 6409] }), child(6409, 6394, labels)];
+    assert.deepEqual(decide([...held(waiting), issue(6395, ["epic", "prio:1"])], [], context({ places: 4 })), [{ kind: "manager", issues: [6395] }], waiting.join(" "));
+    const next = [issue(6395, ["epic", "prio:1"], { split: true, children: [6500] }), child(6500, 6395, ["fire", "prio:1"])];
+    assert.deepEqual(takes(decide([...held(waiting), ...next], [], context({ places: 4 }))), [6500], waiting.join(" "));
+    assert.deepEqual(waitsOf([...held(waiting), ...next]), [], waiting.join(" "));
+    assert.deepEqual(takes(decide([...held(["fire", "prio:1"]), ...next], [], context({ places: 4 }))), [6409], waiting.join(" "));
+  }
+});
+
 test("an epic parked, or parked for the chef but not approved, still holds no place (#5082, 2)", () => {
   for (const labels of [["parked"], ["parked:chef"], ["parked", "approved"]]) {
     const issues = awaitingMerge(labels);
@@ -441,7 +452,7 @@ test("a kitchen with no agent running that takes none of its ready tickets says 
     const ctx = context({ running: { cooks: [], passes: [], manager: false, supervisor: false }, ...extra });
     say(issues, prs, decide(issues, prs, ctx), ctx);
   };
-  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), issue(20, ["epic", "prio:2"], { split: true }), child(21, 20), child(22, 20, ["fire"], { dependsOn: [99] }), issue(99, ["human"])];
+  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked"]), issue(20, ["epic", "prio:2"], { split: true }), child(21, 20), child(22, 20, ["fire"], { dependsOn: [99] }), issue(99, ["human"])];
   idle(waiting, [], { lastSupervisor: 1e9 });
   idle(waiting, [], { lastSupervisor: 1e9 });
   assert.deepEqual(lines, ["idle, with ready tickets and no take: #21 (it waits for the place of epic #10); #22 (it depends on #99)"]);

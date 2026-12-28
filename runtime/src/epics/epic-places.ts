@@ -4,6 +4,7 @@ import { byPriorityThenAge, free, has, isParked, priority, type Issue, type Pull
 export const zonesOf = (body: string) => /^Zones:[ \t]*(.+)$/im.exec(body)?.[1]?.match(/[^,\s`]+/g)?.map((one) => one.replace(/^\.\/|^\/+|\/+$/g, "") || ".");
 const inside = (x: string, y: string) => y === "." || `${x}/`.startsWith(`${y}/`);
 const crosses = (a: Issue, b: Issue) => (priority(a) === 0) === (priority(b) === 0) && (!a.zones || !b.zones || a.zones.some((x) => b.zones?.some((y) => inside(x, y) || inside(y, x))));
+const waitsForAHuman = (ticket: Issue) => has(ticket, LABELS.parkedChef) || has(ticket, LABELS.human);
 const unfinished = (epic: Issue, issues: readonly Issue[]) =>
   epic.trusted && has(epic, LABELS.epic) && (!isParked(epic) || (has(epic, LABELS.parkedChef) && has(epic, LABELS.approved))) && !has(epic, LABELS.human) && !has(epic, LABELS.idea) && (epic.split === true || issues.some((one) => one.epic === epic.number));
 function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
@@ -19,7 +20,7 @@ function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const stuck = (epic: Issue) =>
     !started.has(epic.number) &&
     issues.some((one) => one.epic === epic.number) &&
-    issues.every((one) => one.epic !== epic.number || (!moving(one) && blocked(one.number)));
+    issues.every((one) => one.epic !== epic.number || waitsForAHuman(one) || (!moving(one) && blocked(one.number)));
   const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic) && !stuck(epic)).sort((a, b) => rank(a) - rank(b));
   return { holding, epics, forChef, open, started };
 }
