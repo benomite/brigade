@@ -108,18 +108,18 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
       if (typeof pr === "string" && (runs.length === 0 || runs.some((check) => check.status !== "completed"))) throw new Error(`the result of ${pr} is missing or unfinished`);
       const red = runs.filter((check) => FAILED.has((check.conclusion ?? "").toUpperCase()) && (check.conclusion ?? "").toUpperCase() !== "CANCELLED");
       const aggregate = red.some((check) => check.name !== "gates") ? "gates" : "";
-      const read = async (check: (typeof red)[number]): Promise<{ name: string; steps?: string; log: string } | null> => {
+      const read = async (check: (typeof red)[number]): Promise<{ name: string; steps?: string; failures?: string; log: string } | null> => {
         const job = /\/job\/(\d+)/.exec(check.html_url)?.[1]; if (job === undefined) return { name: check.name, log: `(no Actions log: ${check.html_url})` };
         const listed = await gh(["api", `repos/${repo}/actions/jobs/${job}`]).then((out) => (JSON.parse(out) as { steps?: Array<{ name: string; conclusion: string | null }> }).steps ?? [], () => []);
         const steps = listed.length === 0 ? {} : { steps: listed.map((step) => `${step.name} ${step.conclusion ?? "?"}`).join("; ") };
         const raw = await gh(["run", "view", "--job", job, ...r, "--log"]).catch((error: Error) => error);
+        const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; title?: string; message?: string; annotation_level?: string }>).filter((note) => note.message && !["warning", "notice"].includes(note.annotation_level ?? "")), () => []);
+        const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).map((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${note.title ? `${note.title}: ` : ""}${note.message ?? ""}`.trimEnd());
         let step: string | undefined;
-        if (typeof raw === "string") return { name: check.name, ...steps, log: raw.trimEnd().split("\n").flatMap((line) => {
+        if (typeof raw === "string") return { name: check.name, ...steps, ...(cause.length > 0 ? { failures: cause.join("\n") } : {}), log: raw.trimEnd().split("\n").flatMap((line) => {
           const [, name, text] = /^[^\t]*\t([^\t]*)\t([^]*)$/.exec(line) ?? [];
           return name === undefined ? [line] : name === step ? [text as string] : [`== ${(step = name)} ==`, text as string];
         }).join("\n") };
-        const notes = await gh(["api", `repos/${repo}/check-runs/${job}/annotations?per_page=100`]).then((out) => (JSON.parse(out) as Array<{ path?: string; start_line?: number; message?: string; annotation_level?: string }>).filter((note) => note.message && !["warning", "notice"].includes(note.annotation_level ?? "")), () => []);
-        const cause = notes.filter((note) => !/was cancell?ed/i.test(note.message ?? "")).map((note) => `${note.path ? `${note.path}${note.start_line ? `:${note.start_line}` : ""}: ` : ""}${note.message ?? ""}`.trimEnd());
         return notes.length > 0 && cause.length === 0 ? null : { name: check.name, ...steps, log: cause.join("\n") || `(log unreadable: ${raw.message})` };
       };
       const entries = (await Promise.all(red.filter((check) => check.name !== aggregate).map(read))).filter((entry) => entry !== null);

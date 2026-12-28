@@ -161,3 +161,23 @@ test("a secret that sits across the cut of the log's end does not leak into the 
   assert.match(said, /\[secret\]/);
   assert.doesNotMatch(said, /abcdefghij/);
 });
+
+test("a failed job's own failure annotations come before the tail of its log, in the comment and in the cook's file (#6541)", async () => {
+  const log = Array.from({ length: 300 }, (_, i) => `tests\tRun\tpassed test_ok ${i}`).join("\n");
+  const gh = async (args: string[]) => {
+    const path = args.join(" ");
+    if (path.includes("/pulls/7")) return JSON.stringify({ head: { sha: "abc" } });
+    if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: [{ name: "tests zone (1/2)", conclusion: "failure", html_url: "https://github.com/o/r/actions/runs/1/job/21" }] });
+    if (path.endsWith("actions/jobs/21")) return JSON.stringify({ steps: [{ name: "Run", conclusion: "failure" }] });
+    if (path.includes("check-runs/21/annotations")) return JSON.stringify([{ annotation_level: "failure", title: "tests zone (1/2)", message: "test_shield_blocks: expected 3 to equal 5" }, { annotation_level: "notice", message: "a hint" }]);
+    if (args[0] === "run") return log;
+    throw new Error(`unexpected ${path}`);
+  };
+  const act = gestures(gh, "o/r");
+  const said = await ciLogsOf(act, (raw) => raw)(7);
+  assert.match(said, /failure annotations:\n\n````\ntests zone \(1\/2\): test_shield_blocks: expected 3 to equal 5\n````\n\n````\n/);
+  assert.doesNotMatch(said, /a hint/);
+  const wt = worktree();
+  await ciLogFiles(act, (raw) => raw)(wt, { number: 7, checks: "failure" });
+  assert.match(readFileSync(ciLogPaths(wt)[0] as string, "utf8"), /^steps: Run failure\nfailure annotations:\ntests zone \(1\/2\): test_shield_blocks: expected 3 to equal 5\n== Run ==\n/);
+});
