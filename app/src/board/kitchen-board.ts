@@ -99,8 +99,8 @@ const priority = (labels: readonly string[]): number => {
 };
 
 // Why an open child waits, from what the board already read: its labels and the open tickets its body depends on.
-function leftOf(ticket: number, labels: readonly string[], body: unknown, column: "backlog" | "parked", open: ReadonlySet<number>, blockedBy: readonly number[]): EpicLeft {
-  if (labels.includes(LABELS.human)) return { ticket, why: "human" };
+function leftOf(ticket: number, human: boolean, body: unknown, column: "backlog" | "parked", open: ReadonlySet<number>, blockedBy: readonly number[]): EpicLeft {
+  if (human) return { ticket, why: "human" };
   const on = waitsFor(text(body), blockedBy, open).find((n) => n !== ticket);
   if (on !== undefined) return { ticket, why: "depends", on };
   return { ticket, why: column === "parked" ? "parked" : "idle" };
@@ -206,6 +206,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     const labels = labelsOf(issue);
     const ticket = issue.number as number;
     const epic = epicOf(issue.body);
+    const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
     // A parked epic is a card too: whatever parked it, Parked shows it and counts it.
     if (epicNumbers.has(ticket) && !parked(labels)) continue;
     const count = epic === null ? undefined : counts.get(epic);
@@ -215,14 +216,13 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       if (unreleased.has(ticket)) count.done++;
       else {
         count[column]++;
-        if (column === "backlog" || column === "parked") count.left.push(leftOf(ticket, labels, issue.body, column, openNumbers, blockedBy.get(ticket) ?? []));
+        if (column === "backlog" || column === "parked") count.left.push(leftOf(ticket, human, issue.body, column, openNumbers, blockedBy.get(ticket) ?? []));
       }
     }
     if (unreleased.has(ticket) && !epicNumbers.has(ticket)) continue;
     const column = columnOf(labels);
     // A ready, backlog or pass card the kitchen holds back says which open tickets it waits for: the kitchen's own rule (a delivery in pass waits for the repair of its proof tool).
     const waits = column === "ready" || column === "backlog" || column === "pass" ? waitsFor(text(issue.body), blockedBy.get(ticket) ?? [], openNumbers).filter((n) => n !== ticket) : [];
-    const human = labels.includes(LABELS.human) || labels.includes(LABEL_PARKED_CHEF);
     // A ready card the kitchen never takes for its author (runtime/src/shared/trust.ts); unknown when GitHub gave no association.
     const user = object(issue.user);
     const untrusted = column === "ready" && typeof issue.author_association === "string" && !trustedIssue({ association: issue.author_association, labels, title: text(issue.title), login: text(user?.login), bot: user?.type === "Bot" });
@@ -270,9 +270,9 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
     const pr = openPrs.find((one) => text(object(one.head)?.ref) === `epic/${number}` && text(object(one.base)?.ref) === "main" && typeof one.number === "number");
     return { number, title: text(issue.title), url: text(issue.html_url), ...(counts.get(number) as NonNullable<ReturnType<typeof counts.get>>), pr: pr === undefined ? null : { number: pr.number as number, url: text(pr.html_url) }, forTheChef: labelsOf(issue).includes(LABEL_PARKED_CHEF), isParked: parked(labelsOf(issue)), ...(labelsOf(issue).includes(FIRE) ? { onTheRail: true as const } : {}) };
   });
-  // The kitchen's rule (runtime/src/epics/epic-places.ts): a split epic holds its group's place until closed or parked, but one whose final pull request alone is left lets the next epic be split.
+  // The kitchen's rule (runtime/src/epics/epic-places.ts): a split epic holds its group's place until closed or parked, but one whose final pull request alone is left, or whose every ticket left waits for a human, lets the next epic be split.
   const prio = (n: number) => priority(labelsOf(epicIssues.find((one) => one.number === n) as Raw));
-  const holding = drawn.filter((epic) => epic.children > 0 && !epic.isParked && !(epic.pr !== null && epic.children === epic.done)).sort((a, b) => prio(a.number) - prio(b.number) || a.number - b.number);
+  const holding = drawn.filter((epic) => epic.children > 0 && !epic.isParked && !(epic.pr !== null && epic.children === epic.done) && epic.left.filter((one) => one.why === "human").length < Math.max(1, epic.children - epic.done)).sort((a, b) => prio(a.number) - prio(b.number) || a.number - b.number);
   const holderOf = (epic: BoardEpic) => holding.find((one) => one !== epic && (prio(one.number) === 0) === (prio(epic.number) === 0));
   const epics = drawn.map((epic) => ((on) => (epic.children === 0 && !epic.isParked && on !== undefined ? { ...epic, waitsOn: on.number } : epic))(holderOf(epic)));
   return {
