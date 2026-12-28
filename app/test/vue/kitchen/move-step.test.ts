@@ -1,7 +1,6 @@
-// La phrase d'une étape de déménagement (vue/move-step.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { sentenceOfMoveStep } from "../src/vue/move-step.js";
+import { sentenceOfMoveStep } from "../../../src/vue/kitchen/move-step.js";
 
 describe("move step", () => {
   it("says where each step of a move stands", () => {

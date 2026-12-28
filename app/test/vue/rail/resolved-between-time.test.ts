@@ -1,8 +1,7 @@
-// Ce qu'une lecture dit d'une carte de TODO tenue (vue/resolved-between-time.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { resolvedBetweenTime } from "../src/vue/resolved-between-time.js";
-import { LIST_OF_CHEF } from "../src/vue/todo/todo.js";
+import { resolvedBetweenTime } from "../../../src/vue/rail/resolved-between-time.js";
+import { LIST_OF_CHEF } from "../../../src/vue/todo/todo.js";
 
 const card = (ticket: number, question?: string) => ({ ticket, ...(question === undefined ? {} : { todo: { question } }) });
 const rail = (columns: { nom: string; cartes: unknown[] }[], hors: unknown[] = []) => ({ colonnes: columns, hors }) as never;
