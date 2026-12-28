@@ -13,6 +13,7 @@ import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import type { Conversation } from "../../../src/card-conversations.ts";
 import type { Details } from "../../../src/details-github.ts";
+import { waitsForRow } from "../../../src/vue/sheet/sheet.js";
 import { FakeScreen, type Fake, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const PROJECT = "orchard";
@@ -66,11 +67,16 @@ describe("the ticket sheet", () => {
     assert.equal(sheet.hidden, false);
     assert.deepEqual(sheet.dessous("p").slice(0, 2).map(({ textContent }) => textContent), [`${PROJECT} · #14 · Cooking`, "Try 2 of 3"]);
     assert.equal(sheet.dessous("h3")[0]?.textContent, "Pick the apples before the frost");
-    assert.deepEqual(sheet.dessous("dl")[0]?.children.map((row) => row.children.map(({ textContent }) => textContent)), [["time", "25 min"], ["tries", "1 of 3"], ["epic", "#9"], ["PR", "#40, +12 \u22123"], ["waits for", "#12"]]);
+    assert.deepEqual(sheet.dessous("dl")[0]?.children.map((row) => row.children.map(({ textContent }) => textContent)), [["time", "25 min"], ["tries", "1 of 3"], ["epic", "#9"], ["PR", "#40, +12 \u22123"], ["waits for", "#12, still open: this ticket depends on it"]]);
     assert.deepEqual(texts(sheet, "h4"), ["Latest refusal", "What it asks", "What was done", "History"]);
     assert.deepEqual(texts(sheet, "button").filter((text) => /GitHub|second/.test(text)), ["Open on GitHub"]);
     const order = ["Latest refusal", "What it asks", "What was done", "History"].map((word) => sheet.textContent.indexOf(word));
     assert.deepEqual(order, order.toSorted((a, b) => a - b));
+  });
+
+  test("`waits for` says why: the tickets are still open and this one depends on them (#6435)", () => {
+    assert.deepEqual(waitsForRow([12]), ["waits for", "#12, still open: this ticket depends on it"]);
+    assert.deepEqual(waitsForRow([12, 15]), ["waits for", "#12, #15, still open: this ticket depends on them"]);
   });
 
   test("the sheet names the engine that cooked the delivery, and says nothing for a run with no record (#5861)", async () => {

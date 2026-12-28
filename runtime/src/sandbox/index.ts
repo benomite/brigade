@@ -28,9 +28,9 @@ export {
   type HostRule,
 } from "./network.ts";
 export {
-  SANDBOX_DECLARATION,
-} from "./declaration.ts";
-export {
   isACheck,
   aimsAtACheck,
 } from "./verification.ts";
+export {
+  readProjectDeclaration,
+} from "./project-declaration.ts";

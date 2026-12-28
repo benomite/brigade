@@ -186,3 +186,6 @@ export {
   type Ticketing,
   type VueOfProject,
 } from "./second/for-the-station.ts";
+export {
+  programsOf,
+} from "./script-programs.ts";

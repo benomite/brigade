@@ -5,7 +5,7 @@ import type { Terminal } from "../../../app/src/terminals.ts";
 import { configuration, cuisine, demarrage, type Ecran, MAINTENANT } from "./commun.ts";
 import { PROJETS, RENDUS } from "./cuisine-figee.ts";
 
-const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "fil repris : la session d'hier", arrete: false };
+const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "thread resumed: yesterday's session", arrete: false };
 // Ce que terminals.ts rend d'un shell persistant de ce poste.
 export const SHELL_MAC: Terminal = {
   id: 2,

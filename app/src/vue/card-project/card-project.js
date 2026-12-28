@@ -4,7 +4,7 @@
 // changé ici par le chef. Un article est un texte (une ligne) ou une liste de textes (une ligne chacun) : il garde sa
 // forme d'une écriture à l'autre. « Save » écrit le fichier entier, les clés que l'écran ne montre pas comprises ; un
 // article requis laissé vide — the cook's work, stages, served — est refusé en le nommant, et rien n'est écrit. Un
-// projet sans fiche le dit en une ligne, sans rien créer (le runtime écrit ses valeurs par défaut). Une fiche
+// projet sans fiche n'en montre rien, sans rien créer (le runtime écrit ses valeurs par défaut). Une fiche
 // illisible, ou dont un article n'a pas la forme, le dit en une ligne, le détail au survol, et n'offre aucun champ :
 // rien ne l'écrase. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et de quoi
 // lire et écrire un fichier du projet, le chemin relatif à son dossier — `lire` rend `null`, ou rejette avec le code
@@ -13,8 +13,7 @@
 import { created, hover } from "../bricks.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { lineEmpty } from "../components/line-empty/line-empty.js";
-import { RECORDING, NOT_REACHED, NOT_STILL } from "../lexicon.js";
+import { RECORDING, NOT_REACHED } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
 /** @typedef {{ lire(path: string): Promise<string | null>, ecrire(path: string, text: string): Promise<unknown> }} Files */
@@ -35,11 +34,9 @@ const ARTICLES = /** @type {const} */ ([
   { cle: "humans", nom: "Humans in the kitchen", requis: false, aide: "The people who take a part of the work." },
 ]);
 
-const TITLE = "project sheet";
+const TITLE = "Project sheet";
 const WORDS = {
   aide: "What this project declares to the kitchen, kept in its repository (.brigade/fiche-projet.json). Each item is one line, or one entry per line for a list.",
-  vide: NOT_STILL("project sheet"),
-  sansFichier: "This project has no .brigade/fiche-projet.json: the kitchen writes it with its defaults.",
   illisible: NOT_REACHED("project sheet"),
   parLigne: "one per line",
   enregistrer: "Save",
@@ -122,8 +119,10 @@ function setOneArticle(doc, article, value) {
   return { rangee: row, champ: field };
 }
 
-/** @param {Fabrique} doc @param {Files} fichiers */
+/** @param {Fabrique} doc @param {Files} fichiers @returns {Promise<any>} */
 export async function openCardProject(doc, { lire: read, ecrire: write }) {
+  const readEntry = await readTheCard(read);
+  if (readEntry.lecture === "absente") return undefined;
   const root = created(doc, "section");
   root.className = "fiche-du-projet";
   root.ariaLabel = "The project sheet";
@@ -135,11 +134,6 @@ export async function openCardProject(doc, { lire: read, ecrire: write }) {
   head.append(title);
   root.append(head);
 
-  const readEntry = await readTheCard(read);
-  if (readEntry.lecture === "absente") {
-    root.append(lineEmpty(doc, WORDS.vide, { classe: "aucune", detail: WORDS.sansFichier }));
-    return root;
-  }
   if (readEntry.lecture === "illisible") {
     root.append(lineError(doc, WORDS.illisible, readEntry.detail));
     return root;

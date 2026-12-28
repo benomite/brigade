@@ -19,8 +19,11 @@
   background: var(--surface-page);
   border-color: var(--line-control);
 }
+#couleurs .teinte-portee { display: inline-block; margin-right: var(--pas-2); vertical-align: middle; }
+#couleurs .replie > summary { width: max-content; color: var(--text-soft); cursor: pointer; }
 #couleurs .rangee { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); padding: var(--pas-1) 0; }
-#couleurs button.teinte {
+#couleurs button.teinte,
+#couleurs .teinte-portee {
   width: 22px;
   height: 22px;
   background: var(--teinte);

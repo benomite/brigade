@@ -38,9 +38,9 @@ export function setTheStateLine(doc, line, { now, dim }) {
 const OFF_THE_RAIL = "Add the fire label on GitHub to put it on the rail; the manager then splits it into tickets.";
 
 /**
- * The open epics: Moving (a 4px neutral bar and its cooks), Waiting for a human (what to do), Held (what holds the rest), each
- * counted, in this order, then Not on the rail when one is: an epic not split and without `fire`, with the gesture that puts it
- * there. "Parked" is the kanban's column of the label alone: no group here bears it.
+ * The open epics: Moving (a 4px neutral bar and its cooks, none said when none works), Waiting for a human (what to do), Held (what holds the rest),
+ * then Not on the rail (an epic not split and without `fire`, with the gesture that puts it there), each counted, in this order, and
+ * each only when it holds an epic. "Parked" is the kanban's column of the label alone: no group here bears it.
  * @param {Fabrique} doc @param {EpicGroups} groups @param {(ticket: number) => void} open
  */
 export function setTheEpicBand(doc, groups, open) {
@@ -50,13 +50,13 @@ export function setTheEpicBand(doc, groups, open) {
   const all = [
     ["Moving", groups.moving, ({ epic, cooks }) => {
       const bar = Object.assign(made(doc, "progress", "barre-epopee", ""), { max: Math.max(epic.children, 1), value: epic.done });
-      return [bar, made(doc, "span", "epopee-info", `${cooks} ${cooks === 1 ? "cook" : "cooks"} at work`)];
+      return cooks === 0 ? [bar] : [bar, made(doc, "span", "epopee-info", `${cooks} ${cooks === 1 ? "cook" : "cooks"} at work`)];
     }],
     ["Waiting for a human", groups.waiting, ({ todo }) => [made(doc, "span", "epopee-a-faire", todo ?? "")]],
     ["Held", groups.held, ({ reason, holder }) => { const line = made(doc, "span", "epopee-ligne", ""); line.append(...(holder === undefined ? [] : [roleMark(doc, holder)]), made(doc, "span", "epopee-raison", reason ?? "")); return [line]; }],
     ["Not on the rail", offTheRail, ({ reason }) => [made(doc, "span", "epopee-raison", reason ?? "")]],
   ];
-  for (const [name, entries, detail] of all.filter(([name, entries]) => name !== "Not on the rail" || entries.length > 0)) {
+  for (const [name, entries, detail] of all.filter(([, entries]) => entries.length > 0)) {
     const group = made(doc, "section", "groupe-epopees", "");
     group.dataset.groupe = name;
     const list = doc.createElement("ul");

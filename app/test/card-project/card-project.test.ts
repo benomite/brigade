@@ -1,6 +1,6 @@
 // La fiche du projet sous Settings (#4240) : les huit articles de `.brigade/fiche-projet.json`, chacun dans son champ — un
 // texte sur une ligne, une liste une entrée par ligne —, changés et écrits par « Save ». Un article requis laissé vide est
-// refusé en le nommant, rien n'est écrit ; une fiche absente le dit sans rien créer ; une fiche qui ne se lit pas le dit
+// refusé en le nommant, rien n'est écrit ; une fiche absente ne montre rien et ne crée rien ; une fiche qui ne se lit pas le dit
 // et n'offre aucun champ. L'écran est joué devant un faux document (helpers/false-vue.ts), sur des fichiers en mémoire.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -15,7 +15,6 @@ const WORDS = {
   enregistre: "Saved.",
   nonEnregistre: "Project sheet not saved.",
   illisible: "Project sheet not reached.",
-  sansFichier: "This project has no .brigade/fiche-projet.json: the kitchen writes it with its defaults.",
   requis: (name: string) => `${name} cannot be empty: nothing was saved.`,
 };
 const ARTICLES = ["work", "stages", "tools", "rules", "risks", "served", "recurring", "humans"].map((key) => ({ cle: key }));
@@ -95,15 +94,10 @@ describe("la fiche du projet : lue", () => {
     assert.equal(field(screen, "recurring").value, "—");
   });
 
-  test("pas de fichier — `null`, ou ENOENT — : la ligne vide, sans champ ni « Save »", async () => {
+  test("no file (`null`, or ENOENT): no screen at all, and nothing written", async () => {
     for (const readOne of [null, Object.assign(new Error("ENOENT: no such file"), { code: "ENOENT" })]) {
       const p = project(readOne);
-      const screen = await p.ouvrir();
-      const empty = classe(screen, "aucune")[0] ?? assert.fail("pas de ligne vide");
-      assert.equal(empty.children[0]?.textContent, "No project sheet yet.");
-      assert.equal(empty.dessous("button").at(-1)?.ariaLabel, WORDS.sansFichier);
-      assert.equal(record(screen), undefined);
-      assert.equal(classe(screen, "indisponible").length, 0);
+      assert.equal(await p.ouvrir(), undefined);
       assert.deepEqual(p.ecritures, []);
     }
   });
@@ -126,7 +120,6 @@ describe("la fiche du projet : lue", () => {
       assert.match(line.dessous("button").at(-1)?.ariaLabel ?? "", reason);
       assert.equal(classe(screen, "article").length, 0);
       assert.equal(record(screen), undefined);
-      assert.equal(classe(screen, "aucune").length, 0);
     });
   }
 });

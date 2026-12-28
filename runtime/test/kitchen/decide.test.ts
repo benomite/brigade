@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { decide, silent, triesOf, type Issue, type PullRequest } from "../../src/kitchen/decide.ts";
+import { epicPlaces } from "../../src/epics/index.ts";
 import { idleLog, readyReasons, waitingLog } from "../../src/kitchen/waiting-log.ts";
 
 const issue = (number: number, labels: string[] = [], extra: Partial<Issue> = {}): Issue => ({ number, title: `#${number}`, labels, trusted: true, dependsOn: [], ...extra });
@@ -195,9 +196,9 @@ const waitsOf = (issues: Issue[], prs: PullRequest[] = []) => {
 
 test("an epic keeps its place until it is closed or parked, even when its open children all wait or none is open (#5167, 2)", () => {
   const next = [issue(30, ["epic", "prio:2"], { split: true }), child(31, 30)];
-  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), child(12, 10, ["fire", "human"]), child(13, 10, ["fire"], { dependsOn: [99] }), child(14, 10, ["fire"], { dependsOn: [11] }), issue(99, ["human"])];
+  const waiting = [issue(10, ["epic", "prio:1"], { split: true }), child(11, 10, ["fire", "parked:chef"]), child(12, 10, ["fire", "human"]), child(13, 10, ["fire"], { dependsOn: [99] }), child(14, 10, ["fire"], { dependsOn: [11] }), child(15, 10, ["fire"], { dependsOn: [16] }), issue(16, ["parked"]), issue(99, ["human"])];
   assert.deepEqual(takes(decide([...waiting, ...next], [], context({ places: 4 }))), []);
-  assert.deepEqual(waitsOf([...waiting, ...next]), ["#13 is ready but waits for #99", "#14 is ready but waits for #11", "#31 is ready but waits for epic #10"]);
+  assert.deepEqual(waitsOf([...waiting, ...next]), ["#13 is ready but waits for #99", "#14 is ready but waits for #11", "#15 is ready but waits for #16", "#31 is ready but waits for epic #10"]);
   // Its final pull request open and no child left, it keeps it too; a child that fixes that pull request starts.
   const final = [issue(10, ["epic", "prio:1", "in-pass"], { split: true, children: [11] }), ...next];
   assert.deepEqual(takes(decide(final, [pr(10, { checks: "pending" })], context({ places: 4 }))), []);
@@ -283,6 +284,18 @@ test("an epic whose every ticket left waits for a human holds no place: the next
     assert.deepEqual(waitsOf([...held(waiting), ...next]), [], waiting.join(" "));
     assert.deepEqual(takes(decide([...held(["fire", "prio:1"]), ...next], [], context({ places: 4 }))), [6409], waiting.join(" "));
   }
+});
+
+test("an epic whose open tickets all wait for the chef, some through tickets parked for the chef, holds no place; it holds it again once one is not parked (#6511)", () => {
+  const epics = (a1: string[]) => [
+    issue(10, ["epic", "prio:1"], { split: true, children: [11, 12, 13] }), child(11, 10, a1), child(12, 10, ["fire", "parked:chef"]), child(13, 10, ["fire"], { dependsOn: [11, 12] }),
+    issue(20, ["epic", "prio:1"], { split: true, children: [21] }), child(21, 20, ["fire"]),
+  ];
+  const places = (a1: string[]) => epicPlaces(epics(a1), []);
+  assert.deepEqual(places(["fire", "parked:chef"]).holders.map((one) => one.number), [20]);
+  assert.deepEqual([...places(["fire", "parked:chef"]).waits.keys()], []);
+  assert.deepEqual(places(["fire"]).holders.map((one) => one.number), [10]);
+  assert.deepEqual([...places(["fire"]).waits.keys()], [21]);
 });
 
 test("an epic parked, or parked for the chef but not approved, still holds no place (#5082, 2)", () => {

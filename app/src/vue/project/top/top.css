@@ -1,6 +1,7 @@
 #rail .ligne-etat { margin: var(--pas-3) var(--pas-4) 0; font-size: var(--taille-intertitre); color: var(--text); }
 #rail .ligne-etat[data-attenuee] { color: var(--text-muted); opacity: 0.7; }
 #rail .bande-epopees { display: flex; gap: var(--pas-4); margin: var(--pas-3) var(--pas-4) 0; }
+#rail .bande-epopees:empty { display: none; }
 #rail .groupe-epopees { flex: 1 1 0; min-width: 0; }
 #rail .groupe-epopees h3 { padding: 0 0 var(--pas-1); font-size: var(--taille-meta); text-transform: uppercase; }
 #rail .groupe-epopees ul { display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }
