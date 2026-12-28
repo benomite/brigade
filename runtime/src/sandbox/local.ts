@@ -30,14 +30,10 @@ export function checkLocalSandbox(sondes: Probes, places: Places, hosts: HostRul
   const attempt = posix.join(worktrees, "essai");
   try {
     configure({ worktree: attempt, caches, hotes: hosts, home, lit: [`${attempt}.ticket.md`] });
+    configure({ worktree: sondes.temporaire(), caches, hotes: hosts, home });
   } catch (error) {
     if (!(error instanceof InvalidSandbox)) throw error;
     return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac — ${error.message}` };
-  }
-  try {
-    configure({ worktree: sondes.temporaire(), caches, hotes: hosts, home });
-  } catch (error) {
-    return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac pour les jugements du manager — ${error instanceof Error ? error.message : String(error)}` };
   }
   const output = sondes.echappement?.((worktree) => configure({ worktree, caches, hotes: hosts, home }));
   if (output !== undefined && output.verdict !== "tenu") return { ok: false, raison: output.raison };

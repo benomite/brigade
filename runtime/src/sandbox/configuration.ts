@@ -1,7 +1,7 @@
 import { posix } from "node:path";
 import { fileURLToPath } from "node:url";
 import type { HostRule } from "./network.ts";
-import { SANDBOX_DECLARATION, RefusedDeclaration, type SandboxDeclaration } from "./declaration.ts";
+import { refusal as declarationRefusal, type SandboxDeclaration } from "./declaration.ts";
 import { installRights } from "./installation.ts";
 
 export const FORBIDDEN_READS = [
@@ -65,7 +65,7 @@ const SECRET = /credential|token|secret/i;
 
 function declaredWriting(entry: string, cook: { worktree: string; home: string; interdits: string[]; etat: string | undefined }): string {
   const { worktree, home } = cook;
-  const refusal = (limit: string) => new RefusedDeclaration(`\`${SANDBOX_DECLARATION}\`, ecriture « ${entry} » : ${limit} — la déclaration est refusée en entier`);
+  const refusal = (limit: string) => declarationRefusal(`ecriture « ${entry} »`, limit);
   const relative = entry !== "~" && !entry.startsWith("~/") && !posix.isAbsolute(entry);
   let place: string;
   try {
