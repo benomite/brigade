@@ -301,7 +301,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   answer already stands and only the label failed, it removes the label alone. `runtime/test/design/same-reading.test.ts` runs the
   app and the kitchen on the same comment threads and checks they agree.
   A child of an epic keeps its sketches in the epic's folder (`docs/captures/<epic>/sketches/`, found by the `Epic: #N` line of its body, then its own folder), as the kitchen writes them. `runtime/test/design/circuit.test.ts` runs the kitchen and these two functions on one fake GitHub, for each delivery of the design review.
-  (`app/src/vue/cards-assigned/`). The chef's TODO is the first question of the top of the project, the others unfolding from one line; its entries answer to
+  (`app/src/vue/connection-github/`). The chef's TODO is the first question of the top of the project, the others unfolding from one line; its entries answer to
   the keys `1`–`5` and Enter.
 - **How long a card waits for the chef** (#4951) is counted from the kitchen's request now waiting: the last comment of a
   trusted author (owner, member, collaborator) that is a question (`Parked for the chef`), a merge (`The pass approves PR #`),
@@ -325,7 +325,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   `Try again`, which reads again. Esc or the close button closes it and gives the keyboard back to the card.
 - **A failed reading keeps the last rail**, dimmed, and says why on one line; with no network the line reads `offline since
   <time>`. GitHub's rate limit pauses the app's reads: one line says `GitHub quota: N of M left — reading resumes at <time>`
-  (`app/src/budget-github.ts`, `app/src/vue/cooks/github-pause.js`).
+  (`app/src/budget-github.ts`, `app/src/vue/agents/github-pause.js`).
 - **Main is green** is read, for the open project only, with the board reading: the base branch's head commit, its checks and
   statuses, at most once a minute, by conditional reads (ETag), never during the quota pause. It is `green` (all finished and
   good), `checking` (one not finished), `red` (one failed) or nothing (no check, or a failed reading), with the time of the
@@ -337,7 +337,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
 
 One line at the top says who cooks the project and whether it works (`Cooked by <station> · online`, a move in progress,
 `<station> is offline`, `Set to cook on <server>. Its state has not been read.`, `No station cooks this project`), then one card per station that serves it with its state, its
-engine, and what it holds (`app/src/vue/stations-tab/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
+engine, and what it holds (`app/src/vue/stations/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
 a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`), and `Details` (the clone and worktrees
 folders, the Claude connection). **The engine on a card**: this computer's card reads its settings; another station's card shows the
 engine it publishes in its gist (`moteur` of `brigade-station.json`: id, fallback, until when, copied from `engine` of its `en-service`),
@@ -440,7 +440,7 @@ On a Mac the app puts an icon in the menu bar, on Windows in the notification ar
 
 The Android app opens on **Sign in to GitHub** (the device flow, the token kept in the phone's vault) and then reads the
 chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read-github-phone.ts`,
-`app/src/vue/connection-github.js`). It writes the chef's answers the way the desktop does
+`app/src/vue/connection-github/connection-github.js`). It writes the chef's answers the way the desktop does
 (`app/src/actions-github-phone.ts`), and a background poll every 15 minutes notifies a new card that awaits the chef, once,
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
@@ -509,6 +509,9 @@ the browser (`app/src/help-community.ts`).
 - **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 46,300 lines of code; the cap is
   counted like the kitchen's code (#4777, #5821): prettier-formatted, without comments or blank lines, so adding a comment
   never fails it. Prose (`.md`, `.txt`) and binary assets such as fonts and images are not counted.
+- **Where the view's files live** (`app/src/vue/`): one folder per screen, and `components/` for every shared brick; nothing is loose at the root of `app/src/vue/` besides the view's entry (`index.html`).
+- **Before writing a screen**, read the gallery's component page (`capture --gallery <dir>`, page `components`) and the list of `app/src/vue/components/`. A use similar to an existing one reuses its component. A new shared use creates its component in `app/src/vue/components/`, never inside a screen, and adds its states to the gallery's component page.
+- **A card of the app is a variant of `components/card/`** (board, held, opened, TODO, project): a cook adds a variant to that component and never writes a second card.
 - **No test launches Electron.** `main.ts` and the view only wire things up; the view is played against a fake document
   (`app/test/helpers/false-vue.ts`) and a fake bridge, and the skin is read rule by rule. What gets painted is seen by
   launching the app, or from the screens of `scripts/capture-ecran/`.

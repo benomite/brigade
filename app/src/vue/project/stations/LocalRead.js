@@ -4,7 +4,7 @@
 // change pas — le chef peut être en train d'écrire combien de cooks à la fois : une relecture ne le lui ôte pas.
 // Ce module ne touche ni `document` ni le pont : la vue lui donne ce qu'elle a lu, le pont et de quoi redessiner.
 
-import { nameOf } from "../../engine/engines.js";
+import { nameOf } from "../../stations/engines.js";
 import { RECORDING } from "../../lexicon.js";
 import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.js";
 

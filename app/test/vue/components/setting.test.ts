@@ -4,7 +4,7 @@ import { join, relative } from "node:path";
 import { describe, test } from "node:test";
 import { saysOfSetting, BY_PR, PROPOSES, rowOfSetting } from "../../../src/vue/components/setting/setting.js";
 import { levelOf } from "../../../src/vue/components/levels/levels.js";
-import { levelSetting } from "../../../src/vue/station/page/SettingLevel.js";
+import { levelSetting } from "../../../src/vue/stations/SettingLevel.js";
 import { Fake } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };

@@ -1,5 +1,5 @@
 // @ts-check
-import { setTheListGitHub } from "./connection-github.js";
+import { setTheListGitHub } from "./connection-github/connection-github.js";
 import { tidyTheRail } from "./todo/todo.js";
 import { buttonOfAddition, stateOfTheLine, linesOfProjects, nowOfTheLine } from "./home/projects/projects.js";
 import { setAddition } from "./home/projects/ProjectsBlock.js";
@@ -167,7 +167,7 @@ export function holdTheHome(document, env) {
         projets: env.configuration().projets.map((project) => ({ nom: project.nom, ...colorOfTheHome(project), lecture: readings.get(project.nom) ?? { kind: "waiting" }, attend: awaitingOf.get(project.nom) ?? 0 })),
       }), ...todosOfProjects(document, env), ...looksOfProjects(document, env)]),
     );
-    // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github.js) : la section dit ce
+    // Sur le téléphone, les projets sont ceux qu'il lit sur GitHub, connecté (connection-github/connection-github.js) : la section dit ce
     // qui manque à leur liste.
     env.projectsOfTheHome.replaceChildren(
       ...(env.phoneSeen()?.github !== undefined

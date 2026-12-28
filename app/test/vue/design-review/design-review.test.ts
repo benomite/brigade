@@ -14,7 +14,7 @@ import type { CallGitHub, AnswerGitHub } from "../../../src/account/board/client
 import { readTheBoardOfRepository } from "../../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
 import { readOfBoard, FACTS, STATUS } from "../../../src/board/rail.ts";
-import { shareOfCardsAssigned } from "../../../src/vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned } from "../../../src/vue/connection-github/cards-assigned.ts";
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
 import { setCardOfTodo, REPOS } from "../../../src/vue/components/card/todo.js";

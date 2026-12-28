@@ -4,7 +4,7 @@ import { Terminal as Xterm } from "@xterm/xterm";
 import { holdBanner, waitForQuiet } from "./update/banner.js";
 import { holdMigration } from "./migration/migration.js";
 import { holdWelcome } from "./welcome/welcome.js";
-import { holdConnectionOfPhone } from "./connection-github.js";
+import { holdConnectionOfPhone } from "./connection-github/connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { holdTheSheet } from "./sheet/hold-the-sheet.js";
 import { holdTheSettings } from "./settings/settings.js";
@@ -16,7 +16,7 @@ import { conversationsOfCards } from "./sheet/conversations.js";
 import { readActions } from "./sheet/actions.js";
 import { heldCardOf } from "./components/card/held.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
-import { designReview } from "./design-review/design-review.js";
+import { holdTheDesignReview } from "./design-review/open-design.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
 import { FIELD_OF_CARD, detailsOfCard } from "./components/card/todo.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card/todo-answer.js";
@@ -26,23 +26,17 @@ import { setOpinionOfTodo } from "./todo/opinion-todo.js";
 import { LIST_OF_CHEF } from "./todo/todo.js";
 import { narrowScreen } from "./project/narrow/narrow.js";
 import { setCooking as setCookingOf } from "./rail/set-cooking.js";
-import { holdGuardHere } from "./rail/guard-here.js";
 import { sayOfNoRail as sayOfNoRailOf } from "./rail/say-of-no-rail.js";
 import { cardOnTheRail as cardOnTheRailOf } from "./rail/card-on-the-rail.js";
 import { holdTheRail } from "./rail/set-the-rail.js";
 import { holdTheStaleRail } from "./rail/hold-the-stale-rail.js";
 import { holdTheCardsResolved } from "./rail/hold-the-cards-resolved.js";
 import { holdTheCardsOfOthers } from "./rail/hold-the-cards-of-others.js";
-import { displacementTracking, isOneComputer, topOf, servingOf, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
-import { choiceOfDisplacement } from "./stations-tab/choice.js";
-import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
-import { BRING_BACK } from "./choice-station/choice-station.js";
-import { choiceOfStation, HERE } from "./stations-tab/choice.js";
+import { holdTheStationsTab } from "./stations/stations-of-project.js";
+import { choiceOfStation, HERE } from "./stations/choice.js";
 import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from "./installation-project/installation-project.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
-import { DONE_SAYS, holdTheAdditionOfStation } from "./project/stations/AddStation.js";
-import { haltStation, actionOfStop, WITHOUT_ACTION } from "./project/stations/StopStation.js";
-import { localStationReader } from "./project/stations/LocalRead.js";
+import { holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { lineReadOnly } from "./read-only/read-only.js";
@@ -51,7 +45,7 @@ import { holdTheKitchen } from "./kitchen/hold-the-kitchen.js";
 import { holdTheKnowledgeOfProjects } from "./knowledge-of-projects.js";
 import { findAgainTheTerminals } from "./terminals-found-again.js";
 import { markRepository } from "./mark-of-drop.js";
-import { forgetThePhone } from "./phone-forgotten.js";
+import { forgetThePhone } from "./connection-github/phone-forgotten.js";
 import { holdTheOpening } from "./opening-of-project.js";
 import { holdTheAddition } from "./addition-of-project.js";
 import { holdTheOpeningOfProject } from "./open-project.js";
@@ -206,7 +200,7 @@ const projectsOfTheHome = Object.assign(document.createElement("section"), { id:
 const blockOfProjects = setBlockOfProjects(document, projectsOfTheHome);
 const headOfTheHome = Object.assign(document.createElement("section"), { id: "accueil-tete" });
 const stationsOfProject = element("stations-du-projet");
-const agentsOfProject = holdTheAgents(document, { stations: (name) => { const project = projectOf(name); return project && topOfProject(project, Date.now()); } });
+const agentsOfProject = holdTheAgents(document, { stations: (name) => { const project = projectOf(name); return project && stationsTab.top(project, Date.now()); } });
 /** @type {Set<string>} */
 const othersUnfolded = new Set();
 /** @type {Map<string, string>} */
@@ -731,7 +725,7 @@ function labelOfStation(project) {
   return taken > 0 ? { dit: "cooking", survol: `${taken} ticket${taken === 1 ? "" : "s"} taken, read on GitHub` } : undefined;
 }
 /** @param {Project} project */
-const sayOfNoRail = (project) => sayOfNoRailOf({ stationsViews, projectsSeen, topOfProject }, project);
+const sayOfNoRail = (project) => sayOfNoRailOf({ stationsViews, projectsSeen, topOfProject: stationsTab.top }, project);
 /**
  * @param {string} name
  * @param {number} ticket
@@ -751,208 +745,37 @@ const STATION_STOPPED = `${THIS_COMPUTER}'s station is not running`;
 function setCooking(project) {
   setCookingOf({ document, alertOfKitchen, open: () => chooseTab(STATIONS) }, projectSeen(project));
 }
-/** @type {Map<string, Set<string>>} */
-const detailsOpen = new Map();
-/** @type {{ projet: string, id: string, enCours: boolean } | undefined} */
-let stopRequest;
-let stopSaysFor = { projet: "", texte: "", refus: false, detail: "" };
-/** @type {ReturnType<typeof setTimeout> | undefined} */
-let minuteOfDisplacement;
-/**
- * @param {Project} project
- * @param {number} now
- */
-function readOfServing(project, now) {
-  const held = heldOnes.get(project.nom);
-  const stations = stationsViews?.stations ?? [];
-  const locale = projectsSeen?.locale ?? null;
-  const readEntries = stationsViews !== undefined && projectsSeen !== undefined;
-  const readThe = held === undefined ? Number.NaN : Date.parse(held.a);
-  const hereServes = servedByThisComputer(project);
-  const base = {
-    projet: project.nom,
-    lignes: [],
-    stations,
-    locale,
-    ici: project.ici === true,
-    maintenant: now,
-    ...(Number.isNaN(readThe) ? {} : { lu: readThe }),
-    ...(hereServes === undefined ? {} : { iciSert: hereServes, hote: WORKSTATION.nom }),
-    ...(project.redemarre === undefined ? {} : { redemarre: project.redemarre }),
-  };
-  return { base, lues: readEntries, locale };
-}
-/**
- * @param {Project} project
- * @param {number} now
- */
-function topOfProject(project, now) {
-  const seenOfProject = projectSeen(project);
-  const { base, lues: readEntries, locale } = readOfServing(project, now);
-  const stations = base.stations;
-  const server = serverOf(project);
-  const declared = server === undefined ? {} : { declarees: [{ nom: server.nom, distante: true }] };
-  const without = servingOf({ ...base, ...declared });
-  const displacement = displacementTracking({ publie: seenOfProject?.demenagement, demande: displacementsRequests.get(project.nom), servantes: without, stations });
-  if (displacement === null) displacementsRequests.delete(project.nom);
-  const servingOnes = displacement === null ? without : servingOf({ ...base, ...declared, vers: displacement.vers });
-  const fire = counterOf(project.nom, "rail");
-  const top = topOf({ servantes: servingOnes, deplacement: displacement, maintenant: now, ...(fire === undefined ? {} : { fire }) });
-  return { vuDuProjet: seenOfProject, lues: readEntries, locale, servantes: servingOnes, haut: top };
-}
-const { guardHere, warned: warnedHere, confirm: confirmHere, giveUp: giveUpHere } = holdGuardHere(() => restTheTabStations());
-/** @param {Project} project */
-function tabOfStations(project) {
-  const now = Date.now();
-  const { vuDuProjet: seenOfProject, lues: readEntries, locale, servantes: servingOnes, haut: top } = topOfProject(project, now);
-  clearTimeout(minuteOfDisplacement);
-  if (top.etat === "deplacement" && top.bloque === null) minuteOfDisplacement = setTimeout(restTheTabStations, top.depuis + ONE_MINUTE_MS - now);
-  const or = orCooked(project, kitchenOf(project).stations);
-  const server = serverOf(project);
-  const inProgress = seenOfProject?.demenagement ?? null;
-  const movable = displacementOf(project, or, inProgress, stationsViews !== undefined && projectsSeen !== undefined);
-  const moveChoice = choiceOfDisplacement(movable.destinations, { locale, ordinateur: isOneComputer });
-  const { ajout: addition } = additionOfStationOf(project);
-  const stateOfTheAddition = additionOfStation.etatDe(project.nom);
-  const reading = narrow();
-  const itsOwnHere = local.station();
-  const broughtBack = top.etat === "hors-ligne" ? BRING_BACK(top.station, top.sorte !== "box") : top.etat === "eteint" ? top.releve : "";
-  const toHereByDisplacement = movable.offert && moveChoice.some(({ cle: key }) => key === locale);
-  const toHere = !reading && top.etat === "hors-ligne" && !top.ici && (toHereByDisplacement || addition?.donnees.iciOffert === true);
-  const cookHere = !reading && top.etat === "personne" && addition?.donnees.iciOffert === true;
-  /** @type {import("./stations-tab/stations-tab.js").SeenOfTheTab["choix"]} */
-  let choice;
-  if (!reading && theMove.now?.projet === project.nom && or !== undefined) {
-    choice = { titre: OR_DISPLACE(project.nom, or.ici && or.nom === "" ? WORKSTATION.nom : or.nom), choix: moveChoice, deplacement: true, ...(theMove.now.vers === undefined ? {} : { enCours: theMove.now.vers }) };
-  } else if (!reading && addition !== undefined && stateOfTheAddition.ouvert) {
-    const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom });
-    choice = { titre: servingOnes.length > 0 ? WHO_OF_OTHER(project.nom) : WHO_COOKED_TAB(project.nom), choix: offered, deplacement: false, ...(stateOfTheAddition.enCours === undefined ? {} : { enCours: stateOfTheAddition.enCours }), ...(stateOfTheAddition.refus === undefined ? {} : { refus: stateOfTheAddition.refus }) };
-  }
-  const refusalByIt = refusalOfMove(project, inProgress);
-  const saidOnes = [
-    ...(stopSaysFor.projet === project.nom && stopSaysFor.texte !== "" ? [stopSaysFor] : []),
-    ...(kitchen.moveSaysFor.projet === project.nom && kitchen.moveSaysFor.refus ? [{ texte: kitchen.moveSaysFor.dit, refus: true, detail: kitchen.moveSaysFor.detail }] : refusalByIt === "" ? [] : [{ texte: refusalByIt, refus: true, detail: "" }]),
-    ...(addition !== undefined && !stateOfTheAddition.ouvert && stateOfTheAddition.fait !== undefined ? [{ texte: DONE_SAYS(stateOfTheAddition, project.nom), refus: false, detail: "" }] : []),
-  ];
-  const openOnes = detailsOpen.get(project.nom) ?? new Set();
-  detailsOpen.set(project.nom, openOnes);
-  const details = new Map(reading ? [] : servingOnes.map((station) => [keyOf(station), local.details(project, station)]));
-  const serveHere = () => {
-    if (addition === undefined) return;
-    guardHere(project, server, () => {
-      addition.gestes.ouvrir();
-      addition.gestes.servirIci();
-    });
-  };
-  return setTheTabOfStations(
-    document,
-    {
-      projet: project.nom,
-      poste: WORKSTATION.nom,
-      lues: readEntries,
-      haut: top,
-      ramener: broughtBack,
-      versIci: toHere,
-      cuireIci: cookHere,
-      ...(server === undefined ? {} : { serveur: server.nom }),
-      ...(warnedHere()?.projet === project.nom ? { avertir: MAY_STILL_COOK(/** @type {{ serveur: string }} */ (warnedHere()).serveur, project.nom) } : {}),
-      servantes: servingOnes,
-      ...(choice === undefined ? {} : { choix: choice }),
-      ...(saidOnes.length === 0 ? {} : { dit: saidOnes[0] }),
-      deplacable: { offert: !reading && movable.offert, pourquoi: reading ? "" : movable.pourquoiPas },
-      ...(stopRequest?.projet === project.nom ? { arret: { id: stopRequest.id, enCours: stopRequest.enCours } } : {}),
-      details,
-      ouverts: openOnes,
-      lecture: reading,
-      quiCuit: addition !== undefined,
-      ...(tableauOf(project.nom)?.quotaGithub === undefined ? {} : { quota: tableauOf(project.nom)?.quotaGithub }),
-      ...(local.engineOf(project.nom) === undefined ? {} : { moteurIci: /** @type {NonNullable<ReturnType<typeof local.engineOf>>} */ (local.engineOf(project.nom)) }),
-    },
-    {
-      choisirQuiCuit: () => addition?.gestes.ouvrir(),
-      deplacer: () => openTheChoiceOfMachine(),
-      versIci: () => {
-        if (toHereByDisplacement && locale !== null && or !== undefined) {
-          return guardHere(project, server, () => {
-            theMove.open(project.nom);
-            void relocate(project, locale, { nomme: itsOwnHere?.nom ?? WORKSTATION.nom, depuis: or.nom, garder: false });
-          });
-        }
-        serveHere();
-      },
-      cuireIci: serveHere,
-      confirmerIci: confirmHere,
-      renoncerIci: giveUpHere,
-      choisir: (oneOf) => {
-        if (theMove.now?.projet === project.nom && or !== undefined) {
-          const station = movable.destinations.find(({ id }) => id === oneOf.cle);
-          return void relocate(project, oneOf.cle, { nomme: station?.nom ?? oneOf.nom, depuis: or.ici && or.nom === "" ? WORKSTATION.nom : or.nom, garder: oneOf.cle === or.id });
-        }
-        if (addition === undefined) return;
-        if (oneOf.cle === HERE) return guardHere(project, server, () => addition.gestes.servirIci());
-      },
-      annuler: () => {
-        if (theMove.now?.projet === project.nom) {
-          theMove.close();
-          return restTheTabStations();
-        }
-        addition?.gestes.annuler();
-      },
-      arreter: (key) => {
-        stopRequest = { projet: project.nom, id: key, enCours: false };
-        stopSaysFor = { projet: "", texte: "", refus: false, detail: "" };
-        restTheTabStations();
-      },
-      confirmerArret: (key) => void stopTheStation(project, servingOnes.find((station) => keyOf(station) === key)),
-      renoncerArret: () => {
-        stopRequest = undefined;
-        restTheTabStations();
-      },
-      basculer: (key, opened) => void (opened ? openOnes.add(key) : openOnes.delete(key)),
-    },
-  );
-}
-/**
- * @param {Project} project
- * @param {import("./stations-tab/state.js").Serving | undefined} station
- */
-async function stopTheStation(project, station) {
-  if (station === undefined || stopRequest?.projet !== project.nom || stopRequest.enCours) return;
-  const servedHere = depotsServedHere();
-  const gesture = actionOfStop(
-    {
-      projet: project.nom,
-      depot: repositoryOf(project),
-      station: { nom: station.nom, ici: station.ici },
-      ...(servedHere === undefined ? {} : { liste: servedHere }),
-    },
-    {
-      retirerIci: async (oneOf) => (await brigade.servirUnProjet?.(oneOf, false)) ?? { refus: NOT_REACHED(`${THIS_COMPUTER}'s station`) },
-    },
-  );
-  if (gesture === undefined) {
-    stopRequest = undefined;
-    stopSaysFor = { projet: project.nom, texte: WITHOUT_ACTION(station.nom), refus: true, detail: "" };
-    return restTheTabStations();
-  }
-  stopRequest.enCours = true;
-  restTheTabStations();
-  const said = await haltStation(gesture);
-  stopRequest = undefined;
-  stopSaysFor = { projet: project.nom, ...said };
-  void servedOnes.lire();
-  if (current?.nom === project.nom) restTheTabStations();
-}
-const local = localStationReader({
-  doc: document,
-  pont: brigade,
-  poste: () => WORKSTATION,
-  telephone: () => phoneSeen !== undefined,
-  stations: () => stationsViews?.stations ?? [],
-  locale: () => (projectsSeen === undefined ? undefined : (projectsSeen.locale ?? null)),
-  redessiner: (name) => {
-    if (current?.nom === name) restTheTabStations();
-  },
+const stationsTab = holdTheStationsTab({
+  document,
+  brigade,
+  heldOnes,
+  projectSeen,
+  serverOf,
+  servedByThisComputer,
+  depotsServedHere,
+  repositoryOf,
+  counterOf,
+  tableauOf,
+  orCooked,
+  kitchenOf,
+  displacementOf,
+  additionOfStationOf,
+  additionOfStation,
+  refusalOfMove,
+  theMove,
+  openTheChoiceOfMachine,
+  relocate,
+  servedOnes,
+  rest: () => restTheTabStations(),
+  later: (/** @type {() => void} */ gesture, /** @type {number} */ ms) => setTimeout(gesture, ms),
+  narrow,
+  current: () => current,
+  stationsViews: () => stationsViews,
+  projectsSeen: () => projectsSeen,
+  workstation: () => WORKSTATION,
+  phoneSeen: () => phoneSeen,
+  moveSaysFor: () => kitchen.moveSaysFor,
+  displacementsRequests,
 });
 /** @param {Project} project */
 function setRail(project) {
@@ -962,11 +785,27 @@ function setRail(project) {
   restTheLabelOfStation(project);
 }
 const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHow(/** @type {Project} */ (project), keep) });
+const openDesign = holdTheDesignReview({
+  document,
+  brigade,
+  place: reviewOfDesign,
+  frameOfApp,
+  openers: [rail, questionOpen],
+  fallbackOpener: rail,
+  repositoryOf,
+  narrow,
+  openPr,
+  readTheFacts,
+  refuse: (said) => {
+    notWritten = said;
+    show();
+  },
+});
 const { freshness, signStale, waitsOfRail } = holdTheStaleRail({ document, rail, current: () => current, heldOnes, panelAFicher, setRail, every: (poll, ms) => setInterval(poll, ms) });
 const { keepTheCardInMain, setTheCardsResolved } = holdTheCardsResolved({ document, rail, heldCard, tableauOf, draftsOfCards, questionsOfDrafts, current: () => current, setRail, openIssue, button });
 const railOf = holdTheRail({
   draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL,
-  setTabStations: (/** @type {Project} */ project) => rail.replaceChildren(tabOfStations(project)),
+  setTabStations: (/** @type {Project} */ project) => rail.replaceChildren(stationsTab.tab(project)),
   answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
   stateOfTheCard: (/** @type {Project} */ project, /** @type {number} */ ticket, /** @type {any} */ todo) => stateOfTheCard(project, ticket, todo),
   openOne: () => sheet.one,
@@ -1116,47 +955,6 @@ function openCostCard(name, ticket, back) {
     cardOnTheRail(name, ticket) ??
     { ticket, ouvrable: false, attendu: false, attend: [], dit: [], fiche: { titre: without, priorite: without, issue: without } };
   sheet.open(project, cardItem, back);
-}
-/**
- * @param {Project} project
- * @param {number} ticket
- * @param {Element | null} opener
- */
-async function openDesign(project, ticket, opener) {
-  const read = () => brigade.readDesign(project.nom, ticket).catch((error) => ({ refused: sentenceOfRefusal(error) }));
-  const seen = await read();
-  if ("refused" in seen) {
-    notWritten = `the design review was not opened: ${seen.refused}`;
-    return show();
-  }
-  const close = () => {
-    reviewOfDesign.replaceChildren();
-    reviewOfDesign.hidden = true;
-    frameOfApp.inert = false;
-    const back = /** @type {any} */ (opener !== null && (rail.contains(opener) || questionOpen.contains(opener)) ? opener : rail);
-    back.focus?.();
-  };
-  const view = designReview(document, {
-    project: { name: project.nom, accent: project.couleurs?.accent ?? "", repository: repositoryOf(project) },
-    seen,
-    phone: narrow(),
-    send: async (answer) => {
-      const sent = await brigade.answerDesign(project.nom, ticket, answer);
-      if ("sent" in sent) readTheFacts();
-      return sent;
-    },
-    retry: async () => {
-      const again = await read();
-      if (!("refused" in again)) return view.update(again);
-      view.failed(again.refused);
-    },
-    openPr: () => void openPr(project, ticket),
-    close,
-  });
-  reviewOfDesign.replaceChildren(view);
-  reviewOfDesign.hidden = false;
-  frameOfApp.inert = true;
-  view.focus();
 }
 /**
  * @param {Project} project
@@ -1454,7 +1252,12 @@ void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.
 const noticeOfBackground = element("avis-de-fond");
 let seenAfterWelcome = false;
 let noticeMarked = false;
-const markBackgroundNoticeSeen = () => { if (!noticeMarked) { noticeMarked = true; void brigade.avisDeFondVu?.(); } };
+const markBackgroundNoticeSeen = () => {
+  if (!noticeMarked) {
+    noticeMarked = true;
+    void brigade.avisDeFondVu?.();
+  }
+};
 /** @param {{ title: string, body: string } | undefined} notice */
 const showBackgroundNotice = (notice) => {
   if (notice === undefined || !noticeOfBackground.hidden) return;
@@ -1463,10 +1266,15 @@ const showBackgroundNotice = (notice) => {
   const close = document.createElement("button");
   close.type = "button";
   close.textContent = "OK";
-  close.addEventListener("click", () => { markBackgroundNoticeSeen(); noticeOfBackground.replaceChildren(); noticeOfBackground.hidden = true; });
+  close.addEventListener("click", () => {
+    markBackgroundNoticeSeen();
+    noticeOfBackground.replaceChildren();
+    noticeOfBackground.hidden = true;
+  });
   noticeOfBackground.replaceChildren(title, notice.body, " ", close);
   noticeOfBackground.hidden = false;
-  if (element("bienvenue").hidden) markBackgroundNoticeSeen(); else seenAfterWelcome = true;
+  if (element("bienvenue").hidden) markBackgroundNoticeSeen();
+  else seenAfterWelcome = true;
 };
 brigade.surAvisDeFond?.(showBackgroundNotice);
 void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => undefined);

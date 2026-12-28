@@ -1,10 +1,10 @@
 // @ts-check
 // Donner le projet à une station depuis son onglet Stations, sans passer par l'accueil : le choix « Choose who cooks it
-// » de l'onglet (stations-tab/). Cet ordinateur y est le premier choix ; puis les stations appairées du compte à qui le
+// » de l'onglet (stations/). Cet ordinateur y est le premier choix ; puis les stations appairées du compte à qui le
 // projet n'est pas encore choisi. Cet ordinateur ajoute le projet à la liste de sa station (`servirUnProjet`) ; une
 // station appairée le reçoit dans sa sélection (`choisirLesProjets`, stations-of-account.js). « Add a station » l'ouvre
 // aussi quand d'autres le cuisent déjà. `tenirLAjoutDeStation` garde l'état du choix et ses gestes ; l'onglet le
-// dessine (stations-tab/choice.js). Ce module ne touche pas `document`.
+// dessine (stations/choice.js). Ce module ne touche pas `document`.
 
 /** @typedef {import("../../projects-served/projects-served.js").ReadOfProjectsServed} ReadOfProjectsServed */
 // L'état du parcours, pour un projet. `ouvert` : l'étape est posée. `enCours` : le choix qui s'écrit — `ICI`, ou l'id
@@ -17,7 +17,7 @@
 /** @typedef {{ projet: string, ici: string, iciOffert: boolean }} DataOfTheStep */
 /** @typedef {{ servirIci: () => void, annuler: () => void }} ActionsOfTheStep */
 
-// La clé du choix de cet ordinateur : celle du choix de station (stations-tab/choice.js).
+// La clé du choix de cet ordinateur : celle du choix de station (stations/choice.js).
 export const HERE = "ici";
 export const DONE_HERE = (/** @type {string} */ name, /** @type {string} */ project) => `${name} now serves ${project}.`;
 // La station de cet ordinateur a répondu sans garder le dépôt dans sa liste.
