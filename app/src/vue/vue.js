@@ -25,11 +25,13 @@ import { LIST_OF_CHEF } from "./todo/todo.js";
 import { narrowScreen } from "./project/narrow/narrow.js";
 import { setCooking as setCookingOf } from "./rail/set-cooking.js";
 import { holdGuardHere } from "./rail/guard-here.js";
+import { sayOfNoRail as sayOfNoRailOf } from "./rail/say-of-no-rail.js";
+import { cardOnTheRail as cardOnTheRailOf } from "./rail/card-on-the-rail.js";
 import { holdTheRail } from "./rail/set-the-rail.js";
 import { holdTheStaleRail } from "./rail/hold-the-stale-rail.js";
 import { holdTheCardsResolved } from "./rail/hold-the-cards-resolved.js";
 import { holdTheCardsOfOthers } from "./rail/hold-the-cards-of-others.js";
-import { displacementTracking, isOneComputer, topOf, servingOf, sentenceOfTop, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
+import { displacementTracking, isOneComputer, topOf, servingOf, MAY_STILL_COOK, ONE_MINUTE_MS } from "./stations-tab/state.js";
 import { choiceOfDisplacement } from "./stations-tab/choice.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab/stations-tab.js";
 import { BRING_BACK } from "./choice-station/choice-station.js";
@@ -727,10 +729,12 @@ function labelOfStation(project) {
   return taken > 0 ? { dit: "cooking", survol: `${taken} ticket${taken === 1 ? "" : "s"} taken, read on GitHub` } : undefined;
 }
 /** @param {Project} project */
-function sayOfNoRail(project) {
-  if (stationsViews === undefined || projectsSeen === undefined) return "the rail is not read: which station cooks this project has not been read yet";
-  return sentenceOfTop(topOfProject(project, Date.now()).haut);
-}
+const sayOfNoRail = (project) => sayOfNoRailOf({ stationsViews, projectsSeen, topOfProject }, project);
+/**
+ * @param {string} name
+ * @param {number} ticket
+ */
+const cardOnTheRail = (name, ticket) => cardOnTheRailOf(tableauOf(name), ticket);
 /** @type {Map<string, string | undefined>} */
 const labelsOfStation = new Map();
 /** @param {Project} project */
@@ -1096,16 +1100,6 @@ async function openTicketSinceTheCosts(name, ticket) {
   await open(project);
   if (current !== project) return;
   openCostCard(name, ticket, rail);
-}
-/**
- * @param {string} name
- * @param {number} ticket
- */
-function cardOnTheRail(name, ticket) {
-  const board = tableauOf(name);
-  if (board === undefined) return undefined;
-  const { colonnes: columns, hors: outside } = board.rail;
-  return [...columns.flatMap(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])]), ...outside].find((cardItem) => cardItem.ticket === ticket);
 }
 /**
  * @param {string} name
