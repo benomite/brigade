@@ -2,7 +2,7 @@
 import { block } from "../bricks.js";
 import { questionsOfCards } from "./questions-of-cards.js";
 import { card as cardOfTheBoard } from "../components/card/card.js";
-import { FIELD_OF_CARD } from "../components/card-todo/card-todo.js";
+import { FIELD_OF_CARD } from "../components/card/todo.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */

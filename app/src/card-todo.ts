@@ -10,7 +10,7 @@ import { shapeOfChef, type CardOfChef, type FileAsked } from "./board/todo-githu
 export type ChoiceRead = { texte: string; suite: string };
 export type CardRead = { type: string; question: string | null; choix: ChoiceRead[]; branche?: string; fichiers?: FileAsked[] };
 
-// La dernière réponse du chef à la carte, que la vue sait montrer (vue/components/card-todo/card-todo.js) : son commentaire, la
+// La dernière réponse du chef à la carte, que la vue sait montrer (vue/components/card/todo.js) : son commentaire, la
 // réponse dite en mots, son heure, et ce que la box en a fait. Aucune lecture ne la porte plus : le tableau de la cuisine
 // qui la donnait n'est plus écrit.
 export type SendSeen = { commentaire: number; reponse: string; le: string } & ({ etat: "attente" } | { etat: "joue"; dit: string } | { etat: "refuse"; dit: string; raison: string });

@@ -2,9 +2,9 @@
 import { block } from "../bricks.js";
 import { card as cardOfTheBoard } from "../components/card/card.js";
 import { pill as pillOfTheFamily } from "../components/pill/pill.js";
-import { detailsOfCard } from "../components/card-todo/card-todo.js";
-import { setTheCardOfTodo as setTheCardOfTodoOf } from "../components/card-todo/answer.js";
-import { rowOfSecond } from "../todo-card/ask-at-second.js";
+import { detailsOfCard } from "../components/card/todo.js";
+import { setTheCardOfTodo as setTheCardOfTodoOf } from "../components/card/todo-answer.js";
+import { rowOfSecond } from "../components/card/todo-ask-at-second.js";
 import { isRed } from "../todo/todo.js";
 import { lineParked } from "../kitchen/kitchen.js";
 
