@@ -133,7 +133,9 @@ main > header,
   overflow-wrap: anywhere;
 }
 #onglets-du-projet {
-  flex: none;
+  flex: 0 1 auto;
+  min-width: 0;
+  overflow-x: auto;
   align-self: stretch;
   display: flex;
   gap: var(--pas-1);
