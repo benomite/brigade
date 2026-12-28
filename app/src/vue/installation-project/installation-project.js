@@ -1,5 +1,6 @@
 // @ts-check
 
+import { created } from "../components/element/element.js";
 import { buttonAction } from "../components/action-button/action-button.js";
 import { AT_RETURN } from "../stations/choice-station.js";
 import { setTheChoice } from "../stations/choice.js";
@@ -78,29 +79,21 @@ export function holdTheRequestsOfStation({ rendre: render }) {
   };
 }
 
-/** @param {Fabrique} doc @param {string} balise @param {string} classe @param {string} [text] */
-function created(doc, balise, classe, text) {
-  const element = doc.createElement(balise);
-  if (classe !== "") element.className = classe;
-  if (text !== undefined) element.textContent = text;
-  return element;
-}
-
 /** @param {Fabrique} doc @param {any[]} buttons */
 function actions(doc, buttons) {
-  const row = created(doc, "div", "gestes");
+  const row = created(doc, "div", undefined, "gestes");
   row.append(...buttons);
   return row;
 }
 
 /** @param {Fabrique} doc @param {{ depot: string, etat: Exclude<State, { etape: "a-juger" }>, choix: readonly Choice[] }} donnees @param {Actions} action */
 export function setTheRequestOfStation(doc, { depot: repository, etat: state, choix: choice }, action) {
-  const root = created(doc, "section", "installation-projet carte");
+  const root = created(doc, "section", undefined, "installation-projet carte");
   root.ariaLabel = QUESTION(repository);
   root.dataset.etape = state.etape;
   if (state.etape === "servi") {
     const said = state.absente ? AT_RETURN(state.nom, repository) : state.ici ? SERVED_HERE(repository) : SERVED_BY(state.nom, repository);
-    root.append(created(doc, "p", "phrase", said), actions(doc, [buttonAction(doc, CLOSE, action.fermer)]));
+    root.append(created(doc, "p", said, "phrase"), actions(doc, [buttonAction(doc, CLOSE, action.fermer)]));
     return root;
   }
   const inProgress = state.etape === "enCours" ? state.cle : undefined;
@@ -109,7 +102,7 @@ export function setTheRequestOfStation(doc, { depot: repository, etat: state, ch
   const button = later.children?.[0];
   if (button !== undefined) button.disabled = inProgress !== undefined;
   const [list, ...below] = setTheChoice(doc, { choix: choice, ...(inProgress === undefined ? {} : { enCours: inProgress }), ...(refusal === undefined ? {} : { refus: refusal }) }, action.choisir);
-  root.append(created(doc, "h2", "attendu", QUESTION(repository)), created(doc, "p", "phrase", NOBODY(repository)), actions(doc, [list, later]), ...below);
+  root.append(created(doc, "h2", QUESTION(repository), "attendu"), created(doc, "p", NOBODY(repository), "phrase"), actions(doc, [list, later]), ...below);
   return root;
 }
 

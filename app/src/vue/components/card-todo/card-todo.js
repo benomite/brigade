@@ -2,6 +2,7 @@
 
 import { buttonAction, priceSays } from "../action-button/action-button.js";
 import { recommendationOf } from "../../recommendation/recommendation.js";
+import { created } from "../element/element.js";
 import { hover } from "../hover/hover.js";
 import { button as buttonOfTheFamily } from "../button/button.js";
 import { card as cardOfTheBoard } from "../card/card.js";
@@ -88,14 +89,6 @@ export function detailsOfCard(doc, text) {
   fold.append(created(doc, "summary", DETAILS));
   for (const paragraph of text.split(/\n{2,}/)) fold.append(created(doc, "p", paragraph));
   return fold;
-}
-
-/** @param {Fabrique} doc @param {string} tag @param {string} [text] @param {string} [className] */
-function created(doc, tag, text, className) {
-  const made = doc.createElement(tag);
-  if (text !== undefined) made.textContent = text;
-  if (className !== undefined) made.className = className;
-  return made;
 }
 
 
