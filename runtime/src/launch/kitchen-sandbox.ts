@@ -6,6 +6,7 @@ import { ciLogPaths } from "../ci/index.ts";
 import { projectRules, type HostRule, type Probes, inLocalSandbox, baseReader, readCaches, checkLocalSandbox, LOCAL_PLATFORM, type LocalSandbox } from "../sandbox/index.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCode } from "../shared/index.ts";
 import type { StartRequest } from "../engine/index.ts";
+import { cookStart } from "../worktree-setup/index.ts";
 
 export async function projectHosts(git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string, services?: Parameters<typeof projectRules>[1]): Promise<HostRule[]> {
   const read = baseReader(git, clone, base);
@@ -18,8 +19,7 @@ export type EnclosurePlace = {
   clone: string;
   worktrees: string;
   hosts: () => HostRule[];
-  declaration?: () => string | null;
-  avertir?: (message: string) => void;
+  declared?: Pick<LocalSandbox, "declaration" | "etat" | "avertir">;
   probes: Probes;
 };
 
@@ -33,7 +33,7 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
     const places = { home: env.HOME, worktrees: place.worktrees, caches: readCaches(env) };
     const verification = checkLocalSandbox(place.probes, places);
     if (!verification.ok) return { refused: `no agent launched: on macOS every agent runs inside Claude Code's sandbox, and it is not usable — ${verification.raison}`, cause: "sandbox-unusable" };
-    sandbox = { version: verification.version, home: places.home as string, caches: places.caches, hotes: place.hosts };
+    sandbox = { version: verification.version, home: places.home as string, caches: places.caches, hotes: place.hosts, ...place.declared };
   } else if (partition === null) {
     return { refused: `no agent launched: on ${place.probes.plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set` };
   }
@@ -42,7 +42,8 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
       const answers = answersOf(cwd), ticket = under(place.worktrees, cwd) && cwd !== place.worktrees, logs = write && ticket ? ciLogPaths(cwd) : [];
       const reads = partition !== null && ticket && existsSync(dirname(answers)) ? [answers, ...logs] : [];
       if (reads.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
-      return wrap(partition, { commande: claude, args: inLocalSandbox(sandbox && { ...sandbox, declaration: place.declaration ?? (() => null), etat: place.state, avertir: place.avertir ?? console.error }, args, cwd, logs, brigade === true, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit: reads });
+      const agent = (exports?: string) => ({ commande: claude, args: inLocalSandbox(sandbox, args, cwd, logs, brigade === true, write, exports) });
+      return wrap(partition, write && ticket ? cookStart(cwd, sandbox, agent) : agent(), { cwd, depot: write ? "ecriture" : "lecture", lit: reads });
     },
   };
 }

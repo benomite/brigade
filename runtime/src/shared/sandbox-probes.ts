@@ -1,5 +1,12 @@
 export const SEATBELT = "/usr/bin/sandbox-exec";
 
+export const seatbeltBaseRules = (net: boolean): string[] => [
+  "(version 1)", "(allow default)", "(deny network*)", ...(net ? ['(allow network* (remote ip "localhost:*"))'] : []),
+  "(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)",
+  '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))',
+  "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
+];
+
 export const MINIMUM_VERSION = "2.1.246";
 
 export const VERSION = /(\d+)\.(\d+)\.(\d+)/;

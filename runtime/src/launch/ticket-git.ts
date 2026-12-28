@@ -4,7 +4,7 @@ import { claudeDir, hiddenDirs, privateEntries } from "./partition.ts";
 import { ENGINES } from "../engine/index.ts";
 import { FORBIDDEN_READS } from "../sandbox/index.ts";
 import { programSettings } from "./ticket-config.ts";
-import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits, execFileSync, spawn, type ChildProcess, SEATBELT } from "../shared/index.ts";
+import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits, execFileSync, spawn, type ChildProcess, SEATBELT, seatbeltBaseRules } from "../shared/index.ts";
 
 export type TicketGit = (dir: string, args: string[], input?: string) => Promise<string>;
 
@@ -43,10 +43,7 @@ export function seatbeltArgs(clone: string, dir: string, write: boolean, hidden:
   const up = (path: string): string[] => (path === dirname(path) ? [path] : [path, ...up(dirname(path))]);
   const ways = [...new Set([folder, objects].flatMap(up))];
   const profile = [
-    "(version 1)", "(allow default)", "(deny network*)", ...(net ? ['(allow network* (remote ip "localhost:*"))'] : []),
-    "(deny lsopen)", "(deny mach-lookup)", "(deny mach-register)",
-    '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))',
-    "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
+    ...seatbeltBaseRules(net),
     ...(write ? ['(allow file-write* (subpath (param "FOLDER")))'] : []),
     ...hidden.map((_, i) => `(deny file-read* (subpath (param "HIDDEN${i}")))`),
     ...(parent === "/" ? [] : ['(deny file-read* (subpath (param "PARENT")))']),

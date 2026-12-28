@@ -129,6 +129,7 @@ export {
   atLeast,
   MINIMUM_VERSION,
   SEATBELT,
+  seatbeltBaseRules,
   VERSION,
 } from "./sandbox-probes.ts";
 export {

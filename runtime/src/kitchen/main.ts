@@ -27,9 +27,8 @@ function kitchenOf(project: KitchenProject) {
   const portOf = () => (portsFile ? (readDoors(portsFile).projets[project.name] ?? null) : null);
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, screen: screenRun(project.clone), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
-  let hosts: HostRule[] = BASE_RULES;
-  let declaration: string | null = null;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declaration: () => declaration, avertir: log(project.name), probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
+  let hosts: HostRule[] = BASE_RULES, declaration: string | null = null;
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
   return {
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),

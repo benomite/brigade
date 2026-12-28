@@ -12,6 +12,7 @@ export {
 } from "./detection.ts";
 export {
   inLocalSandbox,
+  localFilesystem,
   readCaches,
   LOCAL_PLATFORM,
   checkLocalSandbox,
@@ -26,6 +27,9 @@ export {
   proxyVariables,
   type HostRule,
 } from "./network.ts";
+export {
+  SANDBOX_DECLARATION,
+} from "./declaration.ts";
 export {
   isACheck,
   aimsAtACheck,
