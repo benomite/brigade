@@ -3,8 +3,6 @@
   <head>
     <meta charset="utf-8" />
     <title>components</title>
-    <!-- The gallery's page of components: the real modules and styles of app/src/vue/components/, each in all its states.
-         A folder of components/ with no section here fails scripts/capture-ecran/test/gallery.test.ts. -->
     <link rel="stylesheet" href="/src/vue/tokens.css" />
     <link rel="stylesheet" href="/src/vue/components/button/button.css" />
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
@@ -21,7 +19,6 @@
     <style>
       body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
       h1 { font-size: 20px; margin: 0 0 16px; }
-      /* Two columns: the page stays under the 4,096 pixels a proof screen may have. */
       #components { columns: 2; column-gap: 24px; }
       section[data-component] { break-inside: avoid; margin: 0 0 24px; padding: 16px; background: var(--surface-raised); border-radius: var(--radius-card); max-width: 760px; }
       section[data-component] > h2 { font: 600 13px "JetBrains Mono", monospace; margin: 0 0 12px; }
@@ -49,6 +46,9 @@
     <script type="module">
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
+      import { heldCardOf } from "/src/vue/components/card/held.js";
+      import { cardOfBoard } from "/src/vue/components/card/of-board.js";
+      import { openCardOf } from "/src/vue/components/card/opened.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
@@ -60,7 +60,6 @@
       import { toggleSwitch } from "/src/vue/components/switch/switch.js";
 
       const none = () => {};
-      // One labelled state of a component, in its section.
       const show = (name, label, ...elements) => {
         const row = document.createElement("div");
         row.className = "state";
@@ -132,7 +131,18 @@
         ["small, held", { ticket: 65, title: "Add the invoice page", size: "small", waitsFor: [61, 63] }],
       ]) show("card", label, list(card(document, { tries: 0, pr: null, url: "", ...item }, placed)));
 
-      // A fictional screen, drawn the same way at each run: a header band and two cards, in the given colors.
+      const waitingCard = { tries: 0, pr: null, url: "", ticket: 66, title: "Choose the receipt wording", size: "large", action: "Answer", fact: { text: "Waits for you" } };
+      const heldOnTheRail = heldCardOf({ rail: document.createElement("div"), current: () => undefined, setRail: none });
+      const heldElement = card(document, waitingCard, placed);
+      heldOnTheRail.hold({ nom: "parade" }, waitingCard.ticket, "Which wording?", heldElement, heldElement);
+      heldElement.dispatchEvent(new FocusEvent("focusin"));
+      show("card", "held, the keyboard is on it", list(heldElement));
+
+      const openedElement = card(document, { ...waitingCard, ticket: 67 }, placed);
+      const sheetOfTheRail = openCardOf({ card: document.createElement("div"), rail: document.createElement("div"), forgotten: [], readConversation: none, readActions: none, readDetails: none, render: none });
+      sheetOfTheRail.open({ nom: "parade" }, cardOfBoard(waitingCard, "pass"), openedElement);
+      show("card", "opened, the sheet is laid over the rail", list(openedElement));
+
       const drawn = (band, cards) => {
         const canvas = document.createElement("canvas");
         [canvas.width, canvas.height] = [320, 200];
