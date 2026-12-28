@@ -11,6 +11,16 @@ test("le README renvoie vers docs/installation.md", () => {
   assert.match(readFileSync(join(ROOT, "README.md"), "utf8"), /\]\((\.\/)?docs\/installation\.md[^)]*\)/);
 });
 
+test("la première page du README dit ce que fait Brigade et mène à la licence, à la contribution, au signalement et à « Try it »", () => {
+  const premiere = readFileSync(join(ROOT, "README.md"), "utf8").split("\n").slice(0, 16).join("\n");
+  assert.match(premiere, /team of AI agents that works your tickets/);
+  assert.match(premiere, /\]\(LICENSE\)/);
+  assert.match(premiere, /\]\(CONTRIBUTING\.md\)/);
+  assert.match(premiere, /\]\(https:\/\/github\.com\/benomite\/brigade\/issues\/new\?template=bug_report\.yml\)/);
+  assert.match(premiere, /\]\(#try-it\)/);
+  assert.match(premiere, /!\[[^\]]*\]\(docs\/captures\/[^)]+\.png\)/);
+});
+
 const ancre = (titre: string): string =>
   titre.trim().toLowerCase().replace(/[`*_]/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s/g, "-");
 
