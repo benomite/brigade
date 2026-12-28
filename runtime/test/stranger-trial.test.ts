@@ -47,10 +47,10 @@ test("the linux machine is an Ubuntu Desktop made by quickget, played by quickem
   }
   const run = spawnSync("bash", [SCRIPT, "linux"], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: bin } });
   assert.equal(run.status, 0, run.stderr);
-  const calls = readFileSync(log, "utf8").trim().split("\n");
-  assert.match(calls[0], /^quickget ubuntu 24\.04 in /);
-  assert.match(calls[1], /^quickemu --vm ubuntu-24\.04\.conf --display gtk in /);
-  const machineDir = calls[1].split(" in ")[1];
+  const [getCall = "", emuCall = ""] = readFileSync(log, "utf8").trim().split("\n");
+  assert.match(getCall, /^quickget ubuntu 24\.04 in /);
+  assert.match(emuCall, /^quickemu --vm ubuntu-24\.04\.conf --display gtk in /);
+  const machineDir = emuCall.split(" in ")[1] ?? "";
   assert.match(machineDir, /stranger-trial-linux-\d{8}-\d{6}-\d+\./);
   assert.equal(existsSync(machineDir), false);
 });
