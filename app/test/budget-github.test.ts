@@ -1,8 +1,3 @@
-// Le budget GitHub de l'app (app/src/budget-github.ts, #3007) : six projets lus toute la journée restent loin du budget
-// horaire du jeton du chef. Les lectures passent par la composition même de main.ts (`lireLeTableau`) — la lecture du
-// rail, ce qui attend le chef et les cartes assignées, sous condition, sous le budget, au plus une fois par minute et par
-// projet —, contre un GitHub en mémoire qui donne ses ETag, répond 304 et dit son budget (`x-ratelimit-*`). L'heure est
-// simulée : aucun test n'attend l'horloge.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { readdirSync, readFileSync } from "node:fs";
@@ -12,7 +7,7 @@ import { withWhatAwaitingTheChef } from "../src/board/wait-of-chef.ts";
 import { byFetch, type CallGitHub, type LimitGitHub, type AnswerGitHub } from "../src/account/board/client.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "../src/board/read.ts";
 import { readConditional, type MemoryOfReads } from "../src/board/rail-github.ts";
-import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../src/vue/served/freshness.ts";
+import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../src/vue/projects-served/freshness.ts";
 import { holdReadsOfBoard } from "../src/board/rail.ts";
 import { shareOfCardsAssigned } from "../src/vue/cards-assigned/cards-assigned.ts";
 
@@ -32,17 +27,12 @@ const issue = (repository: string, number: number, labels: string[], extra: obje
 
 type Request = { chemin: string; entetes: Record<string, string>; a: number; status: number };
 
-// Un GitHub en mémoire, à l'heure de `horloge`. Chaque réponse porte son ETag, et un `If-None-Match` qui le redonne
-// reçoit un 304 sans corps. `changeToutesLes` : chaque projet change aussi souvent — un label, un commentaire —, ce qui
-// change les listes d'issues et les commentaires du ticket pris. `limite` : le budget qu'il dit, à chaque réponse.
-// `repondre` : une réponse imposée, avant tout le reste.
 function fakeGitHub(clock: { t: number }, options: { changeToutesLes?: number; toutChange?: boolean; limite?: () => LimitGitHub; repondre?: (path: string) => AnswerGitHub | undefined } = {}) {
   const requests: Request[] = [];
   const limit = options.limite ?? (() => ({ restant: 4_500, total: 5_000, repriseLe: clock.t + 30 * MINUTE }));
   const data = (path: string): { data: unknown; version: number } | { status: number } => {
     const repository = /^\/repos\/([^/]+\/[^/?]+)/.exec(path)?.[1] ?? "";
     const version = options.changeToutesLes === undefined ? 0 : Math.floor((clock.t - START) / options.changeToutesLes);
-    // `toutChange` : la PR, ses lignes, les commentaires et la chronologie d'un ticket changent aussi, comme sous une cuisine affairée.
     const alsoVersion = options.toutChange === true ? version : 0;
     const atFire = [issue(repository, 1, ["fire", "prio:2"]), issue(repository, 2, ["fire", "taken", "prio:1"]), issue(repository, 3, ["fire", "in-pass"]), issue(repository, 4, ["fire", version % 2 === 0 ? "prio:3" : "prio:4"])];
     if (path.includes("/issues?") && path.includes("labels=fire")) return { data: atFire, version };
@@ -73,7 +63,6 @@ function fakeGitHub(clock: { t: number }, options: { changeToutesLes?: number; t
   return { appeler: call, demandes: requests };
 }
 
-// La lecture des projets telle que main.ts la compose (`lireLeTableau`, `tableaux`).
 function readOfTheApp(clock: { t: number }, callGitHub: CallGitHub, budget: BudgetGitHub = holdTheBudgetGitHub({ maintenant: () => clock.t }), freshnessMs = INTERVAL_BY_PROJECT_MS) {
   const callUnderBudget = budget.appeler(callGitHub);
   const memories = new Map<string, MemoryOfReads>();
@@ -95,16 +84,11 @@ function readOfTheApp(clock: { t: number }, callGitHub: CallGitHub, budget: Budg
   return { budget, tableaux: boards };
 }
 
-// Les veilles de l'app relisent chaque projet toutes les cinq secondes (main.ts) : un tour de lecture, à cette heure.
-// La simulation avance d'une minute par tour : une lecture fait une quinzaine de demandes, mais GitHub ne compte que ce qui a changé.
 const INTERVAL_BY_PROJECT_MS = 60_000;
 async function oneTour(boards: { lire(project: (typeof PROJECTS)[number]): Promise<ReadOfBoardOfRepository> }): Promise<ReadOfBoardOfRepository[]> {
   return Promise.all(PROJECTS.map((project) => boards.lire(project)));
 }
 
-// Six projets lus huit heures simulées, une heure par test pour que chacun reste court : les tests d'un fichier se jouent
-// l'un après l'autre, dans l'ordre, et chaque heure reprend la cuisine où la précédente l'a laissée. Une cuisine
-// affairée : chaque projet change toutes les trois minutes.
 const day = (() => {
   const clock = { t: START };
   const github = fakeGitHub(clock, { changeToutesLes: 3 * MINUTE });
@@ -116,22 +100,18 @@ for (let hour = 0; hour < 8; hour++) {
     const { horloge: clock, github, budget, tableaux: boards } = day;
     const end = START + (hour + 1) * HOUR;
     let moreTop = 0;
-    // Les veilles relisent toutes les cinq secondes ; un tour par minute simule ce qu'elles demandent, en moins de temps ; les relectures d'un rail inchangé sont des 304, que GitHub ne compte pas.
     for (; clock.t < end; clock.t += INTERVAL_BY_PROJECT_MS) {
-      // Un geste du chef toutes les dix minutes : la lecture suivante va à GitHub, sans reprendre la dernière (main.ts).
       if ((clock.t - START) % (10 * MINUTE) === 0) boards.oublier();
       const readEntries = await oneTour(boards);
       assert.ok(readEntries.every((readEntry) => readEntry.lu), "every rail is read");
       moreTop = Math.max(moreTop, budget.demandesDeLaDerniereHeure().comptees);
     }
-    // Ce que GitHub a reçu dans cette heure : ce qu'il compte (tout sauf un 304), et ce qui est parti.
     const received = github.demandes.filter(({ a }) => a >= end - HOUR && a < end);
     const counted = received.filter(({ status }) => status !== 304).length;
     console.log(`simulated hour ${hour + 1}: ${counted} counted requests, ${received.length} sent (304 included), ${moreTop} in the busiest sliding hour`);
     assert.ok(counted > 0);
     assert.ok(counted <= 1_000, `${counted} counted requests in the simulated hour`);
     assert.ok(moreTop <= 1_000, `${moreTop} counted requests in the busiest sliding hour`);
-    // Le compteur du module dit ce que GitHub a reçu dans la dernière heure.
     const last = github.demandes.filter(({ a }) => a > clock.t - HOUR);
     assert.deepEqual(budget.demandesDeLaDerniereHeure(), { parties: last.length, comptees: last.filter(({ status }) => status !== 304).length });
   });
@@ -175,18 +155,14 @@ test("under 20% of the budget left, reads pause for every project until the rese
   let remaining = 1_000;
   const github = fakeGitHub(clock, { limite: () => ({ restant: remaining, total: 5_000, repriseLe: resumption }) });
   const { budget, tableaux: boards } = readOfTheApp(clock, github.appeler);
-  // 1,000 of 5,000 is 20%: not under it.
   const readEntries = await oneTour(boards);
   assert.ok(readEntries.every((readEntry) => readEntry.lu));
   assert.equal(budget.enPauseJusqua(), null);
-  // Under it: the read in course stops at the next request, and every project keeps its last rail.
   remaining = 999;
   clock.t += INTERVAL_BY_PROJECT_MS;
   const before = github.demandes.length;
   const inPause = await oneTour(boards);
   assert.equal(budget.enPauseJusqua(), resumption);
-  // The six reads left together: each sent its first request before the first answer said the budget is low, then
-  // nothing more left.
   assert.equal(github.demandes.length, before + PROJECTS.length, "one request per project, then nothing");
   assert.deepEqual(inPause.map((one) => { if (!one.lu) return one; const { pause: _pause, ...kept } = one; return kept; }), readEntries, "every project keeps its last rail");
   assert.ok(inPause.every((one) => one.lu && one.pause?.jusqua === new Date(resumption).toISOString()), "each says the pause it is shown under");
@@ -195,7 +171,6 @@ test("under 20% of the budget left, reads pause for every project until the rese
   boards.oublier();
   await oneTour(boards);
   assert.equal(github.demandes.length, before + PROJECTS.length, "no project is read before the reset time");
-  // The reset time: every project is read again.
   remaining = 5_000;
   clock.t = resumption;
   boards.oublier();
@@ -214,7 +189,6 @@ test("after a rate-limit refusal no request is sent before the reset time, and a
   });
   const { budget, tableaux: boards } = readOfTheApp(clock, github.appeler);
   const readEntries = await oneTour(boards);
-  // The six reads left together: each had sent its first request before the first refusal came back, none sent another.
   assert.equal(github.demandes.length, PROJECTS.length, "the first refusal stops every read");
   assert.equal(new Set(github.demandes.map(({ chemin: path }) => path.split("/issues")[0])).size, PROJECTS.length, "one request per project");
   assert.equal(budget.enPauseJusqua(), resumption);
@@ -245,7 +219,6 @@ test("a refusal with retry-after pauses that long; one that gives no time pauses
   answer = { status: 429, data: "" };
   await call("/repos/chef/un");
   assert.equal(budget.enPauseJusqua(), START + 90_000 + PAUSE_WITHOUT_HOUR_MS);
-  // A 403 that is not about the rate limit, or a 404, pauses nothing.
   assert.equal(refusalForOverrun({ status: 403, data: { message: "Resource not accessible by integration" } }), false);
   assert.equal(refusalForOverrun({ status: 404, data: {}, limite: { restant: 0, total: 60, repriseLe: START } }), false);
 });
@@ -263,7 +236,6 @@ test("a read that fails or carries no budget headers decides no pause; the faile
   assert.equal((await call("/repos/chef/un")).status, 200);
   assert.equal(budget.enPauseJusqua(), null);
   assert.deepEqual(budget.demandesDeLaDerniereHeure(), { parties: 2, comptees: 1 });
-  // An hour later, both have left the counter.
   clock.t += HOUR;
   assert.deepEqual(budget.demandesDeLaDerniereHeure(), { parties: 0, comptees: 0 });
 });
@@ -276,7 +248,6 @@ test("the desktop's fetch reads GitHub's budget headers, and leaves out those it
   assert.deepEqual(unreadable, { status: 200, data: [] });
 });
 
-// #3414 : « read again » after the reset time, and a pause that says who spends the quota.
 const readUnderBudget = (budget: BudgetGitHub, call: CallGitHub, clock: { t: number }) =>
   readingUnderBudget({ budget, depot: "chef/un", maintenant: () => clock.t, dernier: () => undefined, lire: async () => {
     const answer = await budget.appeler(call)("/repos/chef/un");
@@ -320,7 +291,6 @@ test("the pause says something else uses the quota when the app counted only a s
   await budget.appeler(call)("/repos/chef/un");
   const readEntry = await readUnderBudget(budget, call, clock);
   assert.match(readEntry.lu ? "" : readEntry.raison, /Something else uses the quota on this account: GitHub counts 4458 requests spent, the app only 6\./);
-  // When the app spent most of what was spent, the message does not blame anything else.
   const only = holdTheBudgetGitHub({ maintenant: () => clock.t });
   let remains = 10;
   const almost: CallGitHub = async () => ({ status: 200, data: [], limite: { restant: remains, total: 10, repriseLe: START + HOUR } });
@@ -332,10 +302,6 @@ test("the pause says something else uses the quota when the app counted only a s
   assert.doesNotMatch(without.lu ? "" : without.raison, /Something else/);
 });
 
-// Une cuisine affairée (#4627) : chaque projet change toutes les vingt secondes — un label, un commentaire, un push —, si
-// bien que chaque lecture trouve ses listes changées, un 200 que GitHub compte. Six projets sous les veilles de l'app, à
-// leur cadence de production : le compte de GitHub reste sous la moitié de ses 5 000 demandes par heure. Mesuré avant
-// (une lecture toutes les 5 s, chronologie et PR de chaque carte relues à chaque changement) : 8 658 demandes comptées.
 async function countedInABusyHour(stepMs: number, freshnessMs: number) {
   const clock = { t: START };
   const github = fakeGitHub(clock, { changeToutesLes: 20_000, toutChange: true });
@@ -349,7 +315,6 @@ test("a busy kitchen with the app open: six projects cost under half of the 5,00
   const { counted, cards } = await countedInABusyHour(INTERVAL_OF_THE_STANDBY_MS, FRESHNESS_MAX_OF_A_READ_MS);
   console.log(`busy hour, six projects: ${counted} counted requests, ${cards} of them for the cards' timelines and pull requests`);
   assert.ok(counted < 2_500, `${counted} counted requests in the busy hour`);
-  // Un commentaire ne change pas les labels d'une carte : sa chronologie et sa PR ne se relisent pas à chaque lecture.
   assert.ok(cards < PROJECTS.length * 20, `${cards} counted requests for the cards`);
 });
 
@@ -360,7 +325,6 @@ test("at the old cadence (a read every 5 s), the cards' reads kept by their labe
 
 describe("who spent the chef's token this hour, over GitHub's own hour (#4620, #4979)", () => {
   const RESET = Date.parse("2026-11-30T10:43:00.000Z");
-  // Une réponse de GitHub à l'heure qui repart à `repriseLe`, avec `restant` des 5 000.
   const answerOf = (status: number, restant: number, repriseLe: number, extra: Partial<AnswerGitHub> = {}): AnswerGitHub => ({ status, data: {}, limite: { restant, total: 5_000, repriseLe }, ...extra });
   const reportUnder = async (budget: BudgetGitHub, clock: { t: number }) => {
     const readEntry = await readingUnderBudget({ budget, depot: "chef/parade", lire: async () => assert.fail("en pause"), dernier: () => undefined, maintenant: () => clock.t });
@@ -371,13 +335,11 @@ describe("who spent the chef's token this hour, over GitHub's own hour (#4620, #
     const clock = { t: RESET - 50 * MINUTE };
     const budget = holdTheBudgetGitHub({ maintenant: () => clock.t });
     for (let i = 0; i < 591; i += 1, clock.t += 5_000) await budget.appeler(async () => answerOf(200, 4_000, RESET))("/x", {});
-    // 10:47 : l'heure de GitHub est repartie à 10:43 ; un refus secondaire (`retry-after`) pose la pause, 26 dépensées.
     clock.t = RESET + 4 * MINUTE;
     await budget.appeler(async () => answerOf(403, 4_974, RESET + HOUR, { reessayerApresMs: 5 * MINUTE }))("/x", {});
     const told = await reportUnder(budget, clock);
     assert.match(told, /of 26 requests GitHub counts: the app 1, the Mac station's runtime and the agents' `gh` 25\./);
     assert.doesNotMatch(told, /591/);
-    // Les mêmes nombres, s'ils arrivaient au rapport, ne donnent aucune part.
     assert.equal(spendersOfToken({ github: { count: 26, repriseLe: RESET + HOUR }, app: { count: 591, repriseLe: RESET + HOUR } }).app, null);
     assert.match(spendersOfToken({ github: { count: 26, repriseLe: RESET + HOUR }, app: { count: 591, repriseLe: RESET + HOUR } }).sentence, /cannot be told/);
     assert.match(spendersOfToken({ github: { count: 26, repriseLe: RESET + HOUR }, app: { count: 20, repriseLe: RESET } }).sentence, /cannot be told: the app's count and GitHub's \(26 requests\) cover different hours/);
@@ -420,7 +382,6 @@ describe("who spent the chef's token this hour, over GitHub's own hour (#4620, #
     assert.ok(sources.length > 100, `${sources.length} sources read`);
     const opening = sources.filter((path) => {
       const text = readFileSync(new URL(path, root), "utf8");
-      // Un `POST` sur la liste des issues d'un dépôt crée une issue ; `gh issue create` aussi.
       return /"POST",\s*`[^`]*\/issues`/.test(text) || /["']issue["'],\s*["']create["']/.test(text) || /more than its share/.test(text);
     });
     assert.deepEqual(opening, []);

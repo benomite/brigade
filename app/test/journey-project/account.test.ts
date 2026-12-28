@@ -1,7 +1,3 @@
-// Le compte GitHub de cet ordinateur (#2475), tel que le premier lancement et l'écran « Add a project » le disent (#3181) :
-// tel que son `gh` le tient — jamais tapé. Connecté, « Connected to GitHub as <login>. » et de quoi changer de compte ;
-// sans compte, un bouton « connect to GitHub » et rien d'autre à remplir ; changé, le compte est relu. Joué devant un
-// faux document : ni Electron, ni navigateur.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { AccountGitHub } from "../../src/account/connection-github.ts";
@@ -16,8 +12,8 @@ import {
   WITHOUT_ANSWER,
   ITSELF_CONNECT,
   holdTheAccount,
-} from "../../src/vue/addition-project/account.js";
-import { CONNECTION_IN_ROUTE, COPIED_CODE, REOPEN_THE_PAGE, tapeTheCode } from "../../src/vue/addition-project/connection.js";
+} from "../../src/vue/add-project/account.js";
+import { CONNECTION_IN_ROUTE, COPIED_CODE, REOPEN_THE_PAGE, tapeTheCode } from "../../src/vue/add-project/connection.js";
 import { Fake, repos } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
@@ -120,7 +116,6 @@ describe("changer de compte : un geste visible, et le compte relu au bout", () =
     assert.equal(readings, 1);
     assert.deepEqual(account.etat.compte, { login: "octo-chef" });
     account.apresLaConnexion();
-    // En route : l'étape dit qu'elle lit.
     assert.equal(account.etat.compte, undefined);
     await repos();
     assert.equal(readings, 2);

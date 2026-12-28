@@ -1,9 +1,3 @@
-// Ce qui retient la cuisine d'un projet, sur sa page (#1119, épique 1115) : l'accès au dépôt refusé
-// (#1117) dit sa raison et le geste du chef en une phrase, un worktree impossible à préparer (#1118) dit
-// sa raison et l'heure du prochain essai, et ni l'un ni l'autre ne laisse dire « prepares it within a
-// minute ». Sans eux, la phrase rassurante reste. Quand le runtime les efface, la page relue revient à
-// son message sans que l'app soit rechargée. Les suivis sont écrits dans la forme du runtime
-// (`SuiviDuProjet`) et relus par `lireSuivi`, comme l'app relit le gist d'une station.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { type Project } from "../../src/config.ts";
@@ -11,7 +5,7 @@ import { type Project } from "../../src/config.ts";
 import { readTracking } from "../../src/projects/request.ts";
 import { calibrationRecommended, machineProposed, type ProjectSeen, type SeenOfProjects } from "../../src/projects/projects.ts";
 import type { SeenOfStations } from "../../src/stations/stations.ts";
-import { COPIED, COPY, DETAILS, OPEN_ON_GITHUB, setRepositoryHeld } from "../../src/vue/installation-project/repository-held.js";
+import { COPIED, COPY, DETAILS, OPEN_ON_GITHUB, setRepositoryHeld } from "../../src/vue/install-project/repository-held.js";
 import { Fake as Fabrique, type Fake } from "../helpers/false-vue.ts";
 
 const A = "2026-10-19T12:00:00.000Z";
@@ -19,7 +13,6 @@ const BOX = { id: "g1", nom: "parade-box", machine: "Linux 6.1.0", coeurs: 8, et
 const STATIONS: SeenOfStations = { a: A, stations: [BOX] };
 const PARADE: Project = { nom: "parade", dossier: "/tmp/parade", depot: "benomite/parade", base: "main" };
 
-// What the station wrote (formerly runtime/src/projets/acces.ts `AccesBloque` and echec-du-worktree.ts `EchecDuWorktree`), word for word.
 type AccessOfRuntime = { bloque: "fetch" | "push"; raison: string; geste: string };
 type OfRuntime = { ticket: number; raison: string; prochainEssai: string | null; acces?: AccessOfRuntime };
 const ACCESS: AccessOfRuntime = {
@@ -39,7 +32,6 @@ const CLONE_FAILED_REFUSAL = {
 
 const tracking = (within: object) => JSON.stringify({ brigade: "projets-suivi", projets: [{ nom: "parade", etat: "servi", dit: "", autoriser: [], serviLe: null, cuitSur: null, ici: false, bascule: null, ...within }] });
 
-// Ce que le process principal rend à la vue d'un suivi : la lecture de `projects.ts`, pour la seule principale.
 const vue = (within: object | null): SeenOfProjects => {
   const [readOne] = readTracking(tracking(within ?? {}));
   const project: ProjectSeen = {
@@ -56,7 +48,6 @@ const vue = (within: object | null): SeenOfProjects => {
 };
 
 
-// Ce qui se voit sous `ou` : ni l'élément, ni aucun de ses parents jusqu'à `ou` n'est caché.
 const visible = (or: Fake, element: Fake) => {
   for (let pose: Fake | null = element; pose !== null && pose !== or; pose = pose.parentElement) if (pose.hidden) return false;
   return true;
@@ -74,12 +65,10 @@ test("« copy the command » copie la commande du geste seule, et le dit", () =>
   button.click();
   assert.deepEqual(copied, ["gh auth setup-git"]);
   assert.equal(button.textContent, COPIED);
-  // Un échec sans accès refusé n'a pas de commande à copier : pas de bouton.
   const without = setRepositoryHeld(doc, { worktree: { ...FAILURE, acces: null }, maintenant: 0, copier: () => assert.fail() }) as unknown as Fake;
   assert.equal(without.dessous("button").length, 0);
 });
 
-// Ce que le runtime écrit d'un clone en échec (runtime/src/projets/echec-du-clone.ts), mot pour mot.
 const CLONE = {
   cause: "token-excludes-repository",
   raison: "The token used by parade-box does not include BOBL-tech/mirrorscreen, so GitHub answers that it does not exist and parade-box cannot clone it.",
@@ -101,20 +90,16 @@ test("un clone en échec : la cause et le compte de la station en clair, le gest
   assert.equal(reason, CLONE.raison);
   assert.equal(action, `${CLONE.geste} ${CLONE.ou}`);
   assert.equal(trial, "Next retry within 30 s: this turns green by itself once it is fixed.");
-  // Le refus qui l'accompagne ne dit rien de plus : il ne s'affiche pas.
   assert.doesNotMatch(pose.textContent, /could not fetch a copy/);
-  // Rien de brut hors du détail.
   const outsideDetail = (pose.children[0]?.children ?? []).filter((child) => child.balise !== "details").map((child) => child.textContent).join(" ");
   assert.match(outsideDetail, /parade-box/);
   assert.doesNotMatch(outsideDetail, /exit status|fatal:|clone de|en échec/);
   const details = pose.dessous("details")[0] ?? assert.fail("pas de « details »");
   assert.equal(details.dessous("summary")[0]?.textContent, DETAILS);
   assert.equal(details.dessous("pre")[0]?.textContent, CLONE.detail);
-  // La page du geste s'ouvre d'un bouton.
   const button = pose.dessous("button").find((candidate) => candidate.textContent === OPEN_ON_GITHUB) ?? assert.fail("pas de bouton vers GitHub");
   button.click();
   assert.deepEqual(openEntries, ["https://github.com/settings/personal-access-tokens"]);
-  // Le geste fait, la station n'en dit plus rien : le bloc s'en va.
   assert.equal(setRepositoryHeld(doc, { clone: null, refus: null, maintenant: 0, copier: () => {} }), null);
 });
 
@@ -131,8 +116,6 @@ test("lireSuivi ne croit que ce qui a la forme : un accès sans geste, un échec
   assert.deepEqual(slip?.worktree, { ...FAILURE, acces: ACCESS });
 });
 
-// What the station publishes for these refusals (formerly runtime/src/projets/refus.ts, `refus`), word for word;
-// the remedy was retired, so each carries `noRemedy`.
 const REFUSAL = {
   status: "refused",
   code: "proxy-port-set",

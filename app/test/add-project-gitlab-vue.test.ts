@@ -1,7 +1,3 @@
-// « Add a project » with GitLab (#5774), as the direction of the epic says (docs/captures/5759/direction.md): a GitHub | GitLab switch on
-// today's screen, GitHub the default; the GitLab sign-in asked on that screen only when GitLab is picked, never GitHub's then; the list
-// of gitlab.com projects when GitLab is picked; the mix of tickets and code one deliberate extra choice; one chip on the project's row when one
-// service holds both, two (tickets, code) when they are mixed. The view is played as it is (helpers/false-vue.ts).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
@@ -9,10 +5,10 @@ import { EXAMPLE, type Project } from "../src/config.ts";
 import { PALETTE } from "../src/colors.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { ADD, PASTE, MIX, GO_BACK, TICKETS_WHERE } from "../src/vue/addition-project/addition.js";
-import { NOT_ONE_PROJECT } from "../src/vue/addition-of-project.js";
-import { SIGN_IN_GITLAB, WITHOUT_GITLAB_ACCOUNT } from "../src/vue/addition-project/gitlab.js";
-import { ITSELF_CONNECT } from "../src/vue/addition-project/account.js";
+import { ADD, PASTE, MIX, GO_BACK, TICKETS_WHERE } from "../src/vue/add-project/addition.js";
+import { NOT_ONE_PROJECT } from "../src/vue/add-project/hold-the-addition.js";
+import { SIGN_IN_GITLAB, WITHOUT_GITLAB_ACCOUNT } from "../src/vue/add-project/gitlab.js";
+import { ITSELF_CONNECT } from "../src/vue/add-project/account.js";
 import { type Fake, type Played, playTheVue, type Answers, repos } from "./helpers/false-vue.ts";
 
 const PATH = "/home/chef/.config/brigade/app.json";
@@ -95,7 +91,6 @@ describe("GitLab picked: its sign-in on that screen, its projects, and nothing a
     await repos();
     assert.equal(calls(vue, "seConnecterAGitLab"), 1);
     assert.ok(texts(vue).some((said) => /Accept brigade on the GitLab page/.test(said ?? "")));
-    // The sign-in ends: the account is read again and the gitlab.com projects are listed, with the same layout as GitHub's.
     signedIn = true;
     vue.dire("surConnexionGitLab", { connecte: true });
     await repos();

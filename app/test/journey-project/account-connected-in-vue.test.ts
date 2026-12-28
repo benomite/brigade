@@ -1,8 +1,6 @@
-// Ticket 4085, critère 1 : connecté, le compte (avatar ou login) est ce qui ressort dans le bloc GitHub, avec un état
-// « connecté » net — pas une phrase de plus en petit. Joué devant un faux document.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { setTheAccount, type ActionsOfAccount } from "../../src/vue/addition-project/account.js";
+import { setTheAccount, type ActionsOfAccount } from "../../src/vue/add-project/account.js";
 import { Fake } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
