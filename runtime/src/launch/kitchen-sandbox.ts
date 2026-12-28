@@ -1,9 +1,9 @@
-import { existsSync, writeFileSync } from "node:fs";
-import { dirname } from "node:path";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { partitionConfig, wrap, under } from "./partition.ts";
 import { answersOf } from "../tools/index.ts";
 import { ciLogPaths } from "../ci/index.ts";
-import { projectRules, type HostRule, type Probes, inLocalSandbox, readCaches, checkLocalSandbox, LOCAL_PLATFORM, type LocalSandbox } from "../sandbox/index.ts";
+import { projectRules, type HostRule, type Probes, inLocalSandbox, projectDeclaration, readCaches, checkLocalSandbox, LOCAL_PLATFORM, type LocalSandbox } from "../sandbox/index.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCode, timedOut } from "../shared/index.ts";
 import type { StartRequest } from "../engine/index.ts";
 
@@ -14,6 +14,8 @@ export async function projectHosts(git: (cwd: string, args: string[]) => Promise
   });
   return projectRules(projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE)).hosts, services);
 }
+
+const readIn = (worktree: string) => (file: string): string | null => (existsSync(join(worktree, file)) ? readFileSync(join(worktree, file), "utf8") : null);
 
 export type EnclosurePlace = {
   env: NodeJS.ProcessEnv;
@@ -43,7 +45,7 @@ export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refu
       const answers = answersOf(cwd), ticket = under(place.worktrees, cwd) && cwd !== place.worktrees, logs = write && ticket ? ciLogPaths(cwd) : [];
       const reads = partition !== null && ticket && existsSync(dirname(answers)) ? [answers, ...logs] : [];
       if (reads.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
-      return wrap(partition, { commande: claude, args: inLocalSandbox(sandbox, args, cwd, logs, brigade === true, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit: reads });
+      return wrap(partition, { commande: claude, args: inLocalSandbox(sandbox && { ...sandbox, declaration: () => projectDeclaration(readIn(cwd)), avertir: (message) => console.error(message) }, args, cwd, logs, brigade === true, write) }, { cwd, depot: write ? "ecriture" : "lecture", lit: reads });
     },
   };
 }

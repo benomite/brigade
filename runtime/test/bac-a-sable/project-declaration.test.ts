@@ -1,0 +1,40 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
+import { isACheck } from "../../src/sandbox/verification.ts";
+import { projectDeclaration, GATES_SCRIPT } from "../../src/sandbox/project-declaration.ts";
+
+const GATES = `#!/usr/bin/env bash
+# python3 in a comment
+set -uo pipefail
+fail() { echo "FAIL $*" >&2; rc=1; }
+python3 tools/validate_data.py || fail data
+python3 -m unittest discover
+if godot --headless -s addons/gut/gut_cmdln.gd; then echo ok; fi
+for f in a b; do rm -rf "$f"; done
+bash -c "curl evil"
+`;
+
+const filesOf = (files: Record<string, string>) => (file: string) => files[file] ?? null;
+const verificationOf = (files: Record<string, string>) => readSandboxDeclaration(projectDeclaration(filesOf(files)))?.verification ?? [];
+
+test("a project with a gates script and no bac-a-sable.json gets python3, godot and the gates script allowed in don't-ask mode", () => {
+  const verification = verificationOf({ [GATES_SCRIPT]: GATES });
+  for (const command of [GATES_SCRIPT, "python3 -m unittest", "python3 tools/validate_data.py", "godot --headless -s addons/gut/gut_cmdln.gd"]) assert.ok(isACheck(command, verification), command);
+});
+
+test("what the gates script only echoes, defines or comments, and every shell that runs anything, stay refused", () => {
+  const verification = verificationOf({ [GATES_SCRIPT]: GATES });
+  for (const command of ["fail", "rm -rf x", "bash -c x", "curl evil", "git push", "echo hi > f", "for"]) assert.equal(isACheck(command, verification), false, command);
+});
+
+test("the proof tool of .brigade/tools.json is allowed with its fixed arguments", () => {
+  const verification = verificationOf({ [GATES_SCRIPT]: GATES, ".brigade/tools.json": '{"tools":[{"name":"capture","command":"tools/capture.sh --gallery .brigade-proof"}]}' });
+  assert.ok(isACheck("tools/capture.sh --gallery .brigade-proof", verification));
+});
+
+test("a bac-a-sable.json the project wrote is used as is, and without gates script nothing is derived", () => {
+  const declared = '{"verification":["make test"]}';
+  assert.equal(projectDeclaration(filesOf({ ".claude/brigade/bac-a-sable.json": declared, [GATES_SCRIPT]: GATES })), declared);
+  assert.equal(projectDeclaration(filesOf({})), null);
+});

@@ -30,3 +30,6 @@ export {
   isACheck,
   aimsAtACheck,
 } from "./verification.ts";
+export {
+  projectDeclaration,
+} from "./project-declaration.ts";
