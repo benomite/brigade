@@ -8,7 +8,6 @@ export {
   fileKitchenDefect,
   fileObservedKitchenDefect,
   kitchenDefects,
-  refusalOf,
   watchReviewImages,
 } from "./github/kitchen-defect.ts";
 export {

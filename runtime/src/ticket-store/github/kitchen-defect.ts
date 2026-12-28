@@ -21,13 +21,15 @@ export async function fileKitchenDefect(gh: Gh, defect: { title: string; body: s
 
 export type ObservedDefect = { title: string; body: string; proof: string; observed: string; defect?: number };
 const wordsOf = (text: string) => new Set(text.toLowerCase().split(/[^\p{L}\p{N}]+/u).filter((word) => /\p{L}/u.test(word)));
-export function refusalOf(defect: ObservedDefect): string | null {
+function refusalOf(defect: ObservedDefect): string | null {
   if ([defect.title, defect.body, defect.proof, defect.observed].some((field) => typeof field !== "string" || field.trim() === "")) return "il lui manque `title`, `body`, `proof` ou `observed`";
   const observed = wordsOf(defect.observed), named = [...wordsOf(`${defect.title} ${defect.proof}`)].filter((word) => observed.has(word));
   return named.length === 0 ? null : `son titre ou ce qui prouverait sa réparation nomme ${named.map((word) => `« ${word} »`).join(", ")}, de là où il a été observé : réécris le titre comme le mécanisme de la cuisine qui a failli, et la preuve pour tout projet`;
 }
 
-export async function fileObservedKitchenDefect(gh: Gh, defect: ObservedDefect, says: string, served: string | null, repo = BRIGADE_REPO): Promise<string> {
+export async function fileObservedKitchenDefect(gh: Gh, defect: ObservedDefect, says: string, { served, refused }: { served: string | null; refused?: (why: string) => void }, repo = BRIGADE_REPO): Promise<string> {
+  const refusal = refusalOf(defect), why = `« ${defect.title} » : ${refusal}`;
+  if (refusal !== null) return refused?.(why), `kitchen defect refused — ${why}`;
   const observedOn = served !== null && (await brigadeRail(gh, served, repo).project()) !== null ? `\n\nObserved on: ${defect.observed}` : "";
   return fileKitchenDefect(gh, { title: defect.title, defect: defect.defect, body: `${defect.body}\n\nWhat would prove the repair: ${defect.proof}${observedOn}` }, says, repo);
 }

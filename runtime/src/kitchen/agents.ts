@@ -6,7 +6,7 @@ import { ACCEPTED } from "../shared/index.ts";
 import { type Gestures } from "./gestures.ts"; import type { Gh } from "../code-host/index.ts";
 import type { Run } from "./runs.ts";
 import { parseActions } from "./final-answer.ts";
-import { askChef, askChefBlocked, type Block } from "./ask-chef.ts"; import { fileObservedKitchenDefect, refusalOf, type ObservedDefect } from "../ticket-store/index.ts";
+import { askChef, askChefBlocked, type Block } from "./ask-chef.ts"; import { fileObservedKitchenDefect, type ObservedDefect } from "../ticket-store/index.ts";
 import { isTemporary } from "./host-temporary.ts";
 export type Prompts = { dir: string; design?: () => "auto" | "chef" };
 export const DEFAULT_DIR = [join(import.meta.dirname, "..", "..", "agents", "kitchen"), join(import.meta.dirname, "..", "..", "..", "agents", "kitchen")].find((dir) => existsSync(dir)) ?? "";
@@ -92,10 +92,7 @@ export async function applyAgentActions(actions: AgentAction[], context: { act: 
         await act.comment(action.park, `${says}Parked${forChef}: ${action.reason}`); did(action.park, `parked${forChef}`);
       } else if ("chef" in action && who === "supervisor" && known(action.chef) && free(action.chef) && typeof action.question === "string" && action.question.trim() !== "") { await askChef(act, action.chef, says, action.question); did(action.chef, "parked for the chef");
       } else if ("blocked" in action && who === "supervisor" && known(action.blocked) && free(action.blocked) && [action.cause, action.who, action.gesture].every((one) => typeof one === "string" && one.trim() !== "")) { await askChefBlocked(act, action.blocked, says, action, context.brigade); did(action.blocked, "blocked, on the chef's card");
-      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string" && refusalOf(action.kitchen) !== null) {
-        const why = `« ${action.kitchen.title} » : ${refusalOf(action.kitchen)}`;
-        log(`${who}: kitchen defect refused — ${why}`), context.refuseDefect?.(why);
-      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string") { log(`${who}: ${await fileObservedKitchenDefect(context.gh, action.kitchen, says, context.repo ?? null, context.brigade)}`);
+      } else if ("kitchen" in action && who === "supervisor" && context.gh && typeof action.kitchen?.title === "string") { log(`${who}: ${await fileObservedKitchenDefect(context.gh, action.kitchen, says, { served: context.repo ?? null, refused: context.refuseDefect }, context.brigade)}`);
       } else if ("unpark" in action && movable(action.unpark)) {
         await act.labels(action.unpark, [], [LABELS.parkedChef, LABELS.parked]); log(`${who}: #${action.unpark} unparked`);
       } else if ("labels" in action && known(action.labels)) {
