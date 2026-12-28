@@ -11,7 +11,7 @@ need() {
 }
 
 MACOS_IMAGE="ghcr.io/cirruslabs/macos-sequoia-vanilla:latest"
-LINUX_IMAGE="24.04"
+LINUX_RELEASE="24.04"
 
 target="${1:-}"
 machine="stranger-trial-${target}-$(date +%Y%m%d-%H%M%S)-$$"
@@ -26,10 +26,12 @@ case "$target" in
     ;;
   linux)
     [ "$(uname -m)" = "x86_64" ] || { echo "linux trial needs an x64 computer" >&2; exit 1; }
-    need multipass "snap install multipass, or brew install --cask multipass"
-    destroy() { multipass delete --purge "$machine"; }
-    create() { multipass launch "$LINUX_IMAGE" --name "$machine" --cpus 2 --memory 4G --disk 30G; }
-    play() { multipass shell "$machine"; }
+    need quickget "apt install quickemu, or see https://github.com/quickemu-project/quickemu"
+    need quickemu "apt install quickemu, or see https://github.com/quickemu-project/quickemu"
+    machine_dir="$(mktemp -d -t "$machine.XXXXXX")"
+    destroy() { rm -rf "$machine_dir"; }
+    create() { (cd "$machine_dir" && quickget ubuntu "$LINUX_RELEASE"); }
+    play() { (cd "$machine_dir" && quickemu --vm "ubuntu-$LINUX_RELEASE.conf" --display gtk); }
     ;;
   *)
     usage

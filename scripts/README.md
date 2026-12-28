@@ -36,6 +36,6 @@ One-off count of the deliveries that did not hold (#4939): reverted, or correcte
 Creates a fresh virtual machine for the stranger trial ([`docs/stranger-trial.md`](../docs/stranger-trial.md)), opens it, and destroys it when you leave. The machine holds nothing of Brigade, Git, `gh` or `claude` beyond what the OS image ships.
 
 - `scripts/stranger-trial/stranger-trial.sh macos` — a macOS virtual machine on an Apple-silicon Mac, with [Tart](https://tart.run) (`brew install cirruslabs/cli/tart`); the window of the machine opens.
-- `scripts/stranger-trial/stranger-trial.sh linux` — an Ubuntu 24.04 virtual machine (systemd) on a Linux x64 computer, with [Multipass](https://multipass.run); you land in its shell.
+- `scripts/stranger-trial/stranger-trial.sh linux` — an Ubuntu 24.04 Desktop virtual machine (systemd, with its browser) on a Linux x64 computer, with [quickemu](https://github.com/quickemu-project/quickemu) (`quickget` and `quickemu` on the `PATH`); its window opens on the installer of the stock Ubuntu image, which you finish without adding anything.
 
-Each run names its machine after the OS, the time and the process, so two runs give two independent machines. Closing the window or leaving the shell destroys the machine, and so does an interruption of the script: copy the report out before you leave.
+Each run names its machine after the OS, the time and the process, so two runs give two independent machines. Closing the window destroys the machine, and so does an interruption of the script: copy the report out before you leave.

@@ -1,5 +1,6 @@
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import assert from "node:assert/strict";
@@ -21,7 +22,7 @@ test("the script makes each machine apart and destroys it on exit", () => {
   assert.match(script, /machine="stranger-trial-.*\$\(date .*\)-\$\$"/);
   assert.match(script, /trap destroy EXIT/);
   assert.match(script, /tart delete/);
-  assert.match(script, /multipass delete --purge/);
+  assert.match(script, /rm -rf "\$machine_dir"/);
 });
 
 test("scripts/README.md gives the usage of both targets", () => {
@@ -35,4 +36,21 @@ test("docs/stranger-trial.md gives the protocol, the snag record, the report pat
   for (const phrase of ["repository page", "Never reads the source", "one ticket per snag", "the step", "what was seen", "what was expected", "docs/stranger-trial/<YYYY-MM-DD>-<os>.md", "newcomer-times.jsonl", "newcomer-times.md"]) {
     assert.ok(doc.includes(phrase), phrase);
   }
+});
+
+test("the linux machine is an Ubuntu Desktop made by quickget, played by quickemu with a display, and destroyed on exit", { skip: process.arch !== "x64" }, () => {
+  const bin = mkdtempSync(join(tmpdir(), "stranger-bin-"));
+  const log = join(bin, "calls.log");
+  for (const name of ["quickget", "quickemu"]) {
+    writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $* in $PWD" >> "${log}"\n`);
+    chmodSync(join(bin, name), 0o755);
+  }
+  const run = spawnSync("bash", [SCRIPT, "linux"], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: bin } });
+  assert.equal(run.status, 0, run.stderr);
+  const calls = readFileSync(log, "utf8").trim().split("\n");
+  assert.match(calls[0], /^quickget ubuntu 24\.04 in /);
+  assert.match(calls[1], /^quickemu --vm ubuntu-24\.04\.conf --display gtk in /);
+  const machineDir = calls[1].split(" in ")[1];
+  assert.match(machineDir, /stranger-trial-linux-\d{8}-\d{6}-\d+\./);
+  assert.equal(existsSync(machineDir), false);
 });
