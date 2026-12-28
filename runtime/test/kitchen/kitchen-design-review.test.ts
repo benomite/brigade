@@ -7,7 +7,6 @@ import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
-import { answerBody, readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { epicKitchen, SOUND, designKitchen } from "../support/kitchen-scenes.ts";
 
@@ -234,12 +233,5 @@ test("in `auto`, the same deliveries are judged as before: no captures asked, no
 // The design review's request, approval and send-back (#4907).
 const OPENING = "The pass approves PR #";
 const designRequests = (ticket: FakeIssue) => ticket.comments.filter((body) => body.startsWith(OPENING));
-const lastRequest = (ticket: FakeIssue) => [...ticket.comments].reverse().map(readRequest).find((one) => one?.kind === "review") as ReviewRequest;
 const waitsForChef = (ticket: FakeIssue) => ticket.labels.includes("parked:chef") && ticket.labels.includes("approved");
-// What the app does: the answer, then `parked:chef` lifted.
-function chefAnswers(ticket: FakeIssue, decision: "approve" | "send-back", text = "") {
-  const request = lastRequest(ticket);
-  ticket.comments.push(answerBody({ decision, pr: request.pr, images: request.images, change: request.change, text }));
-  ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
-}
 
