@@ -29,9 +29,15 @@ case "$target" in
     need quickget "apt install quickemu, or see https://github.com/quickemu-project/quickemu"
     need quickemu "apt install quickemu, or see https://github.com/quickemu-project/quickemu"
     machine_dir="$(mktemp -d -t "$machine.XXXXXX")"
-    destroy() { rm -rf "$machine_dir"; }
+    vm_name="ubuntu-$LINUX_RELEASE"
+    destroy() { (cd "$machine_dir" && quickemu --vm "$vm_name.conf" --kill) >/dev/null 2>&1 || true; rm -rf "$machine_dir"; }
     create() { (cd "$machine_dir" && quickget ubuntu "$LINUX_RELEASE"); }
-    play() { (cd "$machine_dir" && quickemu --vm "ubuntu-$LINUX_RELEASE.conf" --display gtk); }
+    play() {
+      (cd "$machine_dir" && quickemu --vm "$vm_name.conf" --display gtk)
+      local pid
+      pid="$(cat "$machine_dir/$vm_name/$vm_name.pid")"
+      while kill -0 "$pid" 2>/dev/null; do sleep 2; done
+    }
     ;;
   *)
     usage

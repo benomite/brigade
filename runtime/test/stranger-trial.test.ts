@@ -38,19 +38,27 @@ test("docs/stranger-trial.md gives the protocol, the snag record, the report pat
   }
 });
 
-test("the linux machine is an Ubuntu Desktop made by quickget, played by quickemu with a display, and destroyed on exit", { skip: process.arch !== "x64" }, () => {
+test("the linux machine is an Ubuntu Desktop made by quickget, played by quickemu with a display, kept until its qemu exits, then killed and destroyed", { skip: process.arch !== "x64" }, () => {
   const bin = mkdtempSync(join(tmpdir(), "stranger-bin-"));
   const log = join(bin, "calls.log");
-  for (const name of ["quickget", "quickemu"]) {
-    writeFileSync(join(bin, name), `#!/bin/sh\necho "${name} $* in $PWD" >> "${log}"\n`);
+  const stubs: Record<string, string> = {
+    quickget: `mkdir -p ubuntu-24.04\necho "quickget $* in $PWD" >> "${log}"`,
+    quickemu: `if [ "$3" = "--kill" ]; then echo "quickemu $* in $PWD" >> "${log}"; exit 0; fi
+echo "quickemu $* in $PWD" >> "${log}"
+( sleep 2; if [ -d "$PWD" ]; then echo "folder-present-when-vm-exited" >> "${log}"; fi ) >/dev/null 2>&1 &
+echo $! > ubuntu-24.04/ubuntu-24.04.pid`,
+  };
+  for (const [name, body] of Object.entries(stubs)) {
+    writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
   }
   const run = spawnSync("bash", [SCRIPT, "linux"], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: bin } });
   assert.equal(run.status, 0, run.stderr);
-  const [getCall = "", emuCall = ""] = readFileSync(log, "utf8").trim().split("\n");
+  const [getCall = "", emuCall = "", ...afterPlay] = readFileSync(log, "utf8").trim().split("\n");
   assert.match(getCall, /^quickget ubuntu 24\.04 in /);
   assert.match(emuCall, /^quickemu --vm ubuntu-24\.04\.conf --display gtk in /);
   const machineDir = emuCall.split(" in ")[1] ?? "";
   assert.match(machineDir, /stranger-trial-linux-\d{8}-\d{6}-\d+\./);
+  assert.deepEqual(afterPlay.map((line) => line.replace(/ in .*/, "")), ["folder-present-when-vm-exited", "quickemu --vm ubuntu-24.04.conf --kill"]);
   assert.equal(existsSync(machineDir), false);
 });
