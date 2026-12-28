@@ -1,8 +1,7 @@
-// The gestures of the sheet (vue/card-actions-view.js): laid from what the main process read, one button each.
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { readActions, renderCardActions } from "../src/vue/card-actions-view.js";
-import { Fake } from "./helpers/false-vue.ts";
+import { readActions, renderCardActions } from "../../../src/vue/sheet/actions.js";
+import { Fake } from "../../helpers/false-vue.ts";
 
 const project = { nom: "p" } as never;
 const one = { ticket: 5, ouvrable: true, attendu: false } as never;
