@@ -6,7 +6,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
-import { applyAgentActions, type AgentAction } from "../../src/kitchen/agents.ts";
+import { applyAgentActions, type AgentAction } from "../../src/kitchen/agents.ts"; import type { ObservedDefect } from "../../src/ticket-store/index.ts";
 import type { Gestures } from "../../src/kitchen/gestures.ts"; import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
@@ -16,7 +16,7 @@ import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitc
 import { ENV_GIT } from "../outils.ts";
 
 const MIN = 60_000;
-const DEFECT = { title: "The kitchen again launches no pass for in-pass tickets whose PRs have green CI and no conflict while no pass runs (regression of #6264)", body: "facts" };
+const DEFECT = { title: "The kitchen again launches no pass for in-pass tickets whose PRs have green CI and no conflict while no pass runs (regression of #6264)", body: "facts", proof: "a pass runs for each in-pass ticket", observed: "o/r" };
 
 // A project whose supervisor answers `answer` at each pass: Brigade's defects are `defects`, and its station (station-pause.ts) runs on the
 // test's clock. A turn is a round of the station, every quarter of an hour, then the kitchen's turn unless the station pauses, as main.ts does.
@@ -127,7 +127,7 @@ test("a ticket whose proof is made or waits its turn is never put on the chef's 
 });
 
 // Brigade's kitchen defects as `gh issue list --state all` gives them, newest first, and what the `kitchen` gesture did there.
-async function file(listed: Array<{ number: number; title: string; state: "OPEN" | "CLOSED" }>, defect: { title: string; body: string; defect?: number }) {
+async function file(listed: Array<{ number: number; title: string; state: "OPEN" | "CLOSED" }>, defect: ObservedDefect) {
   const calls: string[][] = [];
   const gh: Gh = async (args) => (calls.push(args), args[1] === "list" ? JSON.stringify(listed) : args[1] === "create" ? "https://github.com/benomite/brigade/issues/9000\n" : "");
   const lines: string[] = [];

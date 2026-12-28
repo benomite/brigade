@@ -444,7 +444,7 @@ test("the supervisor's `kitchen` gesture files one prio:0 ticket on Brigade, and
   let listed = "[]";
   const gh = async (args: string[]) => { calls.push(args); return args[1] === "list" ? listed : args[1] === "create" && args[0] === "issue" ? "https://github.com/benomite/brigade/issues/77\n" : ""; };
   const log: string[] = [];
-  const run = (who: string) => applyAgentActions([{ kitchen: { title: "A cook cannot reach main", body: "facts" } }], { act: {} as Gestures, issues: new Map(), log: (line) => log.push(line), who, gh });
+  const run = (who: string) => applyAgentActions([{ kitchen: { title: "A cook cannot reach main", body: "facts", proof: "a cook reaches main", observed: "o/r" } }], { act: {} as Gestures, issues: new Map(), log: (line) => log.push(line), who, gh });
   await run("supervisor");
   const create = calls.find((args) => args[0] === "issue" && args[1] === "create")!;
   assert.deepEqual([create[create.indexOf("-R") + 1], create[create.indexOf("--label") + 1]], ["benomite/brigade", "fire,prio:0,kitchen-defect"]);
