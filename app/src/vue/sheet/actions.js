@@ -1,12 +1,12 @@
 // @ts-check
 
-import { lineError } from "./components/line-error/line-error.js";
-import { buttonAction } from "./components/action-button/action-button.js";
-import { READ_OF, NOT_REACHED } from "./lexicon/lexicon.js";
+import { lineError } from "../components/line-error/line-error.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { READ_OF, NOT_REACHED } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bar.ts").Shown["projets"][number]} Project */
-/** @typedef {import("../facts.ts").Card} Card */
-/** @typedef {{ document: Document, brigade: Record<string, any>, block: (tag: string, text: string) => HTMLElement, actions: Map<string, import("../card-actions.ts").Proposes[] | { sans: string }>, isOpen: (project: Project, card: Card) => boolean, render: () => void, openIssue: (project: Project, ticket: number) => unknown, openPr: (project: Project, ticket: number) => unknown }} Env */
+/** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
+/** @typedef {import("../../facts.ts").Card} Card */
+/** @typedef {{ document: Document, brigade: Record<string, any>, block: (tag: string, text: string) => HTMLElement, actions: Map<string, import("../../card-actions.ts").Proposes[] | { sans: string }>, isOpen: (project: Project, card: Card) => boolean, render: () => void, openIssue: (project: Project, ticket: number) => unknown, openPr: (project: Project, ticket: number) => unknown }} Env */
 
 /** @param {Env} env @param {Project} project @param {Card} cardItem */
 export function renderCardActions(env, project, cardItem) {
@@ -36,7 +36,7 @@ export function renderCardActions(env, project, cardItem) {
   return section;
 }
 
-/** @param {Env} env @param {Project} project @param {number} ticket @param {import("../card-actions.ts").Proposes} suggests @returns {HTMLElement[]} */
+/** @param {Env} env @param {Project} project @param {number} ticket @param {import("../../card-actions.ts").Proposes} suggests @returns {HTMLElement[]} */
 export function renderCardAction(env, project, ticket, suggests) {
   const { id, libelle: wording, prix: price } = suggests;
   /** @param {() => void} gesture @param {string} help */
@@ -51,7 +51,7 @@ export function renderCardAction(env, project, ticket, suggests) {
 /** @param {Env} env @param {Project} project @param {Card} cardItem */
 export async function readActions(env, project, cardItem) {
   const { ticket, ouvrable: openable, attendu: expected } = cardItem;
-  /** @type {import("../card-actions.ts").Proposes[] | { sans: string }} */
+  /** @type {import("../../card-actions.ts").Proposes[] | { sans: string }} */
   let readOnes;
   try {
     readOnes = (await env.brigade.gestesDeFiche({ ticket, ouvrable: openable, attendu: expected })) ?? [];

@@ -59,6 +59,9 @@
       import { sentence } from "/src/vue/components/sentence/sentence.js";
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
+      import { heldCardOf } from "/src/vue/components/card/held.js";
+      import { cardOfBoard } from "/src/vue/components/card/of-board.js";
+      import { openCardOf } from "/src/vue/components/card/opened.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
@@ -167,6 +170,18 @@
         ["small", { ticket: 64, title: "Rename the export column", size: "small", fact: { text: "PR #38, +12 −3" } }],
         ["small, held", { ticket: 65, title: "Add the invoice page", size: "small", waitsFor: [61, 63] }],
       ]) show("card", label, list(card(document, { tries: 0, pr: null, url: "", ...item }, placed)));
+
+      const waitingCard = { tries: 0, pr: null, url: "", ticket: 66, title: "Choose the receipt wording", size: "large", action: "Answer", fact: { text: "Waits for you" } };
+      const heldOnTheRail = heldCardOf({ rail: document.createElement("div"), current: () => undefined, setRail: none });
+      const heldElement = card(document, waitingCard, placed);
+      heldOnTheRail.hold({ nom: "parade" }, waitingCard.ticket, "Which wording?", heldElement, heldElement);
+      heldElement.dispatchEvent(new FocusEvent("focusin"));
+      show("card", "held, the keyboard is on it", list(heldElement));
+
+      const openedElement = card(document, { ...waitingCard, ticket: 67 }, placed);
+      const sheetOfTheRail = openCardOf({ card: document.createElement("div"), rail: document.createElement("div"), forgotten: [], readConversation: none, readActions: none, readDetails: none, render: none });
+      sheetOfTheRail.open({ nom: "parade" }, cardOfBoard(waitingCard, "pass"), openedElement);
+      show("card", "opened, the sheet is laid over the rail", list(openedElement));
 
       const drawn = (band, cards) => {
         const canvas = document.createElement("canvas");
