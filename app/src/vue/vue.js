@@ -848,6 +848,7 @@ const stationsTab = holdTheStationsTab({
   relocate,
   servedOnes,
   rest: () => restTheTabStations(),
+  later: (/** @type {() => void} */ gesture, /** @type {number} */ ms) => setTimeout(gesture, ms),
   narrow,
   current: () => current,
   stationsViews: () => stationsViews,

@@ -60,7 +60,7 @@ export function holdTheStationsTab(env) {
     const now = Date.now();
     const { vuDuProjet: seenOfProject, lues: readEntries, locale, servantes: servingOnes, haut: top } = topOfProject(project, now);
     clearTimeout(minuteOfDisplacement);
-    if (top.etat === "deplacement" && top.bloque === null) minuteOfDisplacement = setTimeout(rest, top.depuis + ONE_MINUTE_MS - now);
+    if (top.etat === "deplacement" && top.bloque === null) minuteOfDisplacement = env.later(rest, top.depuis + ONE_MINUTE_MS - now);
     const or = env.orCooked(project, env.kitchenOf(project).stations);
     const server = env.serverOf(project);
     const inProgress = seenOfProject?.demenagement ?? null;
