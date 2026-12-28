@@ -509,6 +509,9 @@ the browser (`app/src/help-community.ts`).
 - **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 46,300 lines of code; the cap is
   counted like the kitchen's code (#4777, #5821): prettier-formatted, without comments or blank lines, so adding a comment
   never fails it. Prose (`.md`, `.txt`) and binary assets such as fonts and images are not counted.
+- **Where the view's files live** (`app/src/vue/`): one folder per screen, and `components/` for every shared brick; nothing is loose at the root of `app/src/vue/` besides the view's entry (`index.html`).
+- **Before writing a screen**, read the gallery's component page (`capture --gallery <dir>`, page `components`) and the list of `app/src/vue/components/`. A use similar to an existing one reuses its component. A new shared use creates its component in `app/src/vue/components/`, never inside a screen, and adds its states to the gallery's component page.
+- **A card of the app is a variant of `components/card/`** (board, held, opened, TODO, project): a cook adds a variant to that component and never writes a second card.
 - **No test launches Electron.** `main.ts` and the view only wire things up; the view is played against a fake document
   (`app/test/helpers/false-vue.ts`) and a fake bridge, and the skin is read rule by rule. What gets painted is seen by
   launching the app, or from the screens of `scripts/capture-ecran/`.
