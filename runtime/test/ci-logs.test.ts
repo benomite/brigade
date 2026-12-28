@@ -146,3 +146,11 @@ test("a red PR with no readable failed job says so instead of listing nothing (#
   const said = await ciLogsOf({ failedLogs: async () => [] }, (raw) => raw)(7);
   assert.match(said, /No failed job could be named/);
 });
+
+test("the comment to the cook and to the supervisor names each failed job, its steps and the end of its log, masked (#6325)", async () => {
+  const log = [...filler(200, "passed test_ok"), "- test_shield_blocks", "[Failed]: expected 3 to equal 5 ghp_secretvalue1234", "Totals", "Failures: 1"].join("\n");
+  const said = await ciLogsOf({ failedLogs: async () => [{ name: "gates", steps: "Set up job success; Gates failure", log }] }, (raw) => raw.replace("ghp_secretvalue1234", "[secret]"))(7);
+  assert.match(said, /\n- gates — Set up job success; Gates failure\n\n````\n/);
+  assert.match(said, /- test_shield_blocks\n\[Failed\]: expected 3 to equal 5 \[secret\]\nTotals\nFailures: 1\n````$/);
+  assert.doesNotMatch(said, /passed test_ok 100\n|ghp_secret/);
+});
