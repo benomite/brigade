@@ -69,6 +69,8 @@ case "$target" in
         ;;
       *) refuse "linux trial needs a Linux, macOS or Windows computer, this one is $(host_os)" ;;
     esac
+    need quickget "the linux trial makes its machine with quickget, from the quickemu package"
+    need quickemu "the linux trial plays its machine with quickemu"
     echo "linux trial on $(host_os)/$arch: image ubuntu $LINUX_RELEASE ($arch), hypervisor $hypervisor, played by quickemu"
     machine_dir="$(mktemp -d -t "$machine.XXXXXX")"
     vm_name="ubuntu-$LINUX_RELEASE"

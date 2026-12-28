@@ -93,6 +93,15 @@ for (const [uname, arch, os, hypervisor, image] of [
   });
 }
 
+for (const missing of ["quickget", "quickemu"]) {
+  test(`a capable host without ${missing} stops with exit 1 and says it is missing`, () => {
+    const present = Object.entries(vmStubs("/dev/null")).filter(([name]) => name !== missing);
+    const run = runLinuxTrial(stubDir({ ...hostStubs("Linux", "x86_64"), ...Object.fromEntries(present) }));
+    assert.equal(run.status, 1, run.stderr);
+    assert.match(run.stderr, new RegExp(`missing on this computer: ${missing}`));
+  });
+}
+
 test("a host that cannot run a virtual machine gets a plain message naming what it lacks", () => {
   const cases: [Record<string, string>, Record<string, string>, RegExp][] = [
     [hostStubs("Linux", "riscv64"), {}, /x86_64 or arm64 computer, this one is riscv64/],
