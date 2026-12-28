@@ -23,7 +23,7 @@ import { signOutsideLine } from "./sign-outside-line.js";
 /** @typedef {import("../../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
 
-/** @param {any} env ce que la vue tient et prête au rail : ses éléments, ses cartes lues, ses gestes ; les valeurs qui changent (`openOne`, `phoneSeen`, `gestureOfKnowHow`, `actionsOfTodo`) sont des fonctions qui les lisent à l'appel. */
+/** @param {any} env */
 export function holdTheRail(env) {
   const { draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL } = env;
   /** @type {Map<string, string>} */

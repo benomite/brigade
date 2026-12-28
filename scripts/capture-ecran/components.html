@@ -3,8 +3,6 @@
   <head>
     <meta charset="utf-8" />
     <title>components</title>
-    <!-- The gallery's page of components: the real modules and styles of app/src/vue/components/, each in all its states.
-         A folder of components/ with no section here fails scripts/capture-ecran/test/gallery.test.ts. -->
     <link rel="stylesheet" href="/src/vue/tokens.css" />
     <link rel="stylesheet" href="/src/vue/components/button/button.css" />
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
@@ -21,7 +19,6 @@
     <style>
       body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
       h1 { font-size: 20px; margin: 0 0 16px; }
-      /* Two columns: the page stays under the 4,096 pixels a proof screen may have. */
       #components { columns: 2; column-gap: 24px; }
       section[data-component] { break-inside: avoid; margin: 0 0 24px; padding: 16px; background: var(--surface-raised); border-radius: var(--radius-card); max-width: 760px; }
       section[data-component] > h2 { font: 600 13px "JetBrains Mono", monospace; margin: 0 0 12px; }
@@ -63,7 +60,6 @@
       import { toggleSwitch } from "/src/vue/components/switch/switch.js";
 
       const none = () => {};
-      // One labelled state of a component, in its section.
       const show = (name, label, ...elements) => {
         const row = document.createElement("div");
         row.className = "state";
@@ -147,7 +143,6 @@
       sheetOfTheRail.open({ nom: "parade" }, cardOfBoard(waitingCard, "pass"), openedElement);
       show("card", "opened, the sheet is laid over the rail", list(openedElement));
 
-      // A fictional screen, drawn the same way at each run: a header band and two cards, in the given colors.
       const drawn = (band, cards) => {
         const canvas = document.createElement("canvas");
         [canvas.width, canvas.height] = [320, 200];
