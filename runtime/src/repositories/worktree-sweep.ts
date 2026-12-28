@@ -7,7 +7,7 @@ import { type Git, attempt } from "../shared/index.ts";
 const WORKTREE_SWEEP_EVERY_MS = 10 * 60_000;
 type Context = { act: Pick<Gestures, "state">; git: Git; clone: string; worktrees: string; runs: string; now: () => number; log: (line: string) => void };
 
-const TICKET = new RegExp(`^(?![a-z-]*-pr-\\d)(?:[a-z][a-z-]*-)?(\\d+)(?:${LEGACY_SUFFIX})?(?:\\.tools\\.json|\\.commit|\\.ci)?$`);
+const TICKET = new RegExp(`^(?![a-z-]*-pr-\\d)(?:[a-z][a-z-]*-)?(\\d+)(?:${LEGACY_SUFFIX})?(?:\\.tools\\.json|\\.exports\\.sh|\\.commit|\\.ci)?$`);
 export const ticketOfWorktree = (name: string): number | null => Number(TICKET.exec(name)?.[1]) || null;
 
 export function worktreeSweeper({ act, git, clone, worktrees, runs, now, log }: Context) {

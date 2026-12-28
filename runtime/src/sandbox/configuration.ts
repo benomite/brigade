@@ -23,10 +23,10 @@ export const FORBIDDEN_READS = [
   ".config/brigade",
 ];
 
-export type Cook = { worktree: string; caches: string[]; hotes: HostRule[]; home: string; prod?: string[]; lit?: string[]; brigade?: boolean; services?: ServiceLocal[]; declaration?: SandboxDeclaration; etat?: string; lecture?: boolean };
+export type Cook = { worktree: string; caches: string[]; hotes: HostRule[]; home: string; prod?: string[]; lit?: string[]; brigade?: boolean; services?: ServiceLocal[]; declaration?: SandboxDeclaration; etat?: string; lecture?: boolean; exports?: string };
 
 export type Settings = {
-  env: { npm_config_manage_package_manager_versions: "false" };
+  env: { npm_config_manage_package_manager_versions: "false"; CLAUDE_ENV_FILE?: string };
   sandbox: {
     enabled: true;
     failIfUnavailable: true;
@@ -126,7 +126,7 @@ export function configure(cook: Cook): SandboxConfig {
   return {
     modeDePermission: setup ? "default" : "dontAsk",
     reglages: {
-      env: { npm_config_manage_package_manager_versions: "false" },
+      env: { npm_config_manage_package_manager_versions: "false", ...(cook.exports === undefined ? {} : { CLAUDE_ENV_FILE: cook.exports }) },
       sandbox: {
         enabled: true,
         failIfUnavailable: true,
