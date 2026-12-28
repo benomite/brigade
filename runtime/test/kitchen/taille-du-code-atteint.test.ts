@@ -37,6 +37,7 @@ const CEILINGS: Record<string, number> = {
   "ticket-store": 80,
   tools: 700,
   update: 990,
+  "worktree-setup": 180,
 };
 // What a cook reads first: the entry points (`kitchen/main.ts` and the table of docs/runtime/README.md) and every interface.
 const FIRST_READ_LIMIT = 1280;
