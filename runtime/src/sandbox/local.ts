@@ -61,7 +61,7 @@ export function inLocalSandbox(sandbox: LocalSandbox | null | undefined, args: s
       const declaration = readSandboxDeclaration(sandbox.declaration());
       if (declaration !== null) return setUpSandbox(args, configure({ ...cook, declaration }));
     } catch (error) {
-      sandbox.avertir?.(`brigade : la déclaration de bac à sable du projet ne s'applique pas, ce lancement part sans elle — ${error instanceof Error ? error.message : String(error)}`);
+      (sandbox.avertir ?? console.error)(`brigade : la déclaration de bac à sable du projet ne s'applique pas, ce lancement part sans elle — ${error instanceof Error ? error.message : String(error)}`);
     }
   }
   return setUpSandbox(args, configure(cook));
