@@ -17,7 +17,7 @@ import { holdWelcome } from "./welcome/welcome.js";
 import { holdConnectionOfPhone } from "./connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
 import { folded, hover } from "./bricks.js";
-import { renderSheet } from "./sheet/sheet.js";
+import { renderSheet, waitsForRow } from "./sheet/sheet.js";
 import { lineError } from "./components/line-error/line-error.js";
 import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
@@ -499,6 +499,7 @@ function show() {
   aFocus = undefined;
   if (focuses !== undefined && !focuses.cadre.hidden) focuses.xterm.focus();
 }
+const SECOND_OPENING = "the second is opening…";
 // Un projet qui ne s'ouvre pas n'a pas de second : la colonne dit pourquoi, à sa place.
 /** @param {boolean} openable @param {Terminal | undefined} shows */
 function setSecond(openable, shows) {
@@ -514,7 +515,8 @@ function setSecond(openable, shows) {
       ? `“${current.nom}” does not open: ${current.refus} — it has no second`
       : notWrittenSecond !== ""
         ? notWrittenSecond
-        : (shows?.note ?? (openable ? "the second is opening…" : ""));
+        : (shows?.note ?? (openable ? SECOND_OPENING : ""));
+  columnSecond.toggleAttribute("data-opening", note === SECOND_OPENING);
   // Un second que la fenêtre rechargée n'a pas pu rattacher : sa ligne, et de quoi le reprendre (il est relancé sur son fil, terminals.ts).
   if (shows?.aReprendre === true && note === shows.note) noteSecond.replaceChildren(note, " ", button("resume", () => brigade.ecrire(shows.id, "")));
   else noteSecond.textContent = note;
@@ -772,7 +774,7 @@ function renderCard() {
     ...(one.tries > 0 ? [["tries", `${one.tries} of 3`]] : []),
     ...(one.epic === undefined ? [] : [["epic", `#${one.epic}`]]),
     ...(one.pr === null ? [] : [["PR", `#${one.pr.number}${one.lines === undefined ? "" : `, +${one.lines.added} \u2212${one.lines.removed}`}`]]),
-    ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [["waits for", one.waitsFor.map((n) => `#${n}`).join(", ")]]),
+    ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [waitsForRow(one.waitsFor)]),
   ];
   const close = Object.assign(button(narrow() ? "Back to the project" : "Close", sheet.close, "discret"), { className: "fermer", title: narrow() ? "back to the project (Esc)" : "close the sheet (Esc)" });
   card.ariaLabel = `the sheet of #${ticket}`;

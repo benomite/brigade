@@ -9,7 +9,7 @@ import type { Conversation } from "../../../app/src/card-conversations.ts";
 import { PROJETS, RENDUS as FIGEES } from "./cuisine-figee.ts";
 import { RENDUS as EPOPEES } from "./cuisine-epopees.ts";
 
-const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "fil repris : la session d'hier", arrete: false };
+const SECOND: Terminal = { id: 1, projet: "parade", genre: "second", titre: "second · claude", note: "thread resumed: yesterday's session", arrete: false };
 const issue = (n: number) => `https://github.com/chef/parade/issues/${n}`;
 const DEPART = (EPOPEES.parade as Rendu).facts;
 

@@ -36,7 +36,7 @@ const shows = (pose: Fake): boolean => !pose.hidden && (pose.parentElement === n
 describe("Settings in two parts", () => {
   test("the page holds In this app, then In the repository, then the removal, in that order", () => {
     const html = readFileSync(join(import.meta.dirname, "../../../src/vue/index.html"), "utf8");
-    const page = html.slice(html.indexOf('<section id="etat"'), html.indexOf('<p id="lu-onglet"'));
+    const page = html.slice(html.indexOf('<section id="etat"'), html.indexOf('<div id="reglages-machine"'));
     const at = (needle: string) => page.indexOf(needle);
     assert.ok(at(">In this app<") < at(">In the repository<") && at(">In the repository<") < at('id="retrait"'));
     assert.ok(at('id="sigle"') < at(">In the repository<") && at('id="fiche-du-projet"') > at(">In the repository<"));
@@ -54,13 +54,36 @@ describe("Settings in two parts", () => {
     assert.equal(vue.appels.filter(({ geste }) => geste === "colorer").length, 1);
   });
 
-  test("In the repository shows the project sheet with its Save, and says so when the project has none", async () => {
+  test("In the repository shows the project sheet with its Save, and is absent when the project has none: no empty section (#6435)", async () => {
     const withSheet = await play({ lireUnFichierDuProjet: () => JSON.stringify(SHEET), ecrireUnFichierDuProjet: async () => undefined });
     assert.ok(shows(withSheet.element("reglages-projet")));
     assert.ok(withSheet.element("fiche-du-projet").descendants().some((pose) => pose.dataset.geste === "enregistrer"));
-    const without = await play({ lireUnFichierDuProjet: () => null as never });
-    assert.ok(shows(without.element("reglages-projet")));
-    assert.match(without.element("fiche-du-projet").textContent, /No project sheet yet/);
+    const without = await play({ lireUnFichierDuProjet: () => null as never, ecrireUnFichierDuProjet: async () => undefined });
+    assert.equal(shows(without.element("reglages-projet")), false);
+    assert.equal(without.element("fiche-du-projet").children.length, 0);
+  });
+
+  test("every row's label starts with a capital, as the others do (#6435)", async () => {
+    const vue = await play({ lireUnFichierDuProjet: () => JSON.stringify(SHEET), ecrireUnFichierDuProjet: async () => undefined });
+    const names = ["sigle", "couleurs", "barre-de-menus", "fiche-du-projet", "retrait"].flatMap((id) => vue.element(id).descendants().filter((pose) => pose.className === "nom").map((pose) => pose.textContent.trim()));
+    assert.ok(names.length >= 5, names.join(" | "));
+    for (const name of names) assert.match(name, /^[A-Z]/, `"${name}" starts in lower case`);
+  });
+
+  test("the colors are folded behind Change: the worn color and its name, the palette opened by one row, folded again by a choice (#6435)", async () => {
+    const vue = await play();
+    const rows = vue.element("couleurs").children.filter(({ className }) => className.startsWith("reglage"));
+    assert.equal(rows.length, 2);
+    const folds = rows.map((row) => row.descendants().find((pose) => pose.balise === "details") ?? assert.fail("no fold"));
+    const opened = (fold: Fake) => (fold as unknown as { open: boolean }).open;
+    assert.deepEqual(folds.map((fold) => [opened(fold), fold.dessous("summary")[0]?.textContent]), [[false, "Change"], [false, "Change"]]);
+    (folds[0] as unknown as { open: boolean }).open = true;
+    folds[0]!.declencher("toggle");
+    (folds[0]!.descendants().find((pose) => pose.className === "teinte") ?? assert.fail("no color dot")).click();
+    await repos();
+    assert.equal(vue.appels.filter(({ geste }) => geste === "colorer").length, 1);
+    const after = vue.element("couleurs").descendants().filter((pose) => pose.balise === "details");
+    assert.deepEqual(after.map(opened), [false, false]);
   });
 
   test("Remove from the app… asks a yes first, and a refusal is read under its row", async () => {

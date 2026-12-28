@@ -42,7 +42,7 @@ export function parcoursPremierProjet(dit: string, pret: boolean, etapes: Etape[
           stationsDuCompte: { state: "listed", stations: [], unreadable: [] },
           projetsServis: { depots: [] },
           servirUnProjet: { depots: ["chef/cantine"] },
-          checkRepoSetup: pret ? { ready: true, missingBindings: [], missingLabels: [] } : { ready: false, missingBindings: ["Branche d'intégration", "Gates", "Zones de fichiers"], missingLabels: ["fire", "taken"] },
+          checkRepoSetup: pret ? { ready: true, missingBindings: [], missingLabels: [] } : { ready: false, missingBindings: ["Integration branch", "Gates", "File zones"], missingLabels: ["fire", "taken"] },
           departDuProjet: depart,
           ...premier,
           espace: [SECOND],
