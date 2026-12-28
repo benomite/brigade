@@ -1,9 +1,7 @@
-// Le rail d'une lecture périmée, d'un refus de GitHub et d'une lecture absente (#3008) : l'état de lecture
-// `{ reading, readAt, stale, refusal }`, joué avec des fixtures devant un faux document.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { tellTheRead, setTheRead, type StateOfRead } from "../../src/vue/rail-read-stale.js";
-import { Fake } from "../helpers/false-vue.ts";
+import { tellTheRead, setTheRead, type StateOfRead } from "../../../src/vue/rail/read-stale.js";
+import { Fake } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
 const a = (hour: number, minute: number) => new Date(2026, 10, 9, hour, minute).getTime();

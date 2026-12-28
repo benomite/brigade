@@ -1,7 +1,6 @@
-// La raison d'une lecture ratée, en une ligne (vue/reason-of-failure.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { reasonOfTheFailure } from "../src/vue/reason-of-failure.js";
+import { reasonOfTheFailure } from "../../../src/vue/rail/reason-of-failure.js";
 
 describe("reason of the failure", () => {
   it("is the first line of what a failed read said, and nothing for a board", () => {

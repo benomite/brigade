@@ -6,45 +6,40 @@ import { holdMigration } from "./migration/migration.js";
 import { holdWelcome } from "./welcome/welcome.js";
 import { holdConnectionOfPhone } from "./connection-github/connection-github.js";
 import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
-import { folded, hover } from "./bricks.js";
-import { renderSheet, waitsForRow } from "./sheet/sheet.js";
-import { lineError } from "./components/line-error/line-error.js";
+import { holdTheSheet } from "./sheet/hold-the-sheet.js";
 import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
-import { card as cardOfTheBoard } from "./components/card/card.js";
-import { shapeOf, brand as brandOfPill, pill as pillOfTheFamily } from "./components/pill/pill.js";
-import { holdTheStationsTab } from "./stations/stations-of-project.js";
+import { shapeOf, brand as brandOfPill } from "./components/pill/pill.js";
 import { holdTheAgents } from "./agents/agents.js";
 import { openCardOf } from "./components/card/opened.js";
 import { conversationsOfCards } from "./sheet/conversations.js";
-import { renderCardActions, readActions } from "./sheet/actions.js";
+import { readActions } from "./sheet/actions.js";
 import { heldCardOf } from "./components/card/held.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { holdTheDesignReview } from "./design-review/open-design.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
-import { FIELD_OF_CARD, detailsOfCard } from "./components/card-todo/card-todo.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
-import { rowOfSecond } from "./todo-card/ask-at-second.js";
 import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
 import { setOpinionOfTodo } from "./todo/opinion-todo.js";
-import { LIST_OF_CHEF, isRed } from "./todo/todo.js";
-import { shortDuration } from "./kitchen-board/kitchen-board.js";
+import { LIST_OF_CHEF } from "./todo/todo.js";
 import { narrowScreen } from "./project/narrow/narrow.js";
-import { lineParked } from "./kitchen/kitchen.js";
-import { setRepositoryHeld } from "./installation-project/repository-held.js";
 import { setCooking as setCookingOf } from "./rail/set-cooking.js";
+import { sayOfNoRail as sayOfNoRailOf } from "./rail/say-of-no-rail.js";
+import { cardOnTheRail as cardOnTheRailOf } from "./rail/card-on-the-rail.js";
 import { holdTheRail } from "./rail/set-the-rail.js";
-import { sentenceOfTop } from "./stations/state.js";
+import { holdTheStaleRail } from "./rail/hold-the-stale-rail.js";
+import { holdTheCardsResolved } from "./rail/hold-the-cards-resolved.js";
+import { holdTheCardsOfOthers } from "./rail/hold-the-cards-of-others.js";
+import { holdTheStationsTab } from "./stations/stations-of-project.js";
 import { choiceOfStation, HERE } from "./stations/choice.js";
 import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from "./installation-project/installation-project.js";
-import { tellTheRead, setTheRead } from "./rail-read-stale.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { lineReadOnly } from "./read-only/read-only.js";
-import { hourShort, staleSentence } from "./rail-age.js";
-import { inMovement, holdTheMove } from "./move-of-kitchen.js";
+import { hourShort } from "./rail/age-of-rail.js";
+import { holdTheKitchen } from "./kitchen/hold-the-kitchen.js";
 import { holdTheKnowledgeOfProjects } from "./knowledge-of-projects.js";
 import { findAgainTheTerminals } from "./terminals-found-again.js";
 import { markRepository } from "./mark-of-drop.js";
@@ -54,12 +49,10 @@ import { holdTheAddition } from "./addition-of-project.js";
 import { holdTheOpeningOfProject } from "./open-project.js";
 import { holdTheHome, colorOfTheHome } from "./home-of-projects.js";
 import { holdTheDemo } from "./demo/demo.js";
-import { questionsOfCards } from "./rail/questions-of-cards.js";
 import { tabMemory } from "./tab-memory.js";
-import { reasonOfTheFailure } from "./reason-of-failure.js";
-import { resolvedBetweenTime } from "./resolved-between-time.js";
+import { reasonOfTheFailure } from "./rail/reason-of-failure.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
-import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, READ_OF, NOT_REACHED } from "./lexicon.js";
+import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_REACHED } from "./lexicon.js";
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
@@ -88,7 +81,11 @@ function serverOf(project) {
 }
 /** @param {string} name */
 const projectOf = (name) => configuration.projets.find((project) => project.nom === name);
-/** @template {HTMLElement} T @param {string} id @returns {T} */
+/**
+ * @template {HTMLElement} T
+ * @param {string} id
+ * @returns {T}
+ */
 const element = (id) => /** @type {T} */ (document.getElementById(id));
 const bar = element("projets");
 const all = element("tous");
@@ -162,20 +159,29 @@ function depotsServedHere() {
   const reading = servedOnes.etat?.lecture;
   return reading !== undefined && "depots" in reading ? reading.depots : undefined;
 }
-/** @param {Project} project @returns {boolean | undefined} */
+/**
+ * @param {Project} project
+ * @returns {boolean | undefined}
+ */
 function servedByThisComputer(project) {
   const repository = repositoryOf(project);
   const served = depotsServedHere();
   if (repository === "" || served === undefined) return undefined;
   return lists(served, repository);
 }
-/** @param {readonly string[]} served @param {string} repository */
+/**
+ * @param {readonly string[]} served
+ * @param {string} repository
+ */
 const lists = (served, repository) => served.some((one) => one.toLowerCase() === repository.toLowerCase());
 const additionOfStation = holdTheAdditionOfStation({
   servirIci: (repository) => serveHereTheRepository(repository),
   rendre: () => restTheTabStations(),
 });
-/** @param {string} repository @returns {Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed>} */
+/**
+ * @param {string} repository
+ * @returns {Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed>}
+ */
 async function serveHereTheRepository(repository) {
   const rendered = (await brigade.servirUnProjet?.(repository, true)) ?? { refus: NOT_REACHED(`${THIS_COMPUTER}'s station`) };
   void servedOnes.lire();
@@ -197,12 +203,6 @@ const agentsOfProject = holdTheAgents(document, { stations: (name) => { const pr
 const othersUnfolded = new Set();
 /** @type {Map<string, string>} */
 const draftsOfLooks = new Map();
-const lineOfStationsOfProject = Object.assign(document.createElement("p"), { ariaLive: "polite" });
-const choiceOfMove = Object.assign(document.createElement("section"), { className: "demenagement", ariaLabel: "Move the kitchen", hidden: true });
-const theMove = holdTheMove(choiceOfMove);
-const moveSays = Object.assign(document.createElement("p"), { className: "demenagement-dit", ariaLive: "polite" });
-const repositoryHeld = Object.assign(document.createElement("div"), { hidden: true });
-stationsOfProject.append(lineOfStationsOfProject, choiceOfMove, moveSays, repositoryHeld);
 /** @type {Map<number, { terminal: Terminal, xterm: Xterm, ajuste: FitAddon, cadre: HTMLDivElement }>} */
 const views = new Map();
 /** @type {Map<string, string>} */
@@ -259,7 +259,10 @@ let homeSeen;
 let phoneSeen;
 /** @type {Map<string, Drawable>} */
 const heldOnes = new Map();
-/** @param {{ nom: string }} project @returns {string | undefined} */
+/**
+ * @param {{ nom: string }} project
+ * @returns {string | undefined}
+ */
 function readOnlyOf(project) {
   return tableauOf(project.nom)?.lectureSeule?.depot;
 }
@@ -268,7 +271,10 @@ const tableauOf = (name) => {
   const held = heldOnes.get(name);
   return held !== undefined && "tableau" in held ? held.tableau : undefined;
 };
-/** @param {string} name @param {string} wording */
+/**
+ * @param {string} name
+ * @param {string} wording
+ */
 const counterOf = (name, wording) => tableauOf(name)?.compteurs.find(({ libelle }) => libelle === wording)?.nombre;
 /** @type {Map<string, string>} */
 const outsideLines = new Map();
@@ -292,14 +298,13 @@ function markRead(project) {
 const repositories = new Map();
 /** @type {Map<string, HTMLElement>} */
 const pills = new Map();
-/** @type {Map<string, { titre: string } | { sans: string } | undefined>} */
-const titles = new Map();
 /** @type {Map<string, { envoi: true } | { parti: string } | { refus: string }>} */
 const requestsAtSecond = new Map();
 /** @type {Map<string, import("../card-actions.ts").Proposes[] | { sans: string }>} */
 const cardsActions = new Map();
-/** @type {Map<string, import("../details-github.ts").Details>} */
-const detailsOfCards = new Map();
+const cardsOfOthers = holdTheCardsOfOthers({ document, brigade, rail, heldOnes, current: () => current, setRail, messageOf, sheet: () => sheet, heldCard: () => heldCard, todoEnv: () => todoEnv, requestsAtSecond, openIssue, askAtSecond });
+const { renderCardOfOthers, titles } = cardsOfOthers;
+const { renderCard, readDetails } = holdTheSheet({ document, brigade, card, rail, content, narrow, button, messageOf, sheet: () => sheet, talks: () => talks, actionsEnv: () => actionsEnv, todoEnv: () => todoEnv, titles: () => titles });
 const sheet = openCardOf({ card, rail, forgotten: [cardsActions, requestsAtSecond], readConversation: (project, ticket) => talks.read(project, ticket), readActions: (project, one) => readActions(actionsEnv, project, one), readDetails: (project, one) => readDetails(project, one), render: () => renderCard() });
 const talks = conversationsOfCards({ brigade, isOpen: (project, ticket) => sheet.cardOf(project, ticket), isOpenByName: (name, ticket) => sheet.one?.project.nom === name && sheet.one.card.ticket === ticket, render: () => renderCard() });
 const actionsEnv = { document, brigade, block: (/** @type {string} */ tag, /** @type {string} */ text) => block(tag, text), actions: cardsActions, isOpen: (/** @type {Project} */ project, /** @type {import("../facts.ts").Card} */ one) => sheet.cardOf(project, one.ticket) && sheet.one?.card === one, render: () => renderCard(), openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => openIssue(project, ticket), openPr: (/** @type {Project} */ project, /** @type {number} */ ticket) => openPr(project, ticket) };
@@ -310,7 +315,13 @@ let updateVue;
 let stationsViews;
 /** @type {import("../projects/projects.ts").SeenOfProjects | undefined} */
 let projectsSeen;
-let moveSaysFor = { projet: "", dit: "", refus: false, detail: "" };
+/** @type {Map<string, { de: string, vers: string, depuis: number }>} */
+const displacementsRequests = new Map();
+const kitchen = holdTheKitchen({
+  document, brigade, stationsOfProject, current: () => current, projectSeen, stationsViews: () => stationsViews, projectsSeen: () => projectsSeen, workstation: () => WORKSTATION,
+  servedByThisComputer, narrow, tabOf, tabRail: RAIL, tabStations: STATIONS, itselfLit, restTheTabStations, displacementsRequests, button, block, messageOf,
+});
+const { kitchenOf, orCooked, displacementOf, refusalOfMove, theMove, relocate, openTheChoiceOfMachine, setStationsOfProject } = kitchen;
 /** @param {string} name */
 const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let WORKSTATION = { nom: THIS_COMPUTER, mac: true };
@@ -386,7 +397,10 @@ function show() {
           ...(narrow() && phoneSeen === undefined ? [ofPage(CONVERSATION_TAB)] : []),
         ]),
   );
-  /** @param {string} title @param {number | undefined} id */
+  /**
+ * @param {string} title
+ * @param {number | undefined} id
+ */
   const terminal = (title, id) => tab(title, () => showARight(id), current !== undefined && (id === undefined ? right === undefined || right.terminal.genre === "second" : id === right?.terminal.id));
   tabsTerminals.replaceChildren(
     ...(current === undefined
@@ -424,7 +438,10 @@ function show() {
   if (focuses !== undefined && !focuses.cadre.hidden) focuses.xterm.focus();
 }
 const SECOND_OPENING = "the second is opening…";
-/** @param {boolean} openable @param {Terminal | undefined} shows */
+/**
+ * @param {boolean} openable
+ * @param {Terminal | undefined} shows
+ */
 function setSecond(openable, shows) {
   const conversation = conversationShown();
   columnSecond.hidden = current === undefined || (narrow() && !conversation);
@@ -443,18 +460,28 @@ function setSecond(openable, shows) {
   else noteSecond.textContent = note;
   thread.hidden = !openable || phoneSeen !== undefined;
 }
-/** @param {string} project @param {Terminal} terminal */
+/**
+ * @param {string} project
+ * @param {Terminal} terminal
+ */
 function keep(project, terminal) {
   receive(terminal);
   if (terminal.genre === "second") aRight.delete(project);
   else aRight.set(project, terminal.id);
   if (project === current?.nom) aFocus = terminal.id;
 }
-/** @param {string} text @param {(() => void) | undefined} gesture @param {import("./components/button/button.js").Kind} [kind] */
+/**
+ * @param {string} text
+ * @param {(() => void) | undefined} gesture
+ * @param {import("./components/button/button.js").Kind} [kind]
+ */
 function button(text, gesture, kind = "secondaire") {
   return buttonOfTheFamily(document, text, gesture, { sorte: kind });
 }
-/** @param {string} text @param {() => void} gesture */
+/**
+ * @param {string} text
+ * @param {() => void} gesture
+ */
 function clickable(text, gesture) {
   const created = document.createElement("button");
   created.textContent = text;
@@ -477,11 +504,19 @@ function logoOfBrigade() {
   }
   return svg;
 }
-/** @param {string} text @param {() => void} gesture @param {boolean} selected */
+/**
+ * @param {string} text
+ * @param {() => void} gesture
+ * @param {boolean} selected
+ */
 function tab(text, gesture, selected) {
   return Object.assign(clickable(text, gesture), { role: "tab", ariaSelected: String(selected) });
 }
-/** @param {string} sign @param {string} name @param {() => void} gesture */
+/**
+ * @param {string} sign
+ * @param {string} name
+ * @param {() => void} gesture
+ */
 function icon(sign, name, gesture) {
   const created = clickable(sign, gesture);
   created.title = name;
@@ -532,7 +567,10 @@ async function openShell() {
   choiceOfMachine = { projet: project.nom, machines };
   show();
 }
-/** @param {string} project @param {string} machine */
+/**
+ * @param {string} project
+ * @param {string} machine
+ */
 async function openOn(project, machine) {
   choiceOfMachine = undefined;
   notWrittenSecond = "";
@@ -554,28 +592,16 @@ listMachines.addEventListener("keydown", (event) => {
   choiceOfMachine = undefined;
   show();
 });
-/** @param {string} balise @param {string} text @param {string} [className] */
+/**
+ * @param {string} balise
+ * @param {string} text
+ * @param {string} [className]
+ */
 function block(balise, text, className = "") {
   const created = document.createElement(balise);
   created.textContent = text;
   if (className !== "") created.className = className;
   return created;
-}
-/** @param {{ line: string, detail: string }} older */
-function olderKitchen(older) {
-  const fold = document.createElement("details");
-  fold.append(block("summary", older.line), block("p", older.detail));
-  return fold;
-}
-/** @param {{ line: string, detail: string }} refusal */
-function refusedKitchen(refusal) {
-  return folded(document, { titre: refusal.line, resume: "" }, [block("p", refusal.detail)]);
-}
-const AT_PHONE = "GitHub was reached, and did not give this project's queue as the app expects. This phone tries again every 30 s.";
-/** @param {Project} project @param {import("../box.ts").Failure & { projet: string }} receivedOne @param {string} morePilotable ce qui se dit d'une box jointe dont le code ne dit aucun cas */
-function obtainedInOneLine(project, receivedOne, morePilotable) {
-  const [line, suite] = receivedOne.atteinte ? ["the station answered, but not as the app expects", morePilotable] : ["the station did not answer", undefined];
-  return [lineError(document, line, suite === undefined ? receivedOne.erreur : `${receivedOne.erreur}\n\n${suite}`)];
 }
 function tint() {
   document.documentElement.style.setProperty("--accent", (adds ? undefined : current?.couleurs?.accent) ?? "");
@@ -585,7 +611,10 @@ function setOpinion(said) {
   opinion.replaceChildren(block("strong", said.titre), ...said.lignes.map((line) => block("p", line)), button("Got it", () => (opinion.hidden = true)));
   opinion.hidden = false;
 }
-/** @param {string} word @param {string | undefined} your */
+/**
+ * @param {string} word
+ * @param {string | undefined} your
+ */
 function pill(word, your) {
   const created = brandOfPill(document, your);
   created.title = word;
@@ -618,105 +647,11 @@ function markPill(name) {
   entry.title = `${name} — ${said}`;
   entry.ariaLabel = entry.title;
 }
-/** @param {Project} project @param {import("../facts.ts").Card} cardItem */
-function renderCardOfOthers(project, cardItem) {
-  const { ticket, titre: title, ouvrable: openable, attendu: expected } = cardItem;
-  const cardKey = `${project.nom}#${ticket}`;
-  if (title === undefined && openable && !titles.has(cardKey)) void readTitle(project, ticket);
-  const named = title ?? /** @type {{ titre?: string } | undefined} */ (titles.get(cardKey))?.titre;
-  if (expected && cardItem.todo !== undefined) {
-    const [made] = setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo, { title: named, openSheet: (element) => sheet.open(project, cardItem, element) });
-    return heldCard.hold(project, ticket, cardItem.todo.question, made, made);
-  }
-  const asksTheChef = expected || isRed(cardItem);
-  const gestures = {
-    openIssue: () => { if (openable) void openIssue(project, ticket); },
-    openCard: (/** @type {unknown} */ _, /** @type {HTMLElement} */ element) => sheet.open(project, cardItem, element),
-    showCard: () => undefined,
-  };
-  const made = cardOfTheBoard(document, /** @type {any} */ ({ ticket, title: named ?? `Ticket #${ticket}`, size: asksTheChef ? "large" : "medium", ...(cardItem.ligne === undefined ? {} : { fact: { text: cardItem.ligne } }) }), { gestures });
-  const number = /** @type {HTMLElement} */ (made.children[0]?.children[0]);
-  if (!openable) number.title = "the address GitHub returned for this ticket is not https: the app does not open it";
-  if (asksTheChef && cardItem.qui === undefined) made.children[0]?.append(pillOfTheFamily(document, "awaiting", "awaiting you"));
-  made.addEventListener("click", (/** @type {Event} */ event) => {
-    const target = /** @type {Element | null | undefined} */ (event.target);
-    if (target?.closest?.("button, a, summary, input, textarea, select, form") || String(globalThis.getSelection?.() ?? "") !== "") return;
-    sheet.open(project, cardItem, made);
-  });
-  if (cardItem.parque !== undefined) {
-    made.dataset.parque = "";
-    made.append(lineParked(document, cardItem.parque));
-  }
-  if (cardItem.signal !== undefined) made.append(block("p", cardItem.signal, "signal"));
-  if (expected && cardItem.chef !== undefined) {
-    made.dataset.form = "read";
-    made.append(detailsOfCard(document, cardItem.chef.texte));
-  }
-  if (expected) {
-    const second = requestsAtSecond.get(cardKey);
-    made.append(rowOfSecond(document, ticket, second, () => void askAtSecond(project, ticket, () => brigade.passerAuSecond(project.nom, ticket, null))));
-  }
-  return made;
-}
-function renderCard() {
-  card.hidden = sheet.one === undefined;
-  rail.inert = !content.hidden || !card.hidden;
-  if (sheet.one === undefined) return card.replaceChildren();
-  const { project, card: cardItem } = sheet.one;
-  const { ticket, fiche, tableau: board } = cardItem;
-  const key = `${project.nom}#${ticket}`;
-  const one = board?.carte;
-  const priority = "valeur" in fiche.priorite ? [["priority", fiche.priorite.valeur]] : [];
-  const lines = one === undefined ? [...priority, ...cardItem.dit.filter(({ libelle }) => libelle !== "right now").map(({ libelle, valeur }) => [libelle, valeur])] : [
-    ...(one.durationMs === undefined ? [] : [["time", shortDuration(one.durationMs)]]),
-    ...(one.tries > 0 ? [["tries", `${one.tries} of 3`]] : []),
-    ...(one.epic === undefined ? [] : [["epic", `#${one.epic}`]]),
-    ...(one.pr === null ? [] : [["PR", `#${one.pr.number}${one.lines === undefined ? "" : `, +${one.lines.added} \u2212${one.lines.removed}`}`]]),
-    ...(one.waitsFor === undefined || one.waitsFor.length === 0 ? [] : [waitsForRow(one.waitsFor)]),
-  ];
-  const close = Object.assign(button(narrow() ? "Back to the project" : "Close", sheet.close, "discret"), { className: "fermer", title: narrow() ? "back to the project (Esc)" : "close the sheet (Esc)" });
-  card.ariaLabel = `the sheet of #${ticket}`;
-  card.replaceChildren(
-    ...renderSheet(document, {
-      projet: project.nom,
-      ticket,
-      colonne: board?.colonne ?? cardItem.etape,
-      titre: one?.title ?? ("valeur" in fiche.titre ? fiche.titre.valeur : /** @type {{ titre?: string } | undefined} */ (titles.get(key))?.titre),
-      fait: one === undefined ? fiche.attendu : (one.action ?? one.fact?.text),
-      lignes: /** @type {[string, string][]} */ (lines),
-      details: detailsOfCards.get(key),
-      bouton: (text, gesture) => button(text, gesture),
-      fermer: close,
-      relire: () => void readDetails(project, cardItem),
-      conversation: talks.conversations.get(key),
-      ...(talks.refusals.has(key) ? { refus: talks.refusals.get(key) } : {}),
-      brouillon: talks.drafts.get(key) ?? "",
-      surBrouillon: (text) => void talks.drafts.set(key, text),
-      envoyer: (text) => void talks.send(project, ticket, text),
-      gestes: renderCardActions(actionsEnv, project, cardItem),
-      pied: cardItem.attendu && cardItem.todo !== undefined ? setTheCardOfTodoOf(todoEnv, project, ticket, cardItem.todo) : [],
-    }),
-  );
-}
-/** @param {Project} project @param {import("../facts.ts").Card} cardItem */
-async function readDetails(project, cardItem) {
-  const { ticket, tableau: board } = cardItem;
-  const key = `${project.nom}#${ticket}`;
-  detailsOfCards.delete(key);
-  renderCard();
-  const one = board?.carte;
-  /** @type {import("../details-github.ts").Details} */
-  let read;
-  try {
-    read = await brigade.lireDetailsDeFiche(project.nom, ticket, one?.pr?.number ?? null, { key: JSON.stringify([board?.colonne, one?.tries, one?.pr, one?.mergedAt]), ...(one?.waitsFor === undefined ? {} : { waitsFor: one.waitsFor }), ...(one?.epic === undefined ? {} : { epic: one.epic }) });
-  } catch (error) {
-    read = { sans: `not read: ${messageOf(error)}` };
-  }
-  if (!sheet.cardOf(project, ticket) || sheet.one?.card !== cardItem) return;
-  detailsOfCards.set(key, read);
-  renderCard();
-}
-/** @param {Project} project @param {number} ticket @param {() => Promise<Terminal | { refus: string }>} [write] */
+/**
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {() => Promise<Terminal | { refus: string }>} [write]
+ */
 async function askAtSecond(project, ticket, write = () => brigade.demanderAuSecond(project.nom, ticket)) {
   const key = `${project.nom}#${ticket}`;
   const before = requestsAtSecond.get(key);
@@ -746,7 +681,10 @@ async function askAtSecond(project, ticket, write = () => brigade.demanderAuSeco
 }
 /** @type {Map<string, { envoi: true } | { parti: string } | { refus: string }>} */
 const requestsOfDirection = new Map();
-/** @param {Project} project @param {string} question */
+/**
+ * @param {Project} project
+ * @param {string} question
+ */
 async function askDirection(project, question) {
   if (requestsOfDirection.get(project.nom) !== undefined && "envoi" in /** @type {object} */ (requestsOfDirection.get(project.nom))) return;
   requestsOfDirection.set(project.nom, { envoi: true });
@@ -767,51 +705,30 @@ async function askDirection(project, question) {
   if (current?.nom === project.nom) setRail(project);
   show();
 }
-/** @param {Project} project @param {number} ticket */
-async function readTitle(project, ticket) {
-  const key = `${project.nom}#${ticket}`;
-  titles.set(key, undefined);
-  try {
-    titles.set(key, (await brigade.lireTitre(project.nom, ticket)) ?? { sans: "no address" });
-  } catch (error) {
-    titles.set(key, { sans: messageOf(error) });
-  }
-  if (current?.nom === project.nom && !rail.hidden && heldOnes.has(project.nom)) setRail(current);
-}
 card.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   event.stopPropagation();
   sheet.close();
 });
-/** @param {number | string} a */
-function freshness(a) {
-  const stale = staleSentence(a, Date.now());
-  return stale === undefined ? [] : [block("p", stale, "fraicheur")];
-}
-/** @param {{ depuis: string, raison: string }} perime @param {number | string} readOne */
-function signStale({ raison: reason }, readOne) {
-  const saidOne = tellTheRead({ reading: true, readAt: readOne, stale: true, refusal: { kind: "other" } }, { maintenant: Date.now(), pourquoi: reason, panneauVisible: panelAFicher() });
-  return setTheRead(document, saidOne);
-}
 window.addEventListener?.("online", () => {
   if (outsideLines.size > 0) readTheFacts();
 });
-/** @type {Map<string, number>} */
-const waitsOfRail = new Map();
-setInterval(() => {
-  if (current !== undefined && (heldOnes.has(current.nom) || waitsOfRail.has(current.nom)) && !rail.hidden) setRail(current);
-}, 15_000);
-/** @param {Project} project @returns {{ dit: string, survol: string } | undefined} */
+/**
+ * @param {Project} project
+ * @returns {{ dit: string, survol: string } | undefined}
+ */
 function labelOfStation(project) {
   if (project.sansStation === true) return { dit: `${THIS_COMPUTER} · stopped`, survol: STATION_STOPPED };
   const taken = counterOf(project.nom, "taken") ?? 0;
   return taken > 0 ? { dit: "cooking", survol: `${taken} ticket${taken === 1 ? "" : "s"} taken, read on GitHub` } : undefined;
 }
 /** @param {Project} project */
-function sayOfNoRail(project) {
-  if (stationsViews === undefined || projectsSeen === undefined) return "the rail is not read: which station cooks this project has not been read yet";
-  return sentenceOfTop(stationsTab.top(project, Date.now()).haut);
-}
+const sayOfNoRail = (project) => sayOfNoRailOf({ stationsViews, projectsSeen, topOfProject: stationsTab.top }, project);
+/**
+ * @param {string} name
+ * @param {number} ticket
+ */
+const cardOnTheRail = (name, ticket) => cardOnTheRailOf(tableauOf(name), ticket);
 /** @type {Map<string, string | undefined>} */
 const labelsOfStation = new Map();
 /** @param {Project} project */
@@ -855,7 +772,8 @@ const stationsTab = holdTheStationsTab({
   projectsSeen: () => projectsSeen,
   workstation: () => WORKSTATION,
   phoneSeen: () => phoneSeen,
-  moveSaysFor: () => moveSaysFor,
+  moveSaysFor: () => kitchen.moveSaysFor,
+  displacementsRequests,
 });
 /** @param {Project} project */
 function setRail(project) {
@@ -881,8 +799,10 @@ const openDesign = holdTheDesignReview({
     show();
   },
 });
+const { freshness, signStale, waitsOfRail } = holdTheStaleRail({ document, rail, current: () => current, heldOnes, panelAFicher, setRail, every: (poll, ms) => setInterval(poll, ms) });
+const { keepTheCardInMain, setTheCardsResolved } = holdTheCardsResolved({ document, rail, heldCard, tableauOf, draftsOfCards, questionsOfDrafts, current: () => current, setRail, openIssue, button });
 const railOf = holdTheRail({
-  draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL,
+  draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL,
   setTabStations: (/** @type {Project} */ project) => rail.replaceChildren(stationsTab.tab(project)),
   answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
   stateOfTheCard: (/** @type {Project} */ project, /** @type {number} */ ticket, /** @type {any} */ todo) => stateOfTheCard(project, ticket, todo),
@@ -898,56 +818,6 @@ const railOf = holdTheRail({
   requestOfDirection: (/** @type {Project} */ project) => requestsOfDirection.get(project.nom),
 });
 const { setTheRail } = railOf;
-/** @param {HTMLElement} cardItem @param {string | undefined} said */
-function tellTheCardResolved(cardItem, said) {
-  const before = [...cardItem.children].find(({ className }) => className === "resolue-entre-temps");
-  if (said === undefined) return before?.remove();
-  if (before !== undefined) return void (before.textContent = said);
-  const line = block("p", said, "resolue-entre-temps");
-  const sentence = [...cardItem.children].find(({ className }) => className === "phrase");
-  if (sentence === undefined) cardItem.append(line);
-  else sentence.after(line);
-}
-/** @param {Project} project */
-function keepTheCardInMain(project) {
-  const inMain = heldCard.held();
-  if (inMain === undefined || inMain.project !== project.nom || !rail.contains(inMain.entry)) return false;
-  rail.hidden = false;
-  inMain.frozen = true;
-  const board = tableauOf(project.nom);
-  if (board !== undefined) tellTheCardResolved(inMain.card, resolvedBetweenTime(board.rail, inMain.ticket, inMain.question));
-  return true;
-}
-/** @param {Project} project @param {import("../facts.ts").Rail} readOne */
-function setTheCardsResolved(project, readOne) {
-  const scopes = questionsOfCards(project, readOne.colonnes);
-  return [...draftsOfCards].flatMap(([key, text]) => {
-    if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() === "") return [];
-    const ticket = Number(key.slice(project.nom.length + 1));
-    const cardItem = cardOfTheBoard(document, /** @type {any} */ ({ ticket, title: `Ticket #${ticket}`, size: "large" }), { gestures: { openIssue: () => void openIssue(project, ticket), openCard: () => undefined, showCard: () => undefined } });
-    cardItem.children[1]?.remove();
-    cardItem.dataset.form = "kept";
-    cardItem.ariaLabel = `your answer to #${ticket}, kept after its card left TODO`;
-    const asked = questionsOfDrafts.get(key);
-    if (asked != null) cardItem.append(block("p", asked, "question-carte"));
-    const sentence = block("div", "", "phrase");
-    const input = Object.assign(document.createElement("textarea"), { value: text, rows: 2, ariaLabel: `your text for #${ticket}` });
-    input.dataset.cle = key;
-    input.dataset.champ = FIELD_OF_CARD;
-    input.addEventListener("input", () => void draftsOfCards.set(key, input.value));
-    const setAside = button("dismiss", () => {
-      draftsOfCards.delete(key);
-      questionsOfDrafts.delete(key);
-      heldCard.release(cardItem, false);
-      if (current?.nom === project.nom) setRail(project);
-    }, "discret");
-    setAside.title = "forget this text: nothing was sent, and nothing will be";
-    sentence.append(input, setAside);
-    cardItem.append(sentence);
-    tellTheCardResolved(cardItem, resolvedBetweenTime(readOne, ticket, undefined));
-    return [heldCard.hold(project, ticket, undefined, cardItem, cardItem)];
-  });
-}
 const todoEnv = {
   document,
   brigade,
@@ -969,9 +839,17 @@ const todoEnv = {
   openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openIssue(project, ticket),
   openDesign: (/** @type {Project} */ project, /** @type {number} */ ticket) => void openDesign(project, ticket, document.activeElement),
 };
-/** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").CardOfTodo} todo */
+/**
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {import("../card-todo.ts").CardOfTodo} todo
+ */
 const stateOfTheCard = (project, ticket, todo) => stateOfTheCardOf(todoEnv, project, ticket, todo);
-/** @param {Project} project @param {number} ticket @param {import("../card-todo.ts").Answer} answer */
+/**
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {import("../card-todo.ts").Answer} answer
+ */
 const answerAtTheCard = (project, ticket, answer) => answerAtTheCardOf(todoEnv, project, ticket, answer);
 /** @typedef {import("./home/question.js").Card} CardOfChef */
 /** @type {CardOfChef | undefined} */
@@ -997,7 +875,10 @@ function closeTheQuestion() {
 const ACTIONS_OF_TODO = {
   repondre: (project, ticket, answer) => void answerAtTheCard(project, ticket, /** @type {import("../card-todo.ts").Answer} */ (answer)),
 };
-/** @param {Project} project @param {"page" | "todo"} place */
+/**
+ * @param {Project} project
+ * @param {"page" | "todo"} place
+ */
 function opinionOfRepository(project, place) {
   if (!itselfLit(project) || project.depot === undefined || readOnlyOf(project) !== undefined) return undefined;
   const state = repositories.get(project.nom);
@@ -1009,7 +890,10 @@ function opinionOfRepository(project, place) {
   const prepare = () => void prepareTheRepository(project);
   return place === "page" ? setOpinionOfRepository(document, "page", state, prepare) : setOpinionOfTodo(document, state, prepare);
 }
-/** @param {Project} project @param {import("./page-project/repository-not-prepare.js").State} state */
+/**
+ * @param {Project} project
+ * @param {import("./page-project/repository-not-prepare.js").State} state
+ */
 function setTheRepository(project, state) {
   repositories.set(project.nom, state);
   requestsOfStation.preparation(project.nom, state.etape);
@@ -1017,7 +901,10 @@ function setTheRepository(project, state) {
   setTheBand(project);
   setRail(project);
 }
-/** @param {Project} project @returns {Promise<string | undefined>} */
+/**
+ * @param {Project} project
+ * @returns {Promise<string | undefined>}
+ */
 async function readTheRepository(project) {
   const read = /** @type {any} */ (brigade).checkRepoSetup;
   if (typeof read !== "function" || project.depot === undefined) return NOT_REACHED("the setup check");
@@ -1042,7 +929,10 @@ async function prepareTheRepository(project) {
     setTheRepository(project, { etape: "refus", verif: check, dit: sentenceOfRefusal(error) });
   }
 }
-/** @param {string} name @param {number} ticket */
+/**
+ * @param {string} name
+ * @param {number} ticket
+ */
 async function openTicketSinceTheCosts(name, ticket) {
   const project = projectOf(name);
   if (project === undefined) return;
@@ -1050,14 +940,11 @@ async function openTicketSinceTheCosts(name, ticket) {
   if (current !== project) return;
   openCostCard(name, ticket, rail);
 }
-/** @param {string} name @param {number} ticket */
-function cardOnTheRail(name, ticket) {
-  const board = tableauOf(name);
-  if (board === undefined) return undefined;
-  const { colonnes: columns, hors: outside } = board.rail;
-  return [...columns.flatMap(({ cartes: cards, autres: others }) => [...cards, ...(others ?? [])]), ...outside].find((cardItem) => cardItem.ticket === ticket);
-}
-/** @param {string} name @param {number} ticket @param {HTMLElement} back */
+/**
+ * @param {string} name
+ * @param {number} ticket
+ * @param {HTMLElement} back
+ */
 function openCostCard(name, ticket, back) {
   const project = configuration.projets.find((candidate) => candidate.nom === name);
   if (project === undefined) return;
@@ -1067,12 +954,18 @@ function openCostCard(name, ticket, back) {
     { ticket, ouvrable: false, attendu: false, attend: [], dit: [], fiche: { titre: without, priorite: without, issue: without } };
   sheet.open(project, cardItem, back);
 }
-/** @param {Project} project @param {number} ticket */
+/**
+ * @param {Project} project
+ * @param {number} ticket
+ */
 async function openIssue(project, ticket) {
   notWritten = (await brigade.ouvrirIssue(project.nom, ticket)) ? "" : `issue #${ticket} was not opened: it is no longer in the latest facts read, its address is not https, or the workstation could not open it`;
   show();
 }
-/** @param {Project} project @param {number} ticket */
+/**
+ * @param {Project} project
+ * @param {number} ticket
+ */
 async function openPr(project, ticket) {
   notWritten = (await brigade.ouvrirPr(project.nom, ticket)) ? "" : `the PR of #${ticket} was not opened: it is no longer among the served tickets of the latest facts read, its address is not https, or the workstation could not open it`;
   show();
@@ -1112,22 +1005,6 @@ const { setHome } = holdTheHome(document, {
   blockOfProjects,
 });
 /** @param {Project} project */
-function kitchenOf(project) {
-  const request = projectSeen(project);
-  const servedCards = (stationsViews?.stations ?? []).filter(({ projets: projects }) => projects.includes(project.nom));
-  const stations = [
-    ...servedCards.map(({ id, nom: name }) => ({ id, nom: name, bloquee: false })),
-    ...(request?.stations ?? [])
-      .filter(({ id }) => !servedCards.some((served) => served.id === id))
-      .map((station) => {
-        const readEntry = (stationsViews?.stations ?? []).find(({ id }) => id === station.id);
-        const notServed = station.etat === "attendu" && readEntry !== undefined && readEntry.projets.length > 0 && !readEntry.projets.includes(project.nom);
-        return { id: station.id, nom: station.nom, bloquee: notServed };
-      }),
-  ];
-  return { stations };
-}
-/** @param {Project} project */
 function additionOfStationOf(project) {
   const repository = repositoryOf(project);
   if (narrow() || repository === "" || readOnlyOf(project) !== undefined) return {};
@@ -1151,132 +1028,10 @@ function additionOfStationOf(project) {
     },
   };
 }
-/** @param {Project} project @param {ReturnType<typeof kitchenOf>["stations"]} stations @returns {{ id: string | null, nom: string, ici: boolean } | undefined} */
-function orCooked(project, stations) {
-  const locale = projectsSeen?.locale ?? null;
-  const said = projectSeen(project)?.cuitSur;
-  if (said !== undefined && said !== null) return { ...said, ici: said.ici || (said.id !== null && said.id === locale) };
-  const trackingBy = projectSeen(project)?.suiviPar;
-  const itsOwnOne = stations.find(({ id }) => id === trackingBy?.id) ?? stations.find(({ bloquee: blocked }) => !blocked);
-  if (itsOwnOne !== undefined) return { id: itsOwnOne.id, nom: itsOwnOne.nom, ici: itsOwnOne.id === locale || project.ici === true };
-  if (project.ici === true && servedByThisComputer(project) !== false) return { id: null, nom: "", ici: true };
-  return undefined;
-}
-/** @param {Project} project @param {ReturnType<typeof orCooked>} or @param {import("../projects/projects.ts").MoveInProgress | null} inProgress @param {boolean} readEntries */
-function displacementOf(project, or, inProgress, readEntries) {
-  const entrusted = projectsSeen?.projets.some(({ nom: name, suiviPar: trackingBy }) => name === project.nom && trackingBy !== undefined) ?? false;
-  const frozen = inProgress !== null && (inProgress.etape === "acceptee" || inProgress.etape === "remise");
-  const resumed = inProgress !== null && !frozen;
-  const paired = (stationsViews?.stations ?? []).filter(({ etat: state, cuisine: kitchen }) => state !== "illisible" && kitchen !== false);
-  const destinations = paired.filter(({ id }) => id !== or?.id || resumed);
-  const whyNot = !readEntries
-    ? "your stations are still being read on GitHub"
-    : !entrusted
-      ? `${project.nom} was not added to a station from this app: the app does not move its kitchen`
-      : or === undefined || or.id === null
-        ? "the app does not know yet which station it cooks on"
-        : frozen
-          ? "a move is already under way: it finishes first"
-          : destinations.length === 0
-            ? "no other station of yours can take it: pair another one first"
-            : "";
-  return { offert: whyNot === "", pourquoiPas: whyNot, destinations };
-}
-/** @param {Project} project @param {import("../projects/projects.ts").MoveInProgress | null} inProgress */
-function refusalOfMove(project, inProgress) {
-  return inProgress !== null && inProgress.etape === "refusee" ? `${project.nom} stays on ${inProgress.de}: ${inProgress.vers} refused to take it over — ${inProgress.dit}` : "";
-}
-/** @param {Project} project @param {ReturnType<typeof orCooked>} or @param {import("../projects/projects.ts").MoveInProgress | null} inProgress @param {boolean} readEntries */
-function setTheMove(project, or, inProgress, readEntries) {
-  if (theMove.now !== undefined && theMove.now.projet !== project.nom) theMove.close();
-  const { offert, destinations } = displacementOf(project, or, inProgress, readEntries);
-  if (!offert) theMove.close();
-  const ofIt = moveSaysFor.projet === project.nom && moveSaysFor.dit !== "";
-  const refusalByIt = refusalOfMove(project, inProgress);
-  const said = ofIt ? moveSaysFor.dit : refusalByIt;
-  const refusal = ofIt ? moveSaysFor.refus : refusalByIt !== "";
-  moveSays.classList.toggle("refus", refusal);
-  moveSays.replaceChildren(...(said === "" ? [] : [block("span", said)]), ...(ofIt && moveSaysFor.detail !== "" ? [hover(document, moveSaysFor.detail)] : []));
-  moveSays.hidden = said === "";
-  if (theMove.now === undefined || or === undefined) return;
-  const since = or.ici && or.nom === "" ? WORKSTATION.nom : or.nom;
-  const recommended = projectsSeen?.recommandee ?? null;
-  const aims = theMove.now;
-  const machines = destinations.map((station) => {
-    const keep = station.id === or.id;
-    const title = [projectsSeen?.machines[station.id]?.implique ?? "", station.etat === "en-ligne" ? "" : station.dit].filter((line) => line !== "").join(" · ");
-    const choice = Object.assign(button(keep ? `keep it on ${station.nom}` : station.nom, () => void relocate(project, station.id, { nomme: station.nom, depuis: since, garder: keep }), !keep && station.id === recommended ? "recommande" : "secondaire"), { disabled: aims.part, title });
-    choice.dataset.vers = station.id;
-    return choice;
-  });
-  const cancel = Object.assign(button(CANCEL, () => (theMove.close(), setStationsOfProject()), "discret"), { disabled: aims.part });
-  const theMachines = Object.assign(document.createElement("div"), { className: "machines-du-demenagement" });
-  theMachines.append(...machines, cancel);
-  choiceOfMove.replaceChildren(block("p", `Move ${project.nom}'s kitchen from ${since} to:`, "titre"), theMachines, block("p", "Its cooks in flight stop and their tickets go back to the rail; its whole journal follows it.", "prix"));
-  choiceOfMove.hidden = false;
-}
-function openTheChoiceOfMachine() {
-  if (current === undefined) return;
-  theMove.open(current.nom);
-  moveSaysFor = { projet: "", dit: "", refus: false, detail: "" };
-  setStationsOfProject();
-  restTheTabStations();
-}
-/** @param {Project} project @param {string} to @param {{ nomme: string, depuis: string, garder: boolean }} dits */
-async function relocate(project, to, { nomme: named, depuis: since, garder: keep }) {
-  if (theMove.now === undefined || theMove.now.projet !== project.nom) return;
-  const aims = theMove.now;
-  aims.part = true;
-  aims.vers = to;
-  moveSaysFor = { projet: project.nom, dit: `asking your stations to move ${project.nom}'s kitchen…`, refus: false, detail: "" };
-  setStationsOfProject();
-  restTheTabStations();
-  try {
-    const rendered = await brigade.demenagerLaCuisine(project.nom, to);
-    if (!("refus" in rendered)) {
-      if (keep) stationsTab.displacementsRequests.delete(project.nom);
-      else stationsTab.displacementsRequests.set(project.nom, { de: since, vers: named, depuis: Date.now() });
-    }
-    moveSaysFor =
-      "refus" in rendered
-        ? { projet: project.nom, dit: `${project.nom} stays on ${since}: ${rendered.refus}`, refus: true, detail: rendered.detail ?? "" }
-        : keep
-          ? { projet: project.nom, dit: `${project.nom} keeps cooking on ${named}: the move is called off`, refus: false, detail: "" }
-          : { projet: project.nom, dit: `${project.nom}'s kitchen moves to ${named}: ${since} hands it over as soon as ${named} is ready — until then it cooks on ${since}`, refus: false, detail: "" };
-  } catch (error) {
-    moveSaysFor = { projet: project.nom, dit: `${project.nom} stays on ${since}: nothing was sent`, refus: true, detail: messageOf(error) };
-  }
-  if (theMove.now === aims) theMove.close();
-  if (current?.nom === project.nom) setStationsOfProject();
-  restTheTabStations();
-}
-function setStationsOfProject() {
-  const project = current;
-  stationsOfProject.hidden = project === undefined;
-  if (project === undefined) return;
-  const { stations } = kitchenOf(project);
-  const readEntries = stationsViews !== undefined && projectsSeen !== undefined;
-  const or = orCooked(project, stations);
-  const inProgress = projectSeen(project)?.demenagement ?? null;
-  if (stations.length > 0 || or !== undefined) lineOfStationsOfProject.replaceChildren(...(inProgress !== null && inProgress.etape !== "refusee" ? [inMovement(document, inProgress)] : []));
-  else lineOfStationsOfProject.textContent = readEntries ? `No station cooks ${project.nom} yet.` : READ_OF("your stations on GitHub");
-  setTheMove(project, or, inProgress, readEntries);
-  const seenOne = projectSeen(project);
-  const retained = setRepositoryHeld(document, { acces: seenOne?.acces ?? null, clone: seenOne?.clone ?? null, refus: seenOne?.refus ?? null, worktree: seenOne?.worktree ?? null, maintenant: Date.now(), copier: (command) => void navigator.clipboard.writeText(command), ouvrir: (url) => void brigade.autoriserSurGitHub(url) });
-  repositoryHeld.hidden = retained === null;
-  repositoryHeld.replaceChildren(...(retained === null ? [] : [retained]));
-  const saysByTheAlert = (seenOne?.acces ?? seenOne?.worktree?.acces ?? seenOne?.refus ?? null) !== null;
-  const rows = narrow() && tabOf(project) !== RAIL;
-  const onStations = tabOf(project) === STATIONS;
-  lineOfStationsOfProject.hidden = onStations || lineOfStationsOfProject.childElementCount === 0;
-  if (onStations) for (const pose of [moveSays, choiceOfMove]) pose.hidden = true;
-  stationsOfProject.hidden =
-    rows ||
-    (itselfLit(project) && (repositoryHeld.hidden || saysByTheAlert) && theMove.now?.projet !== project.nom) ||
-    (onStations && repositoryHeld.hidden) ||
-    ((repositoryHeld.hidden || saysByTheAlert) && theMove.now?.projet !== project.nom && moveSays.hidden && lineOfStationsOfProject.hidden);
-}
-/** @param {Project} project @param {boolean} [keep] */
+/**
+ * @param {Project} project
+ * @param {boolean} [keep]
+ */
 function restTheKnowHow(project, keep = false) {
   if (current?.nom !== project.nom || active() !== undefined || tabOf(project) !== KNOW_HOW) return;
   gestureOfKnowHow = !keep;
@@ -1354,7 +1109,11 @@ const theOpening = holdTheOpening({
   projectOf,
   open: (project) => open(project),
 });
-/** @param {Project} project @param {string} repository @param {readonly string[]} servedHere */
+/**
+ * @param {Project} project
+ * @param {string} repository
+ * @param {readonly string[]} servedHere
+ */
 function servedByOneStation(project, repository, servedHere) {
   const said = projectSeen(project)?.cuitSur;
   return (
@@ -1553,7 +1312,10 @@ let slides;
 /** @param {DragEvent} event */
 const slidesHere = (event) => slides !== undefined && event.dataTransfer?.types.includes(SLIDES) === true;
 
-/** @param {HTMLElement} entry @param {Project} project */
+/**
+ * @param {HTMLElement} entry
+ * @param {Project} project
+ */
 function renderTidyable(entry, project) {
   entry.draggable = true;
   entry.addEventListener("dragstart", (event) => {
@@ -1603,7 +1365,10 @@ bar.addEventListener("dragleave", (event) => {
   markRepository(bar, undefined, "avant");
 });
 
-/** @param {string} name @param {number} rank */
+/**
+ * @param {string} name
+ * @param {number} rank
+ */
 async function tidy(name, rank) {
   const refusal = await brigade.ranger(name, rank);
   if (refusal !== undefined) setOpinion({ titre: `“${name}” was not moved in the bar`, lignes: [refusal] });

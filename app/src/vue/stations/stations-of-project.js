@@ -20,8 +20,6 @@ export function holdTheStationsTab(env) {
   /** @type {{ projet: string, id: string, enCours: boolean } | undefined} */
   let stopRequest;
   let stopSaysFor = { projet: "", texte: "", refus: false, detail: "" };
-  /** @type {Map<string, { de: string, vers: string, depuis: number }>} */
-  const displacementsRequests = new Map();
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let minuteOfDisplacement;
   /** @param {Project} project @param {number} now */
@@ -47,8 +45,8 @@ export function holdTheStationsTab(env) {
     const server = env.serverOf(project);
     const declared = server === undefined ? {} : { declarees: [{ nom: server.nom, distante: true }] };
     const without = servingOf({ ...base, ...declared });
-    const displacement = displacementTracking({ publie: seenOfProject?.demenagement, demande: displacementsRequests.get(project.nom), servantes: without, stations });
-    if (displacement === null) displacementsRequests.delete(project.nom);
+    const displacement = displacementTracking({ publie: seenOfProject?.demenagement, demande: env.displacementsRequests.get(project.nom), servantes: without, stations });
+    if (displacement === null) env.displacementsRequests.delete(project.nom);
     const servingOnes = displacement === null ? without : servingOf({ ...base, ...declared, vers: displacement.vers });
     const fire = env.counterOf(project.nom, "rail");
     const top = topOf({ servantes: servingOnes, deplacement: displacement, maintenant: now, ...(fire === undefined ? {} : { fire }) });
@@ -208,5 +206,5 @@ export function holdTheStationsTab(env) {
       if (env.current()?.nom === name) rest();
     },
   });
-  return { top: topOfProject, tab: tabOfStations, displacementsRequests };
+  return { top: topOfProject, tab: tabOfStations };
 }

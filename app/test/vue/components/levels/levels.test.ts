@@ -1,17 +1,13 @@
-// Chaque réglage que l'app montre dit à quel niveau il vit (ticket 1310, épique 1301) : « project », « this computer »
-// ou « you ». Une seule table (vue/levels.js) le dit ; un réglage montré sans niveau dans cette table fait échouer ce
-// test, et la vue ne le rend pas.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { LEVELS, LEVELS_SAID, levelOf } from "../src/vue/levels.js";
-import { Fake } from "./helpers/false-vue.ts";
+import { LEVELS, LEVELS_SAID, levelOf } from "../../../../src/vue/components/levels/levels.js";
+import { Fake } from "../../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
-const VUE = join(import.meta.dirname, "../src/vue");
+const VUE = join(import.meta.dirname, "../../../../src/vue");
 
-// Tout ce que la vue demande à la table : `niveauDe(doc, "cle")` `avecNiveau(élément, "cle")` ou `contexte.niveau("cle")` (une section de la page d'une station), dans chaque module de la vue.
 function requests(): Map<string, string[]> {
   const rendered = new Map<string, string[]>();
   const read = (folder: string) => {
@@ -35,7 +31,6 @@ describe("le niveau de chaque réglage montré", () => {
   test("dossier et connexion à Claude sont de la machine ; couleurs et sigle de toi", () => {
     for (const key of ["dossier", "claude"]) assert.equal(LEVELS[key], "machine", key);
     for (const key of ["couleurs", "sigle"]) assert.equal(LEVELS[key], "you", key);
-    // L'état de la cuisine dans la barre des menus (#3269) : une préférence d'affichage du chef.
     assert.equal(LEVELS["barre-de-menus"], "you");
   });
 

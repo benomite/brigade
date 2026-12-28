@@ -1,13 +1,9 @@
-// La rangée de réglage de l'app (vue/components/setting, ticket 2920) : une seule pour chaque réglage de chaque écran — son
-// nom et son niveau, sa valeur, son contrôle, qui s'applique dès qu'il change ; un réglage gardé dans le dépôt le dit en
-// une ligne sur sa rangée ; dessous, ce que le dernier changement a rendu. Sa peau est dans sa feuille à elle : aucune
-// règle de vue.css ne dessine une rangée de réglage, et aucun écran n'en écrit une à la main.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, test } from "node:test";
 import { saysOfSetting, BY_PR, PROPOSES, rowOfSetting } from "../../../src/vue/components/setting/setting.js";
-import { levelOf } from "../../../src/vue/levels.js";
+import { levelOf } from "../../../src/vue/components/levels/levels.js";
 import { levelSetting } from "../../../src/vue/stations/SettingLevel.js";
 import { Fake } from "../../helpers/false-vue.ts";
 
@@ -29,7 +25,6 @@ describe("la rangée de réglage", () => {
     );
     assert.equal(row.children[0]?.textContent, "cooks at oncethis computer");
     assert.equal(row.children[2]?.children[0], field);
-    // Un réglage de la machine ne passe pas par le dépôt : aucune ligne de PR.
     assert.equal(row.dataset.depot, undefined);
     assert.ok(!row.textContent.includes(BY_PR));
   });
@@ -42,10 +37,8 @@ describe("la rangée de réglage", () => {
       assert.equal(row.dataset.depot, "");
       const line = row.children.find((pose: Fake) => pose.className === "par-pr");
       assert.equal(line?.textContent, BY_PR);
-      // La ligne suit le contrôle, avant ce que le changement a rendu.
       assert.equal(row.children.indexOf(line as Fake), 3);
     }
-    // `depot: false` l'emporte sur le niveau.
     assert.equal(rowOfSetting(doc, { nom: "x", niveau: levelSetting(doc, "project"), depot: false }).dataset.depot, undefined);
   });
 
