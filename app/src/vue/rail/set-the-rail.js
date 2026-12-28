@@ -1,10 +1,10 @@
 // @ts-check
 import { setThePause } from "../cooks/github-pause.js";
-import { waitExhausted, RAIL_NOT_READ } from "../wait-of-rail.js";
-import { nameOfStep } from "../name-of-step.js";
-import { hourOf, ageOfRail } from "../rail-age.js";
-import { tellTheRead, setTheRead } from "../rail-read-stale.js";
-import { reasonOfTheFailure } from "../reason-of-failure.js";
+import { waitExhausted, RAIL_NOT_READ } from "../wait/wait-of-rail.js";
+import { nameOfStep } from "./name-of-step.js";
+import { hourOf, ageOfRail } from "./age-of-rail.js";
+import { tellTheRead, setTheRead } from "./read-stale.js";
+import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { setTheStateLine, setTheEpicBand } from "../project/top/top.js";
 import { tidyTheRail } from "../todo/todo.js";
 import { setTheDirectionCard } from "../components/card/todo-direction.js";
@@ -19,13 +19,14 @@ import { aOneAction, whatAwaitingYou, setTheTodo } from "../kitchen/kitchen.js";
 import { STATIONS, AGENTS, KNOW_HOW } from "../project/menu/menu.js";
 import { forgetTheAnswersStale } from "./forget-answers-stale.js";
 import { signOutsideLine } from "./sign-outside-line.js";
+import { AT_PHONE, olderKitchen, refusedKitchen, obtainedInOneLine } from "./lines-of-kitchen.js";
 
 /** @typedef {import("../../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
 
 /** @param {any} env */
 export function holdTheRail(env) {
-  const { draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, refusedKitchen, olderKitchen, itselfLit, sayOfNoRail, alertOfKitchen, obtainedInOneLine, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, AT_PHONE, STATION_STOPPED, RAIL } = env;
+  const { draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL } = env;
   /** @type {Map<string, string>} */
   const columnsChosen = new Map();
   let railPoseOf = "";
@@ -68,12 +69,12 @@ export function holdTheRail(env) {
     const stopped = project.sansStation === true
       ? [block("p", project.cuisineArretee ?? STATION_STOPPED), ...(project.cuisineArretee === undefined || brigade.relancerLaStation === undefined ? [] : [button("Start it again", () => void brigade.relancerLaStation?.())])]
       : [];
-    if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
+    if (!ofBoard && !itselfLit(project)) return rail.replaceChildren(...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(document, project.cuisineRefusee)]), block("h3", sayOfNoRail(project)));
     /** @type {Map<import("../../facts.ts").Card, HTMLElement>} */
     const setEntries = new Map();
     setCooking(project);
     /** @param {(HTMLElement | string)[]} poses */
-    const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(project.cuisineRefusee)]), ...poses);
+    const set = (...poses) => rail.replaceChildren(...stopped, ...(alertOfKitchen.hidden ? [] : [alertOfKitchen]), ...(project.cuisineAncienne === undefined ? [] : [olderKitchen(document, project.cuisineAncienne)]), ...(project.cuisineRefusee === undefined ? [] : [refusedKitchen(document, project.cuisineRefusee)]), ...poses);
     if (outsideLine !== undefined && (held === undefined || !("tableau" in held))) return set(signOutsideLine(document, outsideLine));
     if (held === undefined) {
       const exhausted = waitExhausted(waitsOfRail, project.nom, Date.now());
@@ -82,7 +83,7 @@ export function holdTheRail(env) {
     waitsOfRail.delete(project.nom);
     const atPhone = env.phoneSeen() !== undefined;
     if (held === undefined || !("tableau" in held)) {
-      if (atPhone && held !== undefined && "erreur" in held) return set(block("h3", `the rail is not drawn — tried at ${hourOf(held.a)}`), ...obtainedInOneLine(project, held, AT_PHONE));
+      if (atPhone && held !== undefined && "erreur" in held) return set(block("h3", `the rail is not drawn — tried at ${hourOf(held.a)}`), ...obtainedInOneLine(document, held, AT_PHONE));
       const without = held === undefined ? [] : setTheRead(document, tellTheRead({ reading: null, readAt: null, stale: false, refusal: { kind: "other" } }, { maintenant: Date.now(), essaiA: held.a, titre: held.titre, pourquoi: reasonOfTheFailure(held), panneauVisible: panelAFicher() }));
       return set(setTheStateLine(document, undefined, { now: Date.now(), dim: false }), ...without);
     }
@@ -169,7 +170,11 @@ export function holdTheRail(env) {
     if (sameRail) rail.scrollTop = topOfRail;
   }
 
-  /** @param {Project} project @param {HTMLElement} grid @param {{ gauche: number, haut: number } | undefined} scrolls */
+  /**
+ * @param {Project} project
+ * @param {HTMLElement} grid
+ * @param {{ gauche: number, haut: number } | undefined} scrolls
+ */
   function placeTheRow(project, grid, scrolls) {
     rows.set(project.nom, grid);
     if (narrow() || scrolls === undefined) return;

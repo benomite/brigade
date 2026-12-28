@@ -1,9 +1,8 @@
-// Le déménagement d'une cuisine, en route et choisi (vue/move-of-kitchen.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { inMovement, holdTheMove } from "../src/vue/move-of-kitchen.js";
-import { Fake } from "./helpers/false-vue.ts";
-import { documentOfFakes } from "./helpers/document-of-fakes.ts";
+import { inMovement, holdTheMove } from "../../../src/vue/kitchen/move-of-kitchen.js";
+import { Fake } from "../../helpers/false-vue.ts";
+import { documentOfFakes } from "../../helpers/document-of-fakes.ts";
 
 describe("a move in progress", () => {
   it("says where the kitchen is going, with its step and its words at the hover", () => {

@@ -1,6 +1,5 @@
 // @ts-check
-/** @typedef {import("../facts.ts").Drawable} Drawable */
-// Ce qu'une lecture ratée dit d'elle-même, en une ligne.
+/** @typedef {import("../../facts.ts").Drawable} Drawable */
 /** @param {Drawable} receivedOne */
 export function reasonOfTheFailure(receivedOne) {
   if ("tableau" in receivedOne) return "";

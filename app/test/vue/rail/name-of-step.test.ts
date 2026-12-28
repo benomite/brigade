@@ -1,7 +1,6 @@
-// Le nom d'une étape (vue/name-of-step.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { nameOfStep } from "../src/vue/name-of-step.js";
+import { nameOfStep } from "../../../src/vue/rail/name-of-step.js";
 
 describe("name of step", () => {
   it("names the step, never its flags or arguments", () => {

@@ -1,7 +1,6 @@
-// Le rail qui n'a rien rendu cesse d'attendre au bout d'une minute (#2055).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { WAIT_MAX_MS, waitExhausted, RAIL_NOT_READ } from "../../src/vue/wait-of-rail.js";
+import { WAIT_MAX_MS, waitExhausted, RAIL_NOT_READ } from "../../../src/vue/wait/wait-of-rail.js";
 
 describe("attenteEpuisee", () => {
   test("the wait is not over before a minute, then it is", () => {

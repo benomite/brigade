@@ -1,4 +1,3 @@
-// Le rail d'un projet posé dans la page : l'onglet, ce qui tient la place d'un rail non lu, et le signe hors ligne.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { holdTheRail } from "../../../src/vue/rail/set-the-rail.js";
@@ -21,7 +20,7 @@ function railOf(over: { tab?: string; held?: unknown; outside?: string; lit?: bo
     itselfLit: () => over.lit ?? true, sayOfNoRail: () => "no station cooks p", markRead: () => undefined,
     closeCard: () => undefined, openOne: () => undefined, phoneSeen: () => undefined, gestureOfKnowHow: () => false,
     setCooking: () => void calls.push("cooking"), setTabStations: () => void calls.push("stations"),
-    brigade: {}, STATION_STOPPED: "stopped", AT_PHONE: "phone", freshness: () => [], signStale: () => [], readTheFacts: () => undefined, narrow: () => false, panelAFicher: () => true,
+    brigade: {}, STATION_STOPPED: "stopped", freshness: () => [], signStale: () => [], readTheFacts: () => undefined, narrow: () => false, panelAFicher: () => true,
   };
   const { setTheRail } = holdTheRail(env as never);
   return { rail, calls, setTheRail };
