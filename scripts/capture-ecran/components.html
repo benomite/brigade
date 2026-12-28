@@ -10,6 +10,7 @@
     <link rel="stylesheet" href="/src/vue/components/pill/pill.css" />
     <link rel="stylesheet" href="/src/vue/components/role-mark/role-mark.css" />
     <link rel="stylesheet" href="/src/vue/components/card/card.css" />
+    <link rel="stylesheet" href="/src/vue/components/card-todo/card-todo.css" />
     <link rel="stylesheet" href="/src/vue/components/confirmation/confirmation.css" />
     <link rel="stylesheet" href="/src/vue/components/line-empty/line-empty.css" />
     <link rel="stylesheet" href="/src/vue/components/line-error/line-error.css" />
@@ -21,8 +22,8 @@
     <style>
       body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
       h1 { font-size: 20px; margin: 0 0 16px; }
-      /* Two columns: the page stays under the 4,096 pixels a proof screen may have. */
-      #components { columns: 2; column-gap: 24px; }
+      /* Five columns: the page stays under the 4,096 pixels a proof screen may have. */
+      #components { columns: 5; column-gap: 24px; }
       section[data-component] { break-inside: avoid; margin: 0 0 24px; padding: 16px; background: var(--surface-raised); border-radius: var(--radius-card); max-width: 760px; }
       section[data-component] > h2 { font: 600 13px "JetBrains Mono", monospace; margin: 0 0 12px; }
       .state { display: flex; align-items: center; gap: 12px; margin: 0 0 8px; flex-wrap: wrap; }
@@ -36,6 +37,7 @@
     <div id="components">
       <section data-component="button"><h2>button</h2></section>
       <section data-component="card"><h2>card</h2></section>
+      <section data-component="card-todo"><h2>card-todo</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
       <section data-component="kitchen-stopped"><h2>kitchen-stopped</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
@@ -49,6 +51,7 @@
     <script type="module">
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
+      import { REPOS, setCardOfTodo } from "/src/vue/components/card-todo/card-todo.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
@@ -82,6 +85,22 @@
       disabled.disabled = true;
       show("button", "disabled", disabled);
 
+
+      const asking = { sorte: "product-question", question: "Which SIRET format do we accept?", resume: "The check refuses a number typed with spaces.", contexte: "Accepting both is the friendlier choice.\n\nThe check can strip the spaces.", choix: [{ texte: "Accept both", prix: "posted on the issue" }, { texte: "Without spaces only", prix: "posted on the issue" }], prixDuTexte: "posted on the issue", surGithub: true };
+      const todoActions = { repondre: none, ecrire: none, demander: none, ouvrir: none, changer: none };
+      const todoPosed = { brouillon: "", cle: "gallery" };
+      const todo = (label, card, state = REPOS, posed = todoPosed) => show("card-todo", label, ...setCardOfTodo(document, 12, card, state, posed, todoActions));
+      const answer = { question: asking.question, choix: 1 };
+      todo("question", asking);
+      todo("question, answer typed", asking, REPOS, { brouillon: "Both, please", cle: "gallery" });
+      todo("task", { sorte: "human-task", question: "Create the repository secret SIRET_API_KEY", choix: [], prixDuTexte: "", surGithub: true, tache: true });
+      todo("sending", asking, { etape: "envoi", reponse: answer });
+      todo("sent, waiting for the kitchen", asking, { etape: "postee", reponse: answer, commentaire: 1 });
+      todo("sent, played", { ...asking, envoi: { commentaire: 1, reponse: "Accept both", le: "2026-01-01T10:00:00Z", etat: "joue", dit: "the ticket resumed" } });
+      todo("not sent", asking, { etape: "refus", dit: "GitHub answered 502", detail: "", reponse: answer });
+      todo("not sent, may be written", asking, { etape: "refus", dit: "the comment may be posted", detail: "", reponse: answer, incertain: true });
+      todo("not played by the kitchen", { ...asking, envoi: { commentaire: 1, reponse: "Accept both", le: "2026-01-01T10:00:00Z", etat: "refuse", dit: "the ticket moved", raison: "nothing was sent: the ticket moved" } });
+      todo("asks for files", { ...asking, fichiers: [{ chemin: "assets/voice.ogg", quoi: "the voice" }] });
 
       const choices = [{ libelle: "Use the box", dit: "the box cooks it", partir: none }, { libelle: "Use this computer", dit: "this computer cooks it", partir: none }];
       show("confirmation", "yes / no", confirmationOfAction(document, { titre: "Stop the kitchen?", phrase: "Tickets in progress are set aside.", oui: "Stop", non: "Keep going" }, { oui: none, non: none }));
