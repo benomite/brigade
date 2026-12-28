@@ -60,16 +60,21 @@ export function setUpSandbox(args: readonly string[], given: SandboxConfig): str
   return [...rest.slice(0, sources), ...sandboxArguments(config), ...rest.slice(sources)];
 }
 
-export function inLocalSandbox(sandbox: LocalSandbox | null | undefined, args: string[], or: string, reads: string[] = [], brigade = false, written = true): string[] {
-  if (!sandbox) return args;
-  const cook: Cook = { worktree: or, caches: sandbox.caches, hotes: sandbox.hotes(), home: sandbox.home, lit: reads, brigade, services: sandbox.services?.(), ...(sandbox.etat === undefined ? {} : { etat: sandbox.etat }), ...(written ? {} : { lecture: true }) };
+function localConfig(sandbox: LocalSandbox, or: string, reads: string[], brigade: boolean, written: boolean, exports?: string): SandboxConfig {
+  const cook: Cook = { worktree: or, caches: sandbox.caches, hotes: sandbox.hotes(), home: sandbox.home, lit: reads, brigade, services: sandbox.services?.(), ...(sandbox.etat === undefined ? {} : { etat: sandbox.etat }), ...(written ? {} : { lecture: true }), ...(exports === undefined ? {} : { exports }) };
   if (sandbox.declaration !== undefined) {
     try {
       const declaration = readSandboxDeclaration(sandbox.declaration());
-      if (declaration !== null) return setUpSandbox(args, configure({ ...cook, declaration }));
+      if (declaration !== null) return configure({ ...cook, declaration });
     } catch (error) {
       sandbox.avertir?.(`brigade : la déclaration de bac à sable du projet ne s'applique pas, ce lancement part sans elle — ${error instanceof Error ? error.message : String(error)}`);
     }
   }
-  return setUpSandbox(args, configure(cook));
+  return configure(cook);
 }
+
+export function inLocalSandbox(sandbox: LocalSandbox | null | undefined, args: string[], or: string, reads: string[] = [], brigade = false, written = true, exports?: string): string[] {
+  return sandbox ? setUpSandbox(args, localConfig(sandbox, or, reads, brigade, written, exports)) : args;
+}
+
+export const localFilesystem = (sandbox: LocalSandbox, or: string) => localConfig(sandbox, or, [], false, true).reglages.sandbox.filesystem;

@@ -5,6 +5,7 @@ import { proxyVariables } from "../sandbox/index.ts";
 import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT, withScreen, type ToolRun } from "../shared/index.ts";
 import { PROOF_DIR, type ProofRun } from "../design/index.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
+import { WORKTREE_SETUP } from "../worktree-setup/index.ts";
 
 type Env = NodeJS.ProcessEnv;
 type SpawnOptions = NonNullable<Parameters<typeof spawn>[2]>;
@@ -34,13 +35,13 @@ function exec(bin: string, args: string[], o: SpawnOptions, what: string, limit:
 
 async function prepare(folder: string, setup: { from: string; issue: number } | undefined, env: Env, enclose: (dir: string, net: boolean) => string[], port: number): Promise<string | null> {
   const dir = fs.realpathSync.native(folder), kit = join(".claude", "brigade");
-  if (setup === undefined || !fs.existsSync(join(setup.from, kit, "worktree-setup.sh"))) return null;
+  if (setup === undefined || !fs.existsSync(join(setup.from, WORKTREE_SETUP))) return null;
   const from = fs.realpathSync.native(setup.from);
   if (from !== dir) { fs.rmSync(join(dir, kit), { recursive: true, force: true }); fs.cpSync(join(from, kit), join(dir, kit), { recursive: true }); }
   const cached = cacheOf(from), restored = cached !== undefined && fs.existsSync(cached);
   if (restored) fs.cpSync(cached, dir, { recursive: true, force: false, errorOnExist: false, verbatimSymlinks: true });
   const [bin = "", ...fixed] = enclose(dir, true);
-  const setupRun = await exec(bin, [...fixed, join(dir, kit, "worktree-setup.sh"), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, proxyVariables(port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
+  const setupRun = await exec(bin, [...fixed, join(dir, WORKTREE_SETUP), String(setup.issue), dir], { cwd: dir, env: cleanEnv(env, dir, proxyVariables(port)) }, "the project's worktree setup", LIMITS.setupSeconds, true);
   if (setupRun.failed !== null) return `preparing the folder failed: ${setupRun.failed}`;
   if (cached !== undefined && !restored && from === dir) keep(dir, cached);
   return null;

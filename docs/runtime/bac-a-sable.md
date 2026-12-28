@@ -67,6 +67,32 @@ How it is judged, word by word, before each command:
 Brigade's own file lists its package scripts (`pnpm test`, `pnpm typecheck`…), the `.claude/brigade/gates.sh` gates and
 the `scripts/capture-ecran/outil.sh` proof tool.
 
+## The project's worktree setup and its tools (#6489)
+
+A project whose tools are not on the machine (an engine, a compiler, a runtime) installs them in
+`.claude/brigade/worktree-setup.sh`. The kitchen runs it before each start of a cook, the first and every next one, as
+`.claude/brigade/worktree-setup.sh <ticket> <worktree>`, in that cook's own enclosure and through its project's gate, without
+the engine's credential (`runtime/src/worktree-setup/`). Its output goes to the run's `stream.jsonl.stderr`; a setup
+that fails still lets the cook start.
+
+- **What it prints**: one `export NAME=value` line per variable, on its standard output, for example
+  `export PATH="$HOME/.cache/<project>-<tool>/<version>/bin:$PATH"`. A value is bare, `"double-quoted"` (`$NAME` and
+  `${NAME}` are read from the cook's environment, earlier exports included) or `'single-quoted'` (kept as is). Any other
+  line is only shown.
+- **Where it may install**: in a folder its cook may write; the cook then reads and runs what is there. The project
+  chooses it; a setup that finds the right version there installs nothing:
+  - on Linux, under `~/.cache` (or an entry of `BRIGADE_SANDBOX_PRIVATE`): the partition gives each project its own,
+    kept from one launch to the next and shared by its cooks, so an install made outside a cook is not seen there; the
+    rest of the account is read-only;
+  - on macOS, a folder of `ecriture` in `.claude/brigade/bac-a-sable.json` on the base branch (`"ecriture":
+    ["~/.cache/<project>-<tool>"]`), a station cache (`BRIGADE_SANDBOX_CACHES`) or a package manager's cache. The setup
+    runs under Seatbelt with the base rules of a ticket's git steps (no Mach service, no app opened), the cook's writes
+    and forbidden reads, and no network but the loopback.
+- **What the cook sees**: the exports are in every command it runs, so `.claude/brigade/gates.sh` finds the tools. On
+  Linux they are the agent's environment, inside `bwrap`. On macOS they are `<worktree>.exports.sh`, which Claude Code
+  sources before each Bash command inside its sandbox (`CLAUDE_ENV_FILE`), never the environment of `claude` itself,
+  which runs outside it; declare the gates in `verification` so that the cook may run them.
+
 ## When the machine has no sandbox
 
 The kitchen does not guess. On macOS, when the detection fails, and on any other system without `bwrap`

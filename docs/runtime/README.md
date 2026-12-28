@@ -50,6 +50,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `engine/` | What runs an agent: Claude (its subscription or an API key) and Codex, each in a folder of its own; see [`../seams.md`](../seams.md) |
 | `launch/` | How the kitchen launches an agent, a proof tool or a ticket's git in the agents' enclosure (`partition.ts`) |
 | `sandbox/` | The agents' enclosure: what an agent may do and reach, and the hooks that let a cook run its checks |
+| `worktree-setup/` | A cook's start after its project's worktree setup, run in the cook's own enclosure: the tools it installs and the `export` lines it prints, in every command of the cook |
 | `station/` | The station's network gates, the only way out (`hold-doors.ts`), and the allowlist the kitchen publishes for them |
 | `relay/` | The relay that carries each agent so it outlives the kitchen (`relay.ts`), and the masks of secrets and credentials |
 | `tools/` | The project's tools a cook calls by name (`tools/ask.ts`), and whether a station can run a ticket's tools |
@@ -91,6 +92,7 @@ connection does not reach.
 | `update/main.ts` | `brigade-station-mise-a-jour.timer`: the station's update |
 | `max-connection/connect-cli.ts` | `installer-station.sh`, under Linux: the Max connection of the station's account |
 | `sandbox/bash-hook.ts`, `sandbox/brigade-hook.ts` | the agent's hooks, through its settings |
+| `worktree-setup/start.ts` | the kitchen, as the command of a cook whose worktree has a setup: the setup, then the agent with its exports |
 
 ## Declaring a project
 
