@@ -15,25 +15,19 @@ const programsOf = (script: string): string[] => {
     .filter((program) => /^(\.\/)?\w[\w.\/+-]*$/.test(program) && !NOT_A_PROJECT_PROGRAM.test(program) && !own.includes(program));
 };
 
-export const PROJECT_DECLARATION_FILES = [SANDBOX_DECLARATION, GATES_SCRIPT, TOOLS_DECLARATION];
+type Read = (file: string) => Promise<string | null>;
 
-export function projectDeclaration(read: (file: string) => string | null): string | null {
-  const declared = read(SANDBOX_DECLARATION);
-  const gates = read(GATES_SCRIPT);
+export const baseReader = (git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string): Read => (file) =>
+  git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
+    if (timedOut(error)) throw error;
+    return null;
+  });
+
+export async function readProjectDeclaration(read: Read): Promise<string | null> {
+  const declared = await read(SANDBOX_DECLARATION);
+  const gates = await read(GATES_SCRIPT);
   if (declared !== null || gates === null) return declared;
-  const tools = readTools(read(TOOLS_DECLARATION) ?? "{}").tools.map((tool) => tool.command);
+  const tools = readTools((await read(TOOLS_DECLARATION)) ?? "{}").tools.map((tool) => tool.command);
   const verification = [...new Set([GATES_SCRIPT, ...tools, ...programsOf(gates)])].filter((entry) => isACheck(entry, [entry]));
   return JSON.stringify({ verification });
-}
-
-type Git = (cwd: string, args: string[]) => Promise<string>;
-
-export const baseReader = (git: Git, clone: string, base: string) => (file: string) => git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
-  if (timedOut(error)) throw error;
-  return null;
-});
-
-export async function readProjectDeclaration(read: (file: string) => Promise<string | null>): Promise<string | null> {
-  const files = new Map(await Promise.all(PROJECT_DECLARATION_FILES.map(async (file) => [file, await read(file)] as const)));
-  return projectDeclaration((file) => files.get(file) ?? null);
 }
