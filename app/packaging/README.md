@@ -353,7 +353,7 @@ le remplace, injecté par `Pont.java` au début de chaque document de l'app, ava
   la construction dans les modules d'`app/src/` (`demarrageDuPont`, dans `android.ts`), jamais
   recopiés —, une liste de projets vide, et `telephone` : `github`, le compte sous lequel le téléphone
   est connecté à GitHub (#2500) — aucun sur une installation neuve, et la vue s'ouvre sur l'écran de
-  connexion (`app/src/vue/connection-github.js`) ; connecté, les projets de la dernière liste lue sur GitHub
+  connexion (`app/src/vue/connection-github/connection-github.js`) ; connecté, les projets de la dernière liste lue sur GitHub
   et l'état de sa lecture (`liste`).
 - `seConnecterAGitHub` mène le « device flow » de GitHub par le HTTP natif de Capacitor
   (`CapacitorHttp`) — github.com ne répond pas à une WebView (CORS) — : il demande un code à usage

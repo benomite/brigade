@@ -1,6 +1,6 @@
 // @ts-check
 
-import { nameOf } from "../../engine/engines.js";
+import { nameOf } from "../../stations/engines.js";
 import { RECORDING } from "../../lexicon/lexicon.js";
 import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.js";
 
@@ -94,7 +94,9 @@ export function localStationReader(deps) {
     linesSet = linesOfTheStationLocale(deps.doc, state, { moteur: changeEngine });
     return linesSet;
   }
-  /** @param {Named} project @param {{ id: string, ici: boolean }} servingOne */
+  /**
+   * @param {Named} project @param {{ id: string, ici: boolean }} servingOne 
+   */
   function details(project, servingOne) {
     const readEntry = deps.stations().find(({ id }) => id === servingOne.id);
     return servingOne.ici ? lines(project) : readEntry === undefined ? [] : [connectionAtTheStation(deps.doc, readEntry)];

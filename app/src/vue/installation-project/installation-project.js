@@ -1,12 +1,12 @@
 // @ts-check
 
 import { buttonAction } from "../components/action-button/action-button.js";
-import { AT_RETURN } from "../choice-station/choice-station.js";
-import { setTheChoice } from "../stations-tab/choice.js";
+import { AT_RETURN } from "../stations/choice-station.js";
+import { setTheChoice } from "../stations/choice.js";
 import { refusalSays } from "../projects-served/projects-served.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
-/** @typedef {import("../stations-tab/choice.js").Choice} Choice */
+/** @typedef {import("../stations/choice.js").Choice} Choice */
 /**
  * @typedef {{ etape: "a-juger" }
  *   | { etape: "question" }

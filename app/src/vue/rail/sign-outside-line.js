@@ -1,8 +1,11 @@
 // @ts-check
-import { hourShort } from "../rail-age.js";
+import { hourShort } from "./age-of-rail.js";
 import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 
-/** @param {{ createElement(tag: string): any }} doc @param {string} since */
+/**
+ * @param {{ createElement(tag: string): any }} doc
+ * @param {string} since
+ */
 export function signOutsideLine(doc, since) {
   const sign = doc.createElement("p");
   sign.textContent = `offline since ${hourShort(since)}`;

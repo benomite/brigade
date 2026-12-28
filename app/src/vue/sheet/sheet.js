@@ -3,7 +3,7 @@
 import { RETRY } from "../lexicon/lexicon.js";
 import { renderTimeline } from "./timeline.js";
 import { created } from "../components/element/element.js";
-import { WORDS, nameOfRun } from "../engine/engines.js";
+import { WORDS, nameOfRun } from "../stations/engines.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */

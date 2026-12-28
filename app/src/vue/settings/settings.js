@@ -8,7 +8,7 @@ import { rowOfSetting as rowOfTheFamily } from "../components/setting/setting.js
 import { toggleSwitch } from "../components/switch/switch.js";
 import { mountTheCardProject } from "../card-project/mount-card-project.js";
 import { rowsOfKitchenSettings } from "../kitchen-settings/kitchen-settings.js";
-import { levelOf } from "../levels.js";
+import { levelOf } from "../components/levels/levels.js";
 import { CANCEL, NOT_STILL, YES } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
@@ -39,12 +39,25 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
 
   /** @param {string} text */
   const refusal = (text) => (text === "" ? [] : [lineError(doc, text, "", { classe: "dit refus" })]);
-  /** @param {string} tag @param {string} text */
+  /**
+   * @param {string} tag
+   * @param {string} text
+   */
   const block = (tag, text) => Object.assign(doc.createElement(tag), { textContent: text });
-  /** @param {string} name @param {(Node | string)[]} value @param {HTMLElement[]} control @param {HTMLElement[]} [below] @param {{ cle: string, niveau: HTMLElement }} [key] */
+  /**
+   * @param {string} name
+   * @param {(Node | string)[]} value
+   * @param {HTMLElement[]} control
+   * @param {HTMLElement[]} [below]
+   * @param {{ cle: string, niveau: HTMLElement }} [key]
+   */
   const row = (name, value, control, below = [], key) => rowOfTheFamily(doc, { nom: name, valeur: value, controle: control, dessous: below, ...key });
 
-  /** @param {Project} project @param {"onglet" | "accent"} role @param {string} color a palette color by its name, or a free `#rrggbb` */
+  /**
+   * @param {Project} project
+   * @param {"onglet" | "accent"} role
+   * @param {string} color
+   */
   async function colorIn(project, role, color) {
     colorRefused = { projet: project.nom, refus: (await brigade.colorer(project.nom, role, color)) ?? "" };
     const fresh = current();
@@ -56,7 +69,10 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     if (colorRefused.projet !== project.nom) colorRefused = { projet: "", refus: "" };
     if (palettesOpen.projet !== project.nom) palettesOpen = { projet: project.nom, roles: new Set() };
     colors.hidden = false;
-    /** @param {"onglet" | "accent"} role @param {string} wording */
+    /**
+     * @param {"onglet" | "accent"} role
+     * @param {string} wording
+     */
     const rowOfRole = (role, wording) => {
       const scope = project.couleurs?.[role];
       const named = palette().find(({ valeur: value }) => value === scope)?.nom;
@@ -65,7 +81,11 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
         palettesOpen.roles.delete(role);
         void colorIn(project, role, color);
       };
-      /** @param {string} label @param {() => void} gesture @param {string} value */
+      /**
+       * @param {string} label
+       * @param {() => void} gesture
+       * @param {string} value
+       */
       const dot = (label, gesture, value) => {
         const created = doc.createElement("button");
         created.addEventListener("click", gesture);
@@ -98,7 +118,10 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     colors.replaceChildren(rowOfRole("onglet", "Tab, in the bar"), rowOfRole("accent", "Accent, in the space"), ...refusal(colorRefused.refus));
   }
 
-  /** @param {Project} project @param {string | null} wanted */
+  /**
+   * @param {Project} project
+   * @param {string | null} wanted
+   */
   async function abbreviate(project, wanted) {
     acronymRefused = { projet: project.nom, refus: (await brigade.changerSigle(project.nom, wanted)) ?? "" };
     const fresh = current();
@@ -144,7 +167,10 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     setMenuBar();
   }
 
-  /** @param {Project} project @param {import("../../removal.ts").Removal | undefined} pose */
+  /**
+   * @param {Project} project
+   * @param {import("../../removal.ts").Removal | undefined} pose
+   */
   function setRemoval(project, pose) {
     if (current()?.nom !== project.nom) return;
     removal.hidden = pose === undefined;
@@ -188,7 +214,10 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
       }),
     );
   }
-  /** @param {Project} project @param {{ key: string, value: string | string[] }} change */
+  /**
+   * @param {Project} project
+   * @param {{ key: string, value: string | string[] }} change
+   */
   async function proposeKitchenSetting(project, change) {
     if (kitchenStates.get(change.key)?.enCours !== undefined) return;
     kitchenStates.set(change.key, { enCours: "opening the pull request…" });

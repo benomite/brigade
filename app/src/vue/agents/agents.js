@@ -6,7 +6,7 @@ import { READING, NOT_REACHED, NOT_STILL } from "../lexicon/lexicon.js";
 import { durationInClear } from "../project/delay.js";
 import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 import { source } from "./source.js";
-import { sentenceOfTop } from "../stations-tab/state.js";
+import { sentenceOfTop } from "../stations/state.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("./source.js").Agent} Agent */
@@ -42,7 +42,7 @@ const isReading = (readOne) => {
 const detailOf = (error) => (error instanceof Error ? error.message : String(error));
 const since = (/** @type {string} */ at, /** @type {number} */ now) => durationInClear(now - Date.parse(at));
 
-/** @typedef {{ lues: boolean, haut: import("../stations-tab/state.js").Top, servantes: readonly { nom: string, ici: boolean }[] }} OfStations */
+/** @typedef {{ lues: boolean, haut: import("../stations/state.js").Top, servantes: readonly { nom: string, ici: boolean }[] }} OfStations */
 /** @param {Fabrique} doc @param {{ maintenant?: () => number, stations?: (project: string) => OfStations | undefined }} [options] */
 export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}) {
   const element = doc.createElement("section");

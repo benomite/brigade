@@ -7,8 +7,8 @@ import { holdTheQuotaGitHub, withTheQuota } from "../src/quota-github.ts";
 import { holdTheBudgetGitHub } from "../src/budget-github.ts";
 import type { AnswerGitHub } from "../src/account/board/client.ts";
 import type { BoardRead } from "../src/board/read.ts";
-import { quotaRead } from "../src/vue/stations-quota/quota-read.ts";
-import { setTheQuota } from "../src/vue/stations-quota/stations-quota.js";
+import { quotaRead } from "../src/vue/stations/quota-read.ts";
+import { setTheQuota } from "../src/vue/stations/stations-quota.js";
 import { Fake } from "./helpers/false-vue.ts";
 
 const RESET = Date.parse("2026-11-27T17:27:00Z") / 1000;

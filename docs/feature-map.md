@@ -133,7 +133,7 @@ Who cooks a project: this computer, a station, nobody; stop, move, quota, engine
 
 - Reach: a project, then `Stations`.
 - Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
-- Tests: `app/test/stations-tab`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
+- Tests: `app/test/vue/stations`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
 
 ## Move the kitchen
 
@@ -141,7 +141,7 @@ Move where a project is cooked between a station and this computer.
 
 - Reach: a project's space, `move the kitchen`.
 - Screens: `demenager-choix`, `demenager-refuse`, `demenager-sur-ce-mac`, `demenager-sur-ce-pc`
-- Tests: `app/test/move-of-kitchen.test.ts`, `app/test/move-step.test.ts`
+- Tests: `app/test/vue/kitchen/move-of-kitchen.test.ts`, `app/test/vue/kitchen/move-step.test.ts`
 
 ## Agents tab
 
@@ -149,7 +149,7 @@ Every agent of the kitchen (manager, cook, pass, supervisor, closer): what it is
 
 - Reach: a project, then `Agents`.
 - Screens: `onglet-agents`, `onglet-agents-telephone`, `onglet-agents-vide`, `onglet-agents-attente`, `onglet-agents-closer-telephone`, `onglet-agents-raison`, `onglet-agents-sans-station`
-- Tests: `app/test/agents/agents-tab.test.ts`, `app/test/agents/agents-at-work.test.ts`
+- Tests: `app/test/vue/agents/agents-tab.test.ts`, `app/test/vue/agents/agents-at-work.test.ts`
 
 ## Know-how tab
 
@@ -189,7 +189,7 @@ The Android app: sign in with a code, Home, answer a card.
 
 - Reach: install and open the Android app.
 - Screens: `telephone-lancement`, `telephone-connexion-code`, `telephone-connexion-refus`, `telephone-connecte`
-- Tests: `app/test/phone-connected.test.ts`, `app/test/phone-forgotten.test.ts`
+- Tests: `app/test/phone-connected.test.ts`, `app/test/vue/connection-github/phone-forgotten.test.ts`
 
 ## Components
 
