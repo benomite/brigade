@@ -15,8 +15,9 @@ function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
   const epics = issues.filter((one) => has(one, LABELS.epic)).sort(byPriorityThenAge);
   const forChef = (epic: Issue) => has(epic, LABELS.parkedChef) && has(epic, LABELS.approved) && prs.find((pr) => pr.issue === epic.number)?.conflicting !== true;
   const chefEpics = new Set(epics.filter((epic) => unfinished(epic, issues) && forChef(epic)).map((epic) => epic.number));
+  const waitsForTheChef = (n: number) => chefEpics.has(n) || issues.some((one) => one.number === n && waitsForAHuman(one));
   const blocked = (n: number, seen: number[] = []): boolean =>
-    !seen.includes(n) && (issues.find((one) => one.number === n)?.dependsOn ?? []).some((d) => open.has(d) && (chefEpics.has(d) || blocked(d, [...seen, n])));
+    !seen.includes(n) && (issues.find((one) => one.number === n)?.dependsOn ?? []).some((d) => open.has(d) && (waitsForTheChef(d) || blocked(d, [...seen, n])));
   const stuck = (epic: Issue) =>
     !started.has(epic.number) &&
     issues.some((one) => one.epic === epic.number) &&
