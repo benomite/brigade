@@ -6,6 +6,7 @@ export {
   BRIGADE_REPO,
   brigadeRail,
   fileKitchenDefect,
+  fileObservedKitchenDefect,
   kitchenDefects,
   watchReviewImages,
 } from "./github/kitchen-defect.ts";
@@ -16,3 +17,6 @@ export type {
   Ticket,
   TicketStore,
 } from "./store.ts";
+export type {
+  ObservedDefect,
+} from "./github/kitchen-defect.ts";

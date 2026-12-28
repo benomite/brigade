@@ -3,6 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { CARD_READERS, boardOf, columnOf, boardOfFacts, readKitchenBoard, tokensOf, triesOf, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
+import { groupEpics } from "../../src/board/epic-groups.ts";
 import type { CallGitHub, AnswerGitHub } from "../../src/account/board/client.ts";
 import type { MemoryOfReads } from "../../src/board/rail-github.ts";
 import { readTheBoardOfRepository, type BoardRead } from "../../src/board/read.ts";
@@ -253,6 +254,14 @@ test("an epic not split yet says which split epic of its group it waits on; none
   const board = boardOf({ issues: [epicIssue(57, ["prio:1"]), child(58, 57), ...unsplit], openPrs: [finalPr], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[57, 2]]) });
   assert.deepEqual(board.epics?.map((one) => one.waitsOn), [undefined, 57, 57, 57, undefined, undefined]);
   assert.deepEqual(boardOfFacts(JSON.parse(JSON.stringify(board))).kitchenBoard?.epics?.map((one) => one.waitsOn), [undefined, 57, 57, 57, undefined, undefined], "the board handed over in the facts keeps `waitsOn`");
+});
+
+test("an epic whose every ticket left waits for a human says so, and holds back no epic of its group (#6497)", () => {
+  for (const labels of [["fire", "parked:chef"], ["human"]]) {
+    const board = boardOf({ issues: [epicIssue(6394, ["prio:1"]), child(6409, 6394, labels), epicIssue(6395, ["prio:1"])], openPrs: [], closedPrs: [], now: NOW.getTime(), closedChildren: new Map([[6394, 3]]) });
+    assert.deepEqual(board.epics?.map((one) => [one.number, one.left, one.waitsOn]), [[6394, [{ ticket: 6409, why: "human" }], undefined], [6395, [], undefined]], labels.join(" "));
+    assert.deepEqual(groupEpics(board).waiting.map((one) => [one.epic.number, one.todo]), [[6394, "Ticket 6409 · #6409"]], labels.join(" "));
+  }
 });
 
 test("an epic parked for the chef stays a card, and is an entry too", () => {
