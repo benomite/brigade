@@ -19,7 +19,7 @@ import { lineParked } from "../kitchen/kitchen.js";
  * @property {() => Project | undefined} current
  * @property {(project: Project) => void} setRail
  * @property {(error: unknown) => string} messageOf
- * @property {() => ReturnType<typeof import("../card-open.js").openCardOf>} sheet
+ * @property {() => ReturnType<typeof import("../components/card/opened.js").openCardOf>} sheet
  * @property {() => any} heldCard
  * @property {() => any} todoEnv
  * @property {Map<string, any>} requestsAtSecond

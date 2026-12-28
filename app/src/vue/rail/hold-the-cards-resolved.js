@@ -1,6 +1,6 @@
 // @ts-check
 import { block } from "../bricks.js";
-import { cardsScopes } from "../cards-scopes.js";
+import { questionsOfCards } from "./questions-of-cards.js";
 import { card as cardOfTheBoard } from "../components/card/card.js";
 import { FIELD_OF_CARD } from "../components/card-todo/card-todo.js";
 import { resolvedBetweenTime } from "./resolved-between-time.js";
@@ -42,11 +42,11 @@ export function holdTheCardsResolved(env) {
   /** @param {Project} project */
   function keepTheCardInMain(project) {
     const inMain = heldCard.held();
-    if (inMain === undefined || inMain.projet !== project.nom || !rail.contains(inMain.bon)) return false;
+    if (inMain === undefined || inMain.project !== project.nom || !rail.contains(inMain.entry)) return false;
     rail.hidden = false;
-    inMain.gele = true;
+    inMain.frozen = true;
     const board = env.tableauOf(project.nom);
-    if (board !== undefined) tellTheCardResolved(inMain.carte, resolvedBetweenTime(board.rail, inMain.ticket, inMain.question));
+    if (board !== undefined) tellTheCardResolved(inMain.card, resolvedBetweenTime(board.rail, inMain.ticket, inMain.question));
     return true;
   }
 
@@ -55,7 +55,7 @@ export function holdTheCardsResolved(env) {
  * @param {import("../../facts.ts").Rail} readOne
  */
   function setTheCardsResolved(project, readOne) {
-    const scopes = cardsScopes(project, readOne.colonnes);
+    const scopes = questionsOfCards(project, readOne.colonnes);
     return [...draftsOfCards].flatMap(([key, text]) => {
       if (!key.startsWith(`${project.nom}#`) || scopes.has(key) || text.trim() === "") return [];
       const ticket = Number(key.slice(project.nom.length + 1));

@@ -1,6 +1,6 @@
 // @ts-check
 import { renderSheet, waitsForRow } from "./sheet.js";
-import { renderCardActions } from "../card-actions-view.js";
+import { renderCardActions } from "./actions.js";
 import { setTheCardOfTodo as setTheCardOfTodoOf } from "../components/card-todo/answer.js";
 import { shortDuration } from "../kitchen-board/kitchen-board.js";
 
@@ -16,7 +16,7 @@ import { shortDuration } from "../kitchen-board/kitchen-board.js";
  * @property {() => boolean} narrow
  * @property {(text: string, gesture?: () => void, kind?: import("../components/button/button.js").Kind) => any} button
  * @property {(error: unknown) => string} messageOf
- * @property {() => ReturnType<typeof import("../card-open.js").openCardOf>} sheet
+ * @property {() => ReturnType<typeof import("../components/card/opened.js").openCardOf>} sheet
  * @property {() => any} talks
  * @property {() => any} actionsEnv
  * @property {() => any} todoEnv
@@ -34,7 +34,7 @@ export function holdTheSheet(env) {
     env.card.hidden = opened === undefined;
     env.rail.inert = !env.content.hidden || !env.card.hidden;
     if (opened === undefined) return env.card.replaceChildren();
-    const { projet: project, carte: cardItem } = opened;
+    const { project, card: cardItem } = opened;
     const { ticket, fiche, tableau: board } = cardItem;
     const key = `${project.nom}#${ticket}`;
     const one = board?.carte;
@@ -87,7 +87,7 @@ export function holdTheSheet(env) {
     } catch (error) {
       read = { sans: `not read: ${env.messageOf(error)}` };
     }
-    if (!sheet().cardOf(project, ticket) || sheet().one?.carte !== cardItem) return;
+    if (!sheet().cardOf(project, ticket) || sheet().one?.card !== cardItem) return;
     detailsOfCards.set(key, read);
     renderCard();
   }

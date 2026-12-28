@@ -14,7 +14,7 @@ import { setTheUnasked } from "../todo/not-asked.js";
 import { narrowBoard } from "../project/narrow/narrow.js";
 import { kitchenBoardGrid } from "../kitchen-board/kitchen-board.js";
 import { lineOfHiddenColumns } from "../kitchen-board/hidden-columns.js";
-import { cardOfBoard } from "../card-of-board.js";
+import { cardOfBoard } from "../components/card/of-board.js";
 import { aOneAction, whatAwaitingYou, setTheTodo } from "../kitchen/kitchen.js";
 import { STATIONS, AGENTS, KNOW_HOW } from "../project/menu/menu.js";
 import { forgetTheAnswersStale } from "./forget-answers-stale.js";

@@ -84,7 +84,7 @@ A card opened: its details, its life as a line, the conversation with the second
 
 - Reach: click a card's title on the board.
 - Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
-- Tests: `app/test/card-open.test.ts`, `app/test/details-github.test.ts`
+- Tests: `app/test/vue/components/card-opened.test.ts`, `app/test/details-github.test.ts`
 
 ## Conversation with the second
 
@@ -92,7 +92,7 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 
 - Reach: open a ticket's sheet, then the conversation.
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
-- Tests: `app/test/card-conversation.test.ts`, `app/test/card-conversations.test.ts`
+- Tests: `app/test/vue/sheet/conversations.test.ts`, `app/test/card-conversations.test.ts`
 
 ## TODO card
 

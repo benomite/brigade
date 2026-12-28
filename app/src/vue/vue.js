@@ -11,10 +11,10 @@ import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
 import { shapeOf, brand as brandOfPill } from "./components/pill/pill.js";
 import { holdTheAgents } from "./agents/agents.js";
-import { openCardOf } from "./card-open.js";
-import { conversationsOfCards } from "./card-conversation.js";
-import { readActions } from "./card-actions-view.js";
-import { heldCardOf } from "./card-held.js";
+import { openCardOf } from "./components/card/opened.js";
+import { conversationsOfCards } from "./sheet/conversations.js";
+import { readActions } from "./sheet/actions.js";
+import { heldCardOf } from "./components/card/held.js";
 import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { designReview } from "./design-review/design-review.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
@@ -310,8 +310,8 @@ const cardsOfOthers = holdTheCardsOfOthers({ document, brigade, rail, heldOnes, 
 const { renderCardOfOthers, titles } = cardsOfOthers;
 const { renderCard, readDetails } = holdTheSheet({ document, brigade, card, rail, content, narrow, button, messageOf, sheet: () => sheet, talks: () => talks, actionsEnv: () => actionsEnv, todoEnv: () => todoEnv, titles: () => titles });
 const sheet = openCardOf({ card, rail, forgotten: [cardsActions, requestsAtSecond], readConversation: (project, ticket) => talks.read(project, ticket), readActions: (project, one) => readActions(actionsEnv, project, one), readDetails: (project, one) => readDetails(project, one), render: () => renderCard() });
-const talks = conversationsOfCards({ brigade, isOpen: (project, ticket) => sheet.cardOf(project, ticket), isOpenByName: (name, ticket) => sheet.one?.projet.nom === name && sheet.one.carte.ticket === ticket, render: () => renderCard() });
-const actionsEnv = { document, brigade, block: (/** @type {string} */ tag, /** @type {string} */ text) => block(tag, text), actions: cardsActions, isOpen: (/** @type {Project} */ project, /** @type {import("../facts.ts").Card} */ one) => sheet.cardOf(project, one.ticket) && sheet.one?.carte === one, render: () => renderCard(), openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => openIssue(project, ticket), openPr: (/** @type {Project} */ project, /** @type {number} */ ticket) => openPr(project, ticket) };
+const talks = conversationsOfCards({ brigade, isOpen: (project, ticket) => sheet.cardOf(project, ticket), isOpenByName: (name, ticket) => sheet.one?.project.nom === name && sheet.one.card.ticket === ticket, render: () => renderCard() });
+const actionsEnv = { document, brigade, block: (/** @type {string} */ tag, /** @type {string} */ text) => block(tag, text), actions: cardsActions, isOpen: (/** @type {Project} */ project, /** @type {import("../facts.ts").Card} */ one) => sheet.cardOf(project, one.ticket) && sheet.one?.card === one, render: () => renderCard(), openIssue: (/** @type {Project} */ project, /** @type {number} */ ticket) => openIssue(project, ticket), openPr: (/** @type {Project} */ project, /** @type {number} */ ticket) => openPr(project, ticket) };
 const heldCard = heldCardOf({ rail, current: () => current, setRail: (project) => setRail(project) });
 /** @type {import("../update/state.ts").StateOfUpdate | undefined} */
 let updateVue;
@@ -984,7 +984,7 @@ const todoEnv = {
   seconds: requestsAtSecond,
   redraw: (/** @type {Project} */ project) => {
     if (current?.nom === project.nom) setRail(project);
-    if (sheet.one?.projet.nom === project.nom) renderCard();
+    if (sheet.one?.project.nom === project.nom) renderCard();
     renderTheQuestion();
   },
   release: heldCard.releaseOf,
@@ -1284,7 +1284,7 @@ function mark() {
   const refuses = configuration.refus !== undefined;
   const shownEntry = adds ? [...bar.children].findIndex(({ id }) => id === "entree-ajout") : current === undefined ? 0 : configuration.projets.indexOf(current) + 1;
   [...bar.children].forEach((entry, rank) => (entry.ariaCurrent = String(rank === shownEntry)));
-  if (sheet.one !== undefined && sheet.one.projet.nom !== current?.nom) sheet.close();
+  if (sheet.one !== undefined && sheet.one.project.nom !== current?.nom) sheet.close();
   all.hidden = refuses || adds || current !== undefined;
   if (current !== undefined || adds) questionAsked = undefined;
   const onTheQuestion = narrow() && !all.hidden && questionAsked !== undefined;
