@@ -34,9 +34,9 @@ case "$target" in
     create() { (cd "$machine_dir" && quickget ubuntu "$LINUX_RELEASE"); }
     play() {
       (cd "$machine_dir" && quickemu --vm "$vm_name.conf" --display gtk)
-      local pid
+      local pid poll="${STRANGER_TRIAL_POLL:-2}"
       pid="$(cat "$machine_dir/$vm_name/$vm_name.pid")"
-      while kill -0 "$pid" 2>/dev/null; do sleep 2; done
+      while kill -0 "$pid" 2>/dev/null; do sleep "$poll"; done
     }
     ;;
   *)

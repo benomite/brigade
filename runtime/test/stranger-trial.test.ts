@@ -45,14 +45,14 @@ test("the linux machine is an Ubuntu Desktop made by quickget, played by quickem
     quickget: `mkdir -p ubuntu-24.04\necho "quickget $* in $PWD" >> "${log}"`,
     quickemu: `if [ "$3" = "--kill" ]; then echo "quickemu $* in $PWD" >> "${log}"; exit 0; fi
 echo "quickemu $* in $PWD" >> "${log}"
-( sleep 2; if [ -d "$PWD" ]; then echo "folder-present-when-vm-exited" >> "${log}"; fi ) >/dev/null 2>&1 &
+( sleep 0.2; if [ -d "$PWD" ]; then echo "folder-present-when-vm-exited" >> "${log}"; fi ) >/dev/null 2>&1 &
 echo $! > ubuntu-24.04/ubuntu-24.04.pid`,
   };
   for (const [name, body] of Object.entries(stubs)) {
     writeFileSync(join(bin, name), `#!/bin/sh\n${body}\n`);
     chmodSync(join(bin, name), 0o755);
   }
-  const run = spawnSync("bash", [SCRIPT, "linux"], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: bin } });
+  const run = spawnSync("bash", [SCRIPT, "linux"], { encoding: "utf8", env: { ...process.env, PATH: `${bin}:${process.env.PATH}`, TMPDIR: bin, STRANGER_TRIAL_POLL: "0.1" } });
   assert.equal(run.status, 0, run.stderr);
   const [getCall = "", emuCall = "", ...afterPlay] = readFileSync(log, "utf8").trim().split("\n");
   assert.match(getCall, /^quickget ubuntu 24\.04 in /);
