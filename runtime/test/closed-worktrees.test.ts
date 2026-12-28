@@ -16,6 +16,7 @@ test("le ticket d'un worktree se lit de son nom, une PR externe n'en a pas (#465
   // Les fichiers posés à côté d'un dossier de ticket sont à lui (#6145).
   assert.equal(ticketOfWorktree("12.tools.json"), 12);
   assert.equal(ticketOfWorktree("12.ci"), 12);
+  assert.equal(ticketOfWorktree("12.exports.sh"), 12);
   assert.equal(ticketOfWorktree("review-12.commit"), 12);
   assert.equal(ticketOfWorktree("review-pr-9.commit"), null);
   assert.equal(ticketOfWorktree("12.broken"), null);

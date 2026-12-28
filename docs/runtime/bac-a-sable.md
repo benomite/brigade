@@ -86,7 +86,8 @@ that fails still lets the cook start.
     rest of the account is read-only;
   - on macOS, a folder of `ecriture` in `.claude/brigade/bac-a-sable.json` on the base branch (`"ecriture":
     ["~/.cache/<project>-<tool>"]`), a station cache (`BRIGADE_SANDBOX_CACHES`) or a package manager's cache. The setup
-    runs under Seatbelt with the cook's writes and forbidden reads, and no network but the loopback.
+    runs under Seatbelt with the base rules of a ticket's git steps (no Mach service, no app opened), the cook's writes
+    and forbidden reads, and no network but the loopback.
 - **What the cook sees**: the exports are in every command it runs, so `.claude/brigade/gates.sh` finds the tools. On
   Linux they are the agent's environment, inside `bwrap`. On macOS they are `<worktree>.exports.sh`, which Claude Code
   sources before each Bash command inside its sandbox (`CLAUDE_ENV_FILE`), never the environment of `claude` itself,

@@ -10,6 +10,7 @@ import { launcherOf } from "../../src/launch/kitchen-launch.ts";
 import { startRun } from "../../src/kitchen/runs.ts";
 import { exportLines, withExports } from "../../src/worktree-setup/exports.ts";
 import { WORKTREE_SETUP } from "../../src/worktree-setup/command.ts";
+import { seatbeltBaseRules } from "../../src/shared/index.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
 const CALIBRATION = { model: "sonnet", effort: "low" };
@@ -142,7 +143,7 @@ test("on macOS, a cook's setup runs under Seatbelt with the cook's own writes, t
   assert.ok(writable.includes(worktree) && writable.includes("/Users/chef/.cache/demo-engine"), writable.join(" "));
   assert.ok(!writable.some((place) => place === home || place === "/Users/chef/.cache"), "the setup writes only where its cook writes");
   assert.ok(hidden.includes("/Users/chef/.ssh") && hidden.includes("/Users/chef/.config/gh"), hidden.join(" "));
-  assert.match(profile, /\(deny file-write\*\)/);
-  assert.match(profile, /\(deny network\*\)\n\(allow network\* \(remote ip "localhost:\*"\)\)/);
+  assert.ok(profile.startsWith(seatbeltBaseRules(true).join("\n")), "the setup's enclosure starts from the same base rules as a ticket's git steps");
+  for (const rule of ["(deny mach-lookup)", "(deny mach-register)", "(deny file-write*)", '(allow network* (remote ip "localhost:*"))']) assert.ok(profile.split("\n").includes(rule), rule);
   for (const [name] of Object.entries(params)) assert.match(profile, new RegExp(`\\(param "${name}"\\)`));
 });

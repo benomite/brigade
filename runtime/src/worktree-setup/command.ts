@@ -2,7 +2,7 @@ import { existsSync, realpathSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { basename, join } from "node:path";
 import { fileURLToPath } from "node:url";
-import { SEATBELT } from "../shared/index.ts";
+import { SEATBELT, seatbeltBaseRules } from "../shared/index.ts";
 import { localFilesystem, type LocalSandbox } from "../sandbox/index.ts";
 
 export type CommandLine = { commande: string; args: string[] };
@@ -21,8 +21,7 @@ export function cookStart(worktree: string, sandbox: LocalSandbox | null, agent:
 function inSeatbelt(setup: CommandLine, filesystem: ReturnType<typeof localFilesystem>): CommandLine {
   const writable = [...filesystem.allowWrite, realpathSync.native(tmpdir())];
   const profile = [
-    "(version 1)", "(allow default)", "(deny network*)", '(allow network* (remote ip "localhost:*"))', "(deny lsopen)",
-    '(deny process-exec (literal "/usr/bin/open") (literal "/usr/bin/osascript"))', "(deny file-write*)", '(allow file-write* (literal "/dev/null"))',
+    ...seatbeltBaseRules(true),
     ...writable.map((_, i) => `(allow file-write* (subpath (param "WRITE${i}")))`), ...filesystem.denyRead.map((_, i) => `(deny file-read* (subpath (param "HIDDEN${i}")))`),
   ].join("\n");
   const places = [...writable.map((place, i) => `WRITE${i}=${place}`), ...filesystem.denyRead.map((place, i) => `HIDDEN${i}=${place}`)];
