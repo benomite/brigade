@@ -19,7 +19,6 @@ import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { holdTheDesignReview } from "./design-review/open-design.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
-import { sentenceOfRefusal } from "./project/repository-not-prepared.js";
 import { holdTheRepositoryOpinion } from "./project/hold-the-repository-opinion.js";
 import { holdTheRestOfKnowHow } from "./know-how/hold-the-rest-of-know-how.js";
 import { holdTheRequestOfStationHere } from "./install-project/hold-the-request-of-station.js";
@@ -35,8 +34,6 @@ import { holdTheStaleRail } from "./rail/hold-the-stale-rail.js";
 import { holdTheCardsResolved } from "./rail/hold-the-cards-resolved.js";
 import { holdTheCardsOfOthers } from "./rail/hold-the-cards-of-others.js";
 import { holdTheStationsTab } from "./stations/stations-of-project.js";
-import { choiceOfStation, HERE } from "./stations/choice.js";
-import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from "./install-project/install-project.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
@@ -54,7 +51,7 @@ import { holdTheDemo } from "./demo/demo.js";
 import { tabMemory } from "./tab-memory.js";
 import { reasonOfTheFailure } from "./rail/reason-of-failure.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
-import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_REACHED } from "./lexicon.js";
+import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT } from "./lexicon.js";
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
@@ -939,20 +936,6 @@ function additionOfStationOf(project) {
     },
   };
 }
-/**
- * @param {Project} project
- * @param {boolean} [keep]
- */
-function restTheKnowHow(project, keep = false) {
-  if (current?.nom !== project.nom || active() !== undefined || tabOf(project) !== KNOW_HOW) return;
-  gestureOfKnowHow = !keep;
-  try {
-    setRail(project);
-  } finally {
-    gestureOfKnowHow = false;
-  }
-}
-let gestureOfKnowHow = false;
 function draw() {
   band.hidden = true;
   rail.hidden = true;
