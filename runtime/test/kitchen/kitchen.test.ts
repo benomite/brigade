@@ -552,7 +552,7 @@ test("a red delivery goes back to a cook that finds each failed job's whole log 
   const kitchen = kitchenOn({ gh: fake.gh, root, clone, agent, env: ENV_GIT, lines }, { secrets: { GH_TOKEN: "ghp_secretvalue1234" } });
   await turnsUntil(() => existsSync(input), kitchen.turn);
   const comment = fake.issues.get(issue)?.comments.find((one) => one.startsWith("Sent back")) ?? "";
-  assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests\n[^]*\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
+  assert.match(comment, /^Sent back to a cook \(try 1\/3\): the CI is red: tests\n[^]*\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests\n\n````\n[^]*\n````$/);
   const prompt = readFileSync(input, "utf8"), file = join(root, "wt", "1.ci", "1-tests.log");
   assert.match(prompt, /# La CI rouge de ton ticket\n\nLa CI de ta PR #100 est rouge\./);
   assert.ok(prompt.includes(`- \`${file}\` — le job tests, 101 lignes`), prompt);
@@ -578,7 +578,7 @@ test("a delivery that conflicts and whose CI is red goes back to a cook naming i
   await kitchen.turn();
   const comment = fake.issues.get(issue)?.comments.at(-1) ?? "";
   assert.match(comment, /^Sent back to a cook/);
-  assert.match(comment, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests$/);
+  assert.match(comment, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests\n\n````\n[^]*\n````$/);
 });
 
 test("a ticket refused for the third time is parked for the supervisor, never for the chef (#4600)", async () => {
