@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
 import { isACheck } from "../../src/sandbox/verification.ts";
-import { readProjectDeclaration, baseReader, GATES_SCRIPT } from "../../src/sandbox/project-declaration.ts";
+import { readProjectDeclaration, GATES_SCRIPT } from "../../src/sandbox/project-declaration.ts";
+import { baseReader } from "../../src/launch/index.ts";
 
 const GATES = `#!/usr/bin/env bash
 # python3 in a comment

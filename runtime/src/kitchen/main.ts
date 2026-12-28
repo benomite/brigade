@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
-import { machineProbes, startTurn, BASE_RULES, throughTheDoor, baseReader, readProjectDeclaration, type HostRule } from "../sandbox/index.ts";
-import { projectHosts, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
+import { machineProbes, startTurn, BASE_RULES, throughTheDoor, readProjectDeclaration, type HostRule } from "../sandbox/index.ts";
+import { projectHosts, baseReader, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
