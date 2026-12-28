@@ -38,3 +38,16 @@ test("a bac-a-sable.json the project wrote is used as is, and without gates scri
   assert.equal(projectDeclaration(filesOf({ ".claude/brigade/bac-a-sable.json": declared, [GATES_SCRIPT]: GATES })), declared);
   assert.equal(projectDeclaration(filesOf({})), null);
 });
+
+test("the declaration comes from the base branch: a gates script changed only in the cook's worktree widens nothing", async () => {
+  const { projectSandboxDeclaration } = await import("../../src/launch/kitchen-sandbox.ts");
+  const onBase: Record<string, string> = { [GATES_SCRIPT]: "python3 tools/check.py\n" };
+  const git = async (_cwd: string, args: string[]) => {
+    const file = args[1]?.replace("origin/main:", "") ?? "";
+    if (!(file in onBase)) throw new Error("missing");
+    return onBase[file] as string;
+  };
+  const verification = readSandboxDeclaration(await projectSandboxDeclaration(git, "/clone", "main"))?.verification ?? [];
+  assert.ok(isACheck("python3 tools/check.py", verification));
+  assert.equal(isACheck("node evil.js", verification), false);
+});

@@ -1,5 +1,3 @@
-import { existsSync, readFileSync } from "node:fs";
-import { join } from "node:path";
 import { SANDBOX_DECLARATION } from "./declaration.ts";
 import { isACheck } from "./verification.ts";
 import { TOOLS_DECLARATION, readTools } from "../shared/index.ts";
@@ -17,6 +15,8 @@ const programsOf = (script: string): string[] => {
     .filter((program) => /^(\.\/)?\w[\w.\/+-]*$/.test(program) && !NOT_A_PROJECT_PROGRAM.test(program) && !own.includes(program));
 };
 
+export const PROJECT_DECLARATION_FILES = [SANDBOX_DECLARATION, GATES_SCRIPT, TOOLS_DECLARATION];
+
 export function projectDeclaration(read: (file: string) => string | null): string | null {
   const declared = read(SANDBOX_DECLARATION);
   const gates = read(GATES_SCRIPT);
@@ -25,5 +25,3 @@ export function projectDeclaration(read: (file: string) => string | null): strin
   const verification = [...new Set([GATES_SCRIPT, ...tools, ...programsOf(gates)])].filter((entry) => isACheck(entry, [entry]));
   return JSON.stringify({ verification });
 }
-
-export const worktreeDeclaration = (worktree: string) => projectDeclaration((file) => existsSync(join(worktree, file)) ? readFileSync(join(worktree, file), "utf8") : null);

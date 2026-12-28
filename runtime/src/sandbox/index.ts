@@ -31,5 +31,6 @@ export {
   aimsAtACheck,
 } from "./verification.ts";
 export {
-  worktreeDeclaration,
+  projectDeclaration,
+  PROJECT_DECLARATION_FILES,
 } from "./project-declaration.ts";

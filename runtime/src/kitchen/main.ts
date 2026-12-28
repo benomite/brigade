@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
 import { machineProbes, startTurn, BASE_RULES, throughTheDoor, type HostRule } from "../sandbox/index.ts";
-import { projectHosts, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
+import { projectHosts, projectSandboxDeclaration, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
@@ -28,13 +28,15 @@ function kitchenOf(project: KitchenProject) {
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, screen: screenRun(project.clone), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   let hosts: HostRule[] = BASE_RULES;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
+  let declaration: string | null = null;
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declaration: () => declaration, avertir: log(project.name), probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
   return {
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
     readBase: async () => {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
+      declaration = await projectSandboxDeclaration(git, project.clone, project.base);
     },
     kitchen: openKitchen({
       repo: project.repo,
