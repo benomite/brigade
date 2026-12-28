@@ -1,6 +1,6 @@
 # The stranger trial
 
-The trial plays Brigade's install as someone who knows nothing about it: from the repository page to a ticket of the trier's own repository served by a cook. It runs on a fresh virtual machine, macOS on Apple silicon or Linux x64 with systemd.
+The trial plays Brigade's install as someone who knows nothing about it: from the repository page to a ticket of the trier's own repository served by a cook. It runs on a fresh virtual machine, macOS on Apple silicon, or Linux with systemd on any computer that can run a virtual machine (Linux, macOS or Windows host, x86_64 or arm64).
 
 ## Set up the machine
 
