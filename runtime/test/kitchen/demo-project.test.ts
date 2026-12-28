@@ -103,7 +103,7 @@ esac
   // The ticket was taken, delivered with a red pipeline, sent back with the failed job named, fixed by the same cook on the same branch, judged and merged.
   assert.deepEqual(host.pipelines.filter((one) => one.ref === "cook/1").map((one) => one.status), ["failed", "success"], lines.join("\n"));
   const sentBack = issue.notes.find((one) => one.body.startsWith("Sent back to a cook"));
-  assert.match(sentBack?.body ?? "", /^Sent back to a cook \(try 1\/3\): the CI is red: test\n[^]*\n- test$/);
+  assert.match(sentBack?.body ?? "", /^Sent back to a cook \(try 1\/3\): the CI is red: test\n[^]*\n- test\n\n````\n[^]*FAIL test\/test_wrap\.c:\d+: wrap\(-1, 5\) expected 4, got -1[^]*\n````$/);
   const cooks = launched.filter((one) => one.kind === "cook");
   assert.equal(cooks.length, 2);
   const log = /^- `(.*)` — le job test/m.exec(cooks[1]?.input ?? "")?.[1] ?? "";
