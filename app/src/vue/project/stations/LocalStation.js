@@ -5,7 +5,7 @@ import { hover } from "../../components/hover/hover.js";
 import { lineError } from "../../components/line-error/line-error.js";
 import { rowOfSetting, saysOfSetting } from "../../components/setting/setting.js";
 import { nameOf, WORDS } from "../../stations/engines.js";
-import { levelOf } from "../../components/levels/levels.js";
+import { levelOf } from "../../levels/levels.js";
 import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon/lexicon.js";
 
 /** @typedef {import("../../components/element/element.js").Fabrique} Fabrique */

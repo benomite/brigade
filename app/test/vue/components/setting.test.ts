@@ -3,7 +3,7 @@ import { readdirSync, readFileSync, statSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, test } from "node:test";
 import { saysOfSetting, BY_PR, PROPOSES, rowOfSetting } from "../../../src/vue/components/setting/setting.js";
-import { levelOf } from "../../../src/vue/components/levels/levels.js";
+import { levelOf } from "../../../src/vue/levels/levels.js";
 import { levelSetting } from "../../../src/vue/stations/SettingLevel.js";
 import { Fake } from "../../helpers/false-vue.ts";
 

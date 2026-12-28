@@ -8,7 +8,7 @@ import { rowOfSetting as rowOfTheFamily } from "../components/setting/setting.js
 import { toggleSwitch } from "../components/switch/switch.js";
 import { mountTheCardProject } from "../card-project/mount-card-project.js";
 import { rowsOfKitchenSettings } from "../kitchen-settings/kitchen-settings.js";
-import { levelOf } from "../components/levels/levels.js";
+import { levelOf } from "../levels/levels.js";
 import { CANCEL, NOT_STILL, YES } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
