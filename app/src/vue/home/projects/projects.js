@@ -4,7 +4,7 @@ import { buttonAction } from "../../components/action-button/action-button.js";
 import { ADD_ONE_PROJECT } from "../../lexicon/lexicon.js";
 import { nameOf } from "../home.js";
 
-export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
+const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 
 /** @typedef {import("../../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {"cooking" | "waiting" | "parked" | "held" | "stuck" | "paused" | "idle" | "breaker" | "stopped"} StateOfProject */
@@ -27,7 +27,10 @@ const BREAKER_OPEN = /^breaker open$/;
 const PARKED = /\bthe kitchen stopped on \d+ tickets?\b/;
 const SEPARATOR = " · ";
 const parties = (/** @type {string} */ said) => said.split(SEPARATOR);
-/** @param {{ ton: string, dit: string }} ligne @returns {StateOfProject} */
+/**
+ * @param {{ ton: string, dit: string }} ligne
+ * @returns {StateOfProject}
+ */
 export function stateOfTheLine({ ton: your, dit: said }) {
   if (your === "rouge") return parties(said).some((part) => BREAKER_OPEN.test(part)) ? "breaker" : RAIL_BLOCKED.test(said) ? "stuck" : "held";
   if (your === "jaune") return !/\bawaits? you\b/.test(said) && PARKED.test(said) ? "parked" : "waiting";
@@ -43,9 +46,13 @@ export function nowOfTheLine(line) {
 export const WITHOUT_STATION = "no station";
 export const NOT_READ = "stations not read yet";
 export const ADD = ADD_ONE_PROJECT;
-export const AWAITING = "awaiting you";
+const AWAITING = "awaiting you";
 
-/** @param {Fabrique} doc @param {ProjectOfBlock} project @param {ActionsOfBlock} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {ProjectOfBlock} project
+ * @param {ActionsOfBlock} actions
+ */
 function line(doc, project, actions) {
   const { dit: said, ton: your } = STATES[project.etat];
   const stations = project.stations.length === 0 ? (project.pasLues === true ? NOT_READ : WITHOUT_STATION) : project.stations.join(", ");
@@ -87,8 +94,16 @@ function line(doc, project, actions) {
   return root;
 }
 
-/** @param {Fabrique} doc @param {ProjectOfBlock[]} projects @param {ActionsOfBlock} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {ProjectOfBlock[]} projects
+ * @param {ActionsOfBlock} actions
+ */
 export const linesOfProjects = (doc, projects, actions) => projects.map((project) => line(doc, project, actions));
 
-/** @param {Fabrique} doc @param {ActionsOfBlock} actions @param {boolean} no */
+/**
+ * @param {Fabrique} doc
+ * @param {ActionsOfBlock} actions
+ * @param {boolean} no
+ */
 export const buttonOfAddition = (doc, actions, no) => buttonAction(doc, ADD, () => actions.ajouter(), { recommande: no });

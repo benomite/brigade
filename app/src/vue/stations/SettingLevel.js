@@ -11,7 +11,10 @@ export const LEVELS_SAID = {
   you: { libelle: "you", survol: "your preference in the app: it follows you, not the project" },
 };
 
-/** @param {Fabrique} doc @param {Level} level */
+/**
+ * @param {Fabrique} doc
+ * @param {Level} level
+ */
 export function levelSetting(doc, level) {
   const said = LEVELS_SAID[level];
   if (said === undefined) throw new Error(`unknown setting level "${level}"`);

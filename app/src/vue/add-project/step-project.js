@@ -16,7 +16,10 @@ const REPOSITORY = "[A-Za-z0-9._-]+";
 const SHAPE = new RegExp(`^(${NAME})/(${REPOSITORY})$`);
 const SUFFIX_GIT = /\.git$/;
 
-/** @param {string} text @returns {string | null} */
+/**
+ * @param {string} text
+ * @returns {string | null}
+ */
 export function repositoryPastesBy(text) {
   let raw = text.trim();
   const url = /^(?:https?:\/\/)?(?:www\.)?github\.com\/(.*)$/i.exec(raw);
@@ -27,7 +30,10 @@ export function repositoryPastesBy(text) {
   return `${shape[1]}/${shape[2]}`;
 }
 
-/** @param {readonly Repository[]} repositories @param {string} search */
+/**
+ * @param {readonly Repository[]} repositories
+ * @param {string} search
+ */
 export function filter(repositories, search) {
   const wanted = search.trim().toLowerCase();
   return wanted === "" ? [...repositories] : repositories.filter(({ depot: repository }) => repository.toLowerCase().includes(wanted));

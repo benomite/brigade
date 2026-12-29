@@ -8,7 +8,11 @@ import { created } from "../components/element/element.js";
 const plural = (/** @type {number} */ n, /** @type {string} */ word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 const hourOf = (/** @type {number} */ at) => new Date(at).toLocaleTimeString("en-GB", { hour: "2-digit", minute: "2-digit", hour12: false });
 
-/** @param {import("../../facts.ts").Drawable | undefined} held @param {boolean} failing @returns {Reading} */
+/**
+ * @param {import("../../facts.ts").Drawable | undefined} held
+ * @param {boolean} failing
+ * @returns {Reading}
+ */
 export function readingOf(held, failing) {
   if (held === undefined) return { kind: "waiting" };
   if (!("tableau" in held)) return { kind: "failed" };
@@ -20,7 +24,12 @@ export function readingOf(held, failing) {
 export const NOTHING_WAITS = "No ticket needs a human";
 export const QUIET = "nothing cooking, nothing waits for you";
 
-/** @param {string} name @param {Reading} reading @param {number} awaiting @returns {import("../../home.ts").LineOfProject | undefined} */
+/**
+ * @param {string} name
+ * @param {Reading} reading
+ * @param {number} awaiting
+ * @returns {import("../../home.ts").LineOfProject | undefined}
+ */
 export function lineOfReading(name, reading, awaiting) {
   if (reading.kind !== "fresh") return undefined;
   const parked = reading.parked ?? 0;
@@ -34,7 +43,11 @@ export function notRead(reading) {
   return reading.kind === "stale" ? (reading.at === null ? "This project could not be read." : `Not read since ${hourOf(reading.at)}: its state may have changed`) : undefined;
 }
 
-/** @param {Fabrique} doc @param {string} name @param {string | undefined} color */
+/**
+ * @param {Fabrique} doc
+ * @param {string} name
+ * @param {string | undefined} color
+ */
 export function nameOf(doc, name, color) {
   const root = created(doc, "span", "", "nom-de-projet");
   if (color !== undefined) {
@@ -46,7 +59,10 @@ export function nameOf(doc, name, color) {
   return root;
 }
 
-/** @param {Fabrique} doc @param {{ projets: ProjectOfHome[] }} home */
+/**
+ * @param {Fabrique} doc
+ * @param {{ projets: ProjectOfHome[] }} home
+ */
 export function setTheHead(doc, { projets: projects }) {
   const counted = projects.filter(({ lecture: reading }) => reading.kind === "fresh");
   const cooks = counted.reduce((sum, { lecture: reading }) => sum + (reading.kind === "fresh" ? reading.cooks : 0), 0);

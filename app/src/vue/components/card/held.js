@@ -7,7 +7,10 @@
 export function heldCardOf(env) {
   /** @type {Held | undefined} */
   let held;
-  /** @param {HTMLElement} cardItem @param {boolean} redraw */
+  /**
+   * @param {HTMLElement} cardItem
+   * @param {boolean} redraw
+   */
   const release = (cardItem, redraw) => {
     if (held?.card !== cardItem) return;
     const { project, frozen } = held;
@@ -18,11 +21,20 @@ export function heldCardOf(env) {
   return {
     held: () => held,
     release,
-    /** @param {string} project @param {number} ticket */
+    /**
+     * @param {string} project
+     * @param {number} ticket
+     */
     releaseOf(project, ticket) {
       if (held?.project === project && held.ticket === ticket) release(held.card, false);
     },
-    /** @param {Project} project @param {number} ticket @param {string | null | undefined} question @param {HTMLElement} entry @param {HTMLElement} cardItem */
+    /**
+     * @param {Project} project
+     * @param {number} ticket
+     * @param {string | null | undefined} question
+     * @param {HTMLElement} entry
+     * @param {HTMLElement} cardItem
+     */
     hold(project, ticket, question, entry, cardItem) {
       cardItem.addEventListener("focusin", () => {
         if (held?.card !== cardItem) held = { project: project.nom, ticket, question, entry, card: cardItem, frozen: false };

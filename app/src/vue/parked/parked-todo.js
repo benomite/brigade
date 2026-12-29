@@ -6,24 +6,22 @@ import { waitingFor } from "./records.js";
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("./records.js").ParkedRecord} ParkedRecord */
 /** @typedef {{ texte: string, recommande?: boolean, ouvre?: boolean }} Choice */
-/**
- * @typedef {{ records: readonly ParkedRecord[], chef: string, choices: readonly string[] | ((record: ParkedRecord) => readonly Choice[]),
- *   answer: (ticket: number, choice: string) => unknown, readOnly?: string, open?: (ticket: number) => void,
- *   openTitle?: (ticket: number) => string,
- *   answered?: Map<number, string>, later?: Set<number> }} Options
- */
+/** @typedef {{ records: readonly ParkedRecord[], chef: string, choices: readonly string[] | ((record: ParkedRecord) => readonly Choice[]), answer: (ticket: number, choice: string) => unknown, readOnly?: string, open?: (ticket: number) => void, openTitle?: (ticket: number) => string, answered?: Map<number, string>, later?: Set<number> }} Options */
 
 const NO_WHAT = "for what: not given";
 const NO_UNTIL = "no date set";
 /** @param {number} n */
 const headOf = (n) => `TODO (${n})`;
 export const LATER = "later";
-export const ANSWERED = "answered";
-export const KEY_OF_ENTRY = "entree-du-todo";
+const ANSWERED = "answered";
+const KEY_OF_ENTRY = "entree-du-todo";
 const CHOICE_KEYS = ["1", "2", "3", "4", "5"];
 const TYPING = ["INPUT", "TEXTAREA", "SELECT"];
 
-/** @param {Fabrique} doc @param {ParkedRecord} record */
+/**
+ * @param {Fabrique} doc
+ * @param {ParkedRecord} record
+ */
 function whoAndWhen(doc, { who, what, until }) {
   const line = doc.createElement("span");
   line.className = "qui-jusqua";
@@ -31,7 +29,10 @@ function whoAndWhen(doc, { who, what, until }) {
   return line;
 }
 
-/** @param {Fabrique} doc @param {Options} options */
+/**
+ * @param {Fabrique} doc
+ * @param {Options} options
+ */
 export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open, openTitle = (ticket) => `open #${ticket}'s card`, answered = new Map(), later = new Set() }) {
   const itsOwn = waitingFor(records, chef);
   const frame = doc.createElement("div");

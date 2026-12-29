@@ -7,16 +7,26 @@ import { setCardOfTodo, afterRendered, REPOS } from "./todo.js";
 /** @typedef {import("../../../bar.ts").Shown["projets"][number]} Project */
 /** @typedef {Record<string, any> & { answers: Map<string, { question: string | null, etat: import("./todo.js").State }>, drafts: Map<string, string>, questions: Map<string, string | null>, seconds: Map<string, any> }} Env */
 
-/** @param {Env} env @param {Project} project @param {number} ticket @param {CardOfTodo} todo */
+/**
+ * @param {Env} env
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {CardOfTodo} todo
+ */
 export function stateOfTheCard({ answers }, project, ticket, todo) {
   const heldOne = answers.get(`${project.nom}#${ticket}`);
   return heldOne !== undefined && heldOne.question === todo.question ? heldOne.etat : REPOS;
 }
 
 /** @type {Map<string, import("../../../card-todo.ts").AnswerFile[]>} */
-export const attachments = new Map();
+const attachments = new Map();
 
-/** @param {Env} env @param {Project} project @param {number} ticket @param {Answer} answer */
+/**
+ * @param {Env} env
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {Answer} answer
+ */
 export async function answerAtTheCard(env, project, ticket, answer) {
   const key = `${project.nom}#${ticket}`;
   if (env.answers.get(key)?.etat.etape === "envoi") return;
@@ -42,7 +52,13 @@ export async function answerAtTheCard(env, project, ticket, answer) {
   if (next.etape === "postee") env.readFacts();
 }
 
-/** @param {Env} env @param {Project} project @param {number} ticket @param {CardOfTodo} todo @param {{ title?: string, openSheet?: (element: any) => void }} [frame] */
+/**
+ * @param {Env} env
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {CardOfTodo} todo
+ * @param {{ title?: string, openSheet?: (element: any) => void }} [frame]
+ */
 export function setTheCardOfTodo(env, project, ticket, todo, { title, openSheet } = {}) {
   const key = `${project.nom}#${ticket}`;
   const second = env.seconds.get(key);

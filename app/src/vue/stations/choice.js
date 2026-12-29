@@ -12,12 +12,19 @@ import { OUTSIDE_LINE_SINCE } from "./choice-station.js";
 
 export const HERE = "ici";
 
-/** @param {{ ici: boolean, hote?: string, serveur?: string }} offerts @returns {Choice[]} */
+/**
+ * @param {{ ici: boolean, hote?: string, serveur?: string }} offerts
+ * @returns {Choice[]}
+ */
 export function choiceOfStation({ ici: here, hote: host = "", serveur: server }) {
   return here ? [{ cle: HERE, nom: THIS_COMPUTER, horsLigne: false, recommande: server === undefined, ...(host === "" ? {} : { hote: host }) }] : [];
 }
 
-/** @param {readonly StationVue[]} destinations @param {{ locale?: string | null, ordinateur: (station: StationVue) => boolean }} lu @returns {Choice[]} */
+/**
+ * @param {readonly StationVue[]} destinations
+ * @param {{ locale?: string | null, ordinateur: (station: StationVue) => boolean }} lu
+ * @returns {Choice[]}
+ */
 export function choiceOfDisplacement(destinations, { locale, ordinateur: computer }) {
   const here = destinations.filter(({ id }) => id === locale);
   const others = destinations.filter(({ id }) => id !== locale);

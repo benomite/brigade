@@ -19,7 +19,10 @@ const BOARD_COLUMNS = [
   { key: "served", title: "Served" },
 ];
 
-/** @param {KitchenBoard} board @returns {import("../../board/kitchen-board.ts").BoardColumn[]} */
+/**
+ * @param {KitchenBoard} board
+ * @returns {import("../../board/kitchen-board.ts").BoardColumn[]}
+ */
 export const columnsOf = (board) => BOARD_COLUMNS.map(({ key, title }) => ({ key, title, cards: board.columns.find((one) => one.key === key)?.cards ?? [] }));
 
 /** @type {Record<string, string>} */
@@ -47,7 +50,11 @@ export const shortTitle = (title) => {
   return bare.length > 28 ? `${bare.slice(0, 27)}…` : bare;
 };
 
-/** @param {Fabrique} doc @param {KitchenBoard} board @param {BoardGestures} gestures */
+/**
+ * @param {Fabrique} doc
+ * @param {KitchenBoard} board
+ * @param {BoardGestures} gestures
+ */
 export function kitchenBoardGrid(doc, board, gestures) {
   const epics = new Map((board.epics ?? []).map((epic) => [epic.number, epic]));
   const place = (/** @type {BoardCard} */ one, /** @type {string} */ column) => card(doc, one, { gestures, ...holderOption(column), ...(one.epic === undefined || !epics.has(one.epic) ? {} : { epic: shortTitle(/** @type {BoardEpic} */ (epics.get(one.epic)).title) }) });

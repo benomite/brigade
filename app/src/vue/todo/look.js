@@ -19,14 +19,23 @@ const UNCERTAIN = "GitHub did not confirm it. It may have been sent: sending it 
 /** @type {Map<string, Promise<Seen>>} */
 const screensKept = new Map();
 
-/** @param {any} doc @param {string} address @param {string} text */
+/**
+ * @param {any} doc
+ * @param {string} address
+ * @param {string} text
+ */
 function link(doc, address, text) {
   const one = created(doc, "a", text, "a-regarder-lien");
   if (URL.parse(address)?.protocol === "https:") Object.assign(one, { href: address, target: "_blank", rel: "noopener noreferrer" });
   return one;
 }
 
-/** @param {any} doc @param {ToLookAt} card @param {Seen} seen @param {boolean} phone */
+/**
+ * @param {any} doc
+ * @param {ToLookAt} card
+ * @param {Seen} seen
+ * @param {boolean} phone
+ */
 function screensOf(doc, card, seen, phone) {
   const gallery = created(doc, "div", undefined, "a-regarder-images");
   const screens = "refused" in seen || seen.kind !== "review" ? [] : seen.screens;
@@ -42,9 +51,6 @@ function screensOf(doc, card, seen, phone) {
 /**
  * @param {any} doc
  * @param {{ cartes: readonly ToLookAt[], projet: string, lire: (ticket: number) => Promise<Seen>, ecarter: (ticket: number) => Promise<LookSent>, remarquer: (ticket: number, remark: string) => Promise<LookSent>, brouillons: Map<string, string>, deplie?: boolean, deplier?: (opened: boolean) => void, telephone?: boolean }} options
- * `deplie` : the chef unfolded it (folded by default, and the next reading keeps it so); `deplier` : he opens or folds it.
- * `telephone` : a phone, or a narrow window: each screen shows one image at a time.
- * `projet` : the project's name, which keys the drafts and the screens kept; `brouillons` : the remarks typed and not yet sent.
  * @returns {HTMLElement | undefined}
  */
 export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, ecarter: dismiss, remarquer: remark, brouillons: drafts, deplie: unfolded = false, deplier: unfold, telephone: phone = false }) {
@@ -75,7 +81,10 @@ export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, e
     const sendRemark = button(doc, SEND_REMARK, undefined);
     const dismissIt = button(doc, DISMISS, undefined, { sorte: "discret" });
     const buttons = [sendRemark, dismissIt];
-    /** @param {Promise<LookSent>} gesture @param {boolean} withRemark */
+    /**
+     * @param {Promise<LookSent>} gesture
+     * @param {boolean} withRemark
+     */
     const play = async (gesture, withRemark) => {
       buttons.forEach((one) => (one.disabled = true));
       state.textContent = "Sending…";

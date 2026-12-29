@@ -9,9 +9,16 @@ export function openCardOf(env) {
   const sheet = {
     /** @type {Opened | undefined} */
     one: undefined,
-    /** @param {Project} project @param {number} ticket */
+    /**
+     * @param {Project} project
+     * @param {number} ticket
+     */
     cardOf: (project, ticket) => sheet.one?.project.nom === project.nom && sheet.one.card.ticket === ticket,
-    /** @param {Project} project @param {import("../../../facts.ts").Card} cardItem @param {HTMLElement} back */
+    /**
+     * @param {Project} project
+     * @param {import("../../../facts.ts").Card} cardItem
+     * @param {HTMLElement} back
+     */
     open(project, cardItem, back) {
       void env.readConversation(project, cardItem.ticket);
       for (const kept of env.forgotten) kept.delete(`${project.nom}#${cardItem.ticket}`);
@@ -26,7 +33,10 @@ export function openCardOf(env) {
       env.render();
       if (back !== undefined && env.rail.contains(back)) back.focus();
     },
-    /** @param {import("../../../facts.ts").Card[]} cards @param {Map<import("../../../facts.ts").Card, HTMLElement>} setEntries */
+    /**
+     * @param {import("../../../facts.ts").Card[]} cards
+     * @param {Map<import("../../../facts.ts").Card, HTMLElement>} setEntries
+     */
     follow(cards, setEntries) {
       const opened = sheet.one;
       if (opened === undefined || opened.card.tableau !== undefined) return;

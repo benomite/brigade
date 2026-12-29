@@ -19,52 +19,21 @@ import { NAMES_OF_PROVIDERS, otherOf } from "./services.js";
 /** @typedef {{ services: Services, ticketsRepo?: string }} Where */
 /** @typedef {{ station: string, projet: string, depot: string, base?: string, ou?: Where, etape?: Progress, echec?: Extract<Opened, { state: "failed" | "login" }> }} Opening */
 /** @typedef {{ depot: string, base: string }} Repository */
-/**
- * @typedef {{
- *   telephone?: boolean,
- *   compte?: import("../../account/connection-github.ts").AccountGitHub,
- *   connexion?: import("./connection.js").Connection,
- *   depots?: { depots: readonly Repository[] } | { refus: string },
- *   service?: Provider,
- *   mixte?: boolean,
- *   codeChoisi?: Repository,
- *   gitlab?: import("./gitlab.js").StateOfGitLab & { depots?: { depots: readonly Repository[] } | { refus: string } },
- *   saisie: { recherche: string, colle: string },
- *   refus?: string,
- *   ouverture?: Opening,
- * }} StateOfTheAddition
- */
-/**
- * @typedef {{
- *   choisir: (repository: Repository) => void,
- *   coller: (text: string) => void,
- *   relire: () => void,
- *   rafraichir?: () => void,
- *   ouvrir: (station: string, project: string, repository: string, base?: string, where?: Where) => void,
- *   seConnecter: () => void,
- *   changerDeCompte: () => void,
- *   relireLeCompte: () => void,
- *   ouvrirLaPage: (url: string) => void,
- *   choisirLeService: (service: Provider) => void,
- *   basculerLeMixte: () => void,
- *   renoncerAuCode: () => void,
- *   seConnecterAGitLab: () => void,
- *   relireLeCompteGitLab: () => void,
- * }} ActionsOfTheAddition
- */
+/** @typedef {{ telephone?: boolean, compte?: import("../../account/connection-github.ts").AccountGitHub, connexion?: import("./connection.js").Connection, depots?: { depots: readonly Repository[] } | { refus: string }, service?: Provider, mixte?: boolean, codeChoisi?: Repository, gitlab?: import("./gitlab.js").StateOfGitLab & { depots?: { depots: readonly Repository[] } | { refus: string } }, saisie: { recherche: string, colle: string }, refus?: string, ouverture?: Opening, }} StateOfTheAddition */
+/** @typedef {{ choisir: (repository: Repository) => void, coller: (text: string) => void, relire: () => void, rafraichir?: () => void, ouvrir: (station: string, project: string, repository: string, base?: string, where?: Where) => void, seConnecter: () => void, changerDeCompte: () => void, relireLeCompte: () => void, ouvrirLaPage: (url: string) => void, choisirLeService: (service: Provider) => void, basculerLeMixte: () => void, renoncerAuCode: () => void, seConnecterAGitLab: () => void, relireLeCompteGitLab: () => void, }} ActionsOfTheAddition */
 
 /** @typedef {import("./connection.js").Connection} Connection */
-export const OPENING_OF = (/** @type {string} */ project) => `Opening ${project}…`;
-export const ITSELF_CONNECT_A_CLAUDE = "log in";
-export const PROJECT_MISSING = "Type the project to work on: its GitHub repository, `owner/repo`.";
-export const ACCOUNT_MISSING = "Connect to GitHub above, or type the project as `owner/repo`: a name alone does not say whose it is.";
-export const PROJECT_UNREADABLE = "This is not a GitHub repository, `owner/repo`.";
+const OPENING_OF = (/** @type {string} */ project) => `Opening ${project}…`;
+const ITSELF_CONNECT_A_CLAUDE = "log in";
+const PROJECT_MISSING = "Type the project to work on: its GitHub repository, `owner/repo`.";
+const ACCOUNT_MISSING = "Connect to GitHub above, or type the project as `owner/repo`: a name alone does not say whose it is.";
+const PROJECT_UNREADABLE = "This is not a GitHub repository, `owner/repo`.";
 
 export const TITLE = ADD_ONE_PROJECT;
 export const EXPECTED = "Pick the repository of your project.";
 export const WITHOUT_ACCOUNT = "Connect to GitHub to pick one of your repositories.";
 export const READING = READ_OF("your repositories on GitHub");
-export const READING_GITLAB = READ_OF("your projects on GitLab");
+const READING_GITLAB = READ_OF("your projects on GitLab");
 export const UNREADABLE = NOT_REACHED("your repositories");
 export const REREAD = "read again";
 export const SEARCH = "search your repositories";
@@ -74,21 +43,28 @@ export const CREATE_ON_GITHUB = "create a repository on GitHub";
 export const NEW_REPOSITORY_PAGE = "https://github.com/new";
 export const REFRESH = "Refresh";
 export const PASTE = "or paste a repository link: GitHub or gitlab.com";
-export const SERVICE_SWITCH = "Where the project lives";
+const SERVICE_SWITCH = "Where the project lives";
 export const MIX = "tickets on the other service…";
-export const MIX_OFF = "tickets with the code";
+const MIX_OFF = "tickets with the code";
 export const GO_BACK = "back";
 /** @param {Provider} service */
 export const TICKETS_WHERE = (service) => `Where are the tickets? Pick the project on ${NAMES_OF_PROVIDERS[service]}.`;
-/** @param {string} code @param {Provider} service */
-export const CODE_ON = (code, service) => `The code: ${code}, on ${NAMES_OF_PROVIDERS[service]}.`;
+/**
+ * @param {string} code
+ * @param {Provider} service
+ */
+const CODE_ON = (code, service) => `The code: ${code}, on ${NAMES_OF_PROVIDERS[service]}.`;
 export const ADD = "add";
 export const SINCE_ONE_COMPUTER = "A project is added from a computer, and this phone reads it from GitHub.";
 const HOME = /^(?:\/home|\/Users)\/[^/]+(?=\/|$)|^[A-Za-z]:\\Users\\[^\\]+(?=\\|$)/i;
 /** @param {string} folder */
 export const CLONE_IN = (folder) => `Cloned into ${folder.replace(HOME, "~")}`;
 
-/** @param {Fabrique} doc @param {StateOfTheAddition} state @param {ActionsOfTheAddition} action */
+/**
+ * @param {Fabrique} doc
+ * @param {StateOfTheAddition} state
+ * @param {ActionsOfTheAddition} action
+ */
 export function setTheScreenOfAddition(doc, state, action) {
   const root = created(doc, "section");
   root.className = "ajout-d-un-projet carte";
@@ -216,7 +192,11 @@ export function setTheScreenOfAddition(doc, state, action) {
   return root;
 }
 
-/** @param {string} account @param {string} project @returns {{ depot: string, nom: string } | { refus: string }} */
+/**
+ * @param {string} account
+ * @param {string} project
+ * @returns {{ depot: string, nom: string } | { refus: string }}
+ */
 export function readTheProject(account, project) {
   const said = project.trim();
   const who = account.trim();
@@ -229,7 +209,11 @@ export function readTheProject(account, project) {
   return name === "" ? { refus: PROJECT_UNREADABLE } : { depot: complete, nom: name };
 }
 
-/** @param {Fabrique} doc @param {import("./gitlab.js").StateOfGitLab["connexion"]} connection @param {{ seConnecterAGitLab?: () => void }} action */
+/**
+ * @param {Fabrique} doc
+ * @param {import("./gitlab.js").StateOfGitLab["connexion"]} connection
+ * @param {{ seConnecterAGitLab?: () => void }} action
+ */
 function signInToGitLabSaid(doc, connection, action) {
   const inRoute = connection !== undefined && ("enRoute" in connection || "page" in connection);
   const button = buttonAction(doc, inRoute ? SIGNING_IN_GITLAB : SIGN_IN_GITLAB, () => action.seConnecterAGitLab?.(), { recommande: true });

@@ -11,13 +11,7 @@ import { RETRY } from "../lexicon/lexicon.js";
 
 /** @typedef {"page" | "todo"} Place */
 
-/**
- * @typedef {{ etape: "inconnu" }
- *   | { etape: "prepare" }
- *   | { etape: "manque", verif: Preparation }
- *   | { etape: "en-route", verif: Preparation }
- *   | { etape: "refus", verif: Preparation, dit: string }} State
- */
+/** @typedef {{ etape: "inconnu" } | { etape: "prepare" } | { etape: "manque", verif: Preparation } | { etape: "en-route", verif: Preparation } | { etape: "refus", verif: Preparation, dit: string }} State */
 
 /** @type {State} */
 export const UNKNOWN = { etape: "inconnu" };
@@ -27,16 +21,22 @@ export { RETRY };
 export const IN_ROUTE = "setting the project up…";
 export const TITLE = "this project is not set up for Brigade";
 
-/** @param {number} n @param {string} word */
+/**
+ * @param {number} n
+ * @param {string} word
+ */
 const account = (n, word) => `${n} ${word}${n === 1 ? "" : "s"}`;
 
-/** @param {Preparation} check @returns {State} */
+/**
+ * @param {Preparation} check
+ * @returns {State}
+ */
 export function afterTheRead(check) {
   return check.ready ? { etape: "prepare" } : { etape: "manque", verif: check };
 }
 
 /** @param {Preparation} verif */
-export function sentenceOfMissing({ missingBindings, missingLabels }) {
+function sentenceOfMissing({ missingBindings, missingLabels }) {
   const parts = [
     ...(missingBindings.length > 0 ? [account(missingBindings.length, "binding")] : []),
     ...(missingLabels.length > 0 ? [account(missingLabels.length, "label")] : []),
@@ -45,7 +45,7 @@ export function sentenceOfMissing({ missingBindings, missingLabels }) {
 }
 
 /** @param {Preparation} verif */
-export const detailOfMissing = ({ missingBindings, missingLabels }) =>
+const detailOfMissing = ({ missingBindings, missingLabels }) =>
   [...(missingBindings.length > 0 ? [`bindings: ${missingBindings.join(", ")}`] : []), ...(missingLabels.length > 0 ? [`labels: ${missingLabels.join(", ")}`] : [])].join(" — ");
 
 /** @param {unknown} error */
@@ -55,7 +55,13 @@ export function sentenceOfRefusal(error) {
   return sentence === "" ? "The setup failed." : sentence;
 }
 
-/** @param {Fabrique} doc @param {Place} place @param {State} state @param {() => void} prepare @returns {any | undefined} */
+/**
+ * @param {Fabrique} doc
+ * @param {Place} place
+ * @param {State} state
+ * @param {() => void} prepare
+ * @returns {any | undefined}
+ */
 export function setOpinionOfRepository(doc, place, state, prepare) {
   if (state.etape === "inconnu" || state.etape === "prepare") return undefined;
   const root = created(doc, "div");

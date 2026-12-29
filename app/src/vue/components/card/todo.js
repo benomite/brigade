@@ -17,27 +17,16 @@ import { blockOfAction, actionOfTheQuestion } from "./todo-action.js";
 /** @typedef {import("../../../card-todo.ts").Rendered} Rendered */
 /** @typedef {import("../../../card-todo.ts").SendSeen} SendSeen */
 
-/**
- * @typedef {{ etape: "repos" }
- *   | { etape: "envoi", reponse: Answer }
- *   | { etape: "postee", reponse: Answer, commentaire: number }
- *   | { etape: "refus", dit: string, detail: string, reponse?: Answer, incertain?: true }} State
- */
-/**
- * @typedef {{ vu: "repos" }
- *   | { vu: "envoi" }
- *   | { vu: "attente", reponse: string }
- *   | { vu: "jouee", reponse: string, dit: string }
- *   | { vu: "refus", dit: string, detail: string, reponse?: Answer, incertain?: true }} Seen
- */
+/** @typedef {{ etape: "repos" } | { etape: "envoi", reponse: Answer } | { etape: "postee", reponse: Answer, commentaire: number } | { etape: "refus", dit: string, detail: string, reponse?: Answer, incertain?: true }} State */
+/** @typedef {{ vu: "repos" } | { vu: "envoi" } | { vu: "attente", reponse: string } | { vu: "jouee", reponse: string, dit: string } | { vu: "refus", dit: string, detail: string, reponse?: Answer, incertain?: true }} Seen */
 
 /** @type {State} */
 export const REPOS = { etape: "repos" };
 
 export const SEND = "send";
 export const FIELD = "or answer in your own words";
-export const OWN_WORDS_FIELD = "your answer, in your own words";
-export const ON_GITHUB = "Open on GitHub";
+const OWN_WORDS_FIELD = "your answer, in your own words";
+const ON_GITHUB = "Open on GitHub";
 export const SEE_THE_TASK = "See what to do on GitHub";
 export const NOTHING_SENT = "Nothing was sent. Your answer is still here.";
 export const CHANGE_ANSWER = "Change my answer";
@@ -50,30 +39,44 @@ export const RECOMMENDED = "Recommended";
 export const DETAILS = "details";
 export const IN_MY_WORDS = "answer in my own words";
 export const REMOVE_FILE = "Remove";
-export const GIVEN = "given";
+const GIVEN = "given";
 export const MISSING = "missing";
 export const ADD_THIS_FILE = "Add";
 export { REQUEST_IN_ROUTE, ASK } from "./todo-ask-at-second.js";
 export const FIELD_OF_CARD = "reponse-carte";
 
-/** @param {Answer} answer @param {Rendered | undefined} rendered @returns {State} */
+/**
+ * @param {Answer} answer
+ * @param {Rendered | undefined} rendered
+ * @returns {State}
+ */
 export function afterRendered(answer, rendered) {
   if (rendered === undefined) return { etape: "refus", dit: "this project has no station", detail: "", reponse: answer };
   if ("refus" in rendered) return { etape: "refus", dit: rendered.refus, detail: rendered.detail, reponse: answer, ...(rendered.incertain === true ? { incertain: true } : {}) };
   return { etape: "postee", reponse: answer, commentaire: rendered.commentaire ?? 0 };
 }
 
-/** @param {CardOfTodo} card @param {Answer} answer */
+/**
+ * @param {CardOfTodo} card
+ * @param {Answer} answer
+ */
 export const answerSaid = (card, answer) => ("choix" in answer ? (card.choix[answer.choix - 1]?.texte ?? `choice ${answer.choix}`) : answer.texte);
 
-/** @param {SendSeen} sending @returns {Seen} */
+/**
+ * @param {SendSeen} sending
+ * @returns {Seen}
+ */
 function seenOfBoard(sending) {
   if (sending.etat === "attente") return { vu: "attente", reponse: sending.reponse };
   if (sending.etat === "joue") return { vu: "jouee", reponse: sending.reponse, dit: sending.dit };
   return { vu: "refus", dit: `${NOT_PLAYED}: ${sending.raison}`, detail: sending.dit };
 }
 
-/** @param {CardOfTodo} card @param {State} state @returns {Seen} */
+/**
+ * @param {CardOfTodo} card
+ * @param {State} state
+ * @returns {Seen}
+ */
 export function seenOfTheCard(card, state) {
   const { envoi: sending } = card;
   if (state.etape === "envoi") return { vu: "envoi" };
@@ -82,7 +85,10 @@ export function seenOfTheCard(card, state) {
   return sending === undefined ? { vu: "repos" } : seenOfBoard(sending);
 }
 
-/** @param {Fabrique} doc @param {string} text */
+/**
+ * @param {Fabrique} doc
+ * @param {string} text
+ */
 export function detailsOfCard(doc, text) {
   const fold = doc.createElement("details");
   fold.className = "details-carte";
@@ -91,7 +97,12 @@ export function detailsOfCard(doc, text) {
   return fold;
 }
 
-/** @param {Fabrique} doc @param {readonly { chemin: string, quoi: string }[]} asked @param {import("../../../card-todo.ts").AnswerFile[]} attached @param {{ joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {readonly { chemin: string, quoi: string }[]} asked
+ * @param {import("../../../card-todo.ts").AnswerFile[]} attached
+ * @param {{ joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions
+ */
 function setFiles(doc, asked, attached, actions) {
   const block = created(doc, "div", undefined, "fichiers-carte");
   const picker = created(doc, "input");

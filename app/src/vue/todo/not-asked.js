@@ -3,7 +3,11 @@ import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../../facts.ts").Card} Card */
 
-/** @param {import("../components/element/element.js").Fabrique} doc @param {readonly Card[]} cards @returns {HTMLElement | undefined} */
+/**
+ * @param {import("../components/element/element.js").Fabrique} doc
+ * @param {readonly Card[]} cards
+ * @returns {HTMLElement | undefined}
+ */
 export function setTheUnasked(doc, cards) {
   const seen = new Set();
   const unasked = cards.filter(({ unasked, ticket }) => unasked === true && !seen.has(ticket) && seen.add(ticket));

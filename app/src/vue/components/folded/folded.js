@@ -4,7 +4,11 @@ import { created } from "../element/element.js";
 
 /** @typedef {import("../element/element.js").Fabrique} Fabrique */
 
-/** @param {Fabrique} doc @param {{ titre: string, resume: string, aide?: string, ouvert?: boolean, basculer?: (opened: boolean) => void }} ligne @param {any[]} content */
+/**
+ * @param {Fabrique} doc
+ * @param {{ titre: string, resume: string, aide?: string, ouvert?: boolean, basculer?: (opened: boolean) => void }} ligne
+ * @param {any[]} content
+ */
 export function folded(doc, { titre: title, resume, aide: help, ouvert: opened = false, basculer: toggle }, content) {
   const root = doc.createElement("details");
   root.className = "replie";

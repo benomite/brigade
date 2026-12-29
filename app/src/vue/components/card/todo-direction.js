@@ -5,7 +5,7 @@ import { lineError } from "../line-error/line-error.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-export const ASK_DIRECTION = "ask the second";
+const ASK_DIRECTION = "ask the second";
 
 /**
  * @param {Fabrique} doc

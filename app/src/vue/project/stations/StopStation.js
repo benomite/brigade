@@ -1,28 +1,10 @@
 // @ts-check
-// « Stop cooking here » sur l'onglet Stations d'un projet : la station ne sert plus le projet, par le geste que l'app a
-// pour elle, puis ce qui en résulte en une ligne — le projet retiré, ou pourquoi rien n'a changé. Ce que le geste rend
-// est relu : un projet encore servi le dit. Cet ordinateur : sa station n'a qu'une liste, sa configuration, que le
-// process principal écrit (`retirerIci`). Ce module ne touche ni `document` ni le pont : la vue lui donne ce qu'elle a
-// lu et les gestes.
 
 /** @typedef {{ refus: string, detail?: string }} Refusal */
 /** @typedef {{ depots: string[] } | Refusal} ListWritten */
-/** Ce que la ligne sous le haut de l'onglet dit du geste. @typedef {{ texte: string, refus: boolean, detail: string }} Says */
-/**
- * `station` : la carte cliquée — son nom, et si c'est cet ordinateur. `liste` : la liste de la station de cet ordinateur,
- * telle que lue — indéfinie si elle ne l'est pas.
- * @typedef {{
- *   projet: string,
- *   depot: string,
- *   station: { nom: string, ici: boolean },
- *   liste?: readonly string[],
- * }} StopRequest
- */
-/**
- * @typedef {{
- *   retirerIci(repository: string): Promise<ListWritten>,
- * }} ActionsOfTheStop
- */
+/** @typedef {{ texte: string, refus: boolean, detail: string }} Says */
+/** @typedef {{ projet: string, depot: string, station: { nom: string, ici: boolean }, liste?: readonly string[], }} StopRequest */
+/** @typedef {{ retirerIci(repository: string): Promise<ListWritten>, }} ActionsOfTheStop */
 
 export const WITHOUT_ACTION = (/** @type {string} */ station) => `nothing was changed: the app has no gesture that stops ${station} from here`;
 export const STILL_SERVED = (/** @type {string} */ station, /** @type {string} */ project) => `nothing was changed: ${station} still has ${project} in the projects it serves`;
@@ -31,20 +13,24 @@ export const FAILURE = "the app failed while saving";
 
 const alike = (/** @type {string} */ a, /** @type {string} */ b) => a.toLowerCase() === b.toLowerCase();
 
-/** @param {Refusal} rendered @returns {Says} */
+/**
+ * @param {Refusal} rendered
+ * @returns {Says}
+ */
 const refusalSays = (rendered) => ({ texte: `nothing was changed: ${String(rendered.refus).replace(/^not saved: /, "").replace(/^brigade: /, "")}`, refus: true, detail: rendered.detail ?? "" });
 
-// Le geste qui arrête la station, ou `undefined` : l'app n'en a aucun pour elle.
-/** @param {StopRequest} demande @param {ActionsOfTheStop} actions @returns {{ ecrire: () => Promise<Says> } | undefined} */
+/**
+ * @param {StopRequest} demande
+ * @param {ActionsOfTheStop} actions
+ * @returns {{ ecrire: () => Promise<Says> } | undefined}
+ */
 export function actionOfStop({ projet: project, depot: repository, station, liste: list }, actions) {
-  // Cet ordinateur, quand sa liste le porte. Sinon, sa liste pas encore lue, sa réponse dira ce qu'il en est (`parSaListe`, plus bas).
   const byItsList = station.ici && (list?.some((served) => alike(served, repository)) === true || list === undefined);
   if (byItsList) {
     return {
       ecrire: async () => {
         const rendered = await actions.retirerIci(repository);
         if ("refus" in rendered) return refusalSays(rendered);
-        // Relue, la liste dit ce que la station sert : un projet qui y reste n'est pas arrêté.
         if (rendered.depots.some((served) => alike(served, repository))) return { texte: STILL_SERVED(station.nom, project), refus: true, detail: "" };
         return { texte: REMOVED(station.nom, project), refus: false, detail: "" };
       },
@@ -53,8 +39,10 @@ export function actionOfStop({ projet: project, depot: repository, station, list
   return undefined;
 }
 
-// Joue le geste, et rend ce que la ligne en dit : un geste qui lève dit que l'app a échoué, son détail au survol.
-/** @param {{ ecrire: () => Promise<Says> }} action @returns {Promise<Says>} */
+/**
+ * @param {{ ecrire: () => Promise<Says> }} action
+ * @returns {Promise<Says>}
+ */
 export async function haltStation(action) {
   try {
     return await action.ecrire();

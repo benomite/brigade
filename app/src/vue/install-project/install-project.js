@@ -8,13 +8,7 @@ import { refusalSays } from "../projects-served/projects-served.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../stations/choice.js").Choice} Choice */
-/**
- * @typedef {{ etape: "a-juger" }
- *   | { etape: "question" }
- *   | { etape: "enCours", cle: string }
- *   | { etape: "refus", ligne: string, detail: string }
- *   | { etape: "servi", nom: string, ici: boolean, absente: boolean }} State
- */
+/** @typedef {{ etape: "a-juger" } | { etape: "question" } | { etape: "enCours", cle: string } | { etape: "refus", ligne: string, detail: string } | { etape: "servi", nom: string, ici: boolean, absente: boolean }} State */
 /** @typedef {{ choisir(choice: Choice): void, ecarter(): void, fermer(): void }} Actions */
 
 export const QUESTION = (/** @type {string} */ repository) => `Which station serves ${repository}?`;
@@ -34,33 +28,52 @@ export function holdTheRequestsOfStation({ rendre: render }) {
   const notReady = new Set();
   /** @type {Set<string>} */
   const ecartes = new Set();
-  /** @param {string} project @param {State | undefined} state */
+  /**
+   * @param {string} project
+   * @param {State | undefined} state
+   */
   const set = (project, state) => {
     if (state === undefined) heldEntries.delete(project);
     else heldEntries.set(project, state);
     render(project);
   };
   return {
-    /** @param {string} project @returns {State | undefined} */
+    /**
+     * @param {string} project
+     * @returns {State | undefined}
+     */
     de: (project) => heldEntries.get(project),
-    /** @param {string} project @param {string} step */
+    /**
+     * @param {string} project
+     * @param {string} step
+     */
     preparation(project, step) {
       if (NOT_READY.has(step)) notReady.add(project);
       if (step !== "prepare" || !notReady.has(project)) return;
       notReady.delete(project);
       if (!ecartes.has(project) && heldEntries.get(project) === undefined) set(project, { etape: "a-juger" });
     },
-    /** @param {string} project @param {boolean} served */
+    /**
+     * @param {string} project
+     * @param {boolean} served
+     */
     juger(project, served) {
       if (heldEntries.get(project)?.etape !== "a-juger") return;
       set(project, served ? undefined : { etape: "question" });
     },
-    /** @param {string} project @param {string} key */
+    /**
+     * @param {string} project
+     * @param {string} key
+     */
     choisir(project, key) {
       const before = heldEntries.get(project)?.etape;
       if (before === "question" || before === "refus") set(project, { etape: "enCours", cle: key });
     },
-    /** @param {string} project @param {"ajoutee" | { ligne: string, detail: string } | string | object} rendered @param {{ nom: string, ici: boolean, absente: boolean }} chosenOne */
+    /**
+     * @param {string} project
+     * @param {"ajoutee" | { ligne: string, detail: string } | string | object} rendered
+     * @param {{ nom: string, ici: boolean, absente: boolean }} chosenOne
+     */
     choisi(project, rendered, chosenOne) {
       if (heldEntries.get(project)?.etape !== "enCours") return;
       if (rendered === "ajoutee") return set(project, { etape: "servi", ...chosenOne });
@@ -79,14 +92,21 @@ export function holdTheRequestsOfStation({ rendre: render }) {
   };
 }
 
-/** @param {Fabrique} doc @param {any[]} buttons */
+/**
+ * @param {Fabrique} doc
+ * @param {any[]} buttons
+ */
 function actions(doc, buttons) {
   const row = created(doc, "div", undefined, "gestes");
   row.append(...buttons);
   return row;
 }
 
-/** @param {Fabrique} doc @param {{ depot: string, etat: Exclude<State, { etape: "a-juger" }>, choix: readonly Choice[] }} donnees @param {Actions} action */
+/**
+ * @param {Fabrique} doc
+ * @param {{ depot: string, etat: Exclude<State, { etape: "a-juger" }>, choix: readonly Choice[] }} donnees
+ * @param {Actions} action
+ */
 export function setTheRequestOfStation(doc, { depot: repository, etat: state, choix: choice }, action) {
   const root = created(doc, "section", undefined, "installation-projet carte");
   root.ariaLabel = QUESTION(repository);
@@ -108,7 +128,11 @@ export function setTheRequestOfStation(doc, { depot: repository, etat: state, ch
 
 export const UNREACHABLE = (/** @type {string} */ name) => `${name} could not be given the project.`;
 
-/** @param {string} name @param {() => Promise<{ refus: string, detail?: string } | object>} write @returns {Promise<"ajoutee" | { ligne: string, detail: string }>} */
+/**
+ * @param {string} name
+ * @param {() => Promise<{ refus: string, detail?: string } | object>} write
+ * @returns {Promise<"ajoutee" | { ligne: string, detail: string }>}
+ */
 export async function addTheStation(name, write) {
   try {
     const readOne = await write();

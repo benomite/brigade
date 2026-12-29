@@ -9,7 +9,10 @@ export const COPY = "copy";
 export const COPIED = "copied";
 export const COPY_FAILED = "copy failed";
 
-/** @param {string | null} question @returns {{ avant: string, commande: string } | null} */
+/**
+ * @param {string | null} question
+ * @returns {{ avant: string, commande: string } | null}
+ */
 export function actionOfTheQuestion(question) {
   if (question === null || !question.startsWith(BRAND)) return null;
   const action = question.slice(BRAND.length).trim();
@@ -19,7 +22,11 @@ export function actionOfTheQuestion(question) {
   return { avant: action.slice(0, cut.index).trim(), commande: (cut[1] ?? "").trim() };
 }
 
-/** @param {Fabrique} doc @param {{ avant: string, commande: string }} geste @param {(text: string) => Promise<unknown> | undefined} copy */
+/**
+ * @param {Fabrique} doc
+ * @param {{ avant: string, commande: string }} geste
+ * @param {(text: string) => Promise<unknown> | undefined} copy
+ */
 export function blockOfAction(doc, { avant: before, commande: command }, copy) {
   const block = doc.createElement("div");
   block.className = "geste-carte";

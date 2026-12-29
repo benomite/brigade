@@ -1,9 +1,9 @@
 // @ts-check
 
 /**
- * @param {any} inMain l'élément qui a le clavier (`document.activeElement`)
- * @param {any} zone ce que la vue redessine : le champ n'est gardé que s'il y est
- * @returns {(setOne?: any) => void} à appeler une fois la zone redessinée
+ * @param {any} inMain
+ * @param {any} zone
+ * @returns {(setOne?: any) => void}
  */
 export function keepTheKeyboard(inMain, zone) {
   const field = inMain?.dataset?.champ;

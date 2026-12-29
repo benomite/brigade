@@ -1,15 +1,8 @@
 // @ts-check
-// L'interrupteur de l'app : tout geste marche / arrêt passe par ici. Une glissière et son mot, verte à droite si
-// allumé, grise à gauche si éteint, en pointillés quand rien ne l'a dit : alors il ne bascule rien, ce n'est pas «
-// éteint ». Un clic appelle `changer` avec l'état voulu. Peau : `switch.css`. Ce module ne touche pas `document` : il
-// reçoit de quoi créer un élément (un faux dans les tests).
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
 /**
- * Un interrupteur. `allume` : indéfini, pas lu. `texte` : le mot posé à côté de la glissière. `libelle` : son nom pour un
- * lecteur d'écran. `titre` : ce qu'il dit au survol. `actif` : faux, il attend (un changement en route, une raison qui
- * l'empêche) et ne bascule rien. `changer` reçoit l'état que le clic voudrait.
  * @param {Fabrique} doc
  * @param {{ texte: string, allume: boolean | undefined, libelle: string, titre?: string, actif?: boolean }} quoi
  * @param {(lit: boolean) => void} change
@@ -27,8 +20,6 @@ export function toggleSwitch(doc, { texte: text, allume: lit, libelle: wording, 
   const word = doc.createElement("span");
   word.textContent = text;
   toggle.append(slider, word);
-  // Son état se lit sur la glissière : un clic la pose à l'état voulu aussitôt, que celui qui lit `ariaChecked` — le champ voisin
-  // qui change l'autre réglage — voie ce que le chef a demandé ; la vue relue le repose à la valeur en vigueur.
   /** @param {boolean | undefined} state */
   const set = (state) => {
     toggle.dataset.etat = state === undefined ? "inconnu" : state ? "allume" : "eteint";

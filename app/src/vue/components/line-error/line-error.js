@@ -4,7 +4,12 @@ import { hover } from "../hover/hover.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-/** @param {Fabrique} doc @param {string | any} line @param {string} [detail] @param {{ classe?: string, balise?: string, alerte?: boolean }} [options] */
+/**
+ * @param {Fabrique} doc
+ * @param {string | any} line
+ * @param {string} [detail]
+ * @param {{ classe?: string, balise?: string, alerte?: boolean }} [options]
+ */
 export function lineError(doc, line, detail = "", { classe = "indisponible", balise = "p", alerte: alert = false } = {}) {
   const created = doc.createElement(balise);
   created.className = classe;

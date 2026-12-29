@@ -4,7 +4,11 @@ import { created } from "../element/element.js";
 
 /** @typedef {import("../element/element.js").Fabrique} Fabrique */
 
-/** @param {Fabrique} doc @param {string} tag @param {string} text */
+/**
+ * @param {Fabrique} doc
+ * @param {string} tag
+ * @param {string} text
+ */
 export function sentence(doc, tag, text) {
   const made = doc.createElement(tag);
   text.split("`").forEach((piece, rank) => {

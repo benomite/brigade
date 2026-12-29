@@ -10,14 +10,7 @@ import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 /** @typedef {"en-ligne" | "hors-ligne" | "illisible" | "refuse" | "demarre" | "redemarre"} StateOfStation */
 /** @typedef {{ id: string, nom: string, prise?: string, ici: boolean, sorte: Kind, etat: StateOfStation, dit: string, note?: string, lacks?: string, moteur?: { id: string, fallback: boolean, until: number | null } }} Serving */
 /** @typedef {{ de: string, vers: string, depuis: number, etape: "demandee" | "acceptee" | "remise", dit: string, deEnLigne: boolean, versEnLigne: boolean }} Displacement */
-/**
- * @typedef {{ etat: "cuit", vert: true, stations: string[] }
- *   | { etat: "deplacement", vert: false, de: string, vers: string, attend: string, depuis: number, bloque: string | null }
- *   | { etat: "eteint", vert: false, dit: string, releve: string, servi: boolean }
- *   | { etat: "hors-ligne", vert: false, station: string, ici: boolean, sorte: Kind, dit: string, illisible: boolean }
- *   | { etat: "redemarre", vert: false, station: string, dit: string }
- *   | { etat: "personne", vert: false, fire?: number }} Top
- */
+/** @typedef {{ etat: "cuit", vert: true, stations: string[] } | { etat: "deplacement", vert: false, de: string, vers: string, attend: string, depuis: number, bloque: string | null } | { etat: "eteint", vert: false, dit: string, releve: string, servi: boolean } | { etat: "hors-ligne", vert: false, station: string, ici: boolean, sorte: Kind, dit: string, illisible: boolean } | { etat: "redemarre", vert: false, station: string, dit: string } | { etat: "personne", vert: false, fire?: number }} Top */
 
 export const ONE_MINUTE_MS = 60_000;
 
@@ -27,15 +20,17 @@ export const nameOfTaking = (name) => `${name.toLowerCase().replace(/[^\p{Ll}\p{
 /** @param {Pick<StationVue, "machine">} station */
 export const isOneComputer = ({ machine }) => /^(macOS|Windows)\b/.test(machine);
 
-/** @param {StationVue} station @param {string | null | undefined} locale @returns {Kind} */
+/**
+ * @param {StationVue} station
+ * @param {string | null | undefined} locale
+ * @returns {Kind}
+ */
 export const kindOf = (station, locale) => (station.id === locale ? "ici" : isOneComputer(station) ? "ordinateur" : "box");
 
 export const NOT_ANNOUNCED = "not signed in yet";
 
 /**
- * @param {{ projet: string, stations?: readonly StationVue[], declarees?: readonly { nom: string, distante: boolean
- * }[], locale?: string | null, ici?: boolean, vers?: string, maintenant: number, lu?: number, iciSert?: boolean, hote?:
- * string, redemarre?: string }} lu
+ * @param {{ projet: string, stations?: readonly StationVue[], declarees?: readonly { nom: string, distante: boolean }[], locale?: string | null, ici?: boolean, vers?: string, maintenant: number, lu?: number, iciSert?: boolean, hote?: string, redemarre?: string }} lu
  * @returns {Serving[]}
  */
 export function servingOf({ projet: project, stations = [], declarees: declaredEntries = [], locale, ici: here = false, vers: to, maintenant: now, iciSert: hereServes, hote: host = THIS_COMPUTER, redemarre: restarts }) {
@@ -83,11 +78,14 @@ export function displacementTracking({ publie: published, demande: request, serv
 }
 
 /** @param {Displacement} deplacement */
-export const expectedOf = ({ de: of, vers: to, etape: step }) =>
+const expectedOf = ({ de: of, vers: to, etape: step }) =>
   step === "acceptee" ? `${of} to close its kitchen` : step === "remise" ? `${to} to open the kitchen` : `${to} to take the kitchen over`;
 
-/** @param {Displacement} deplacement @param {number} now */
-export function blockageOf({ de: of, vers: to, etape: step, dit: said, deEnLigne: ofInLine, versEnLigne: toInLine, depuis: since }, now) {
+/**
+ * @param {Displacement} deplacement
+ * @param {number} now
+ */
+function blockageOf({ de: of, vers: to, etape: step, dit: said, deEnLigne: ofInLine, versEnLigne: toInLine, depuis: since }, now) {
   if (said.trim() !== "") return said.trim();
   if (!toInLine) return `${to} is offline: it takes the kitchen over when it is back`;
   if (!ofInLine && step !== "remise") return `${of} is offline: it hands its kitchen over when it is back`;
@@ -115,28 +113,42 @@ export function topOf({ servantes: servingOnes, deplacement: displacement, maint
 
 export const AT_REST = "idle, nothing on the rail";
 /** @param {readonly string[]} stations */
-export const COOKED_BY = (stations) => `Cooked by ${stations.join(", ")} · online`;
+const COOKED_BY = (stations) => `Cooked by ${stations.join(", ")} · online`;
 /** @param {number} instant */
 const hour = (instant) => `${new Date(instant).toISOString().slice(11, 16)} UTC`;
-/** @param {string} of @param {string} to @param {string} awaiting @param {number} since */
+/**
+ * @param {string} of
+ * @param {string} to
+ * @param {string} awaiting
+ * @param {number} since
+ */
 export const IN_DISPLACEMENT = (of, to, awaiting, since) => `Moving from ${of} to ${to}: waiting for ${awaiting}, since ${hour(since)}`;
 /** @param {string} blocked */
 export const BLOCKED = (blocked) => `Not done after a minute: ${blocked}`;
-/** @param {string} station @param {string} said */
+/**
+ * @param {string} station
+ * @param {string} said
+ */
 export const OUTSIDE_LINE = (station, said) => `${station} cooks this project, but it is ${said}: nothing cooks`;
 /** @param {string} version */
-export const RESTARTS = (version) => `restarting: update to ${version}`;
-/** @param {string} station @param {string} said */
-export const IN_RESTART = (station, said) => `${station} cooks this project, it is ${said}`;
+const RESTARTS = (version) => `restarting: update to ${version}`;
+/**
+ * @param {string} station
+ * @param {string} said
+ */
+const IN_RESTART = (station, said) => `${station} cooks this project, it is ${said}`;
 export const NOBODY = "No station cooks this project";
 /** @param {string} server */
 export const SET_TO_COOK_ON = (server) => `Set to cook on ${server}. Its state has not been read.`;
-/** @param {string} server @param {string} project */
+/**
+ * @param {string} server
+ * @param {string} project
+ */
 export const MAY_STILL_COOK = (server, project) => `${server} may still cook ${project}: it must be removed there before ${THIS_COMPUTER} cooks it.`;
 /** @param {string} said */
 export const OFF = (said) => `${said.charAt(0).toUpperCase()}${said.slice(1)}`;
 /** @param {number} howMany */
-export const FIRE_QUEUED = (howMany) => `${howMany} fire ticket${howMany === 1 ? "" : "s"} waiting`;
+const FIRE_QUEUED = (howMany) => `${howMany} fire ticket${howMany === 1 ? "" : "s"} waiting`;
 export const CHOOSE = "Choose who cooks it";
 export const TO_HERE = `Move to ${THIS_COMPUTER}`;
 export const COOK_HERE = `Cook it on ${THIS_COMPUTER}`;

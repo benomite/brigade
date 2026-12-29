@@ -5,8 +5,6 @@ export const TITLE = "Awaiting others";
 /**
  * @param {import("../components/element/element.js").Fabrique} doc
  * @param {{ autres: readonly import("../../facts.ts").Card[] | undefined, cartes: (cards: import("../../facts.ts").Card[]) => HTMLElement, deplie: boolean, deplier: (opened: boolean) => void }} options
- * `cartes` : la liste de cartes que le rail dessine, pour ses propres cartes ; `deplie` : le chef l'a dépliée, et la lecture suivante
- * la garde dépliée ; `deplier` : il l'ouvre ou la referme.
  * @returns {HTMLElement | undefined}
  */
 export function setTheOthers(doc, { autres: others, cartes: cards, deplie: unfolded, deplier: unfold }) {

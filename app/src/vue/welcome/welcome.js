@@ -11,12 +11,12 @@ import { connectionSaid } from "../add-project/connection.js";
 /** @typedef {{ prerequis(): Promise<Prerequisites>, seConnecterAClaude?(): Promise<import("../bridge.d.ts").ResultOfClaudeLogin>, seConnecterAGitHub?(): Promise<StartOfConnection>, surConnexionGitHub?(receive: (end: EndOfConnection) => void): void, ouvrirLaPage?(url: string): Promise<boolean> }} BridgeOfWelcome */
 
 export const TITLE = "Welcome";
-export const WHAT = "Brigade cooks your tickets on its own: you write them on GitHub, and it brings you back pull requests to merge.";
-export const ALL_READY = `Everything Brigade needs is ready on ${THIS_COMPUTER}.`;
-export const GO_ON = "Continue";
-export const INSTALLED = "I installed it";
-export const CHECKING = `Checking ${THIS_COMPUTER}…`;
-export const NOT_CHECKED = `Brigade could not check ${THIS_COMPUTER}. Close the app and open it again.`;
+const WHAT = "Brigade cooks your tickets on its own: you write them on GitHub, and it brings you back pull requests to merge.";
+const ALL_READY = `Everything Brigade needs is ready on ${THIS_COMPUTER}.`;
+const GO_ON = "Continue";
+const INSTALLED = "I installed it";
+const CHECKING = `Checking ${THIS_COMPUTER}…`;
+const NOT_CHECKED = `Brigade could not check ${THIS_COMPUTER}. Close the app and open it again.`;
 const SIGN_IN = "Sign in with GitHub";
 const LOG_IN = "Log in to Claude";
 
@@ -34,7 +34,11 @@ const stateSaid = (one) => {
  * @param {{ pont: BridgeOfWelcome, apres: () => void }} options
  */
 export async function holdWelcome(place, doc, { pont: bridge, apres: after }) {
-  /** @param {string} tag @param {string} className @param {string} [text] */
+  /**
+   * @param {string} tag
+   * @param {string} className
+   * @param {string} [text]
+   */
   const made = (tag, className, text = "") => Object.assign(doc.createElement(tag), { className, textContent: text });
   /** @type {Prerequisites | undefined} */
   let seen;

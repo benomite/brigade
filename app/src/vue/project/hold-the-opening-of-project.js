@@ -2,22 +2,7 @@
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 
-/**
- * @param {{
- *   pont: import("../bridge.d.ts").Bridge,
- *   enter: (project: Project) => void,
- *   current: () => Project | undefined,
- *   nextRequest: () => number,
- *   mark: () => void,
- *   draw: () => void,
- *   show: () => void,
- *   settings: { open: (project: Project) => void },
- *   servedOnes: { lire: () => unknown },
- *   receive: (terminal: import("../../terminals.ts").Terminal) => void,
- *   rightOf: (project: string) => number | undefined,
- *   focus: (id: number | undefined) => void,
- * }} env
- */
+/** @param {{ pont: import("../bridge.d.ts").Bridge, enter: (project: Project) => void, current: () => Project | undefined, nextRequest: () => number, mark: () => void, draw: () => void, show: () => void, settings: { open: (project: Project) => void }, servedOnes: { lire: () => unknown }, receive: (terminal: import("../../terminals.ts").Terminal) => void, rightOf: (project: string) => number | undefined, focus: (id: number | undefined) => void, }} env */
 export function holdTheOpeningOfProject({ pont: brigade, enter, current, nextRequest, mark, draw, show, settings, servedOnes, receive, rightOf, focus }) {
   /** @param {Project} project */
   return async function open(project) {

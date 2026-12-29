@@ -16,7 +16,7 @@ async function readTheMarkdown(client: ClientOfThePriority, repository: string, 
 }
 
 export type KnowledgeEntry = KnowHowEntry & { file: string };
-export type KnowledgeRead = { entries: KnowledgeEntry[]; vide: boolean };
+type KnowledgeRead = { entries: KnowledgeEntry[]; vide: boolean };
 export type ReadOfKnowledge = (KnowledgeRead & { depot: string; branche: string | null }) | { sans: string; detail?: string };
 export type ChangeOfKnowledge = { kind: "edit"; line: number; text: string; avant?: string; file?: string } | { kind: "remove"; line: number; avant?: string; file?: string };
 export type RenderedOfKnowledge = ({ propose: string; kind: "edit" | "remove" } & PrOpen) | { refus: string; detail?: string };
@@ -72,7 +72,7 @@ export async function proposeTheChange(client: ClientOfThePriority, repository: 
   return { kind: change.kind, ...openOne };
 }
 
-export type ProjectOfKnowledge<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ClientOfThePriority };
+type ProjectOfKnowledge<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ClientOfThePriority };
 
 export async function readTheKnowledgeOfProject<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client }: ProjectOfKnowledge<P>): Promise<ReadOfKnowledge> {
   if (project === undefined) return { sans: `${String(name)} is no longer in the projects file` };

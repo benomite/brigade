@@ -3,7 +3,7 @@ const KEY_OF_TABS = "brigade.onglets-des-projets";
 
 /**
  * @param {Pick<Storage, "getItem" | "setItem"> | undefined} storage
- * @param {readonly string[]} ids les onglets qui existent ; un autre, lu dans le stockage, est ignoré
+ * @param {readonly string[]} ids
  */
 export function tabMemory(storage, ids) {
   /** @type {Map<string, string> | undefined} */
@@ -21,7 +21,10 @@ export function tabMemory(storage, ids) {
   return {
     /** @param {string} name */
     tabOf: (name) => retained().get(name),
-    /** @param {string} name @param {string} id */
+    /**
+     * @param {string} name
+     * @param {string} id
+     */
     retain(name, id) {
       retained().set(name, id);
       try {

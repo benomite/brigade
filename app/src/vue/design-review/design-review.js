@@ -11,12 +11,12 @@ import { CANCEL, READING, RETRY } from "../lexicon/lexicon.js";
 /** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "sketches" }>} Sketches */
 /** @typedef {import("../../design-review/answer-design.ts").DesignSent} DesignSent */
 
-export const APPROVE = "Approve and merge";
+const APPROVE = "Approve and merge";
 export const SEND_BACK = "Send back";
-export const ASK_FOR_A_CHANGE = "Ask for a change";
-export const BACK_TO_THE_PROJECT = "Back to the project";
-export const ASK_FOR_OTHERS = "Ask for other sketches";
-export const CHOOSE_A_SKETCH = "Choose a sketch";
+const ASK_FOR_A_CHANGE = "Ask for a change";
+const BACK_TO_THE_PROJECT = "Back to the project";
+const ASK_FOR_OTHERS = "Ask for other sketches";
+const CHOOSE_A_SKETCH = "Choose a sketch";
 const HOW_TO_CHOOSE = "Click a sketch to choose it.";
 const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
@@ -35,7 +35,7 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 /**
  * @param {Fabrique} doc
  * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; openPr: () => void; close: () => void }} input
- * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment; `failed(reason)` shows a failed new reading beside what is on screen
+ * @returns {any}
  */
 export function designReview(doc, { project, seen: first, phone, send, retry, openPr, close }) {
   let seen = first;
@@ -62,14 +62,22 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   /** @type {any[]} */
   let extras = [];
 
-  /** @param {string} tag @param {string} [cls] @param {string} [text] */
+  /**
+   * @param {string} tag
+   * @param {string} [cls]
+   * @param {string} [text]
+   */
   const el = (tag, cls, text) => {
     const made = doc.createElement(tag);
     if (cls !== undefined) made.className = cls;
     if (text !== undefined) made.textContent = text;
     return made;
   };
-  /** @param {string} text @param {() => void} action @param {"recommande" | "secondaire" | "discret"} [sorte] */
+  /**
+   * @param {string} text
+   * @param {() => void} action
+   * @param {"recommande" | "secondaire" | "discret"} [sorte]
+   */
   const key = (text, action, sorte = "secondaire") => button(doc, text, action, { sorte, grand: phone });
 /** @param {number} number */
 const prAddress = (number) => (/^[\w.-]+\/[\w.-]+$/.test(project.repository ?? "") && Number.isSafeInteger(number) && number > 0 ? `https://github.com/${project.repository}/pull/${number}` : "");
@@ -170,7 +178,13 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
 
-  /** @param {number} index @param {import("../../design-review/read-review.ts").Picture} picture @param {string} alt @param {any} caption @param {string} letter */
+  /**
+   * @param {number} index
+   * @param {import("../../design-review/read-review.ts").Picture} picture
+   * @param {string} alt
+   * @param {any} caption
+   * @param {string} letter
+   */
   function addPane(index, picture, alt, caption, letter) {
     const pane = el("figure", "revue-volet changement-volet");
     const box = el("div", "changement-image");

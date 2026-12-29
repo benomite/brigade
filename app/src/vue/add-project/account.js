@@ -10,26 +10,24 @@ import { READ_OF, THIS_COMPUTER } from "../lexicon/lexicon.js";
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-github.ts").AccountGitHub} AccountGitHub */
 /** @typedef {{ compte?: AccountGitHub, connexion?: import("./connection.js").Connection }} StateOfAccount */
-/**
- * @typedef {{
- *   seConnecter: () => void,
- *   changerDeCompte: () => void,
- *   relireLeCompte: () => void,
- *   ouvrirLaPage: (url: string) => void,
- * }} ActionsOfAccount
- */
+/** @typedef {{ seConnecter: () => void, changerDeCompte: () => void, relireLeCompte: () => void, ouvrirLaPage: (url: string) => void, }} ActionsOfAccount */
 
 export const READ_OF_ACCOUNT = READ_OF(`the GitHub account of ${THIS_COMPUTER}`);
 export const ITSELF_CONNECT = "connect to GitHub";
 export const CHANGE_OF_ACCOUNT = "switch GitHub account";
-export const CHANGE_OF_ACCOUNT_HOVER = "sign in with another GitHub account on the page that opens: brigade then reads it again";
-export const STATE_CONNECTED = "connected";
+const CHANGE_OF_ACCOUNT_HOVER = "sign in with another GitHub account on the page that opens: brigade then reads it again";
+const STATE_CONNECTED = "connected";
 export const REREAD_THE_ACCOUNT = "read again";
 export const WITHOUT_ANSWER = "Your GitHub account could not be read: the app gave no answer.";
 /** @param {string} login */
 export const connectedAs = (login) => `Connected to GitHub as ${login}.`;
 
-/** @param {Fabrique} doc @param {StateOfAccount} state @param {ActionsOfAccount} action @returns {any[]} */
+/**
+ * @param {Fabrique} doc
+ * @param {StateOfAccount} state
+ * @param {ActionsOfAccount} action
+ * @returns {any[]}
+ */
 export function setTheAccount(doc, state, action) {
   const { compte: account, connexion: connection } = state;
   if (account === undefined) {

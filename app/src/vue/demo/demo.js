@@ -14,15 +14,18 @@ import { setKitchenStopped } from "../components/kitchen-stopped/kitchen-stopped
 export const SIGN_IN = "Sign in to GitHub";
 export const OFFER = "Try Brigade on a demo repository we create for you";
 export const CREATE = "Create the demo";
-export const CREATING = "Creating the demo repository on your GitHub account…";
+const CREATING = "Creating the demo repository on your GitHub account…";
 export const OR_ADD_OWN = "or add your own project";
 export const MERGE = "Merge";
 export const ADD_OWN = "Add your own project";
 export const SERVED = "Served: that was the whole loop.";
 export const UNANSWERED = `The demo could not be created: the app gave no answer. ${RETRY}.`;
 const NO_REASON = "the kitchen left no reason on the ticket";
-/** @param {Stopped} stopped @returns {[string, string]} */
-export function saysStopped(stopped) {
+/**
+ * @param {Stopped} stopped
+ * @returns {[string, string]}
+ */
+function saysStopped(stopped) {
   const why = stopped.why === "" ? NO_REASON : stopped.why;
   if (stopped.kind === "question") return [`The kitchen asks you a question before it goes on with the demo ticket: ${why}`, "What to do: open the brigade-demo project and answer it on its card; the ticket goes back on the rail once you answer."];
   if (stopped.kind === "take-failed") return [`The kitchen could not take the demo ticket. ${why}`, "What happens next: the kitchen tries again by itself; after its last try it parks the ticket and says so here."];
@@ -32,8 +35,13 @@ export function saysStopped(stopped) {
 /** @type {ReadonlyArray<readonly [Step, string]>} */
 export const STEPS = [["queued", "Queued"], ["cooking", `Taken by a cook on ${THIS_COMPUTER}`], ["pr-open", "Pull request open"], ["ready", "Ready to merge"], ["merged", "Served"]];
 
-/** @param {Fabrique} doc @param {State} state @param {Actions} action @param {{ why: string }} [kitchen] */
-export function setTheDemo(doc, state, action, kitchen) {
+/**
+ * @param {Fabrique} doc
+ * @param {State} state
+ * @param {Actions} action
+ * @param {{ why: string }} [kitchen]
+ */
+function setTheDemo(doc, state, action, kitchen) {
   const root = created(doc, "section");
   root.className = "demo carte";
   root.ariaLabel = "Demo";
@@ -127,7 +135,12 @@ export function holdTheDemo({ pont: brigade, render, openAddition, every = (poll
   return {
     hold: () => void (held = true),
     release: () => void (held = false),
-    /** @param {Fabrique} doc @param {boolean} noProject @param {{ why: string }} [kitchen] @returns {HTMLElement | undefined} */
+    /**
+     * @param {Fabrique} doc
+     * @param {boolean} noProject
+     * @param {{ why: string }} [kitchen]
+     * @returns {HTMLElement | undefined}
+     */
     see: (doc, noProject, kitchen) => (offered(noProject), noProject || state.stage !== "offer" ? setTheDemo(doc, state, { create: () => void create(), signIn: () => void signIn(), merge: () => void merge(), addOwn: () => { stop(timer); state = { stage: "offer" }; openAddition(); }, restart: () => void brigade.relancerLaStation?.() }, kitchen) : undefined),
     state: () => state,
   };

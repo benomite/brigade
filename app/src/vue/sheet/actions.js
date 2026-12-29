@@ -8,7 +8,11 @@ import { READ_OF, NOT_REACHED } from "../lexicon/lexicon.js";
 /** @typedef {import("../../facts.ts").Card} Card */
 /** @typedef {{ document: Document, brigade: Record<string, any>, block: (tag: string, text: string) => HTMLElement, actions: Map<string, import("../../card-actions.ts").Proposes[] | { sans: string }>, isOpen: (project: Project, card: Card) => boolean, render: () => void, openIssue: (project: Project, ticket: number) => unknown, openPr: (project: Project, ticket: number) => unknown }} Env */
 
-/** @param {Env} env @param {Project} project @param {Card} cardItem */
+/**
+ * @param {Env} env
+ * @param {Project} project
+ * @param {Card} cardItem
+ */
 export function renderCardActions(env, project, cardItem) {
   const { document, block } = env;
   const { ticket } = cardItem;
@@ -36,10 +40,19 @@ export function renderCardActions(env, project, cardItem) {
   return section;
 }
 
-/** @param {Env} env @param {Project} project @param {number} ticket @param {import("../../card-actions.ts").Proposes} suggests @returns {HTMLElement[]} */
+/**
+ * @param {Env} env
+ * @param {Project} project
+ * @param {number} ticket
+ * @param {import("../../card-actions.ts").Proposes} suggests
+ * @returns {HTMLElement[]}
+ */
 export function renderCardAction(env, project, ticket, suggests) {
   const { id, libelle: wording, prix: price } = suggests;
-  /** @param {() => void} gesture @param {string} help */
+  /**
+   * @param {() => void} gesture
+   * @param {string} help
+   */
   const action = (gesture, help) => {
     const pose = buttonAction(env.document, wording, gesture, { prix: price });
     pose.children[0].title = help;
@@ -48,7 +61,11 @@ export function renderCardAction(env, project, ticket, suggests) {
   return [id === "issue" ? action(() => void env.openIssue(project, ticket), `open issue #${ticket} in the browser`) : action(() => void env.openPr(project, ticket), `open #${ticket}'s merged PR in the browser`)];
 }
 
-/** @param {Env} env @param {Project} project @param {Card} cardItem */
+/**
+ * @param {Env} env
+ * @param {Project} project
+ * @param {Card} cardItem
+ */
 export async function readActions(env, project, cardItem) {
   const { ticket, ouvrable: openable, attendu: expected } = cardItem;
   /** @type {import("../../card-actions.ts").Proposes[] | { sans: string }} */

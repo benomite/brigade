@@ -22,7 +22,10 @@ export function holdTheStationsTab(env) {
   let stopSaysFor = { projet: "", texte: "", refus: false, detail: "" };
   /** @type {ReturnType<typeof setTimeout> | undefined} */
   let minuteOfDisplacement;
-  /** @param {Project} project @param {number} now */
+  /**
+   * @param {Project} project
+   * @param {number} now
+   */
   function topOfProject(project, now) {
     const seenOfProject = env.projectSeen(project);
     const stations = env.stationsViews()?.stations ?? [];
@@ -167,7 +170,10 @@ export function holdTheStationsTab(env) {
       },
     );
   }
-  /** @param {Project} project @param {import("./state.js").Serving | undefined} station */
+  /**
+   * @param {Project} project
+   * @param {import("./state.js").Serving | undefined} station
+   */
   async function stopTheStation(project, station) {
     if (station === undefined || stopRequest?.projet !== project.nom || stopRequest.enCours) return;
     const servedHere = env.depotsServedHere();

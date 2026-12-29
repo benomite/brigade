@@ -2,7 +2,11 @@
 
 /** @typedef {import("../element/element.js").Fabrique} Fabrique */
 
-/** @param {Fabrique} doc @param {string} text @param {any} [declencheur] */
+/**
+ * @param {Fabrique} doc
+ * @param {string} text
+ * @param {any} [declencheur]
+ */
 export function hover(doc, text, declencheur) {
   const root = doc.createElement("span");
   root.className = "survol";

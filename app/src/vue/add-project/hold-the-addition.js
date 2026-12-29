@@ -5,25 +5,13 @@ import { gitLabProjectPastedBy, isGitLabLink, NAMES_OF_PROVIDERS, otherOf, proje
 
 export const NOT_ONE_PROJECT = "That is not a GitLab project: paste a link like https://gitlab.com/group/project, or group/project.";
 /** @param {import("./services.js").Provider} service */
-export const PASTE_ON = (service) => `The tickets live on ${NAMES_OF_PROVIDERS[service]}: paste a ${NAMES_OF_PROVIDERS[service]} project.`;
+const PASTE_ON = (service) => `The tickets live on ${NAMES_OF_PROVIDERS[service]}: paste a ${NAMES_OF_PROVIDERS[service]} project.`;
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 
 /**
  * @param {Document} document
- * @param {{
- *   pont: import("../bridge.d.ts").Bridge,
- *   screen: HTMLElement,
- *   opening: ReturnType<typeof import("../project/hold-the-opening.js").holdTheOpening>,
- *   adds: () => boolean,
- *   enter: () => void,
- *   phone: () => unknown,
- *   mark: () => void,
- *   projectOf: (name: string) => Project | undefined,
- *   readOnlyOf: (project: Project) => unknown,
- *   repositories: Map<string, { etape?: string }>,
- *   readTheRepository: (project: Project) => Promise<unknown>,
- * }} env
+ * @param {{ pont: import("../bridge.d.ts").Bridge, screen: HTMLElement, opening: ReturnType<typeof import("../project/hold-the-opening.js").holdTheOpening>, adds: () => boolean, enter: () => void, phone: () => unknown, mark: () => void, projectOf: (name: string) => Project | undefined, readOnlyOf: (project: Project) => unknown, repositories: Map<string, { etape?: string }>, readTheRepository: (project: Project) => Promise<unknown>, }} env
  */
 export function holdTheAddition(document, { pont: brigade, screen: addition, opening, adds, enter, phone, mark, projectOf, readOnlyOf, repositories, readTheRepository }) {
   const { first, stateOfJourney, stateOfGitLab, actionsOfFirst, accountOfJourney, gitlabOfJourney, hooks, openOfAStation } = opening;

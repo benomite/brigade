@@ -2,15 +2,24 @@
 /** @typedef {"github" | "gitlab"} Provider */
 /** @typedef {{ ticketStore: Provider, codeHost: Provider }} Services */
 /** @typedef {{ provider: Provider, text: string, hover: string }} Chip */
-/** @param {unknown} value @returns {Provider} */
+/**
+ * @param {unknown} value
+ * @returns {Provider}
+ */
 const providerNamed = (value) => (value === "gitlab" ? "gitlab" : "github");
-/** @param {{ ticketStore?: unknown, codeHost?: unknown } | undefined} value @returns {Services} */
+/**
+ * @param {{ ticketStore?: unknown, codeHost?: unknown } | undefined} value
+ * @returns {Services}
+ */
 export const servicesOf = (value) => ({ ticketStore: providerNamed(value?.ticketStore), codeHost: providerNamed(value?.codeHost) });
 /** @param {Services} services */
 const isMixed = (services) => services.ticketStore !== services.codeHost;
 /** @param {Services} services */
 export const usesGitLab = (services) => services.ticketStore === "gitlab" || services.codeHost === "gitlab";
-/** @param {Provider} provider @returns {Provider} */
+/**
+ * @param {Provider} provider
+ * @returns {Provider}
+ */
 export const otherOf = (provider) => (provider === "gitlab" ? "github" : "gitlab");
 /** @type {Record<Provider, string>} */
 export const NAMES_OF_PROVIDERS = { github: "GitHub", gitlab: "GitLab" };
@@ -26,7 +35,10 @@ export function isGitLabProject(path) {
 /** @param {string} path */
 export const projectNameOf = (path) => (path.split("/").at(-1) ?? "").toLowerCase().replace(/[^a-z0-9-]+/g, "-").replace(/^-+|-+$/g, "");
 
-/** @param {string} text @returns {string | null} */
+/**
+ * @param {string} text
+ * @returns {string | null}
+ */
 export function gitLabProjectPastedBy(text) {
   let raw = text.trim();
   const url = /^(?:https?:\/\/)?(?:www\.)?gitlab\.com\/(.*)$/i.exec(raw);
@@ -37,7 +49,10 @@ export function gitLabProjectPastedBy(text) {
 /** @param {string} text */
 export const isGitLabLink = (text) => /^(?:https?:\/\/)?(?:www\.)?gitlab\.com\//i.test(text.trim());
 
-/** @param {Services} services @returns {Chip[]} */
+/**
+ * @param {Services} services
+ * @returns {Chip[]}
+ */
 export function chipsOf(services) {
   if (!isMixed(services)) {
     const name = NAMES_OF_PROVIDERS[services.codeHost];

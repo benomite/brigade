@@ -5,23 +5,13 @@ import { designReview } from "./design-review.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 
-/**
- * @param {{
- *   document: Document,
- *   brigade: any,
- *   place: HTMLElement,
- *   frameOfApp: HTMLElement,
- *   openers: readonly HTMLElement[],
- *   fallbackOpener: HTMLElement,
- *   repositoryOf: (project: Project) => string,
- *   narrow: () => boolean,
- *   openPr: (project: Project, ticket: number) => Promise<void>,
- *   readTheFacts: () => void,
- *   refuse: (said: string) => void,
- * }} env
- */
+/** @param {{ document: Document, brigade: any, place: HTMLElement, frameOfApp: HTMLElement, openers: readonly HTMLElement[], fallbackOpener: HTMLElement, repositoryOf: (project: Project) => string, narrow: () => boolean, openPr: (project: Project, ticket: number) => Promise<void>, readTheFacts: () => void, refuse: (said: string) => void, }} env */
 export function holdTheDesignReview({ document, brigade, place, frameOfApp, openers, fallbackOpener, repositoryOf, narrow, openPr, readTheFacts, refuse }) {
-  /** @param {Project} project @param {number} ticket @param {Element | null} opener */
+  /**
+   * @param {Project} project
+   * @param {number} ticket
+   * @param {Element | null} opener
+   */
   return async function openDesign(project, ticket, opener) {
     const read = () => brigade.readDesign(project.nom, ticket).catch((/** @type {unknown} */ error) => ({ refused: sentenceOfRefusal(error) }));
     const seen = await read();

@@ -1,10 +1,10 @@
 import { githubHost } from "../../code-host/github.ts";
 import type { CallGitHub } from "../../account/board/client.ts";
-export const FILE_OF_PROJECT = ".claude/brigade/projet.json";
+const FILE_OF_PROJECT = ".claude/brigade/projet.json";
 const DURATION_OF_ACCOUNT_MS = 5 * 60_000;
 export type Look = { login: string | null; chef: string | null };
 const same = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
-export type WaitOfOthers<T> = { attente: T; qui: string[] };
+type WaitOfOthers<T> = { attente: T; qui: string[] };
 export type Share<T> = { siennes: T[]; autres: WaitOfOthers<T>[] };
 
 export function shareTheCards<T extends { assignes?: readonly string[] }>(waits: readonly T[], { login, chef }: Look): Share<T> {

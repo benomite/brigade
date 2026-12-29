@@ -1,6 +1,6 @@
 /**
  * @param {{ key: string; shiftKey: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }} touche
- * @returns {string | undefined} ce qui est écrit, ou rien quand la touche reste à xterm
+ * @returns {string | undefined}
  */
 export function displace({ key, shiftKey, altKey = false, ctrlKey = false, metaKey = false }) {
   if (key === "Backspace") {
@@ -21,7 +21,7 @@ export function displace({ key, shiftKey, altKey = false, ctrlKey = false, metaK
 /**
  * @param {{ deltaY: number; deltaMode: number }} wheel
  * @param {{ cellHeight: number; rows: number }} terminal
- * @returns {number} positif vers le bas, comme `deltaY`
+ * @returns {number}
  */
 export function linesOfWheel({ deltaY, deltaMode }, { cellHeight, rows }) {
   if (deltaMode === 2) return deltaY * rows;
@@ -31,7 +31,7 @@ export function linesOfWheel({ deltaY, deltaMode }, { cellHeight, rows }) {
 /**
  * @param {{ key: string; shiftKey: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }} touche
  * @param {{ mac: boolean; selection: boolean }} contexte
- * @returns {"copier" | "coller" | undefined} le geste, ou rien quand la touche reste à xterm
+ * @returns {"copier" | "coller" | undefined}
  */
 export function pressedPapers({ key, shiftKey, altKey = false, ctrlKey = false, metaKey = false }, { mac, selection }) {
   if (mac || !ctrlKey || altKey || metaKey) return undefined;

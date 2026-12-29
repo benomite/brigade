@@ -10,7 +10,11 @@ import { roleMark } from "../../components/role-mark/role-mark.js";
 const MAIN = { green: "Main is green.", checking: "Main is being checked.", red: "Main is red." };
 /** @param {number} ms */
 const ago = (ms) => (ms < 60_000 ? "just now" : ms < 3_600_000 ? `${Math.floor(ms / 60_000)} min ago` : ms < 172_800_000 ? `${Math.floor(ms / 3_600_000)} h ago` : `${Math.floor(ms / 86_400_000)} d ago`);
-/** @param {Fabrique} doc @param {StateLine | undefined} line @param {{ now: number, dim: boolean }} options */
+/**
+ * @param {Fabrique} doc
+ * @param {StateLine | undefined} line
+ * @param {{ now: number, dim: boolean }} options
+ */
 export function setTheStateLine(doc, line, { now, dim }) {
   const said = line === undefined || line.unread ? ["This project could not be read."] : [
     line.cooks === 0 ? "No cook at work." : `${line.cooks} ${line.cooks === 1 ? "cook" : "cooks"} at work.`,
@@ -26,7 +30,11 @@ export function setTheStateLine(doc, line, { now, dim }) {
 
 const OFF_THE_RAIL = "Add the fire label on GitHub to put it on the rail; the manager then splits it into tickets.";
 
-/** @param {Fabrique} doc @param {EpicGroups} groups @param {(ticket: number) => void} open */
+/**
+ * @param {Fabrique} doc
+ * @param {EpicGroups} groups
+ * @param {(ticket: number) => void} open
+ */
 export function setTheEpicBand(doc, groups, open) {
   const band = created(doc, "div", "", "bande-epopees");
   const offTheRail = groups.offTheRail.map((epic) => ({ epic, cooks: 0, humanToo: false, reason: OFF_THE_RAIL }));

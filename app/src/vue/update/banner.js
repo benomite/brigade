@@ -9,7 +9,7 @@ import { PUT_A_DAY } from "../lexicon/lexicon.js";
 /** @typedef {import("../../update/state.ts").StateOfUpdate} StateOfUpdate */
 
 /** @type {Record<Hint, string>} */
-export const HINTS = {
+const HINTS = {
   "mac-right-click-open": "First open of this unsigned build: right-click Brigade, then Open.",
   "windows-more-info-run-anyway": "First open of this unsigned build: in SmartScreen, click More info, then Run anyway.",
 };
@@ -17,7 +17,10 @@ export const HINTS = {
 /** @param {string} url */
 const packageOf = (url) => decodeURIComponent(url.slice(url.lastIndexOf("/") + 1));
 
-/** @param {string} a @param {string} b */
+/**
+ * @param {string} a
+ * @param {string} b
+ */
 export function compare(a, b) {
   /** @param {string} version */
   const numbers = (version) => (version.split("+")[0] ?? "").split(".").map(Number);
@@ -32,7 +35,10 @@ export function compare(a, b) {
 /** @param {StateOfUpdate | undefined} state */
 const newOf = (state) => (state !== undefined && "nouvelle" in state ? state.nouvelle : undefined);
 
-/** @param {Opinion | undefined} opinion @param {StateOfUpdate | undefined} state */
+/**
+ * @param {Opinion | undefined} opinion
+ * @param {StateOfUpdate | undefined} state
+ */
 export function lineOfVersion(opinion, state) {
   const newEntry = newOf(state);
   const current = opinion?.courante ?? state?.version;
@@ -41,8 +47,16 @@ export function lineOfVersion(opinion, state) {
   return { courante: current, derniere: last, nouvelle: newEntry };
 }
 
-/** @param {Fabrique} doc @param {{ courante: string, derniere: string, nouvelle?: string }} line @param {Opinion | undefined} opinion @param {StateOfUpdate | undefined} state @param {{ telecharger: (url: string) => void, installer: () => void }} gestes @param {string} [refusal] @param {boolean} [asked] */
-export function setBanner(doc, line, opinion, state, { telecharger: fetchDownload, installer }, refusal, asked = false) {
+/**
+ * @param {Fabrique} doc
+ * @param {{ courante: string, derniere: string, nouvelle?: string }} line
+ * @param {Opinion | undefined} opinion
+ * @param {StateOfUpdate | undefined} state
+ * @param {{ telecharger: (url: string) => void, installer: () => void }} gestes
+ * @param {string} [refusal]
+ * @param {boolean} [asked]
+ */
+function setBanner(doc, line, opinion, state, { telecharger: fetchDownload, installer }, refusal, asked = false) {
   const root = doc.createElement("div");
   root.className = "bandeau-mise-a-jour";
   root.role = "status";
@@ -85,7 +99,12 @@ export function setBanner(doc, line, opinion, state, { telecharger: fetchDownloa
   return root;
 }
 
-/** @param {HTMLElement} place @param {Fabrique} doc @param {{ telecharger: (url: string) => unknown, installer: () => Promise<{ refus: string } | undefined> | { refus: string } | undefined }} bridge @param {() => number} [now] */
+/**
+ * @param {HTMLElement} place
+ * @param {Fabrique} doc
+ * @param {{ telecharger: (url: string) => unknown, installer: () => Promise<{ refus: string } | undefined> | { refus: string } | undefined }} bridge
+ * @param {() => number} [now]
+ */
 export function holdBanner(place, doc, bridge, now = Date.now) {
   /** @type {Opinion | undefined} */
   let opinion;
@@ -138,7 +157,10 @@ export function holdBanner(place, doc, bridge, now = Date.now) {
   };
 }
 
-/** @param {{ taire: (end: number | null) => void }} banner @param {unknown} answer */
+/**
+ * @param {{ taire: (end: number | null) => void }} banner
+ * @param {unknown} answer
+ */
 export function waitForQuiet(banner, answer) {
   return Promise.resolve(answer).then(
     (end) => {
