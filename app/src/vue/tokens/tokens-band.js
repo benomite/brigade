@@ -7,8 +7,8 @@ import { source } from "./source.js";
 import { roleMark } from "../components/role-mark/role-mark.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
-/** @typedef {import("../../tokens-of-project.ts").PeriodOfTokens} Period */
-/** @typedef {import("../../tokens-of-project.ts").TokenRole} TokenRole */
+/** @typedef {import("../../../../runtime/src/shared/tokens-by-role.ts").PeriodOfTokens} Period */
+/** @typedef {import("../../../../runtime/src/shared/tokens-by-role.ts").TokenRole} TokenRole */
 
 /** @type {readonly TokenRole[]} */
 export const TOKEN_ROLES = ["cook", "pass", "manager", "supervisor", "closer"];

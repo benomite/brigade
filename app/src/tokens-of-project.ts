@@ -1,10 +1,8 @@
 import { join } from "node:path";
 import type { Locale } from "./box.ts";
 import { PRINCIPAL } from "./workstation/role.ts";
+import { TOKEN_ROLES, type PeriodOfTokens, type TokenRole } from "../../runtime/src/shared/tokens-by-role.ts";
 
-export const TOKEN_ROLES = ["cook", "pass", "manager", "supervisor", "closer"] as const;
-export type TokenRole = (typeof TOKEN_ROLES)[number];
-export type PeriodOfTokens = { roles: Record<TokenRole, number>; total: number; work: { merged: number; sentBack: number; reworked: number } };
 export type TokensOfProject = { day: PeriodOfTokens; week: PeriodOfTokens } | { sans: string };
 export type RunOfCommand = (node: string, args: string[], env: Record<string, string | undefined>) => Promise<{ code: number | null; output: string; errors: string }>;
 
