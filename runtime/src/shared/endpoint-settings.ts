@@ -1,4 +1,5 @@
-import { ENDPOINT_SHOWN, readJson, readText } from "../../shared/index.ts";
+import { ENDPOINT_SHOWN } from "./engines-shown.ts";
+import { readJson, readText } from "./read-json.ts";
 
 export type Endpoint = { baseUrl: string; host: string; model: string; keyFile: string | null; key: string | null };
 type EndpointReading = { endpoint: Endpoint } | { missing: string[] };

@@ -27,5 +27,5 @@ export {
   type EngineSwitch,
 } from "./switch.ts";
 export {
-  endpointHosts,
-} from "./endpoint/settings.ts";
+  writeSecret,
+} from "./codex/permissions.ts";

@@ -1,6 +1,6 @@
 import { holdToken } from "../../relay/index.ts";
 import { codexSafeguards, ENDPOINT_SHOWN, type CodexStation } from "../../shared/index.ts";
-import { endpointKeyFile, readEndpoint, type Endpoint } from "./settings.ts";
+import { endpointKeyFile, readEndpoint, type Endpoint } from "../../shared/index.ts";
 import { DENIED_COMMANDS, type Engine, type StartRequest } from "../engine.ts";
 import { codex } from "../codex/codex.ts";
 import { argumentsCodex, codexEnvironment } from "../codex/launch.ts";
