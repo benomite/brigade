@@ -13,7 +13,7 @@ import { stationId, projectLock } from "../lock/index.ts";
 import { secondOfProject } from "../second/index.ts";
 import { stationRule } from "../stations/index.ts";
 
-export type Station = { root: string; claudeBin: string; portsFile: string | undefined; engines: EngineSwitch; footing: ReturnType<typeof footingGuard>; log: (project: string) => (line: string) => void };
+type Station = { root: string; claudeBin: string; portsFile: string | undefined; engines: EngineSwitch; footing: ReturnType<typeof footingGuard>; log: (project: string) => (line: string) => void };
 
 export function kitchenOfProject(project: KitchenProject, { root, claudeBin, portsFile, engines, footing, log }: Station) {
   const state = join(root, "kitchen", project.name);
