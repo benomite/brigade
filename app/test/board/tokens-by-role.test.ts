@@ -6,7 +6,7 @@ import { describe, it } from "node:test";
 import type { BoardCard } from "../../src/board/kitchen-board.ts";
 import type { BoardRead } from "../../src/board/read.ts";
 import { parseTokensByTicket, totalOfRoles, withTokensByRole } from "../../src/board/tokens-by-role.ts";
-import { readTokensOfProjectOn } from "../../src/workstation/tokens-of-project.ts";
+import { readTheTokensByTicket, runTheTokensCommand } from "../../src/tokens-of-project.ts";
 import { card as drawCard } from "../../src/vue/components/card/card.js";
 import { renderSheet } from "../../src/vue/sheet/sheet.js";
 import { Fake } from "../helpers/false-vue.ts";
@@ -57,7 +57,7 @@ describe("tokens by role of a ticket", () => {
     const line = (run: string, role: string, tokens: number) => JSON.stringify({ run, at: 1, role, issue: 4, engine: "any-engine", tokens });
     writeFileSync(join(station, "kitchen", "p", "tokens.jsonl"), [line("1-a", "cook", 100), line("2-a", "cook", 50), line("3-a", "pass", 30)].join("\n") + "\n");
     const locale = { node: process.execPath, runtime: join(import.meta.dirname, "../../../runtime"), racine: station, env: {} };
-    const byTicket = parseTokensByTicket(await readTokensOfProjectOn(locale, "p")());
+    const byTicket = parseTokensByTicket(await readTheTokensByTicket({ locale, project: "p", run: runTheTokensCommand })());
     assert.deepEqual([...byTicket], [[4, { ...zero, cook: 150, pass: 30 }]]);
   });
 });

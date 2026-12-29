@@ -1,4 +1,4 @@
-import { readTheTokensOfProject, type RunOfCommand } from "./tokens-of-project.ts";
+import { readTheTokensByTicket, readTheTokensOfProject, runTheTokensCommand } from "./tokens-of-project.ts";
 import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
@@ -42,7 +42,6 @@ import { providerOf } from "./ticket-store/provider.ts";
 import { withTheDirectionQuestion, messageToSecond } from "./board/direction-card.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { withTokensByRole } from "./board/tokens-by-role.ts";
-import { readTokensOfProjectOn } from "./workstation/tokens-of-project.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/connection-github/cards-assigned.ts";
 import { tokenOfGh } from "./account/board/token-gh.ts";
@@ -202,13 +201,6 @@ const terminals = openTerminals({
   surEtat: (terminal) => tell("etat", terminal),
 });
 
-const runTheTokensCommand: RunOfCommand = (node, args, env) =>
-  new Promise((resolve) =>
-    execFile(node, args, { env, timeout: 60_000, maxBuffer: 1024 * 1024, windowsHide: true }, (error, output, errors) =>
-      resolve({ code: error === null ? 0 : typeof error.code === "number" ? error.code : null, output, errors }),
-    ),
-  );
-
 const cardConversations = openCardConversations({
   claude: engineOfTheStation().engineBinary(), moteur: engineOfTheStation,
   node: locations.node,
@@ -246,7 +238,7 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
   nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
   const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
   const kitchenHere = kitchens.cuisineDe(project);
-  const split = readOne.lu && kitchenHere !== undefined ? await withTokensByRole(readOne, readTokensOfProjectOn(kitchenHere.locale, project.nom)) : readOne;
+  const split = readOne.lu && kitchenHere !== undefined ? await withTokensByRole(readOne, readTheTokensByTicket({ locale: kitchenHere.locale, project: project.nom, run: runTheTokensCommand })) : readOne;
   const withQuota = withTheQuota(split.lu ? await withTheDirectionQuestion(split, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => split) : split, quota);
   return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
 };

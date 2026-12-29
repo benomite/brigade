@@ -91,7 +91,7 @@ The median and p75 time of a served ticket, and the time since a project was add
 A card opened: its details, its life as a line, its tokens by role (each role with its mark, color and tokens, next to the total), the conversation with the second.
 
 - Reach: click a card's title on the board.
-- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
+- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`, `projet-6579-jetons-par-role`, `projet-6579-jetons-sur-la-carte`
 - Tests: `app/test/vue/components/card-opened.test.ts`, `app/test/details-github.test.ts`, `app/test/board/tokens-by-role.test.ts`
 
 ## Conversation with the second
