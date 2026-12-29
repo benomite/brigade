@@ -56,3 +56,4 @@
 .revue-du-design[data-telephone="true"] .revue-schema-rangee { flex-direction: column; }
 .revue-du-design[data-telephone="true"] .revue-fleche { justify-content: center; transform: rotate(90deg); }
 .revue-du-design[data-telephone="true"] .revue-schema .revue-gestes { flex-direction: column; align-items: stretch; }
+.revue-texte-complet { display: contents; }
