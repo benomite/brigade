@@ -1,8 +1,6 @@
-// Ticket 4085, critère 2 : changer de compte s'offre comme un petit lien secondaire, pas comme un bouton qui a l'air
-// de la suite du parcours. Joué devant un faux document.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { CHANGE_OF_ACCOUNT, setTheAccount, type ActionsOfAccount } from "../../src/vue/addition-project/account.js";
+import { CHANGE_OF_ACCOUNT, setTheAccount, type ActionsOfAccount } from "../../src/vue/add-project/account.js";
 import { Fake } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };

@@ -9,8 +9,8 @@ import { PALETTE } from "../src/colors.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import { calibrationRecommended, EFFORTS, machineProposed, MODELS, type ProjectSeen, type SeenOfProjects } from "../src/projects/projects.ts";
 import type { StationVue, SeenOfStations } from "../src/stations/stations.ts";
-import { choiceOfStation } from "../src/vue/stations-tab/choice.js";
-import { COOK_HERE, MAY_STILL_COOK, NOBODY, SET_TO_COOK_ON, TO_HERE } from "../src/vue/stations-tab/state.js";
+import { choiceOfStation } from "../src/vue/stations/choice.js";
+import { COOK_HERE, MAY_STILL_COOK, NOBODY, SET_TO_COOK_ON, TO_HERE } from "../src/vue/stations/state.js";
 import { type Fake, type Played, playTheVue, openTab, repos } from "./helpers/false-vue.ts";
 
 const A = "2026-11-11T10:00:00.000Z";
