@@ -51,7 +51,7 @@ import { holdTheQuotaGitHub, withTheQuota } from "./quota-github.ts";
 import { holdTheDetailsGitHub, type CardKey } from "./details-github.ts";
 import { holdTheGreenOfMain } from "./main-green-github.ts"; import { holdTheReviewImages } from "./review-images-github.ts";
 import { RELEASES_URL } from "./update/android.ts";
-import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/served/freshness.ts";
+import { FRESHNESS_MAX_OF_A_READ_MS } from "./vue/projects-served/freshness.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository } from "./board/read.ts";
 import { pageOfFacts } from "./read-only.ts";
 import { openStandbyOfBoard, holdReadsOfBoard } from "./board/rail.ts";

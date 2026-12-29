@@ -22,13 +22,13 @@ export const zoneOf = (path: string): Zone | null =>
     : null;
 
 const MAIN_READS_THE_VIEW = new Set([
-  "vue/addition-project/installation-of-repository.js",
+  "vue/add-project/installation-of-repository.js",
   "vue/bridge.d.ts",
   "vue/settings/project-sheet-folder.ts",
   "vue/connection-github/cards-assigned.ts",
   "vue/know-how/know-how-github.ts",
   "vue/lexicon.js",
-  "vue/served/freshness.ts",
+  "vue/projects-served/freshness.ts",
   "vue/stations/quota-read.ts",
   "vue/wait/input.ts",
   "vue/wait/wait-github.ts",

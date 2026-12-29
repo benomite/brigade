@@ -1,8 +1,8 @@
 const { contextBridge, ipcRenderer } = require("electron");
 
 /**
- * @param {import("./vue/addition-project/installation-of-repository.js").StateOfRepository | { refus: string }} rendered
- * @returns {Promise<import("./vue/addition-project/installation-of-repository.js").StateOfRepository>}
+ * @param {import("./vue/add-project/installation-of-repository.js").StateOfRepository | { refus: string }} rendered
+ * @returns {Promise<import("./vue/add-project/installation-of-repository.js").StateOfRepository>}
  */
 const findingOrRejection = (rendered) => ("refus" in rendered ? Promise.reject(new Error(String(rendered.refus))) : Promise.resolve(rendered));
 

@@ -1,9 +1,3 @@
-// La peau de l'app : une palette tenue en un seul endroit et qui est celle de la maquette, deux
-// polices embarquées — Archivo pour l'interface, JetBrains Mono pour ce qui se recopie et ce que
-// la box a rendu —, des cartes sur fond sombre. Et ce qu'elle ne touche jamais : le texte relayé
-// de la box, posé mot pour mot dans le second, les cinq onglets, « Tous les projets » et l'écran d'ajout.
-// La vue est jouée telle qu'elle est, devant un faux document (helpers/false-vue.ts) : ni
-// Electron, ni navigateur. Ce qui se peint ne s'y voit pas — les règles de vue.css sont lues à part.
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
@@ -25,16 +19,12 @@ const ROOT = join(import.meta.dirname, "../..");
 const VUE = join(ROOT, "app/src/vue");
 const read = (file: string) => readFileSync(join(VUE, file), "utf8");
 const withoutComments = (css: string) => css.replace(/\/\*[\s\S]*?\*\//g, "");
-// Comments of a .js/.ts/.html file: a string is skipped whole, so a `//` inside "https://…" opens no comment.
 const withoutCodeComments = (code: string) =>
   code.replace(/("(?:\\[\s\S]|[^"\\\n])*"|'(?:\\[\s\S]|[^'\\\n])*'|`(?:\\[\s\S]|[^`\\])*`)|\/\*[\s\S]*?\*\/|\/\/[^\n]*|<!--[\s\S]*?-->/g, (_, text?: string) => text ?? "");
 const withoutAnyComments = (file: string, text: string) => (file.endsWith(".css") ? withoutComments(text) : withoutCodeComments(text));
 
-// Les fichiers de la vue qui se lisent — tout sauf les polices, qui sont des binaires, et leurs licences.
 const files = (readdirSync(VUE, { recursive: true }) as string[]).map((file) => file.replaceAll("\\", "/")).filter((file) => /\.(css|js|html|ts)$/.test(file)).sort();
 
-// Une feuille de style, règle par règle : ses sélecteurs, ses déclarations. Les feuilles de la
-// vue n'ont ni règle imbriquée ni `@media` : une accolade ouvre une règle, la suivante la ferme.
 type Rule = { selecteurs: string[]; declarations: Map<string, string> };
 function rules(css: string): Rule[] {
   return [...withoutComments(css).matchAll(/([^{}]+)\{([^{}]*)\}/g)].map(([, head = "", body = ""]) => ({
@@ -49,9 +39,7 @@ function rules(css: string): Rule[] {
   }));
 }
 
-// Une couleur écrite en dur : en hexadécimal, ou par une fonction de couleur.
 const COLOR = /#(?:[0-9a-f]{8}|[0-9a-f]{6}|[0-9a-f]{3,4})\b|\b(?:rgba?|hsla?|hwb|lab|lch|oklab|oklch|color|color-mix)\(/gi;
-// Les mots qu'une propriété de couleur accepte ici : aucun n'est un nom de couleur.
 const WORDS_WITHOUT_COLOR = new Set(["none", "transparent", "currentcolor", "inherit", "solid", "dashed", "dotted", "var"]);
 const SETS_A_COLOR = /^(color|background|background-color|border|border-(top|right|bottom|left)|border-(top-|right-|bottom-|left-)?color|outline|outline-color|box-shadow|accent-color|text-decoration-color|caret-color|fill|stroke)$/;
 
@@ -79,7 +67,6 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
     for (const { selecteurs: selectors, declarations } of rules(read("vue.css"))) {
       for (const [property, value] of declarations) {
         if (!SETS_A_COLOR.test(property)) continue;
-        // Ce qui reste d'une valeur une fois ôtés ses variables et ses longueurs : des mots.
         const words = value.replace(/var\(--[a-z0-9-]+\)/g, " ").match(/[a-z][a-z-]*/gi) ?? [];
         const names = words.filter((word) => !WORDS_WITHOUT_COLOR.has(word.toLowerCase()) && !/^(px|em|%)$/.test(word));
         assert.deepEqual(names, [], `${selectors.join(", ")} { ${property}: ${value} }`);
@@ -89,8 +76,6 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
 
   test("chaque variable que la vue nomme est posée dans tokens.css — ou, pour le ton d'un état, d'après elles", () => {
     const css = withoutComments(read("vue.css"));
-    // `--ton` : la couleur d'un mot d'état, posée par la pastille (components/pill) d'après le nom que facts.ts lui donne ;
-    // vue.css n'en pose aucune.
     const pill = withoutComments(read("components/pill/pill.css"));
     assert.deepEqual([...css.matchAll(/(--[a-z0-9-]+)\s*:\s*([^;]+);/g)].map(([, name = ""]) => name), []);
     assert.deepEqual([...new Set([...pill.matchAll(/(--[a-z0-9-]+)\s*:/g)].map(([, name = ""]) => name))], ["--ton"]);
@@ -98,11 +83,9 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
 
     const buttons = withoutComments(read("components/button/button.css"));
     const named = [...css.matchAll(/var\((--[a-z0-9-]+)\)/g), ...buttons.matchAll(/var\((--[a-z0-9-]+)\)/g), ...pill.matchAll(/var\((--[a-z0-9-]+)\)/g), ...read("vue.js").matchAll(/jeton\("(--[a-z0-9-]+)"\)/g)].map(([, name = ""]) => name);
-    // Un ancien jeton que seul l'écran d'un autre ticket nomme dort tant que cet écran ne l'a pas quitté : toute la vue le compte.
     for (const file of files.filter((named) => named.endsWith(".css") && named !== "tokens.css")) for (const [, name = ""] of withoutComments(read(file)).matchAll(/var\((--[a-z0-9-]+)\)/g)) named.push(name);
     assert.ok(named.length > 100, "vue.css ne nomme presque aucune variable");
     for (const name of new Set(named)) assert.ok(tokens.has(name) || name === "--ton", `« ${name} » n'est pas dans tokens.css`);
-    // Et aucune n'y dort : ce qui est posé sert.
     for (const name of tokens.keys()) assert.ok(named.includes(name) || NEW_TOKENS.includes(name), `« ${name} » est dans tokens.css, et rien ne la nomme`);
   });
 
@@ -126,16 +109,13 @@ describe("la palette : un seul jeu de variables, écrit à un seul endroit", () 
     const [xterm] = vue.xterms;
     assert.deepEqual(xterm?.options.theme, { background: tokens.get("--surface-terminal"), foreground: tokens.get("--text-terminal"), cursor: tokens.get("--text") });
     assert.equal(xterm?.options.fontFamily, tokens.get("--police-mono"));
-    // Sa police est chargée avant qu'il ne s'ouvre : il mesure ses cases à l'ouverture.
     assert.deepEqual(vue.polices, [`13px ${tokens.get("--police-mono")}`, `bold 13px ${tokens.get("--police-mono")}`]);
   });
 });
 
-// Les jetons du design (docs/design.md), surfaces, traits, texte.
 const NEW_TOKENS = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected", "--line", "--line-list", "--line-control", "--line-human", "--text", "--text-soft", "--text-muted", "--ink-on-project", "--human", "--human-ink", "--size-page", "--size-field", "--radius-card", "--pas-6", "--surface-terminal", "--text-terminal"];
 const SURFACES = ["--surface-page", "--surface-bar", "--surface-second", "--surface-raised", "--surface-card", "--surface-selected"];
 
-// Chaque `var(--x)` sans repli : où elle est nommée, par fichier, et ce qui la pose (une règle CSS, ou la vue par `setProperty`).
 function undefinedVariables(sources: Map<string, string>): string[] {
   const defined = new Set<string>();
   for (const [file, text] of sources) {
@@ -155,7 +135,6 @@ describe("les jetons du design", () => {
     for (const [name, value] of Object.entries(roles)) assert.equal(tokens.get(name), value, name);
     assert.equal(HUMAN, tokens.get("--human"));
     assert.equal(INK, tokens.get("--ink-on-project"));
-    // Les anciens gardent leurs valeurs.
     const old = { "--vert": "#6cc28a", "--jaune": "#e9c46a", "--rouge": "#ee6b5b", "--accent": "#ece6dc", "--bleu": "#7fb2f0" };
     for (const [name, value] of Object.entries(old)) assert.equal(tokens.get(name), value, name);
   });
@@ -253,7 +232,6 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     for (const { declarations } of faces) {
       const [, path] = /^url\("(fonts\/[a-z-]+\.woff2)"\) format\("woff2"\)$/.exec(declarations.get("src") ?? "") ?? [];
       assert.ok(path !== undefined, `une police ne vient pas de fonts/ : ${declarations.get("src")}`);
-      // Un vrai fichier de police, pas un renvoi.
       assert.equal(readFileSync(join(VUE, path)).subarray(0, 4).toString("latin1"), "wOF2", path);
     }
     for (const licence of ["OFL-Archivo.txt", "OFL-JetBrainsMono.txt"]) assert.match(readFileSync(join(VUE, "fonts", licence), "utf8"), /SIL OPEN FONT LICENSE Version 1\.1/, licence);
@@ -263,17 +241,12 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     for (const file of files.filter((named) => /\.(css|html)$/.test(named))) {
       const text = file.endsWith(".css") ? withoutComments(read(file)) : read(file);
       assert.doesNotMatch(text, /https?:|@import|(?:href|src)="\/\//, `${file} nomme une adresse`);
-      // Seule exception : les formes des marques de rôle (components/role-mark), des SVG en `data:` que la CSP laisse passer, sans adresse.
       for (const [, target = ""] of text.matchAll(/url\(\s*["']?([^"')]*)/g)) assert.match(target, file === "components/role-mark/role-mark.css" ? /^data:image\/svg\+xml,<svg xmlns=/ : /^fonts\//, `${file} : url(${target})`);
     }
     const html = read("index.html");
-    // Ce que la page charge est à côté d'elle, ou dans les dépendances de l'app.
     for (const [, target = ""] of html.matchAll(/(?:href|src)="([^"]+)"/g)) assert.ok(existsSync(join(VUE, target)), `index.html charge « ${target} », qui n'est pas dans l'app`);
     const [, politique = ""] = /http-equiv="Content-Security-Policy" content="([^"]+)"/.exec(html) ?? [];
-    // Une image ne vient que du process principal, en `data:`. Aucune demande
-    // ne part de la page : l'onglet Agents passe par le pont (ticket 4569).
     assert.deepEqual(politique.split("; "), ["default-src 'none'", "script-src 'self' 'unsafe-inline'", "style-src 'self' 'unsafe-inline'", "font-src 'self'", "img-src data:", "media-src data:"]);
-    // Et le module de la vue ne va rien chercher lui-même.
     assert.doesNotMatch(read("vue.js"), /\bfetch\(|XMLHttpRequest|WebSocket|EventSource|new FontFace|import\(\s*["'`]https?:/);
   });
 
@@ -285,7 +258,6 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
     for (const { selecteurs: selectors, declarations } of sheet) {
       const police = declarations.get("font-family");
       assert.ok(police === undefined || /^var\(--police-(interface|mono)\)$/.test(police), `${selectors.join(", ")} { font-family: ${police} }`);
-      // Le raccourci `font` remettrait la police à celle du système : il ne sert qu'à hériter.
       assert.ok([undefined, "inherit"].includes(declarations.get("font")), `${selectors.join(", ")} { font: ${declarations.get("font")} }`);
     }
   });
@@ -299,10 +271,6 @@ describe("les polices : Archivo pour l'interface, JetBrains Mono pour ce qui se 
   });
 });
 
-// Ce que la box rend, avec tout ce qu'une peau pourrait abîmer : une ligne vide puis des blancs
-// en tête, des blancs en fin et au milieu d'une ligne, une tabulation, des lignes vides, une ligne
-// trop longue pour tenir, ce qui ressemble à du HTML, des caractères hors du latin, une séquence
-// de couleur de terminal — et, pour finir, deux espaces puis deux sauts de ligne.
 const RELAYS = [
   "",
   "  rail  3 tickets — 1 pris, 2 en attente",
@@ -337,7 +305,6 @@ const ANSWERS: Answers & Required<Pick<Answers, "demarrage">> = {
 const texts = (elements: Fake[]) => elements.map((element) => element.textContent);
 const entry = (vue: Awaited<ReturnType<typeof playTheVue>>, rank: number): Fake => vue.element("projets").children.at(rank) ?? assert.fail(`pas d'entrée ${rank} dans la barre`);
 
-// L'espace de « parade », ouvert par sa case de la barre : « T », puis elle, puis « + ».
 async function openASpace(answers: Answers = {}) {
   const vue = await playTheVue({ ...ANSWERS, ...answers });
   entry(vue, 1).click();
@@ -375,15 +342,12 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
       const said = selectors.join(", ");
       for (const property of INTERDITES) assert.equal(declarations.get(property), undefined, `${said} { ${property} }`);
       assert.ok([undefined, "pre-wrap"].includes(declarations.get("white-space")), `${said} { white-space: ${declarations.get("white-space")} }`);
-      // Un `pre` borné en hauteur défile : rien n'y est caché.
       assert.ok([undefined, "auto"].includes(declarations.get("overflow")), `${said} { overflow: ${declarations.get("overflow")} }`);
       if (declarations.has("max-height")) assert.equal(declarations.get("overflow"), "auto", said);
       assert.notEqual(declarations.get("font-size"), "0", said);
     }
     assert.ok(seenOnes >= 5, `${seenOnes} règles seulement portent sur un \`pre\``);
 
-    // Rien ne se coupe dans toute la peau : pas même le titre d'un ticket, sur la ligne d'un cook — ni le sigle d'un
-    // projet dans sa case de la barre (#1983), qui y tient entier.
     const cut = sheet.filter(({ declarations }) => declarations.has("text-overflow") || declarations.get("overflow") === "hidden" || declarations.has("-webkit-line-clamp") || declarations.has("text-transform"));
     assert.deepEqual(cut.map(({ selecteurs: selectors }) => selectors), []);
   });
@@ -392,7 +356,7 @@ describe("le texte relayé de la box s'affiche à l'identique, sans troncature n
 
 
 describe("la fenêtre se réduit sans que rien ne se casse", () => {
-  const sheet = rules(read("vue.css") + read("addition-project/addition-project.css"));
+  const sheet = rules(read("vue.css") + read("add-project/add-project.css"));
   const rule = (selector: string) => sheet.find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector)?.declarations ?? assert.fail(`pas de règle « ${selector} »`);
 
   test("la fenêtre a un plancher, qui est la moitié de sa largeur d'ouverture", () => {
@@ -404,21 +368,16 @@ describe("la fenêtre se réduit sans que rien ne se casse", () => {
   });
 
   test("à cette largeur, ce qui ne tient pas défile ou passe à la ligne : rien ne déborde sans accès", () => {
-    // Les onglets et les colonnes du rail défilent ; la colonne centrale peut se rétrécir.
     assert.equal(rule("#terminaux").get("overflow-x"), "auto");
     assert.equal(rule("#terminaux").get("min-width"), "0");
     assert.equal(rule("#rail .colonnes").get("overflow-x"), "auto");
     assert.equal(rule("main").get("min-width"), "0");
-    // Le nom du projet, en entier, passe à la ligne plutôt que de pousser les onglets.
     assert.equal(rule("#espace").get("flex-shrink"), undefined);
     assert.equal(rule("#espace").get("white-space"), undefined);
     assert.equal(rule("#espace").get("overflow-wrap"), "anywhere");
-    // Le bandeau du fichier est dans le flux : il ne recouvre pas le bas d'un écran qui défile.
     assert.notEqual(rule("#relecture").get("position"), "fixed");
-    // Ce qui est posé par-dessus reste dans la fenêtre et défile s'il est long.
     assert.equal(rule("#avis").get("overflow-y"), "auto");
     for (const selector of ["#tous", "#ajout", "#rail", "#contenu"]) assert.equal(rule(selector).get("overflow-y"), "auto", selector);
-    // Aucune largeur ou hauteur fixe ne dépasse le plancher.
     for (const { selecteurs: selectors, declarations } of sheet) {
       for (const property of ["width", "min-width", "max-width"]) {
         const px = /^(\d+)px$/.exec(declarations.get(property) ?? "")?.[1];
@@ -430,15 +389,10 @@ describe("la fenêtre se réduit sans que rien ne se casse", () => {
 
 
 describe("rien de ce qui est au parking n'apparaît", () => {
-  // Ce que l'ancienne maquette dessinait sans qu'on le construise ; les planches du 2026-11-08 (#2907)
-  // ne le dessinent plus. Les cook profiles et le carnet en sont sortis avec l'épique #1033, qui les construit ; Codex, avec
-  // l'épique #3518 (#3746, #3747), qui en fait un moteur d'une station et dit sur la fiche d'une livraison son moteur.
   const PARKING = /openweight|preprod|mac\/chrome|chrome-connect|revue-humaine|accès-prod|depuis ton mac|toutes les brigades|expire dans|<progress|<meter|progressbar|jauge|\bcommis\b|thème clair|prefers-color-scheme|light-dark\(/i;
 
 
   test("un seul thème, sombre : ni thème clair, ni réglage de thème", () => {
-    // Les seules requêtes admises sont la largeur de la page étroite (#1186), qui change la mise en page, et « reduce
-    // motion », qui fige la poêle (#2984) : ni l'une ni l'autre ne change le thème.
     const withoutThePageNarrow = (text: string) => text.replaceAll(/@media \(max-width: \d+px\)/g, "").replaceAll("@media (prefers-reduced-motion: reduce)", "").replaceAll("win.matchMedia?.(SCREEN_NARROW)", "");
     for (const file of files) assert.doesNotMatch(withoutThePageNarrow(read(file)), /@media|color-scheme:(?!\s*dark;)|data-theme|matchMedia|prefers-color-scheme/, file);
   });
@@ -454,11 +408,9 @@ describe("le cadre est fait de cartes, sur fond sombre", () => {
   test("une seule règle fait la carte, et tout ce qui se lit d'un bloc la porte : « Tous les projets », l'ajout, le choix de la cuisine", () => {
     const sheet = rules(read("vue.css"));
     const card = sheet.find(({ declarations }) => declarations.get("background") === "var(--surface-card)" && declarations.get("border-radius") === "var(--radius-card)" && declarations.get("position") === undefined);
-    // Les groupes de Settings ont leur bloc (settings/settings.css), la liste de Home le sien (home/home.css).
     assert.deepEqual(card?.selecteurs, [".carte"]);
     assert.equal(card?.declarations.get("border"), "1px solid var(--line)");
     assert.equal(sheet.find(({ selecteurs: selectors }) => selectors.join() === "body")?.declarations.get("background"), "var(--surface-page)");
-    // Les colonnes du rail, le bloc de ce qui attend, la sortie relayée : chacun son cadre.
     for (const [selector, background] of [["#rail .colonne", "var(--surface-raised)"], [".attend", "var(--surface-card)"], ["pre", "var(--surface-terminal)"]] as const) {
       const rule = sheet.find(({ selecteurs: selectors }) => selectors.length === 1 && selectors[0] === selector);
       assert.equal(rule?.declarations.get("background"), background, selector);
@@ -468,7 +420,6 @@ describe("le cadre est fait de cartes, sur fond sombre", () => {
 
   test("chaque sélecteur de la peau vise un élément que la page ou la vue pose", () => {
     const html = read("index.html");
-    // La vue, ses briques, et les blocs de ses onglets (cost/…) : tout module de la vue qui pose un élément.
     const source = files.filter((file) => file.endsWith(".js")).map(read).join("\n");
     const ids = new Set([...html.matchAll(/\bid="([^"]+)"/g), ...source.matchAll(/\.id = "([^"]+)"/g)].map(([, id = ""]) => id));
     const classes = new Set([...html.matchAll(/\bclass="([^"]+)"/g), ...source.matchAll(/className = "([^"]+)"/g), ...source.matchAll(/className: "([^"]+)"/g), ...source.matchAll(/\bnode\(\w+, "\w+", "([^"]+)"/g), ...source.matchAll(/classList\.toggle\("([^"]+)"/g)].flatMap(([, names = ""]) => names.split(" ")));
@@ -481,10 +432,6 @@ describe("le cadre est fait de cartes, sur fond sombre", () => {
   });
 });
 
-// Les états se lisent sans lire : une forme et une couleur par état, selon la maquette — la
-// pastille, la pilule, le point. Chaque forme se lit sans la couleur (niveaux de gris), et le
-// libellé de chaque état reste dans le DOM. Rien n'est demandé au runtime : tout vient de ce que
-// la box dit déjà (faits). La vue est jouée devant un faux document.
 const PILL = withoutComments(read("components/pill/pill.css"));
 const facts = (state: string, your: string | undefined, stopped = false, stations: { lignes: [] } | null = { lignes: [] }): Drawable => ({
   projet: PARADE,
@@ -509,13 +456,11 @@ const facts = (state: string, your: string | undefined, stopped = false, station
   },
 });
 
-// Les règles de la feuille qui portent ce sélecteur, déclarations comprises.
 const declarationsOf = (selector: string, sheet: string): Map<string, string> => {
   const found = [...sheet.matchAll(/([^{}]+)\{([^{}]*)\}/g)].filter(([, head = ""]) => head.split(",").map((s) => s.trim().replace(/\s+/g, " ")).includes(selector));
   assert.ok(found.length > 0, `aucune règle pour ${selector}`);
   return new Map(found.flatMap(([, , body = ""]) => body.split(";").map((d) => d.trim()).filter(Boolean).map((d): [string, string] => [d.slice(0, d.indexOf(":")).trim(), d.slice(d.indexOf(":") + 1).trim()])));
 };
-// La silhouette qu'une règle donne à la forme d'une pastille : rond, losange, carré, anneau, triangle.
 const silhouette = (declarations: Map<string, string>) => `${declarations.get("border-radius") ?? ""}|${declarations.get("transform") ?? ""}|${declarations.get("clip-path") ?? ""}|${declarations.get("background") ?? ""}`;
 
 describe("la cuisine : une pastille à forme, et son libellé", () => {
@@ -537,7 +482,6 @@ describe("un ticket qui t'attend", () => {
 describe("la forme se lit sans la couleur", () => {
   test("chaque forme de pastille a sa règle, et aucune n'en copie une autre", () => {
     const shapes = ["losange", "carre", "anneau", "triangle", "pause"].map((shape) => silhouette(declarationsOf(`.pastille[data-forme="${shape}"]`, PILL)));
-    // Le disque est la pastille nue : cercle plein.
     shapes.push(silhouette(declarationsOf(".pastille", PILL)));
     assert.equal(new Set(shapes).size, 6, shapes.join(" ; "));
   });

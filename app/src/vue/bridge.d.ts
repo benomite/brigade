@@ -56,8 +56,8 @@ export type Bridge = {
   lireUnDepot(repository: string): Promise<RepositoryOfChef | { refus: string }>;
   depotsGitLab?(): Promise<{ depots: RepositoryOfChef[] } | { refus: string }>;
   lireUnProjetGitLab?(path: string): Promise<RepositoryOfChef | { refus: string }>;
-  checkRepoSetup(repo: string): Promise<import("./addition-project/installation-of-repository.js").StateOfRepository>;
-  runRepoSetup(repo: string): Promise<import("./addition-project/installation-of-repository.js").StateOfRepository>;
+  checkRepoSetup(repo: string): Promise<import("./add-project/installation-of-repository.js").StateOfRepository>;
+  runRepoSetup(repo: string): Promise<import("./add-project/installation-of-repository.js").StateOfRepository>;
   dossiersDeLaStation?(name: string): Promise<import("../projects/projects.ts").FoldersOfTheStation>;
   lireReglagesDeLaStation?(): Promise<import("../settings-of-the-station.ts").SettingsShown | import("../settings-of-the-station.ts").Refusal>;
   ecrireReglagesDeLaStation?(change: import("../settings-of-the-station.ts").Change): Promise<{ fait: string } | import("../settings-of-the-station.ts").Refusal>;
@@ -76,7 +76,7 @@ export type Bridge = {
   creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
   suivreLaDemo?(repository: string, issue: number): Promise<Followed>;
   fusionnerLaDemo?(repository: string, pr: number): Promise<{ state: "merged" } | { state: "failed"; reason: string }>;
-  ouvrirDUneStation?(name: string, repository: string, base?: string, where?: { services: import("./addition-project/services.js").Services; ticketsRepo?: string }): Promise<Opening>;
+  ouvrirDUneStation?(name: string, repository: string, base?: string, where?: { services: import("./add-project/services.js").Services; ticketsRepo?: string }): Promise<Opening>;
   seConnecterAGitHub?(): Promise<StartOfConnection>;
   compteGitHub?(): Promise<AccountGitHub>;
   seConnecterAGitLab?(): Promise<StartOfGitLab>;

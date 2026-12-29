@@ -1,6 +1,6 @@
 // @ts-check
 
-import { sentenceOfRefusal } from "../page-project/repository-not-prepare.js";
+import { sentenceOfRefusal } from "../project/repository-not-prepared.js";
 import { designReview } from "./design-review.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */

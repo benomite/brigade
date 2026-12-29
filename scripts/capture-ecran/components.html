@@ -34,9 +34,9 @@
     <div id="components">
       <section data-component="button"><h2>button</h2></section>
       <section data-component="card"><h2>card</h2></section>
-      <section data-component="card-todo"><h2>card-todo</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
       <section data-component="kitchen-stopped"><h2>kitchen-stopped</h2></section>
+      <section data-component="levels"><h2>levels</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
       <section data-component="line-error"><h2>line-error</h2></section>
       <section data-component="pill"><h2>pill</h2></section>
@@ -48,7 +48,6 @@
     <script type="module">
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
-      import { REPOS, setCardOfTodo } from "/src/vue/components/card-todo/card-todo.js";
       import { heldCardOf } from "/src/vue/components/card/held.js";
       import { cardOfBoard } from "/src/vue/components/card/of-board.js";
       import { openCardOf } from "/src/vue/components/card/opened.js";
@@ -56,6 +55,7 @@
       import { setTheDirectionCard } from "/src/vue/components/card/todo-direction.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
+      import { LEVELS, levelOf } from "/src/vue/components/levels/levels.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
       import { lineError } from "/src/vue/components/line-error/line-error.js";
       import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
@@ -87,22 +87,6 @@
       show("button", "disabled", disabled);
 
 
-      const asking = { sorte: "product-question", question: "Which SIRET format do we accept?", resume: "The check refuses a number typed with spaces.", contexte: "Accepting both is the friendlier choice.\n\nThe check can strip the spaces.", choix: [{ texte: "Accept both", prix: "posted on the issue" }, { texte: "Without spaces only", prix: "posted on the issue" }], prixDuTexte: "posted on the issue", surGithub: true };
-      const todoActions = { repondre: none, ecrire: none, demander: none, ouvrir: none, changer: none };
-      const todoPosed = { brouillon: "", cle: "gallery" };
-      const todo = (label, card, state = REPOS, posed = todoPosed) => show("card-todo", label, ...setCardOfTodo(document, 12, card, state, posed, todoActions));
-      const answer = { question: asking.question, choix: 1 };
-      todo("question", asking);
-      todo("question, answer typed", asking, REPOS, { brouillon: "Both, please", cle: "gallery" });
-      todo("task", { sorte: "human-task", question: "Create the repository secret SIRET_API_KEY", choix: [], prixDuTexte: "", surGithub: true, tache: true });
-      todo("sending", asking, { etape: "envoi", reponse: answer });
-      todo("sent, waiting for the kitchen", asking, { etape: "postee", reponse: answer, commentaire: 1 });
-      todo("sent, played", { ...asking, envoi: { commentaire: 1, reponse: "Accept both", le: "2026-01-01T10:00:00Z", etat: "joue", dit: "the ticket resumed" } });
-      todo("not sent", asking, { etape: "refus", dit: "GitHub answered 502", detail: "", reponse: answer });
-      todo("not sent, may be written", asking, { etape: "refus", dit: "the comment may be posted", detail: "", reponse: answer, incertain: true });
-      todo("not played by the kitchen", { ...asking, envoi: { commentaire: 1, reponse: "Accept both", le: "2026-01-01T10:00:00Z", etat: "refuse", dit: "the ticket moved", raison: "nothing was sent: the ticket moved" } });
-      todo("asks for files", { ...asking, fichiers: [{ chemin: "assets/voice.ogg", quoi: "the voice" }] });
-
       const choices = [{ libelle: "Use the box", dit: "the box cooks it", partir: none }, { libelle: "Use this computer", dit: "this computer cooks it", partir: none }];
       show("confirmation", "yes / no", confirmationOfAction(document, { titre: "Stop the kitchen?", phrase: "Tickets in progress are set aside.", oui: "Stop", non: "Keep going" }, { oui: none, non: none }));
       show("confirmation", "with a price", confirmationOfAction(document, { titre: "Send it to the kitchen?", phrase: "About 3 dollars of cooking.", aide: "An estimate from past tickets", oui: "Send", non: "Cancel" }, { oui: none, non: none }));
@@ -112,6 +96,7 @@
       show("kitchen-stopped", "still trying", setKitchenStopped(document, { why: "" }, none));
       show("kitchen-stopped", "gave up, its cause on hover", setKitchenStopped(document, { why: "this computer's kitchen is stopped — the background station could not be launched" }, none));
 
+      for (const level of new Set(Object.values(LEVELS))) show("levels", level, levelOf(document, Object.keys(LEVELS).find((key) => LEVELS[key] === level)));
       show("line-empty", "plain", lineEmpty(document, "Nothing here yet."));
       show("line-empty", "with a detail", lineEmpty(document, "No ticket is waiting.", { detail: "A ticket shows up when the kitchen needs you." }));
 
