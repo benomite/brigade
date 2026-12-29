@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { writeWhole, LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, GITHUB, type Providers } from "../shared/index.ts";
+import { writeWhole, LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, GITHUB, ruleOf, type Providers } from "../shared/index.ts";
 import { OTHER_HOSTS, countRefusals, keepList } from "./door.ts";
 import { BASE_RULES, projectRules, type HostRule } from "../sandbox/index.ts";
 
@@ -10,7 +10,7 @@ const tell = (error: unknown) => (error instanceof Error ? error.message : Strin
 
 export const KITCHEN_ALLOWLIST = "network.json";
 
-export function allowlistPublisher(path: string, base: string, git: (args: string[]) => Promise<string>, log: (line: string) => void, services: () => Providers | undefined = () => undefined): () => Promise<void> {
+export function allowlistPublisher(path: string, base: string, git: (args: string[]) => Promise<string>, log: (line: string) => void, services: () => Providers | undefined = () => undefined, engineHosts: () => string[] = () => []): () => Promise<void> {
   let unreadable: string | null = null;
   return async () => {
     try {
@@ -18,7 +18,7 @@ export function allowlistPublisher(path: string, base: string, git: (args: strin
       const read = async (file: string) => ((await git(["ls-tree", `origin/${base}`, "--", file])).trim() === "" ? null : git(["show", `origin/${base}:${file}`]));
       const { hosts: hosts, problems: problems } = projectNetwork(await read(TOOLS_DECLARATION), await read(LEGACY_NETWORK_FILE));
       const { ticketStore, codeHost } = services() ?? GITHUB;
-      const declared = `${JSON.stringify({ base, hosts: hosts, problems: problems, services: { ticketStore, codeHost } })}\n`;
+      const declared = `${JSON.stringify({ base, hosts: hosts, problems: problems, services: { ticketStore, codeHost }, engineHosts: engineHosts() })}\n`;
       unreadable = null;
       if (existsSync(path) && readFileSync(path, "utf8") === declared) return;
       writeWhole(path, declared, 0o644);
@@ -34,9 +34,10 @@ export function publishedList(options: { avertir?: (message: string) => void; pu
   return keepList(
     (): HostRule[] => {
       if (options.published !== undefined && existsSync(options.published)) {
-        const { hosts, services } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown; services?: { ticketStore: string; codeHost: string } };
+        const { hosts, services, engineHosts = [] } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown; services?: { ticketStore: string; codeHost: string }; engineHosts?: unknown };
         if (!Array.isArray(hosts) || !hosts.every((host) => typeof host === "string")) throw new Error(`${options.published}: no list of hosts`);
-        return projectRules(hosts, { ...GITHUB, ...services });
+        if (!Array.isArray(engineHosts) || !engineHosts.every((host) => typeof host === "string")) throw new Error(`${options.published}: no list of engine hosts`);
+        return [...projectRules(hosts, { ...GITHUB, ...services }), ...engineHosts.map(ruleOf).flatMap((rule) => (typeof rule === "string" ? [] : [{ ...rule, origine: "engine" }]))];
       }
       return BASE_RULES;
     },
