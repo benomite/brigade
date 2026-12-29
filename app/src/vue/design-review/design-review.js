@@ -23,7 +23,8 @@ const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
 const FULL_REVIEW = "Full review";
 const BACK = "Back";
-const SIDES = /** @type {const} */ ({ before: "Before", after: "After" });
+const SIDES = /** @type {const} */ (["before", "after"]);
+const sideLabel = (/** @type {string} */ side) => side.charAt(0).toUpperCase() + side.slice(1);
 const MARKS = { added: "+ new", removed: "removed", changed: "changed" };
 const MOST = 6;
 const LINES = {
@@ -224,7 +225,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   function drawStacked(diagram) {
     const toggle = el("div", "revue-schema-bascule");
     for (const one of /** @type {const} */ (["before", "after"])) {
-      const choice = key(SIDES[one], () => ((side = one), drawDiagram(diagram), draw()), one === side ? "recommande" : "secondaire");
+      const choice = key(sideLabel(one), () => ((side = one), drawDiagram(diagram), draw()), one === side ? "recommande" : "secondaire");
       choice.ariaPressed = String(one === side);
       toggle.append(choice);
     }
