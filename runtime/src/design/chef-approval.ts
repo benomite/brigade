@@ -59,7 +59,10 @@ export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, hea
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
-  const diagram = [...answer.matchAll(/```diagram[ \t]*\n([\s\S]*?)\n[ \t]*```/g)].at(-1)?.[1] ?? null;
+  const drawn = [...answer.matchAll(/```diagram[ \t]*\n([\s\S]*?)\n[ \t]*```/g)].at(-1)?.[1] ?? null;
+  const refusal = drawn === null ? null : diagramRefusal(drawn, files);
+  if (refusal !== null) k.log(`#${n} the pass's diagram is left out of the review, and the delivery is not refused for it: ${refusal}`);
+  const diagram = refusal === null ? drawn : null;
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
   if (!shown && !unseen && risky.length === 0 && !released) return void (await k.merge(issue, pr, head));
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
@@ -79,8 +82,6 @@ export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, hea
   const state = reviewState(asked, request), standing = standingReview(asked);
   if (state.kind === "approved") return void (await k.merge(issue, pr, head));
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
-    const refusal = diagram === null ? null : diagramRefusal(diagram, files);
-    if (refusal !== null) return k.refuse(`${REFUSED}${refusal}`, true);
     const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}${diagram === null ? "" : `\n${diagramMarker(diagram)}`}`);
   }
