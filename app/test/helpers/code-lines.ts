@@ -1,7 +1,6 @@
 // The size of a file for the app/src ceiling (#5899), counted as the runtime's ceilings are (runtime/test/kitchen/code-lines.ts, #5821):
 // its lines of code after automatic formatting (prettier, 80 columns), without comments or blank lines. Packing lines or
-// shortening comments changes nothing; only deleting code lowers the count. Scripts and JSON-like data (.ts, .js, .cjs, .css, .html,
-// .sh, .tsv) are code; prose (.md, .txt) and binary assets are not counted.
+// shortening comments changes nothing; only deleting code lowers the count.
 // The files are shared among worker threads, and the count of a text already seen (same text, same prettier) is kept in the temporary folder.
 import { createHash } from "node:crypto";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
