@@ -221,7 +221,7 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   assert.equal(watched.unreadable(), null);
   for (let i = 0; i < 3; i++) await watched.read();
   assert.equal(watched.settings(), null);
-  assert.match(watched.unreadable() ?? "", /cannot be read/);
+  assert.match(watched.unreadable() ?? "", /not valid JSON/);
   assert.equal(lines.length, 1);
   assert.match(lines[0] as string, /nothing merges until it is fixed/);
   const maybe = repoWith('{"design":"maybe"}').clone;
