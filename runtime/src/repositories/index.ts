@@ -1,7 +1,4 @@
 export {
-  closedTicketPrs,
-} from "./closed-ticket-prs.ts";
-export {
   closeDelivered,
 } from "./delivery-closing.ts";
 export {
@@ -19,6 +16,9 @@ export {
 export {
   reviewRepos,
 } from "./review-repo.ts";
+export {
+  servedTickets,
+} from "./served-tickets.ts";
 export {
   ticketCooks,
   type TicketSandbox,
