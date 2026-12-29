@@ -3,11 +3,10 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
-import { fakeGh, origin, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
+import { fakeGh, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { readRequest, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { designKitchen, PNG_HEADER } from "../support/kitchen-scenes.ts";
 import type { ProofRun } from "../../src/design/proof.ts";
-// The design review's request, approval and send-back (#4907).
 const OPENING = "The pass approves PR #";
 const designRequests = (ticket: FakeIssue) => ticket.comments.filter((body) => body.startsWith(OPENING));
 const lastRequest = (ticket: FakeIssue) => [...ticket.comments].reverse().map(readRequest).find((one) => one?.kind === "review") as ReviewRequest;
