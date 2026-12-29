@@ -21,6 +21,10 @@ const HOW_TO_CHOOSE = "Click a sketch to choose it.";
 const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
+const FULL_REVIEW = "Full review";
+const BACK = "Back";
+const SIDES = /** @type {const} */ ({ before: "Before", after: "After" });
+const MARKS = { added: "+ new", removed: "removed", changed: "changed" };
 const MOST = 6;
 const LINES = {
   changed: "The delivery changed while you were looking. Here is the new version.",
@@ -46,6 +50,9 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   let mode = phone ? "before" : "side";
   let zoom = { k: 1, x: 0, y: 0 };
   let sending = false;
+  let full = false;
+  /** @type {"before" | "after"} */
+  let side = "after";
   let asking = false;
   /** @type {{ kind: "changed" | "notSent" | "unknown", reason: string } | null} */
   let notice = null;
@@ -158,8 +165,10 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   const schema = el("section", "revue-schema");
   schema.ariaLabel = "What the delivery changes";
+  const fullReview = key(FULL_REVIEW, () => ((full = true), draw()), "discret");
+  const backToCard = key(BACK, () => ((full = false), draw()));
 
-  root.append(head, title, pr, readError, askedHead, asked, schema, body, foot, result);
+  root.append(head, backToCard, title, pr, readError, askedHead, asked, schema, fullReview, body, foot, result);
   if (phone) root.append(asker);
 
   function fill() {
@@ -178,6 +187,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
     drawDiagram(seen.diagram);
+    root.dataset.carte = String(onCard());
     const n = seen.screens.length;
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
@@ -189,6 +199,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text above. ${diagram == null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
       return;
     }
+    if (phone) return drawStacked(diagram);
     for (const side of /** @type {const} */ (["before", "after"])) {
       const column = el("div", "revue-schema-cote");
       column.append(el("h2", undefined, side === "before" ? "Before the change" : "After the change"));
@@ -208,6 +219,33 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     question.append(el("h2", undefined, diagram.question.text), el("p", undefined, diagram.question.answers.join(" / ")));
     schema.append(question);
   }
+
+  /** @param {Exclude<Review["diagram"], null | { invalid: string }>} diagram */
+  function drawStacked(diagram) {
+    const toggle = el("div", "revue-schema-bascule");
+    for (const one of /** @type {const} */ (["before", "after"])) {
+      const choice = key(SIDES[one], () => ((side = one), drawDiagram(diagram), draw()), one === side ? "recommande" : "secondaire");
+      choice.ariaPressed = String(one === side);
+      toggle.append(choice);
+    }
+    const stack = el("ol", "revue-schema-pile");
+    const { parts, links } = diagram[side];
+    const names = new Map(parts.map((part) => [part.id, part.name]));
+    parts.forEach((part, index) => {
+      const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
+      item.append(el("strong", undefined, part.name));
+      if (part.change !== undefined) item.append(el("span", "revue-schema-marque", MARKS[part.change]));
+      const outgoing = links.filter((link) => link.from === part.id).map((link) => names.get(link.to));
+      if (outgoing.length > 0) item.append(el("small", undefined, `→ ${outgoing.join(", ")}`));
+      stack.append(item);
+      if (index < parts.length - 1) stack.append(el("li", "revue-schema-fleche", "↓"));
+    });
+    const question = el("div", "revue-schema-question");
+    question.append(el("h2", undefined, diagram.question.text), el("p", undefined, diagram.question.answers.join(" / ")));
+    schema.append(toggle, stack, question);
+  }
+
+  const onCard = () => phone && seen.kind === "review" && seen.diagram != null && !("invalid" in seen.diagram);
 
   /**
    * @param {number} index
@@ -311,6 +349,13 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   function draw() {
     const bare = seen.kind === "review" && seen.screens.length === 0;
+    const card = onCard();
+    const text = !card || full;
+    askedHead.hidden = asked.hidden = sketch || !text;
+    reasons.hidden = sketch || !text;
+    schema.hidden = card && (full || done !== null);
+    fullReview.hidden = !card || full || done !== null;
+    backToCard.hidden = !card || !full;
     if (pages()[at] === undefined && !bare) return;
     count.textContent = `${at + 1} of ${pages().length}`;
     tools.hidden = phone;
@@ -340,7 +385,8 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     howTo.hidden = !sketch || picked !== null;
     ask.disabled = locked();
     asker.hidden = !asking;
-    body.hidden = foot.hidden = done !== null;
+    body.hidden = done !== null || !text;
+    foot.hidden = done !== null;
     result.hidden = done === null;
     root.dataset.envoi = String(sending);
     const on = root.getRootNode?.()?.activeElement;
