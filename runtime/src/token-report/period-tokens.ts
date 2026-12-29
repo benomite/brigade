@@ -1,20 +1,24 @@
 import { cookedIssueOfBranch, type CodeHost } from "../code-host/index.ts";
 import { epicBranch } from "../epics/index.ts";
 import type { TicketStore } from "../ticket-store/index.ts";
-import { ledgerOf, splitTokens } from "../tokens/index.ts";
+import { mkdirSync } from "node:fs";
+import { join } from "node:path";
+import { readJson, writeState } from "../shared/index.ts";
+import { ledgerOf, sentBackLedger, splitTokens } from "../tokens/index.ts";
 
 type TokenRecord = ReturnType<typeof ledgerOf>[number];
 
-type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "comments" | "queue">;
-type Work = { merged: Array<{ ticket: number; at: number }>; sentBack: number[]; reworked: Array<{ ticket: number; at: number }> };
-const SENT_BACK = /^Sent back to a cook/;
+type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "queue">;
+type Dated = { ticket: number; at: number };
+type Work = { merged: Dated[]; sentBack: number[]; reworked: Dated[] };
+const MERGED_CACHE_MS = 10 * 60_000;
 const MONDAY_FIRST = 6;
 const DAYS_IN_WEEK = 7;
 
 const dayStart = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
 const weekStart = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + MONDAY_FIRST) % DAYS_IN_WEEK)).getTime();
 
-function reworkedRuns(records: readonly TokenRecord[]): Work["reworked"] {
+function reworkedRuns(records: readonly TokenRecord[]): Dated[] {
   const taken = new Set<number>();
   return [...records].sort((a, b) => a.at - b.at).flatMap((record) => {
     if (record.role !== "cook" || record.issue === null) return [];
@@ -24,17 +28,16 @@ function reworkedRuns(records: readonly TokenRecord[]): Work["reworked"] {
   });
 }
 
-async function workOf(host: Host, base: string, records: readonly TokenRecord[], since: number): Promise<Work> {
+type MergedCache = { readAt: number; prs: Awaited<ReturnType<Host["mergedPrs"]>> };
+
+async function mergedPrsOf(dir: string, host: Host, base: string, now: number) {
+  const file = join(dir, "merged-prs.json"), cached = readJson<MergedCache>(file, { readAt: 0, prs: [] });
+  if (now - cached.readAt < MERGED_CACHE_MS) return cached.prs;
   const targets = [base, ...(await host.queue()).epicBranches.map(epicBranch)];
   const prs = (await Promise.all(targets.map((target) => host.mergedPrs(target)))).flat();
-  const merged = prs.flatMap((pr) => {
-    const ticket = cookedIssueOfBranch(pr.branch), at = Date.parse(pr.merged ?? "");
-    return ticket === undefined || at < since ? [] : [{ ticket: Number(ticket), at }];
-  });
-  const tickets = new Set([...merged.map((one) => one.ticket), ...records.filter((record) => record.at >= since && record.issue !== null).map((record) => record.issue as number)]);
-  const sentBack: number[] = [];
-  for (const ticket of tickets) for (const comment of await host.comments(ticket)) if (SENT_BACK.test(comment.body) && comment.at >= since) sentBack.push(comment.at);
-  return { merged, sentBack, reworked: reworkedRuns(records) };
+  mkdirSync(dir, { recursive: true });
+  writeState(file, { readAt: now, prs });
+  return prs;
 }
 
 function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
@@ -51,6 +54,11 @@ function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
 
 export async function periodTokens(station: string, project: string, base: string, host: Host, now: Date): Promise<string> {
   const records = ledgerOf(station, project);
-  const week = weekStart(now), work = await workOf(host, base, records, week);
-  return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, dayStart(now)), week: periodOf(records, work, week) });
+  const prs = await mergedPrsOf(join(station, "kitchen", project), host, base, now.getTime());
+  const merged = prs.flatMap((pr) => {
+    const ticket = cookedIssueOfBranch(pr.branch);
+    return ticket === undefined ? [] : [{ ticket: Number(ticket), at: Date.parse(pr.merged ?? "") }];
+  });
+  const work = { merged, sentBack: sentBackLedger.of(station, project).map(({ at }) => at), reworked: reworkedRuns(records) };
+  return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, dayStart(now)), week: periodOf(records, work, weekStart(now)) });
 }

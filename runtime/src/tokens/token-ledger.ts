@@ -16,18 +16,20 @@ type TokenRecord = {
 
 export const tokenLedgerFile = (state: string) => join(state, "tokens.jsonl");
 
-export function readTokenRecords(file: string): TokenRecord[] {
+function readJsonLines<T>(file: string): T[] {
   if (!existsSync(file)) return [];
   return readFileSync(file, "utf8")
     .split("\n")
     .flatMap((line) => {
       try {
-        return line === "" ? [] : [JSON.parse(line) as TokenRecord];
+        return line === "" ? [] : [JSON.parse(line) as T];
       } catch {
         return [];
       }
     });
 }
+
+export const readTokenRecords = (file: string) => readJsonLines<TokenRecord>(file);
 
 function recordTokens(file: string, record: TokenRecord): void {
   if (readTokenRecords(file).some((one) => one.run === record.run)) return;
@@ -58,3 +60,12 @@ export function recordRunTokens(state: string, run: Ran, ticket: Ticket | undefi
   recordTokens(tokenLedgerFile(state), { run: `${run.started}-${run.name}`, at: Date.now(), role, issue: run.issue, engine: engine.id, tokens });
   return tokens;
 }
+
+type SentBack = { ticket: number; at: number };
+
+export const sentBackFile = (state: string) => join(state, "sent-back.jsonl");
+
+export const sentBackLedger = {
+  record: (state: string, ticket: number): void => appendFileSync(sentBackFile(state), `${JSON.stringify({ ticket, at: Date.now() } satisfies SentBack)}\n`),
+  of: (station: string, project: string): SentBack[] => readJsonLines<SentBack>(sentBackFile(join(station, "kitchen", project))),
+};
