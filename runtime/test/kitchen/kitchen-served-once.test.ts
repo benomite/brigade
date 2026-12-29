@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakePr } from "../support/fake-kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";

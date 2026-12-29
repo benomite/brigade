@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
 import { capabilitiesOf, checkTool, declaredTools, secretNames, toolsOf, type StationTools } from "../../src/tools/ticket-tools.ts";
