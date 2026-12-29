@@ -1,5 +1,5 @@
-// #4711 — the app runs nothing from the old runtime: of `runtime/src`, the only files an `app/src` file launches are
-// `kitchen/main.ts` (workstation/role.ts, `PRINCIPAL`) and the ticket's tokens by role (`tokens/tokens.ts`, workstation/tokens-of-ticket.ts, #6594). A launch is a path under the runtime's `src/`, written as
+// #4711 — the app runs nothing from the old runtime: of `runtime/src`, the only file an `app/src` file launches is
+// `kitchen/main.ts` (workstation/role.ts, `PRINCIPAL`). A launch is a path under the runtime's `src/`, written as
 // segments (`join(runtime, "src", "kitchen", "main.ts")`) or as text (`runtime/src/kitchen/main.ts`); a line that
 // `import(`s it loads it in the app's process instead, which launches nothing.
 import assert from "node:assert/strict";
@@ -9,7 +9,6 @@ import { describe, test } from "node:test";
 
 const SRC = join(import.meta.dirname, "..", "src");
 const KITCHEN = "kitchen/main.ts";
-const TOKENS_OF_TICKET = "tokens/tokens.ts";
 const SEGMENTS = /"src"\s*,\s*((?:"[\w.-]+"\s*,?\s*)+)/g;
 const TEXT = /runtime\/src\/([\w./-]+\.ts)/g;
 
@@ -29,12 +28,11 @@ function sources(folder: string): string[] {
 }
 
 describe("#4711 — app/src launches nothing from runtime/src but the kitchen", () => {
-  test("every runtime/src file an app/src file launches is kitchen/main.ts or tokens/tokens.ts", () => {
+  test("every runtime/src file an app/src file launches is kitchen/main.ts", () => {
     const launches = sources(SRC).flatMap((file) => launchedBy(readFileSync(file, "utf8")).map((launched) => ({ file: relative(SRC, file).replaceAll("\\", "/"), launched })));
     assert.ok(launches.some(({ launched }) => launched === KITCHEN), "the kitchen is no longer launched: the scan reads nothing");
-    assert.ok(launches.some(({ launched }) => launched === TOKENS_OF_TICKET), "the tokens command is no longer launched");
     assert.deepEqual(
-      launches.filter(({ launched }) => launched !== KITCHEN && launched !== TOKENS_OF_TICKET),
+      launches.filter(({ launched }) => launched !== KITCHEN),
       [],
     );
   });
