@@ -1,10 +1,8 @@
-// The conversation gist (#6404): the format, a message answered once with two stations reading, a file over the limit refused.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { AWAITING_EVERY_MS, READ_EVERY_MS, conversationChannel, type Transport } from "../src/shared/conversation-channel.ts";
 import { FILE_MAIN, MAX_ATTACHMENT_BYTES, Refused, addMessage, newId, parseClaim, parseMain, parseMessage, parseResult, readConversation, serializeMain, serializeMessage } from "../src/shared/conversation.ts";
 
-// An in-memory GitHub: gists with files, an ETag that changes on each write, and a count of the readings that were not a 304.
 function fakeGitHub() {
   const gists = new Map<string, { createdAt: string; files: Record<string, string>; version: number }>();
   const stats = { full: 0, notModified: 0 };
@@ -75,7 +73,6 @@ test("parsing checks every field, ignores unknown fields and refuses the rest", 
 });
 
 test("a file over the limit is refused with its reason, and one at the limit is kept", () => {
-  // 4 base64 characters hold 3 bytes: 6990508 characters are 5242881 bytes, one over.
   const big = "A".repeat(6_990_508);
   assert.throws(() => addMessage({ id: ID, author: "chef", where: "phone", at: AT, text: "", offered: [{ name: "big.jpg", type: "image/jpeg", base64: big }] }), (error: unknown) => {
     assert.ok(error instanceof Refused);
@@ -98,7 +95,6 @@ test("the channel refuses a file over the limit before writing anything", async 
 
 test("the chef posts, a station claims and answers, the chef reads the state; the gist is found by its project", async () => {
   const gh = fakeGitHub();
-  // A gist of another project is never picked.
   await gh.transport.create({ [FILE_MAIN]: serializeMain("999") });
   const chef = make(gh.transport, { where: "phone" });
   const posted = await chef.post({ text: "hello", offered: [{ name: "p.png", type: "image/png", base64: "QUJD" }] });
@@ -123,7 +119,6 @@ test("two stations of a project never answer the same message twice", async () =
   const gh = fakeGitHub();
   const chef = make(gh.transport, { where: "phone" });
   const posted = await chef.post({ text: "question" });
-  // Both stations write their claim before either reads it back: the settle wait is where the other's claim lands.
   const clock = { t: T0 + 1000 };
   const barrier: Array<() => void> = [];
   const sleep = () => new Promise<void>((resolve) => { barrier.push(resolve); if (barrier.length === 2) barrier.forEach((go) => go()); });
@@ -134,7 +129,6 @@ test("two stations of a project never answer the same message twice", async () =
   const [winner, loser] = won1 ? [a, b] : [b, a];
   await assert.rejects(loser.answer(posted, { text: "me too" }), /not claimed/);
   await winner.answer(posted, { text: "once" });
-  // After the answer, neither can claim or answer again.
   assert.equal(await a.claim(posted), false);
   assert.equal(await b.claim(posted), false);
   await assert.rejects(winner.answer(posted, { text: "twice" }), /already answered/);
@@ -195,7 +189,6 @@ test("on a gist GitHub truncated, nothing is read, claimed or answered again, an
   const station = make(gh.transport, { station: "s1" });
   assert.equal(await station.claim(posted), true);
   await station.answer(posted, { text: "done" });
-  // GitHub now returns the first 300 files only: the result file is among the dropped ones.
   const truncating: Transport = {
     ...gh.transport,
     async read(id, etag) {

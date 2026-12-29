@@ -1,7 +1,3 @@
-// The phone's Second screen (#6407): a project's conversation with its second, read and written in the channel gist
-// (docs/runtime/conversation-channel.md). A fake GitHub holds the gists; the phone's module opens the channel on it. Tests: a send
-// reaches the gist, the answer comes in the same state, a message the computer wrote appears, each error is a state with its reason,
-// and the reading rates (15 seconds while an answer is awaited, never during the quota pause).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { API_GITHUB, type AnswerGitHub } from "../../src/account/board/client.ts";
@@ -20,12 +16,10 @@ const world = (): World => ({ cut: new Set(), gists: {}, repositories: { [REPOSI
 const at = (ms: number) => new Date(START + ms).toISOString();
 const idAt = (ms: number, random: string) => newId(START + ms, random);
 
-// A conversation gist already holding messages: the chef's from the computer, answered by a station.
 function conversationGist(files: Record<string, string> = {}): Gist {
   return { createdAt: at(-3_600_000), files: { "brigade-conversation.json": serializeMain(String(ID)), ...files } };
 }
 
-// The fake GitHub behind the phone's client: lists, reads with ETags, creates and updates gists, names a repository by its ID.
 function github(w: World) {
   const call = async (path: string, headers?: Record<string, string>): Promise<AnswerGitHub> => {
     w.reads.push(path);
@@ -59,7 +53,6 @@ function github(w: World) {
   return { call, write };
 }
 
-// A station that serves the project, as its gist says it: `brigade-station.json`, with a last sign of life.
 const station = (lastSeenMs: number, extra: Record<string, unknown> = {}): Gist => ({
   createdAt: at(-86_400_000),
   files: { "brigade-station.json": JSON.stringify({ brigade: "station", nom: "cuisine", machine: "box", version: "1.0.0", projets: [REPOSITORY], signeDeVie: at(lastSeenMs), cadenceMs: 30_000, arreteeLe: null, appairage: null, echus: [], ...extra }) },
@@ -130,7 +123,6 @@ describe("the Second screen reads the project's channel", () => {
     await second.regarder("widgets");
     assert.equal(planned()?.ms, 60_000);
     await second.envoyer("widgets", "Move the message under the field");
-    // The gist was created (secret) with its marker, then the message was written to it.
     assert.equal(w.writes[0]?.method, "POST");
     assert.equal((w.writes[0]?.body as { public: boolean }).public, false);
     const conversationId = Object.keys(w.gists).find((id) => "brigade-conversation.json" in w.gists[id]!.files) as string;
@@ -138,7 +130,6 @@ describe("the Second screen reads the project's channel", () => {
     assert.deepEqual(last().messages.map(({ de, ou, texte, etat }) => [de, ou, texte, etat]), [["chef", "phone", "Move the message under the field", "waiting"]]);
     assert.equal(last().attend, true);
     assert.equal(planned()?.ms, 15_000);
-    // A station answers; the next reading shows the answer without leaving the screen, and the faster rate ends.
     const chefId = last().messages[0]!.id;
     const files = w.gists[conversationId]!.files;
     const message = JSON.parse(files[`message-${chefId}.json`]!);

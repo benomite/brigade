@@ -1,6 +1,3 @@
-// The Second screen of the phone, played in the real view (#6407): the Second entry of a project's page on a phone opens the
-// conversation with its second; the screen reads and sends through the bridge (a fake channel behind it), draws what the bridge says
-// in `surSecond`, keeps a draft per project, says each state in one sentence, and opens a link in the phone's browser.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../../src/bar.ts";
@@ -21,7 +18,6 @@ const state = (project: string, extra: Partial<SecondOfPhone> = {}): SecondOfPho
 const LIMIT = { octets: 5 * 1024 * 1024, pieces: 4 };
 const file = (name: string, type: string, size: number) => ({ name, type, size, arrayBuffer: async () => new TextEncoder().encode("x".repeat(Math.min(size, 16))).buffer });
 
-// The phone on a narrow screen, signed in, with the bridge's Second gestures: `channel` is what the fake channel answers.
 async function onThePhone(channel: { send?: (project: string, text: string) => SecondOfPhone | Promise<SecondOfPhone> } = {}, storage = new FakeStorage()) {
   const watched: (string | undefined)[] = [];
   const opened: string[] = [];
