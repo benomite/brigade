@@ -470,19 +470,55 @@ describe("the proof next to its reference", () => {
   });
 });
 
-describe("the diagram and the question (#6546)", () => {
-  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }], links: [{ from: "a", to: "b" }] }, question: { text: "Is it clear?", answers: ["Yes", "No"] } };
-  const texts = (view: Fake) => view.descendants().map((one) => one.textContent);
+describe("the card opens on the diagram and the question (#6549)", () => {
+  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "c", name: "Old cache", files: ["src/cache.ts"], change: "removed" }], links: [{ from: "a", to: "c" }] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "b" }, { from: "a", to: "d" }] }, question: { text: "Is it clear?", answers: ["Yes", "Not now"] } };
+  const texts = (view: Fake) => view.descendants().filter(onScreen).map((one) => one.textContent);
+  const diagrammed = (phone = false) => mount({ seen: { ...(seenOf() as object), diagram }, phone });
 
-  test("the parts, their marks and files, the links, the question and its answers are drawn as text", () => {
-    const { view } = mount({ seen: { ...(seenOf() as object), diagram } });
-    const all = texts(view);
-    for (const text of ["Before", "After", "Reader", "Diagram", "added", "src/diagram.ts", "Reader → Diagram", "Is it clear?", "Yes / No"]) assert.ok(all.includes(text), text);
+  test("it opens on After, with the marks, the question and its answers, and the text hidden", () => {
+    const all = texts(diagrammed().view);
+    for (const text of ["Before", "After", "Both", "Reader", "Diagram", "+ new", "changed", "src/diagram.ts", "Reader → Store", "Is it clear?", "Yes", "Not now"]) assert.ok(all.includes(text), text);
+    assert.ok(!all.includes("Old cache"), "Before is not drawn first");
+    assert.ok(!all.includes("What was asked"), "the full text is not shown first");
+    assert.ok(all.includes("Full review"));
   });
 
-  test("no diagram, or one that was refused, falls back to the text and says why", () => {
+  test("the toggle draws Before, with removed parts marked, or both sides; a phone has no Both", () => {
+    const { view } = diagrammed();
+    by(view, "Before").click();
+    assert.ok(texts(view).includes("removed") && texts(view).includes("Old cache"));
+    by(view, "Both").click();
+    assert.ok(texts(view).includes("Old cache") && texts(view).includes("Diagram"));
+    assert.equal(diagrammed(true).view.dessous("button").some((one) => one.textContent === "Both"), false);
+  });
+
+  test("Full review shows the text and the images, and goes back to the diagram", () => {
+    const { view } = diagrammed();
+    by(view, "Full review").click();
+    assert.ok(texts(view).includes("What was asked"));
+    by(view, "Back to the diagram").click();
+    assert.ok(!texts(view).includes("What was asked"));
+  });
+
+  test("the first answer approves once the images are loaded; another sends the review back with that answer as the words", async () => {
+    const { view, log } = diagrammed();
+    assert.equal(by(view, "Yes").disabled, true);
+    loadAll(view);
+    by(view, "Yes").click();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(log.sent, [{ decision: "approve", pr: 7, images: IMAGES, change: "none", text: "" }]);
+    const other = diagrammed();
+    type(other.view, "later");
+    by(other.view, "Not now").click();
+    await new Promise((done) => setImmediate(done));
+    assert.deepEqual(other.log.sent, [{ decision: "send-back", pr: 7, images: IMAGES, change: "none", text: "Not now: later" }]);
+  });
+
+  test("no diagram, or one that was refused, shows the text and says why", () => {
     assert.ok(texts(mount().view).some((text) => /^No diagram: .*The pass did not give one\./.test(text)));
+    assert.ok(texts(mount().view).includes("What was asked"));
     const refused = mount({ seen: { ...(seenOf() as object), diagram: { invalid: "the diagram is not valid JSON" } } }).view;
     assert.ok(texts(refused).some((text) => /The diagram was refused: the diagram is not valid JSON/.test(text)));
+    assert.ok(texts(refused).includes("What was asked"));
   });
 });
