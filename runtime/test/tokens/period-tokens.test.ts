@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
+import { appendFileSync, mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -16,7 +16,6 @@ function station(lines: string[]): string {
   return root;
 }
 
-const sentBack = (when: number) => ({ author: "kitchen", body: "Sent back to a cook (try 1/3): red CI", at: when });
 const host = {
   queue: async () => ({ issues: [], prs: [], epicBranches: [7] }),
   mergedPrs: async (target: string) => target === "epic/7" ? [
@@ -29,7 +28,6 @@ const host = {
     { number: 4, opened: "", merged: null, branch: "cook/13" },
     { number: 5, opened: "", merged: new Date(at(30, 10)).toISOString(), branch: "epic/5" },
   ],
-  comments: async (ticket: number) => ticket === 10 ? [sentBack(at(28, 12)), sentBack(at(30, 8)), { author: "chef", body: "I would send it back to a cook", at: at(30, 8) }] : ticket === 11 ? [sentBack(at(20, 8))] : [],
 };
 
 test("the day and the week split tokens by role, runs with no ticket included, and each total is the sum of the period's runs", async () => {
@@ -61,6 +59,7 @@ test("the work of a period counts tickets merged, sends back, and tickets taken 
     run("d", at(29, 9), "cook", 12, 1),
     run("e", at(29, 10), "cook", 12, 1),
   ]);
+  for (const [ticket, when] of [[10, at(28, 12)], [10, at(30, 8)], [11, at(20, 8)]]) appendFileSync(join(root, "kitchen", "shop", "sent-back.jsonl"), `${JSON.stringify({ ticket, at: when })}\n`);
   const read = JSON.parse(await periodTokens(root, "shop", "main", host, NOW));
   assert.deepEqual(read.day.work, { merged: 2, sentBack: 1, reworked: 1 });
   assert.deepEqual(read.week.work, { merged: 3, sentBack: 2, reworked: 2 });
@@ -68,7 +67,20 @@ test("the work of a period counts tickets merged, sends back, and tickets taken 
 
 test("a project with no run yet reads as zero", async () => {
   const root = mkdtempSync(join(tmpdir(), "period-"));
-  const read = JSON.parse(await periodTokens(root, "shop", "main", { queue: async () => ({ issues: [], prs: [], epicBranches: [] }), mergedPrs: async () => [], comments: async () => [] }, NOW));
+  const read = JSON.parse(await periodTokens(root, "shop", "main", { queue: async () => ({ issues: [], prs: [], epicBranches: [] }), mergedPrs: async () => [] }, NOW));
   assert.equal(read.week.total, 0);
   assert.deepEqual(read.week.work, { merged: 0, sentBack: 0, reworked: 0 });
+});
+
+test("the period never reads a ticket's comments and reads the merged PRs once per cache period", async () => {
+  const root = station([run("a", at(30, 8), "cook", 10, 1)]);
+  let mergedReads = 0;
+  const counting = { ...host, mergedPrs: async (target: string) => (mergedReads++, host.mergedPrs(target)) };
+  const first = await periodTokens(root, "shop", "main", counting, NOW);
+  const readsOfFirst = mergedReads;
+  const second = await periodTokens(root, "shop", "main", counting, new Date(NOW.getTime() + 60_000));
+  assert.equal(mergedReads, readsOfFirst);
+  assert.equal(second, first);
+  await periodTokens(root, "shop", "main", counting, new Date(NOW.getTime() + 11 * 60_000));
+  assert.equal(mergedReads, readsOfFirst * 2);
 });

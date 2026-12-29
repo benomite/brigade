@@ -43,6 +43,14 @@ export function holdTheTokensBand(doc, { maintenant: now = Date.now } = {}) {
     return created;
   };
 
+  /** @param {import("../components/role-mark/role-mark.js").AgentRole} role @param {number} count */
+  const roleLine = (role, count) => {
+    const line = made("li", "tokens-role");
+    line.dataset.role = role;
+    line.append(roleMark(doc, role), made("span", "tokens-role-nombre", tokensText(count)));
+    return line;
+  };
+
   /** @param {string} title @param {Period} period */
   const periodBlock = (title, period) => {
     const block = made("div", "tokens-periode");
@@ -59,19 +67,13 @@ export function holdTheTokensBand(doc, { maintenant: now = Date.now } = {}) {
       piece.dataset.role = role;
       piece.style.setProperty("width", `${share}%`);
       bar.append(piece);
-      const line = made("li", "tokens-role");
-      line.dataset.role = role;
-      line.append(roleMark(doc, role), made("span", "tokens-role-nombre", tokensText(period.roles[role])));
-      roles.append(line);
+      roles.append(roleLine(role, period.roles[role]));
     }
     const noTicket = made("ul", "tokens-sans-ticket");
     noTicket.ariaLabel = `tokens on no ticket ${title.toLowerCase()}`;
     noTicket.append(made("li", "tokens-sans-ticket-titre", "On no ticket"));
     for (const role of AGENT_ROLES) {
-      const line = made("li", "tokens-role");
-      line.dataset.role = role;
-      line.append(roleMark(doc, role), made("span", "tokens-role-nombre", tokensText(period.noTicket[role])));
-      noTicket.append(line);
+      noTicket.append(roleLine(role, period.noTicket[role]));
     }
     const work = made("ul", "tokens-travail");
     work.ariaLabel = `work bought ${title.toLowerCase()}`;
