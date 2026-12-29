@@ -42,7 +42,6 @@ export {
 export {
   diagramMarker,
   diagramRefusal,
-  parseDiagram,
   readDiagram,
   type ReviewDiagram,
 } from "./design/diagram.ts";
