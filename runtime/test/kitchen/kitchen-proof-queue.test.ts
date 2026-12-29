@@ -26,6 +26,7 @@ test("a proof whose tool waits on its setup holds only reviews: the turn ends, a
   let release = () => {};
   const released = new Promise<void>((resolve) => (release = resolve)), draw = proofTools().proof as ProofRun, ran: number[] = [];
   const k = designKitchen({ design: "chef", proof: async (folder, tool, setup) => { ran.push(setup?.issue ?? 0); if (setup?.issue === 1) await released; return draw(folder, tool, setup); } });
+  await turnsUntil(() => k.lines.includes("#1 review held back (PR #100): its proof tool still runs, the other tickets go on"), k.kitchen.turn, 10);
   const n = k.fake.add("Draw another thing", ["fire"]), other = k.fake.issues.get(n) as FakeIssue;
   await turnsUntil(() => k.lines.some((line) => new RegExp(`^#${n} review held back \\(PR #\\d+\\): its proof tool still runs`).test(line)), k.kitchen.turn, 10);
   assert.ok(k.lines.includes("#1 review held back (PR #100): its proof tool still runs, the other tickets go on"), k.lines.join("\n"));
