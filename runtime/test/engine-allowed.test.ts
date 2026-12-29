@@ -57,7 +57,7 @@ test("an engines value that is not a list of known engine ids stops the project'
   const malformed = readSettings('{"engines":"A"}');
   assert.ok(!("unreadable" in malformed) && malformed.enginesProblem?.includes('"engines" must be a list of engine ids'));
   const unknown = of(undefined as never, ["A", "Z"]).allowed() as { problem: string };
-  assert.match(unknown.problem, /"Z", which is not an engine of Brigade \(A, B\)/);
+  assert.match(unknown.problem, /"Z", which is not an engine of Brigade \(A, B, C\)/);
   station({ engine: "A" }, (sw) => {
     assert.match(id(sw.choose(unknown)), /^blocked: .*"Z"/);
     assert.match(of(sw, unknown).waiting() ?? "", /^no agent of the project starts: .*"Z"/);
