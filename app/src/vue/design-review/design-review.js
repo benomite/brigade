@@ -391,7 +391,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     asker.hidden = !asking;
     fullText.hidden = done !== null || (diagrammed() && !full);
     fullRule.hidden = done !== null || !diagrammed();
-    schema.hidden = done !== null;
+    schema.hidden = done !== null || sketch;
     fullKey.textContent = full ? BACK_TO_THE_DIAGRAM : FULL_REVIEW;
     body.hidden = foot.hidden = done !== null;
     result.hidden = done === null;
