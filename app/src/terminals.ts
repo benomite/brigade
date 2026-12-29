@@ -9,6 +9,7 @@ import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
 import { hooksOfParking } from "./second/hook-of-parking.ts";
 import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
 import { settingsOfSecond, type Hooks } from "./second/launch.ts";
+import { refusalOfEngine } from "./engine/allowed.ts";
 import { CLAUDE, type AppEngine } from "./engine/index.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
 import type { Reminder, Memory, Memories } from "./memories.ts";
@@ -189,6 +190,10 @@ export function openTerminals(options: {
       typeof args === "function" ? args(turns === undefined ? {} : hooksOfTurns(turns.chemin)) : turns === undefined ? args : engine().withSettings(args, settingsFile(turns.chemin));
     // Le second part comme le runtime le dit : le `claude` du PATH, ou sous Windows ce qui le lance — ou il ne part pas, et dit pourquoi.
     let launching: Pick<Launch, "commande" | "args" | "verbatim" | "env"> = { commande: command, args: all };
+    if (held.genre === "second") {
+      const refusal = refusalOfEngine(held.dossier, engine().id);
+      if (refusal !== undefined) return prevent(held, refusal);
+    }
     if (held.genre === "second" && options.planDuSecond !== undefined) {
       const plan = options.planDuSecond(held.dossier, all);
       if (plan.state !== "ready") return prevent(held, plan.reason, plan.tools);

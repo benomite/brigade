@@ -66,10 +66,6 @@ export {
   type Sketches,
 } from "./design/review-file.ts";
 export {
-  openToOthers,
-  writeSecret,
-} from "./permissions.ts";
-export {
   CLAUDE_SAFEGUARDS,
   CODEX_SAFEGUARDS,
   codexSafeguards,
@@ -85,14 +81,24 @@ export {
   CLAUDE_API_SHOWN,
   CLAUDE_SHOWN,
   CODEX_SHOWN,
+  ENDPOINT_SHOWN,
 } from "./engines-shown.ts";
 export {
   GENERATED_FILE,
   generatedOn,
 } from "./generated-files.ts";
 export {
+  endpointHosts,
+  endpointKeyFile,
+  readEndpoint,
+  type Endpoint,
+} from "./endpoint-settings.ts";
+export {
+  BASE_RULES,
+  domains,
+  engineRules,
+  projectRules,
   ruleOf,
-  type Origin,
   type Rule,
 } from "./host-rules.ts";
 export {
