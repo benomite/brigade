@@ -54,13 +54,12 @@ const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Exc
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
-export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, answer = ""): Promise<void> {
+export type AskingKitchen = ChefKitchen & { refuse: (reason: string) => Promise<void> };
+export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, answer = ""): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
   const diagram = [...answer.matchAll(/```diagram[ \t]*\n([\s\S]*?)\n[ \t]*```/g)].at(-1)?.[1] ?? null;
-  const refusal = diagram === null ? null : diagramRefusal(diagram, files);
-  if (refusal !== null) return void (await k.act.comment(n, `The kitchen: ${inert(refusal)}`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]));
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
   if (!shown && !unseen && risky.length === 0 && !released) return void (await k.merge(issue, pr, head));
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
@@ -80,6 +79,8 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const state = reviewState(asked, request), standing = standingReview(asked);
   if (state.kind === "approved") return void (await k.merge(issue, pr, head));
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
+    const refusal = diagram === null ? null : diagramRefusal(diagram, files);
+    if (refusal !== null) return k.refuse(refusal);
     const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}${diagram === null ? "" : `\n${diagramMarker(diagram)}`}`);
   }
