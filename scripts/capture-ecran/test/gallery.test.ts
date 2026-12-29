@@ -84,7 +84,7 @@ describe("the gallery", () => {
 
   test("every module the components page imports exists", () => {
     const page = readFileSync(join(import.meta.dirname, "..", "components.html"), "utf8");
-    const imported = [...page.matchAll(/from "(\/src\/[^"]+)"/g)].map((match) => match[1]);
+    const imported = [...page.matchAll(/from "(\/src\/[^"]+)"/g)].map((match) => String(match[1]));
     assert.ok(imported.length > 0);
     const missing = imported.filter((path) => !existsSync(join(APP, path)));
     assert.deepEqual(missing, [], `components.html imports modules that moved: ${missing.join(", ")}`);
