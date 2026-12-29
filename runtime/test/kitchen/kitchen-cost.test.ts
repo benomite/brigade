@@ -94,7 +94,9 @@ test("every finished run is recorded once, by role, ticket and engine; the comma
   await finish("manager", 7, 4, 1000);
   await finish("manager", null, 5, 700);
   await finish("cook", 8, 6, 300, "Closing pass on `main`: prune");
-  await recordCost(retried, ticket([]), { labels: async () => {} }, file, () => {});
+  const again: string[] = [];
+  await recordCost(retried, ticket([]), { labels: async () => {} }, state, (line) => again.push(line));
+  assert.deepEqual(again, []);
   const records = readTokenRecords(file);
   assert.equal(records.length, 6);
   assert.deepEqual(records.filter((one) => one.issue === null).map(({ role, engine, tokens }) => ({ role, engine, tokens })), [{ role: "manager", engine: "claude-subscription", tokens: 700 }]);

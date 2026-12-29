@@ -1,5 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import type { Role as EngineRole } from "../engine/engine.ts";
 import { isClosing } from "../shared/index.ts";
 
 const ROLES = [
@@ -8,9 +9,9 @@ const ROLES = [
   "manager",
   "supervisor",
   "closer",
-] as const;
-export type Role = (typeof ROLES)[number];
-export type TokenRecord = {
+] as const satisfies readonly EngineRole[];
+type Role = (typeof ROLES)[number];
+type TokenRecord = {
   run: string;
   at: number;
   role: Role;
@@ -39,7 +40,7 @@ function recordTokens(file: string, record: TokenRecord): void {
   appendFileSync(file, `${JSON.stringify(record)}\n`);
 }
 
-export function tokensByRole(
+function tokensByRole(
   records: readonly TokenRecord[],
   issue: number,
 ): Record<Role, number> {
