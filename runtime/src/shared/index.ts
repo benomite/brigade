@@ -26,7 +26,6 @@ export {
   REFUSED,
   requestBody,
   reviewState,
-  reviewWords,
   SKETCHES_OPENING,
   sketchesState,
   standingReview,

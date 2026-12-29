@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/design/chef-approval.ts";
-import { OPENING, requestBody, reviewState, reviewWords, standingReview, type Said } from "../src/shared/design/decisions.ts";
+import { OPENING, requestBody, reviewState, standingReview, type Said } from "../src/shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
 import { readDiagram } from "../src/shared/design/diagram.ts";
 import { readGeneratedFiles } from "../src/shared/generated-files.ts";
@@ -64,8 +64,6 @@ test("only an answer from the judge counts: the chef's is any trusted author's, 
   assert.equal(state([...named, said("Alice", "merge")], 100, CHANGE), "approved", "logins have no case");
   assert.equal(state([...named, said("alice", "merge"), said("bob", "no, rename it")], 100, CHANGE), "approved", "another person's later words change nothing");
   assert.equal(state([...named, said("bob", "merge"), said("alice", "rename the button")], 100, CHANGE), "send-back");
-  assert.equal(reviewWords([...named, said("alice", "rename the button")], 100), "rename the button");
-  assert.equal(reviewWords([...named, said("bob", "rename the button")], 100), undefined);
   assert.equal(state([said("kitchen", request(100)), said("anyone-trusted", "merge")], 100, CHANGE), "approved");
 });
 
