@@ -11,7 +11,7 @@ import type { Provider } from "../../src/code-host/registry.ts";
 const issue = (extra: Partial<Issue> = {}) => ({ number: 7, labels: [], ...extra }) as Issue;
 const fake = (body: string, link = "https://code.example/o/r/pull/9") => {
   const closed: Array<[number, string, string | undefined]> = [];
-  return { closed, act: { close: async (n: number, text: string, reason?: string) => void closed.push([n, text, reason]), prBody: async () => body, link: async () => link } };
+  return { closed, act: { close: async (n: number, text: string, reason?: string) => void closed.push([n, text, reason]), prBody: async () => body, link: async () => link, labels: async () => {} } };
 };
 const mixed: Array<[Provider, Provider]> = [["gitlab", "github"], ["github", "gitlab"]];
 
