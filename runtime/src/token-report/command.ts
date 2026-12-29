@@ -4,8 +4,6 @@ import { GITHUB, gitCli, projectsOfTheKitchen } from "../shared/index.ts";
 import { ledgerOf, splitTokens } from "../tokens/index.ts";
 import { periodTokens } from "./period-tokens.ts";
 
-const BY_TICKET = "--by-ticket";
-
 function splitsByTicket(station: string, project: string): Record<number, ReturnType<typeof splitTokens>> {
   const records = ledgerOf(station, project);
   const tickets = new Set(records.flatMap(({ issue }) => (issue === null ? [] : [issue])));
@@ -13,7 +11,7 @@ function splitsByTicket(station: string, project: string): Record<number, Return
 }
 
 export async function tokensCommand(station: string, [project, flag]: string[]): Promise<number> {
-  if (project !== undefined && flag === BY_TICKET) {
+  if (project !== undefined && flag === "--by-ticket") {
     process.stdout.write(`${JSON.stringify(splitsByTicket(station, project))}\n`);
     return 0;
   }
