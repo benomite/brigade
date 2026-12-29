@@ -12,8 +12,7 @@ type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "queue">;
 type Dated = { ticket: number; at: number };
 type Work = { merged: Dated[]; sentBack: number[]; reworked: Dated[] };
 const MERGED_CACHE_MS = 10 * 60_000;
-const MONDAY_FIRST = 6;
-const DAYS_IN_WEEK = 7;
+const MONDAY_FIRST = 6, DAYS_IN_WEEK = 7;
 
 const midnight = (now: Date, daysBack: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack).getTime();
 
@@ -34,8 +33,7 @@ async function mergedPrsOf(dir: string, host: Host, base: string, now: number) {
   if (now - cached.readAt < MERGED_CACHE_MS) return cached.prs;
   const targets = [base, ...(await host.queue()).epicBranches.map(epicBranch)];
   const prs = (await Promise.all(targets.map((target) => host.mergedPrs(target)))).flat();
-  mkdirSync(dir, { recursive: true });
-  writeState(file, { readAt: now, prs });
+  mkdirSync(dir, { recursive: true }), writeState(file, { readAt: now, prs });
   return prs;
 }
 
