@@ -11,7 +11,7 @@ const ROLES = [
   "closer",
 ] as const satisfies readonly EngineRole[];
 type Role = (typeof ROLES)[number];
-type TokenRecord = {
+export type TokenRecord = {
   run: string;
   at: number;
   role: Role;
@@ -40,16 +40,14 @@ function recordTokens(file: string, record: TokenRecord): void {
   appendFileSync(file, `${JSON.stringify(record)}\n`);
 }
 
-function tokensByRole(
+export function tokensByRole(
   records: readonly TokenRecord[],
-  issue: number,
 ): Record<Role, number> {
   const split = Object.fromEntries(ROLES.map((role) => [role, 0])) as Record<
     Role,
     number
   >;
-  for (const record of records)
-    if (record.issue === issue) split[record.role] += record.tokens;
+  for (const record of records) split[record.role] += record.tokens;
   return split;
 }
 
@@ -65,7 +63,9 @@ export function recordRunTokens(state: string, run: Ran, ticket: Ticket | undefi
   return tokens;
 }
 
+export const totalOf = (roles: Record<Role, number>) => Object.values(roles).reduce((sum, tokens) => sum + tokens, 0);
+
 export function ticketTokens(station: string, project: string, ticket: number): string {
-  const roles = tokensByRole(readTokenRecords(tokenLedgerFile(join(station, "kitchen", project))), ticket);
-  return JSON.stringify({ ticket, roles, total: Object.values(roles).reduce((sum, tokens) => sum + tokens, 0) });
+  const roles = tokensByRole(readTokenRecords(tokenLedgerFile(join(station, "kitchen", project))).filter((record) => record.issue === ticket));
+  return JSON.stringify({ ticket, roles, total: totalOf(roles) });
 }

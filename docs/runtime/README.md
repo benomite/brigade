@@ -92,6 +92,7 @@ connection does not reach.
 | `max-connection/connect-cli.ts` | `installer-station.sh`, under Linux: the Max connection of the station's account |
 | `sandbox/bash-hook.ts`, `sandbox/brigade-hook.ts` | the agent's hooks, through its settings |
 | `tokens/tokens.ts` | the operator: `BRIGADE_STATION_DIR=<station> node runtime/src/tokens/tokens.ts <project> <ticket>` prints a ticket's tokens by role |
+| `tokens/period.ts` | the operator: `BRIGADE_STATION_DIR=<station> node runtime/src/tokens/period.ts <project>` prints the project's tokens of the day and of the week by role, with the work they bought |
 | `worktree-setup/start.ts` | the kitchen, as the command of a cook whose worktree has a setup: the setup, then the agent with its exports |
 
 ## Declaring a project
@@ -137,7 +138,7 @@ Where each part of a turn lives:
 | Each project's turns on their own, a turn left behind | `kitchen/project-turns.ts` |
 | The agents' prompts, and what the kitchen reads in their answers (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the JSON gestures) | `kitchen/agents.ts`, `kitchen/final-answer.ts` |
 | Each agent run, a folder that outlives the kitchen; its cost on the quota | `kitchen/runs.ts`, `kitchen/run-cost.ts` |
-| The tokens of every finished run (role cook, pass, manager, supervisor or closer; ticket or none; engine), one line each in `tokens.jsonl` of the project's kitchen state, written once per run. `BRIGADE_STATION_DIR=<station> node runtime/src/tokens/tokens.ts <project> <ticket>` prints a ticket's tokens by role as JSON (`{"ticket","roles","total"}`); the `spent:` label keeps the total | `tokens/token-ledger.ts`, `tokens/tokens.ts` |
+| The tokens of every finished run (role cook, pass, manager, supervisor or closer; ticket or none; engine), one line each in `tokens.jsonl` of the project's kitchen state, written once per run. `BRIGADE_STATION_DIR=<station> node runtime/src/tokens/tokens.ts <project> <ticket>` prints a ticket's tokens by role as JSON (`{"ticket","roles","total"}`); the `spent:` label keeps the total. `tokens/period.ts` prints `{"timeZone","day","week"}` as JSON: each period (from `since`, the machine's local midnight of the day, or of the week's Monday) holds `roles` and `total` over every run recorded in it, runs with no ticket included, and `work` read from the code host's merged PRs and the ticket store's comments: `merged` tickets, `sentBack` by the pass, and `reworked` tickets (a cook run after an earlier cook run of the ledger) | `tokens/token-ledger.ts`, `tokens/tokens.ts`, `tokens/period-tokens.ts` |
 | An answer applied gesture by gesture, kept across a temporary GitHub error; the manager's retries; a shell lost by an agent | `kitchen/kept-answers.ts`, `kitchen/host-temporary.ts`, `kitchen/manager-retries.ts`, `kitchen/lost-shell.ts` |
 | The cook's plan on its ticket's card | `kitchen/cook-plan.ts`, `shared/cook-plan.ts` |
 | The supervisor's `chef`, `blocked` and `kitchen` gestures | `kitchen/ask-chef.ts`, `ticket-store/github/kitchen-defect.ts` |
