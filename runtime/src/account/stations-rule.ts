@@ -1,7 +1,7 @@
 import { type KitchenSettings } from "../shared/index.ts";
 import { stationId, stationLabels, isWords } from "../lock/index.ts";
 
-export function stationRefusal(watched: { settings(): KitchenSettings | null; unreadable(): string | null }, root: string): string | null {
+export function stationVeto(watched: { settings(): KitchenSettings | null; unreadable(): string | null }, root: string): string | null {
   let id = "";
   try { id = stationId(root); } catch {}
   const declared = watched.settings()?.stations;

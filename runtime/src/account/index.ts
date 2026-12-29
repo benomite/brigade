@@ -3,5 +3,5 @@ export {
   stationPublisher,
 } from "./github/publication.ts";
 export {
-  stationRefusal,
+  stationVeto,
 } from "./stations-rule.ts";
