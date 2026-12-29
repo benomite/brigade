@@ -25,11 +25,10 @@ type Act = { labels: (issue: number, add: string[], remove?: string[]) => Promis
 export async function recordCost(run: Finished, ticket: Ticket | undefined, act: Act, state: string, log: (line: string) => void): Promise<void> {
   try {
     const spent = recordRunTokens(state, run, ticket, engineOfRun(run.engine));
-    const labels = ticket?.labels;
-    if (run.issue === null || labels === undefined) return;
-    if (run.kind === "cook" && run.engine !== undefined) await writeEngine(run, labels, act);
+    if (run.issue === null || ticket === undefined) return;
+    if (run.kind === "cook" && run.engine !== undefined) await writeEngine(run, ticket.labels, act);
     if (spent === 0) return;
-    const old = labels.filter((label) => SPENT.test(label));
+    const old = ticket.labels.filter((label) => SPENT.test(label));
     const next = spentLabel(old.reduce((sum, label) => sum + tokensOfLabel(label), spent));
     if (old.length === 1 && old[0] === next) return;
     await act.labels(run.issue, [next], old.filter((label) => label !== next));
