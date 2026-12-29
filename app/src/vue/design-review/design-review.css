@@ -42,3 +42,13 @@
 .revue-du-design[data-esquisses="true"] .revue-corps { grid-template-columns: 1fr; }
 .revue-volet figcaption { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pas-1); }
 .revue-scene:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+.revue-schema { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; color: var(--text-soft); }
+.revue-schema-repli, .revue-schema-question { grid-column: 1 / -1; }
+.revue-schema ul { list-style: none; padding: 0; margin: 0; }
+.revue-schema-partie { display: grid; gap: 2px; border: 1px solid currentColor; border-radius: 6px; padding: 6px 8px; margin-bottom: 6px; }
+.revue-schema-added { border-style: solid; border-width: 2px; }
+.revue-schema-removed { border-style: dashed; opacity: 0.7; }
+.revue-schema-changed { border-style: double; border-width: 3px; }
+.revue-schema-liens { white-space: pre-wrap; }
+@media (max-width: 720px) { .revue-schema { grid-template-columns: 1fr; } }

@@ -40,6 +40,12 @@ export {
   visible,
 } from "./design/limits.ts";
 export {
+  diagramMarker,
+  parseDiagram,
+  readDiagram,
+  type ReviewDiagram,
+} from "./design/diagram.ts";
+export {
   coveringReview,
   decided,
   filesOf,

@@ -16,6 +16,7 @@ export function parseTrifecta(result: string): string | null {
   if (/^none\.?$/i.test(said)) return null;
   return said === "" ? TRIFECTA_UNSAID : inert(said).slice(0, 200);
 }
+export const parseDiagramBlock = (result: string): string | null => [...result.matchAll(/```diagram[ \t]*\n([\s\S]*?)\n[ \t]*```/g)].at(-1)?.[1] ?? null;
 export const parseDepends = (result: string): string[] => [...(/^DEPENDS:\s*(.+)$/m.exec(result)?.[1] ?? "").matchAll(/#(\d+)/g)].map((match) => `#${match[1]}`);
 export const parsePark = (result: string): string | null => /^PARK:\s*(.+)$/m.exec(result)?.[1] ?? null;
 export const filesMarker = (branch: string, result: string): string =>

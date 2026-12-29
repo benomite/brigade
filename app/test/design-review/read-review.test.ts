@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { readDesign } from "../../src/design-review/read-review.ts";
 import { sketchesHash, reviewHash } from "../../../runtime/src/shared/design/review-file.ts";
+import { diagramMarker } from "../../../runtime/src/shared/design/diagram.ts";
 import { HEAD, TICKET, png, requestComment, world, type FakeFile } from "./fake-design.ts";
 
 // Fixed values of runtime/test/design/review-file.test.ts, computed outside the code: blob IDs b1, b2.
@@ -177,4 +178,25 @@ test("the reference is the one of the review that covers the files the pull requ
   assert.ok("kind" in seen && seen.kind === "review", JSON.stringify(seen));
   if (seen.kind !== "review") return;
   assert.deepEqual(seen.screens[0]?.reference, { data: `data:image/png;base64,${png(2).toString("base64")}` });
+});
+
+const DIAGRAM = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, question: { text: "Is it clear?", answers: ["Yes", "No"] } };
+const withDiagram = (text: string) => {
+  const asked = requestComment(5, request(HASH_ECRAN));
+  return { ...asked, body: `${asked.body}\n${diagramMarker(text)}` };
+};
+const readWith = async (text: string | null) => {
+  const w = world({ files: files(reviewOf([{ name: "Écran 🍳", note: "n", before: null, after: "b1.png" }])), comments: [text === null ? requestComment(5, request(HASH_ECRAN)) : withDiagram(text)] });
+  const seen = await readDesign({ repository: w.repository, ticket: TICKET, read: w.read });
+  assert.ok("kind" in seen && seen.kind === "review", JSON.stringify(seen));
+  return seen.kind === "review" ? seen : assert.fail();
+};
+
+test("the card reads the diagram and the question kept with the request; none kept, or one that is refused, falls back to the text with its reason (#6546)", async () => {
+  assert.deepEqual((await readWith(JSON.stringify(DIAGRAM))).diagram, DIAGRAM);
+  assert.equal((await readWith(null)).diagram, null);
+  const seen = await readWith(JSON.stringify({ ...DIAGRAM, question: { text: "Is it clear?", answers: ["Yes"] } }));
+  assert.ok(seen.diagram !== null && "invalid" in seen.diagram && /from 2 to 6/.test(seen.diagram.invalid));
+  assert.doesNotMatch(seen.reasons, /review-diagram/);
+  assert.match(seen.reasons, /^Parked for the chef/);
 });

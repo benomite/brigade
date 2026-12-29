@@ -159,7 +159,10 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const resultText = el("p");
   result.append(resultTitle, resultText, key(BACK_TO_THE_PROJECT, () => close(), "recommande"));
 
-  root.append(head, title, pr, readError, askedHead, asked, body, foot, result);
+  const schema = el("section", "revue-schema");
+  schema.ariaLabel = "What the delivery changes";
+
+  root.append(head, title, pr, readError, askedHead, asked, schema, body, foot, result);
   if (phone) root.append(asker);
 
   function fill() {
@@ -177,8 +180,37 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     pr.replaceChildren(prLink);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
+    drawDiagram(seen.diagram);
     const n = seen.screens.length;
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
+  }
+
+  // The diagram is drawn as nested lists of text, with no image and no address: nothing is fetched to draw it.
+  /** @param {Review["diagram"]} diagram */
+  function drawDiagram(diagram) {
+    schema.replaceChildren();
+    if (diagram === null || "invalid" in diagram) {
+      schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text above. ${diagram === null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
+      return;
+    }
+    for (const side of /** @type {const} */ (["before", "after"])) {
+      const column = el("div", "revue-schema-cote");
+      column.append(el("h2", undefined, side === "before" ? "Before" : "After"));
+      const parts = el("ul");
+      for (const part of diagram[side].parts) {
+        const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
+        item.append(el("strong", undefined, part.name), el("span", "revue-schema-marque", part.change ?? ""));
+        if (part.files.length > 0) item.append(el("small", undefined, part.files.join(", ")));
+        parts.append(item);
+      }
+      column.append(parts);
+      const names = new Map(diagram[side].parts.map((part) => [part.id, part.name]));
+      if (diagram[side].links.length > 0) column.append(el("p", "revue-schema-liens", diagram[side].links.map((link) => `${names.get(link.from)} → ${names.get(link.to)}`).join("\n")));
+      schema.append(column);
+    }
+    const question = el("div", "revue-schema-question");
+    question.append(el("h2", undefined, diagram.question.text), el("p", undefined, diagram.question.answers.join(" / ")));
+    schema.append(question);
   }
 
   // One pane per sketch, all kept in the stage: on a phone the redraw only shows the current one.

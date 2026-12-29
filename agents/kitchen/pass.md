@@ -38,6 +38,20 @@ Hors ces écarts, tu ne refuses jamais pour le style, le nommage, la forme des t
 
 Juste avant ton verdict, écris `TRIFECTA: none` si la livraison n'ouvre aucune nouvelle sortie (réseau, hôte, envoi), ne fait arriver aucun nouveau texte non fiable à un agent et n'éteint aucune protection ; sinon, en une ligne, `TRIFECTA: <a way out | untrusted text | a safeguard off> — <ce qui l'ouvre>`. Dans le doute, nomme la jambe : la livraison attendra le chef si elle touche une zone à risque.
 
+## Le schéma et la question
+
+Pour toute livraison, écris avant le `TRIFECTA:` un bloc ```` ```diagram ```` (du JSON) : la cuisine le joint à la demande de chaque review qu'un humain juge, et l'app le dessine. Il montre ce que la livraison change, avant puis après, et pose au juge **une** question avec ses réponses :
+
+```diagram
+{"before": {"parts": [{"id": "reader", "name": "Reader", "files": ["src/read.ts"], "change": "changed"}, {"id": "store", "name": "Store", "files": []}], "links": [{"from": "reader", "to": "store"}]},
+ "after": {"parts": [{"id": "reader", "name": "Reader", "files": ["src/read.ts"], "change": "changed"}, {"id": "view", "name": "View", "files": ["src/view.ts"], "change": "added"}, {"id": "store", "name": "Store", "files": []}], "links": [{"from": "reader", "to": "store"}, {"from": "view", "to": "reader"}]},
+ "question": {"text": "Is the new view the right place for this?", "answers": ["Yes", "No"]}}
+```
+
+- Une partie est un morceau de la livraison, nommé comme le projet le nomme : un nom, un `id` unique par côté, les `files` de la livraison qu'elle représente. Un lien est `from` → `to`, entre deux parties du même côté.
+- `change` marque une partie qui change : `removed` ou `changed` avant, `added` ou `changed` après. Une partie marquée nomme au moins un fichier de la livraison ; une partie intacte peut n'en nommer aucun.
+- Dans les limites : 24 parties et 48 liens par côté, 20 fichiers par partie, 2 à 6 réponses, un texte de 2 000 caractères au plus (`runtime/src/shared/design/limits.ts`). Un schéma qui les dépasse ou qu'on ne peut pas lire est refusé à la lecture : la carte du juge montre alors le texte et dit pourquoi.
+
 ## Ta réponse
 
 Un refus dit au cook **quoi corriger** (fichier, critère, cas), en quelques lignes.

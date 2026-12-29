@@ -5,10 +5,11 @@ import type { CallGitHub } from "../account/board/client.ts";
 import { githubHost } from "../code-host/github.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import { designWaiting, type Comment } from "../board/parked-chef-github.ts";
+import type { ReviewDiagram } from "../../../runtime/src/shared/design/diagram.ts";
 import { LIMITS, NO_IMAGES, coveringReview, filesOf, isAudioName, parseReview, parseSketches, pngProblem, readSettings, reviewHash, sketchesHash, visible, type ReviewRequest, type SketchesRequest } from "../../../runtime/src/shared/design/review-file.ts";
 export type Picture = { data: string } | { error: string }; // data: "data:image/png;base64,…" (an audio sample: "data:audio/…")
 export type DesignSeen =
-  | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; screens: ({ name: string; note: string; build: string | null } & Record<"before" | "after" | "reference" | "sample", Picture | null>)[] }
+  | { kind: "review"; request: ReviewRequest; title: string; asked: string; prUrl: string; reasons: string; diagram: ReviewDiagram | { invalid: string } | null; screens: ({ name: string; note: string; build: string | null } & Record<"before" | "after" | "reference" | "sample", Picture | null>)[] }
   | { kind: "sketches"; request: SketchesRequest; question: string; issueUrl: string; sketches: { letter: "A" | "B" | "C"; name: string; reason: string; recommended: boolean; image: Picture }[] };
 
 const BLOB = /^[0-9a-f]{1,64}$/;
@@ -46,9 +47,9 @@ export async function readDesign({ repository, ticket, read, provider, look }: {
   };
   try {
     if (!Number.isSafeInteger(ticket) || ticket < 1) throw new Refused("no such ticket");
-    const waiting = look === undefined ? designWaiting(await commentsOf(read, repository, ticket, provider)) : { request: { kind: "review", pr: look.pr, head: "", images: look.hash, change: "none" } as ReviewRequest, reasons: "" };
+    const waiting = look === undefined ? designWaiting(await commentsOf(read, repository, ticket, provider)) : { request: { kind: "review", pr: look.pr, head: "", images: look.hash, change: "none" } as ReviewRequest, reasons: "", diagram: null };
     if (waiting === null) throw new Refused("no design request waits on this ticket: it was answered or replaced");
-    const { request, reasons } = waiting;
+    const { request, reasons, diagram } = waiting;
     // A review whose proof is the change alone shows no image: nothing is read from the repository.
     if (request.kind === "review" && request.images === NO_IMAGES) return review([]);
     // A child of an epic draws its sketches in the epic's folder; a ticket with no such folder, in its own.
@@ -100,7 +101,7 @@ export async function readDesign({ repository, ticket, read, provider, look }: {
     // The review: the ticket's title and what it asked, the pull request's address, and the screens read.
     async function review(screens: Extract<DesignSeen, { kind: "review" }>["screens"]): Promise<DesignSeen> {
       const issue = await ticketStore(provider, repository, get).ticket(ticket);
-      return { kind: "review", request: request as ReviewRequest, title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons: visible(reasons), screens };
+      return { kind: "review", request: request as ReviewRequest, title: visible(String(issue.title ?? "")), asked: visible(askedOf(String(issue.body ?? ""))), prUrl: `https://github.com/${repository}/pull/${(request as ReviewRequest).pr}`, reasons: visible(reasons), diagram, screens };
     }
     const picture = async (name: string | null): Promise<Picture | null> => {
       if (name === null) return null;
