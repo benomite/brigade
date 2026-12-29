@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { execFileSync, spawn } from "node:child_process";
+import { mkdirSync, mkdtempSync, realpathSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -7,6 +8,8 @@ import { REFUSAL_CODES, readSettings } from "../src/shared/index.ts";
 import { shownKitchenSettings } from "../src/shared/kitchen-settings-of-project.ts";
 import { stationId } from "../src/lock/index.ts";
 import { stationRule } from "../src/stations/index.ts";
+import { readInService } from "../src/update/in-service.ts";
+import { ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, jusqua, repertoireTemporaire } from "./outils.ts";
 
 const root = mkdtempSync(join(tmpdir(), "station-"));
 const settings = join(root, "settings.json");
@@ -76,4 +79,18 @@ test("an agent never launches while the station refuses the project, and launche
   const launch = (unreadable: string | null) => stationRule(watching(readSettings(null), unreadable), root).guard((role: string) => `launched ${role}`)("cook");
   assert.throws(() => launch("kitchen.json cannot be read"), /no agent launched: kitchen.json cannot be read.*refuses the project/);
   assert.equal(launch(null), "launched cook");
+});
+
+test("a turn on a project whose kitchen.json cannot be read takes no ticket: the station refuses it and GitHub is never called", { skip: process.platform === "win32" && "the kitchen launches no agent on win32" }, async (t) => {
+  const station = realpathSync.native(repertoireTemporaire(t));
+  const gh = fauxGh(t);
+  mkdirSync(join(station, "kitchen"));
+  writeFileSync(join(station, "kitchen", "projects"), "unread acme/unread main\n");
+  mkdirSync(join(station, "unread", "depot"), { recursive: true });
+  execFileSync("git", ["-C", join(station, "unread", "depot"), "init", "-q"], { env: ENV_GIT });
+  const kitchen = spawn(process.execPath, [join(import.meta.dirname, "../src/kitchen/main.ts")], { env: { ...ENV_GIT, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_STATION_PORTES: join(station, "no-gates"), BRIGADE_GH_BIN: gh.bin }, stdio: "ignore" });
+  t.after(() => void kitchen.kill("SIGKILL"));
+  await jusqua(() => readInService(station)?.causes?.unread === "station-not-allowed");
+  assert.match(readInService(station)?.refuses.unread ?? "", /cannot be read.*refuses the project/);
+  assert.deepEqual(gh.appels().filter((args) => !args.some((arg) => arg.startsWith("/gists"))), []);
 });

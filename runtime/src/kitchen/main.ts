@@ -41,7 +41,7 @@ function kitchenOf(project: KitchenProject) {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
       declaration = await readProjectDeclaration(baseReader(git, project.clone, project.base));
-      return watched.unreadable() === null ? rule.veto() : null;
+      return rule.veto();
     },
     kitchen: openKitchen({
       repo: project.repo,
