@@ -60,7 +60,6 @@ import { requestOf, requestOnTheTicket, noteOfTheRequest } from "./request.ts";
 import { actionsOfCard } from "./card-actions.ts";
 import { clientOfThePriority, sendByFetch } from "./priority.ts";
 import { readTheKitchenSettingsOfProject, shownKitchenSettings } from "../../runtime/src/shared/kitchen-settings-of-project.ts";
-import { whatLeavesTheMachine } from "../../runtime/src/what-leaves/index.ts";
 import { githubHost } from "./code-host/github.ts";
 import { codeHostOfFolder, gitlabClient, hostOfAnswers, hostOfBoard } from "./code-host/of-project.ts";
 import { changeTheSetting } from "./kitchen-settings-change.ts";
@@ -704,7 +703,7 @@ const branchOfProject = (project: Project) => project.base ?? projectsOfStations
 const knowledgeOf = (name: unknown) => ({ nom: name, projet: knownOne(name), depotDe: repositoryOfProject, brancheDe: branchOfProject, client: clientOfLabels });
 ipcMain.handle("reglagesDeLaCuisine", async (_, name: unknown) => {
   const project = knownOne(name);
-  return shownKitchenSettings(await readTheKitchenSettingsOfProject({ ...knowledgeOf(name), fichier: (repository, path, branch) => (project === undefined ? githubHost(repository, clientOfLabels.lire) : hostOfProject(project, repository)).file(path, branch) }), whatLeavesTheMachine([]));
+  return shownKitchenSettings(await readTheKitchenSettingsOfProject({ ...knowledgeOf(name), fichier: (repository, path, branch) => (project === undefined ? githubHost(repository, clientOfLabels.lire) : hostOfProject(project, repository)).file(path, branch) }));
 });
 ipcMain.handle("changerUnReglageDeLaCuisine", async (_, name: unknown, change: unknown) => {
   const rendered = await changeTheSetting({ ...knowledgeOf(name), changement: change, hoteDe: hostOfProject });
