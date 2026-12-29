@@ -1,20 +1,14 @@
 // @ts-check
-// The project know-how, a section of Settings: the entries of `.brigade/know-how.md` of the project's repository — the
-// lessons its cooks keep for the next ones (agents/kitchen/cook.md) —, grouped by section, `Conventions`, `Pitfalls`,
-// `Tools` first, each with its source ticket. The chef edits an entry or removes it: the change is proposed by a pull
-// request on the integration branch (know-how-github.ts), and the list keeps what is in force until it is merged. A
-// missing file, or one without an entry, says so in one line. Held by `tenirLeSavoir`: reads the file when shown — at
-// most once a minute —, keeps what the chef types, drawn again after each gesture. This module does not touch
-// `document`: it receives what creates an element.
 
-import { created, hover } from "../bricks.js";
+import { created } from "../components/element/element.js";
+import { hover } from "../components/hover/hover.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { saysOfSetting } from "../components/setting/setting.js";
-import { READ_OF, NOT_REACHED, NOT_STILL } from "../lexicon.js";
+import { READ_OF, NOT_REACHED, NOT_STILL } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("./know-how-github.ts").ReadOfKnowledge} Reading */
 /** @typedef {import("./know-how-github.ts").ChangeOfKnowledge} Change */
 /** @typedef {import("./know-how-github.ts").RenderedOfKnowledge} Rendered */
@@ -33,7 +27,10 @@ const IN_PROGRESS = "opening the pull request…";
 const EDITION = "Enter proposes the new text, Escape cancels";
 const SECTIONS = ["Conventions", "Pitfalls", "Tools"];
 
-/** @param {readonly Entry[]} entries @returns {[string, Entry[]][]} */
+/**
+ * @param {readonly Entry[]} entries
+ * @returns {[string, Entry[]][]}
+ */
 function bySection(entries) {
   /** @type {Map<string, Entry[]>} */
   const groups = new Map();
@@ -42,13 +39,19 @@ function bySection(entries) {
   return [...groups].sort(([a], [b]) => rank(a) - rank(b));
 }
 
-// What names an entry in the states: its line in `.brigade/know-how.md`, or its file and line in a per-ticket file.
-/** @param {{ line: number, file?: string }} entry @returns {number | string} */
+/**
+ * @param {{ line: number, file?: string }} entry
+ * @returns {number | string}
+ */
 const keyOf = (entry) => (entry.file === undefined || entry.file === ".brigade/know-how.md" ? entry.line : `${entry.file}:${entry.line}`);
 /** @param {Entry} entry */
 const fileOf = (entry) => (entry.file === undefined || entry.file === ".brigade/know-how.md" ? {} : { file: entry.file });
 
-/** @param {Fabrique} doc @param {State | undefined} state @param {(url: string) => void} open */
+/**
+ * @param {Fabrique} doc
+ * @param {State | undefined} state
+ * @param {(url: string) => void} open
+ */
 function saysOfTheEntry(doc, state, open) {
   if (state?.enCours !== undefined) return saysOfSetting(doc, { enCours: IN_PROGRESS });
   const said = state?.dit;
@@ -57,7 +60,9 @@ function saysOfTheEntry(doc, state, open) {
 }
 
 /**
- * @param {Fabrique} doc @param {Entry} entry @param {State | undefined} state
+ * @param {Fabrique} doc
+ * @param {Entry} entry
+ * @param {State | undefined} state
  * @param {{ editer: (entry: Entry) => void, taper: (entry: Entry, text: string) => void, annuler: (entry: Entry) => void, changer: (changeEntry: Change) => void, ouvrir: (url: string) => void }} gestes
  */
 function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: cancel, changer: change, ouvrir: open }) {
@@ -71,8 +76,6 @@ function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: ca
   const actions = created(doc, "span");
   actions.className = "gestes";
   if (state?.edition !== undefined) {
-    // No Save button: the field applies on its `change` — Enter, or leaving it — when its text is a new one; the
-    // text left as it was, or emptied, closes it; Escape closes it.
     const field = created(doc, "input");
     field.type = "text";
     field.ariaLabel = `new text of the entry${entry.ticket === null ? "" : ` from #${entry.ticket}`}`;
@@ -156,9 +159,6 @@ function setBlockKnowledge(doc, { lecture: reading, etats: states = new Map(), e
   return block;
 }
 
-// The section of one project, held between two drawings: its reading, the state of each entry. `lire` and `changer` go
-// to the main process (main.ts, `savoirDuProjet`, `changerLeSavoir`); `reposer` draws Settings again — after a reading,
-// `garder`: not under a field the chef is typing in.
 /**
  * @param {Fabrique} doc
  * @param {{ lire: () => Promise<Reading | undefined>, changer: (changeEntry: Change) => Promise<Rendered | undefined>, ouvrir: (url: string) => void, reposer: (keep?: boolean) => void, maintenant?: () => number }} options
@@ -183,7 +183,6 @@ export function holdTheKnowledge(doc, { lire: read, changer: change, ouvrir: ope
       )
       .then((readEntry) => {
         inRead = false;
-        // A reading moves the lines: what was said of the old ones no longer names them.
         if (JSON.stringify(readEntry) !== JSON.stringify(reading)) for (const [line, state] of states) if (state.enCours === undefined) states.delete(line);
         reading = readEntry;
         rest(true);

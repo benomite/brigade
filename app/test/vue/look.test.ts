@@ -1,9 +1,7 @@
-// The cards « to look at » (vue/todo/look.js): the ticket and the merged PR as links, the screens before and after, Dismiss, and a remark
-// that can be sent again after a failure.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { setTheLooks, summaryOf, EXPLAIN, DISMISS, SEND_REMARK } from "../../src/vue/todo/look.js";
-import { RETRY } from "../../src/vue/lexicon.js";
+import { RETRY } from "../../src/vue/lexicon/lexicon.js";
 import { documentOfFakes } from "../helpers/document-of-fakes.ts";
 import type { Fake } from "../helpers/false-vue.ts";
 

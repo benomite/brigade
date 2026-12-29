@@ -1,12 +1,13 @@
 // @ts-check
-// A ticket parked for the chef that asks nothing (facts.ts, `unasked`) is the kitchen's failure, never a TODO card: it is not counted and
-// has no answer. Where the TODO sits, its error line says so, then what the kitchen does next on its own. Nothing asks nothing: not set.
-// This module does not touch `document`: it receives what creates an element.
 import { lineError } from "../components/line-error/line-error.js";
 
 /** @typedef {import("../../facts.ts").Card} Card */
 
-/** @param {import("../bricks.js").Fabrique} doc @param {readonly Card[]} cards @returns {HTMLElement | undefined} */
+/**
+ * @param {import("../components/element/element.js").Fabrique} doc
+ * @param {readonly Card[]} cards
+ * @returns {HTMLElement | undefined}
+ */
 export function setTheUnasked(doc, cards) {
   const seen = new Set();
   const unasked = cards.filter(({ unasked, ticket }) => unasked === true && !seen.has(ticket) && seen.add(ticket));

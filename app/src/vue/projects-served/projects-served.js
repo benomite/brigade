@@ -1,37 +1,18 @@
 // @ts-check
-// Les projets que la station de cet ordinateur sert, sous cette machine — un bloc que Settings ne montre plus : il
-// attend, caché, avec ce qui était sous « This machine ». La station n'en a qu'une liste, sa configuration ; l'écran la
-// lit par le process principal, sans la changer : un projet s'ajoute ou se retire de cette liste sur son onglet
-// Stations.
-// Une ligne d'en-tête dit ce que sert cet ordinateur — et, à l'installation, qu'il n'en sert aucun : la liste est vide,
-// et la station ne prend aucun ticket. Puis une ligne par projet de l'app : son nom, son dépôt, `served` ou `not
-// served` — chaque ligne est la rangée de réglage de l'app (components/setting), sans contrôle. Un projet
-// dont l'app ne connaît pas le dépôt le dit au survol. Un dépôt de la liste qu'aucun projet de l'app ne porte garde sa
-// ligne, `served` : le chef voit tout ce qui cuit ici.
-// Ni `tenirLesProjetsServis` ni `poserLesProjetsServis` ne touche `document` : la vue leur donne une fabrique
-// (bricks.js).
 
-import { created, hover } from "../bricks.js";
+import { created } from "../components/element/element.js";
+import { hover } from "../components/hover/hover.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { rowOfSetting } from "../components/setting/setting.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
-import { THIS_COMPUTER, NOT_REACHED, READING } from "../lexicon.js";
+import { THIS_COMPUTER, NOT_REACHED, READING } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ depots: string[] } | { refus: string }} ReadOfProjectsServed */
-/**
- * Ce que l'écran demande au process principal. Absents, ou `projetsServis` qui ne rend rien : cet appareil n'a pas de
- * station (un téléphone), et rien ne se pose. `servirUnProjet` : l'écriture de la liste, que l'onglet Stations d'un projet
- * fait — cet écran ne l'appelle pas.
- * @typedef {{
- *   projetsServis?(): Promise<ReadOfProjectsServed | undefined>,
- *   servirUnProjet?(repository: string, served: boolean): Promise<ReadOfProjectsServed>,
- * }} BridgeOfProjectsServed
- */
-/** Un projet de l'app : son nom, et son dépôt GitHub s'il est connu. @typedef {{ nom: string, depot?: string }} ProjectOfTheApp */
+/** @typedef {{ projetsServis?(): Promise<ReadOfProjectsServed | undefined>, servirUnProjet?(repository: string, served: boolean): Promise<ReadOfProjectsServed>, }} BridgeOfProjectsServed */
+/** @typedef {{ nom: string, depot?: string }} ProjectOfTheApp */
 /** @typedef {{ lecture?: ReadOfProjectsServed }} StateOfProjectsServed */
 
-// Les mots de l'écran. `ici` : le nom que l'écran donne à cet ordinateur (« this Mac », « this PC »).
 export const TITLE = (/** @type {string} */ here) => `projects ${here} serves`;
 export const NO = (/** @type {string} */ here) => `${here} serves no project`;
 export const SERVES = (/** @type {number} */ howMany) => (howMany === 1 ? "serves 1 project" : `serves ${howMany} projects`);
@@ -43,10 +24,8 @@ export const WITHOUT_REPOSITORY = "The app does not know this project's GitHub r
 export const OUTSIDE_OF_THE_APP = "Not one of this app's projects: the station serves it because it is on its list. It changes from its Stations tab once it is one of the app's projects.";
 export const UNREADABLE = NOT_REACHED("projects served here");
 
-// Un dépôt se compare sans égard à la casse, comme la station le fait (projets-servis.ts).
 const key = (/** @type {string} */ repository) => repository.toLowerCase();
 
-// Un refus de la station en une ligne : sa première proposition ; ce qui suit son tiret, au survol.
 /** @param {string} refusal */
 export function refusalSays(refusal) {
   const [line = refusal, ...suite] = refusal.split(" — ");
@@ -59,7 +38,6 @@ export function holdTheProjectsServed({ pont: bridge, rendre: render }) {
   let state;
   let tour = 0;
 
-  // Une lecture qui ne rend rien : pas de station ici, l'écran se retire.
   async function read() {
     const itsOwn = ++tour;
     if (typeof bridge.projetsServis !== "function") {
@@ -86,7 +64,10 @@ export function holdTheProjectsServed({ pont: bridge, rendre: render }) {
   };
 }
 
-/** @param {readonly ProjectOfTheApp[]} projects @param {readonly string[]} repositories */
+/**
+ * @param {readonly ProjectOfTheApp[]} projects
+ * @param {readonly string[]} repositories
+ */
 export function linesOfProjects(projects, repositories) {
   const servedOnes = new Set(repositories.map(key));
   const knownOnes = new Set();
@@ -101,7 +82,10 @@ export function linesOfProjects(projects, repositories) {
   return lines;
 }
 
-/** @param {Fabrique} doc @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi */
+/**
+ * @param {Fabrique} doc
+ * @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi
+ */
 export function setTheProjectsServed(doc, { etat: state, projets: projects, ici: here }) {
   const root = created(doc, "div");
   root.className = "projets-servis";

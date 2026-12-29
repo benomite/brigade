@@ -1,5 +1,3 @@
-// The design review screen (spec 8.5): the module alone on a fake document, then the whole chain from a GitHub request to the
-// card and the opened view. Nothing is merged from here: the answer is one comment, posted by `send`.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -14,10 +12,10 @@ import type { CallGitHub, AnswerGitHub } from "../../../src/account/board/client
 import { readTheBoardOfRepository } from "../../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
 import { readOfBoard, FACTS, STATUS } from "../../../src/board/rail.ts";
-import { shareOfCardsAssigned } from "../../../src/vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned } from "../../../src/vue/connection-github/cards-assigned.ts";
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
-import { setCardOfTodo, REPOS } from "../../../src/vue/components/card-todo/card-todo.js";
+import { setCardOfTodo, REPOS } from "../../../src/vue/components/card/todo.js";
 import { actionsOfTodo } from "../../../src/vue/kitchen/kitchen.js";
 import { Fake, FakeScreen, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
@@ -53,7 +51,6 @@ const field = (view: Fake) => view.dessous("textarea")[0] ?? assert.fail("no fie
 const type = (view: Fake, text: string) => ((field(view).value = text), field(view).declencher("input"));
 const key = (view: Fake, name: string, target?: Fake) => view.declencher("keydown", { key: name, target: target ?? view });
 const stage = (view: Fake) => view.descendants().find((one) => one.className === "revue-scene") ?? assert.fail("no stage");
-// On screen: neither the element nor any of its parents is hidden (each screen change is one block, hidden as a whole).
 const onScreen = (one: Fake) => {
   for (let up: Fake | null = one; up !== null; up = up.parentElement) if (up.hidden) return false;
   return true;
@@ -424,7 +421,6 @@ describe("layout of the review (ticket 5304)", () => {
   });
 });
 
-// The proof of a review beyond its captures (#5983): an image next to its reference, an audio sample with a player, a link to a build, or none.
 describe("the proof next to its reference", () => {
   const proof = (over: object) => seenOf([{ name: "Voice", note: "n", before: null, after: null, reference: null, sample: null, build: null, ...over }]);
 

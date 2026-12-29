@@ -3,17 +3,13 @@ import type { ClientOfThePriority } from "../../priority.ts";
 import { refusalOf } from "../../account/board/client.ts";
 import { ticketStore, ticketUrl } from "../../ticket-store/provider.ts";
 import type { Input } from "./input.ts";
-export const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
-export const AT_THE_ARRIVAL = "it resumes exactly where it was";
+const LABEL_PARKED = LABELS_OF_ACTIONS.cuisine;
+const AT_THE_ARRIVAL = "it resumes exactly where it was";
 
-// La marque en tête du commentaire de parking ; l'ancienne, `brigade:waiting`, se lit encore.
 const BRAND = "<!-- brigade:parked";
-// Une date dite avec son année : `2026-11-16 15:05 UTC`.
 const dateSaid = (iso: string) => `${iso.slice(0, 10)} ${iso.slice(11, 16)} UTC`;
 
-// Le commentaire qui parque le ticket : la marque, que `thirdOfComments` relit — `>` y est échappé : un `-->` des mots du
-// chef ne la fermerait pas —, puis qui, quoi, jusqu'à quand. `relance` : minuit, au jour du poste, du jour que le chef a choisi.
-export function brandOfWait({ quoi: what, qui: who }: { quoi: string; qui: string }, relaunch: Date): string {
+function brandOfWait({ quoi: what, qui: who }: { quoi: string; qui: string }, relaunch: Date): string {
   const followUp = relaunch.toISOString();
   return [
     `${BRAND} ${JSON.stringify({ what, who, followUp }).replace(/>/g, "\\u003e")} -->`,
@@ -30,10 +26,6 @@ export function brandOfWait({ quoi: what, qui: who }: { quoi: string; qui: strin
 const reason = (error: unknown) => (error instanceof Error ? error.message : String(error));
 const object = (value: unknown): Record<string, unknown> => (typeof value === "object" && value !== null && !Array.isArray(value) ? (value as Record<string, unknown>) : {});
 
-// Parquer un ticket : son commentaire de parking, puis le label `parked`, écrits sur l'issue de `ticket`, sur tout
-// dépôt, sans box. C'est le seul chemin de l'app qui le parque : « waiting for… », « Wait for … » d'une carte du
-// manager (board-actions/answer-github.ts) et le second (second/parking.ts) le jouent. Un commentaire posté dont le
-// label est refusé se dit tel : le ticket n'est pas parqué.
 export async function park(repository: string, ticket: number, readEntry: Input, today: Date, client: ClientOfThePriority): Promise<Written> {
   const [an, month, day] = readEntry.relance.split("-").map(Number);
   const body = brandOfWait(readEntry, new Date(an ?? 0, (month ?? 1) - 1, day ?? 1));

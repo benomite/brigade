@@ -1,17 +1,16 @@
 // @ts-check
-// La confirmation de l'app : un geste qui engage se confirme en ligne, directement sous le bouton qui l'a demandé —
-// jamais dans une fenêtre. Ce que le geste fait, sa ligne de prix s'il coûte (une seule), les deux réponses. Boutons :
-// components/button ; peau : `confirmation.css`. Ce module ne touche pas `document` : il reçoit de quoi créer un
-// élément (un faux dans les tests).
 
-import { priceSays, hover } from "../../bricks.js";
+import { priceSays } from "../action-button/action-button.js";
+import { hover } from "../hover/hover.js";
 import { button } from "../button/button.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-// Une confirmation de geste : ce qu'il fait, sa ligne de prix s'il coûte (une seule, jamais « gratuit »), et les réponses. Deux formes : `oui` / `non` (un « oui » recommandé, un « non » discret),
-// ou `choix` : un « oui » par choix avec ce qu'il engage (`dit`, à côté du bouton si `aCote`, sinon au survol), puis `non`. `phrase` (`aide` au survol) remplace `prix`.
-/** @param {Fabrique} doc @param {{ titre: string, prix?: number | string | null, phrase?: string, aide?: string, oui?: string, non: string, choix?: { libelle: string, dit: string, partir: () => void }[], aCote?: boolean }} confirmation @param {{ oui?: () => void, non: () => void }} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {{ titre: string, prix?: number | string | null, phrase?: string, aide?: string, oui?: string, non: string, choix?: { libelle: string, dit: string, partir: () => void }[], aCote?: boolean }} confirmation
+ * @param {{ oui?: () => void, non: () => void }} actions
+ */
 export function confirmationOfAction(doc, { titre: title, prix: price, phrase: sentence, aide: help = "", oui: yes, non: not, choix: choice, aCote: aSide = false }, actions) {
   const root = doc.createElement("section");
   root.className = "confirmation";
@@ -32,7 +31,10 @@ export function confirmationOfAction(doc, { titre: title, prix: price, phrase: s
     root.append(button(doc, yes ?? "", actions.oui ?? (() => {}), { sorte: "recommande" }), button(doc, not, actions.non, { sorte: "discret" }));
     return root;
   }
-  /** @param {any} answer @param {string} said */
+  /**
+   * @param {any} answer
+   * @param {string} said
+   */
   const row = (answer, said) => {
     const line = doc.createElement("p");
     line.className = "gestes";
