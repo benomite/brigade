@@ -179,7 +179,7 @@ export function fakeGh() {
       return "";
     }
     if (args[0] === "pr" && args[1] === "view") return JSON.stringify({ files: options.files.map((path) => ({ path })), body: prs.find((p) => p.number === n || p.head === args[2])?.body ?? "", state: prs.find((p) => p.number === n)?.merged ? "MERGED" : "OPEN" });
-    if (args[0] === "pr" && args[1] === "close") return void ((prs.find((p) => p.number === n) as FakePr).closed = flag("--comment")), "";
+    if (args[0] === "pr" && (args[1] === "close" || args[1] === "reopen")) return void ((prs.find((p) => p.number === n) as FakePr).closed = args[1] === "close" ? flag("--comment") : undefined), "";
     if (args[0] === "pr" && args[1] === "merge") {
       if (options.failMerges > 0) {
         options.failMerges -= 1;
