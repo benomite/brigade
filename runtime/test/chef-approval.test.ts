@@ -384,10 +384,10 @@ test("a repair-main approved with an unseen proof is merged with one line saying
   sh(clone, "push", "-q", "origin", "risky");
   const run = async (labels: string[], at: string, branch: string) => {
     const merged: string[] = [], posted: string[] = [], moved: string[][] = [];
-    const kitchen: ChefKitchen = {
+    const kitchen: AskingKitchen = {
       act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void moved.push([add.join(), remove.join()]), open: async () => 0 },
       git, clone, base: "main", branch, zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
-      comments: async () => [], merge: async (_one, _pr, sha) => void merged.push(sha), log: () => {},
+      comments: async () => [], merge: async (_one, _pr, sha) => void merged.push(sha), log: () => {}, refuse: async () => {},
     };
     await mergeOrAsk(kitchen, { number: 1, title: "t", labels, trusted: true, dependsOn: [] }, 100, at);
     return { merged, posted, moved };
@@ -512,10 +512,10 @@ test("with screens no display could show, the chef is asked again only when a ri
   const { clone, sh, commit, git } = repository();
   sh(clone, "checkout", "-q", "-b", "work");
   const comments: Array<{ body: string }> = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
-    comments: async () => comments, merge: async () => assert.fail("never merged unseen"), log: () => {},
+    comments: async () => comments, merge: async () => assert.fail("never merged unseen"), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, commit({ "app/vue/card.txt": "screen", "lib/x.ts": "x" }, "work"));
