@@ -185,7 +185,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
 
-  // The diagram is drawn as nested lists of text, with no image and no address: nothing is fetched to draw it.
   /** @param {Review["diagram"]} diagram */
   function drawDiagram(diagram) {
     schema.replaceChildren();
