@@ -41,8 +41,6 @@ export {
 export {
   diagramMarker,
   diagramRefusal,
-  readDiagram,
-  type ReviewDiagram,
 } from "./design/diagram.ts";
 export {
   coveringReview,
