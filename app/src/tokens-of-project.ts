@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { join } from "node:path";
 import type { Locale } from "./box.ts";
+import type { ReadTokensOfProject } from "./board/tokens-by-role.ts";
 import { PRINCIPAL } from "./workstation/role.ts";
 import { TOKEN_ROLES, type PeriodOfTokens, type TokenRole } from "../../runtime/src/shared/tokens-by-role.ts";
 
@@ -28,9 +30,24 @@ export function tokensOfCommandOutput(output: string): TokensOfProject {
   return day === undefined || week === undefined ? { sans: "the tokens command printed a reading the app does not know" } : { day, week };
 }
 
+export const runTheTokensCommand: RunOfCommand = (node, args, env) =>
+  new Promise((resolve) =>
+    execFile(node, args, { env, timeout: 60_000, maxBuffer: 1024 * 1024, windowsHide: true }, (error, output, errors) =>
+      resolve({ code: error === null ? 0 : typeof error.code === "number" ? error.code : null, output, errors }),
+    ),
+  );
+
+const runTheTokensOf = (locale: Locale, project: string, extra: string[], run: RunOfCommand) =>
+  run(locale.node, [join(locale.runtime, PRINCIPAL), "tokens", project, ...extra], { ...locale.env, BRIGADE_STATION_DIR: locale.racine });
+
+export const readTheTokensByTicket = ({ locale, project, run }: { locale: Locale; project: string; run: RunOfCommand }): ReadTokensOfProject => async () => {
+  const { code, output } = await runTheTokensOf(locale, project, ["--by-ticket"], run);
+  return code === 0 ? output : undefined;
+};
+
 export async function readTheTokensOfProject({ locale, project, run }: { locale: Locale | undefined; project: string; run: RunOfCommand }): Promise<TokensOfProject> {
   if (locale === undefined) return { sans: "this computer does not cook the project, so it has no tokens to read here" };
-  const { code, output, errors } = await run(locale.node, [join(locale.runtime, PRINCIPAL), "tokens", project], { ...locale.env, BRIGADE_STATION_DIR: locale.racine });
+  const { code, output, errors } = await runTheTokensOf(locale, project, [], run);
   if (code !== 0) return { sans: `the tokens command failed${code === null ? "" : ` (exit ${code})`}${errors.trim() === "" ? "" : `: ${errors.trim().slice(-300)}`}` };
   return tokensOfCommandOutput(output);
 }

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { join } from "node:path";
 import { test } from "node:test";
 import type { Locale } from "../src/box.ts";
-import { readTheTokensOfProject, tokensOfCommandOutput, type RunOfCommand } from "../src/tokens-of-project.ts";
+import { readTheTokensByTicket, readTheTokensOfProject, tokensOfCommandOutput, type RunOfCommand } from "../src/tokens-of-project.ts";
 import { PRINCIPAL } from "../src/workstation/role.ts";
 
 const locale: Locale = { node: "/usr/bin/node", runtime: "/app/runtime", racine: "/station", env: { PATH: "/bin" } };
@@ -39,4 +39,12 @@ test("the reading keeps the command's total and its work counts as they are", ()
   const read = tokensOfCommandOutput(output);
   assert.ok("day" in read);
   assert.deepEqual(read.day, { roles: period.roles, total: 15, work: period.work });
+});
+
+test("the board reads the split of every ticket through the same launcher, and a failing command gives nothing", async () => {
+  const ok = answering(0, "{}");
+  assert.equal(await readTheTokensByTicket({ locale, project: "parade", run: ok.run })(), "{}");
+  assert.deepEqual(ok.calls.map(({ args }) => args), [[join("/app/runtime", PRINCIPAL), "tokens", "parade", "--by-ticket"]]);
+  assert.equal(ok.calls[0]?.env.BRIGADE_STATION_DIR, "/station");
+  assert.equal(await readTheTokensByTicket({ locale, project: "parade", run: answering(null, "{}").run })(), undefined);
 });
