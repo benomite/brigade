@@ -189,13 +189,13 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   /** @param {Review["diagram"]} diagram */
   function drawDiagram(diagram) {
     schema.replaceChildren();
-    if (diagram === null || "invalid" in diagram) {
-      schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text above. ${diagram === null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
+    if (diagram == null || "invalid" in diagram) {
+      schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text above. ${diagram == null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
       return;
     }
     for (const side of /** @type {const} */ (["before", "after"])) {
       const column = el("div", "revue-schema-cote");
-      column.append(el("h2", undefined, side === "before" ? "Before" : "After"));
+      column.append(el("h2", undefined, side === "before" ? "Before the change" : "After the change"));
       const parts = el("ul");
       for (const part of diagram[side].parts) {
         const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
