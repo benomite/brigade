@@ -1,0 +1,8 @@
+{
+  "question": "How should a review card open: before/after diagram and one question, with the full text one click away?",
+  "sketches": [
+    { "letter": "A", "name": "Diagram first, before and after side by side", "image": "a.png", "reason": "The diagram opens the card with both states in view at once, so the change is read by comparing; on a phone they stack. The question and answers follow, the full text is a link below.", "recommended": false },
+    { "letter": "B", "name": "One diagram, Before / After toggle, security legs", "image": "b.png", "reason": "One diagram at a time with the changed parts marked by a thick outline and the word changed, so it stays small on a phone. The security review draws the agent's three legs and marks the changed one. The full text opens beside the card on desktop and full screen on a phone.", "recommended": true },
+    { "letter": "C", "name": "Question first, diagram under the answers", "image": "c.png", "reason": "The question and its answers lead and the diagram only backs them up, the fastest to answer but the change is read after the decision buttons.", "recommended": false }
+  ]
+}
