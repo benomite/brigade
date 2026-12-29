@@ -5,7 +5,7 @@ const RANK = { large: 0, medium: 1, small: 2 } as const;
 const MINUTE = 60_000;
 const time = (ms: number): string => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / MINUTE))}m` : `${Math.floor(ms / (60 * MINUTE))}h ${Math.round((ms % (60 * MINUTE)) / MINUTE)}m`);
 
-const tokensText = (tokens: number): string => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : `${Math.max(1, Math.round(tokens / 1000))}k`);
+const tokensText = (tokens: number): string => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens));
 
 export const tokensTag = (tokens: number): string => `${tokensText(tokens)} tokens`;
 

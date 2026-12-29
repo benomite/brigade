@@ -5,6 +5,8 @@ import { join } from "node:path";
 import { describe, it } from "node:test";
 import type { BoardCard } from "../../src/board/kitchen-board.ts";
 import type { BoardRead } from "../../src/board/read.ts";
+import { tokensTag } from "../../src/board/card-facts.ts";
+import { tokensText } from "../../src/vue/components/tokens-by-role/tokens-by-role.js";
 import { parseTokensByRole, totalOfRoles, withTokensByRole } from "../../src/board/tokens-by-role.ts";
 import { readTokensOfTicketOn } from "../../src/workstation/tokens-of-ticket.ts";
 import { card as drawCard } from "../../src/vue/components/card/card.js";
@@ -90,4 +92,10 @@ describe("tokens by role drawn", () => {
     const bare = renderSheet(doc, { ...model, byRole: undefined, total: undefined } as never) as unknown as Fake[];
     assert.equal((bare[1] as Fake).dessous("ul").some((one) => one.className === "tokens-list"), false);
   });
+});
+
+describe("the card and the sheet write a token count the same way", () => {
+  for (const tokens of [400, 1_500, 340_000, 2_500_000]) {
+    it(`${tokens} tokens`, () => assert.equal(tokensTag(tokens), `${tokensText(tokens)} tokens`));
+  }
 });

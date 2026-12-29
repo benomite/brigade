@@ -2,8 +2,10 @@ import type { BoardCard, BoardColumn, KitchenBoard } from "./kitchen-board.ts";
 import type { BoardRead } from "./read.ts";
 import { tokensTag } from "./card-facts.ts";
 
-export const TOKEN_ROLES = ["cook", "pass", "manager", "supervisor", "closer"] as const;
-export type TokensByRole = Record<(typeof TOKEN_ROLES)[number], number>;
+import { TOKEN_ROLES, type TokenRole } from "../../../runtime/src/shared/tokens-by-role.ts";
+
+export { TOKEN_ROLES };
+export type TokensByRole = Record<TokenRole, number>;
 export type ReadTokensOfTicket = (ticket: number) => Promise<string | undefined>;
 
 export function parseTokensByRole(output: string | undefined): TokensByRole | undefined {

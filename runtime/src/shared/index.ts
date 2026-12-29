@@ -5,8 +5,10 @@ export {
 } from "./closer-settings.ts";
 export {
   isClosing,
-  TOKEN_ROLES,
 } from "./closing.ts";
+export {
+  TOKEN_ROLES,
+} from "./tokens-by-role.ts";
 export {
   planComment,
   planIn,
