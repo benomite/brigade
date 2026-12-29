@@ -7,6 +7,11 @@ export const LIMITS = {
   setupSeconds: 1_800,
   text: 2_000,
   side: 4_096,
+  diagramBytes: 32_768,
+  parts: 24,
+  links: 48,
+  partFiles: 20,
+  answers: 6,
 } as const;
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
@@ -31,3 +36,9 @@ export const misleading = (text: string): string | null => {
   return found === null ? null : code(found[0]);
 };
 export const visible = (text: string): string => text.replace(MISLEADING, (char) => `<${code(char)}>`);
+
+export const textProblem = (text: string): string | null => {
+  if (text.length > LIMITS.text) return `a text of ${text.length} characters: at most ${LIMITS.text}`;
+  const hidden = misleading(text);
+  return hidden === null ? null : `a text has the hidden character ${hidden}`;
+};

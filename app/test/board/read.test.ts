@@ -220,6 +220,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "runtime/src/shared/dependencies.ts",
     // The design request standing, read as the kitchen reads it (#5129), no I/O.
     "runtime/src/shared/design/decisions.ts",
+    "runtime/src/shared/design/diagram.ts",
     // The design request's marker, no I/O and no `node:` module (spec 8.4).
     "runtime/src/shared/design/limits.ts",
     "runtime/src/shared/design/review-file.ts",

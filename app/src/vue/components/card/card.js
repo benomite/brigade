@@ -114,8 +114,7 @@ export function card(doc, item, { epic, holder, gestures }) {
     tags.append(waits);
   }
   if (tags.children.length > 0) made.append(tags);
-  if (item.byRole !== undefined) made.append(tokensBar(doc, item.byRole));
-  if (item.fact !== undefined) {
+  else if (item.fact !== undefined) {
     const fact = created(doc, "p", item.fact.text, "board-card-line");
     if (item.fact.yellow === true) {
       fact.dataset.yellow = "";
@@ -123,6 +122,7 @@ export function card(doc, item, { epic, holder, gestures }) {
     }
     made.append(fact);
   }
+  if (item.byRole !== undefined) made.append(tokensBar(doc, item.byRole));
   if (size === "large" && item.action !== undefined) made.append(button(doc, item.action, `go to the question of #${item.ticket}`, "board-card-action", () => gestures.showCard(item.ticket)));
   return made;
 }
