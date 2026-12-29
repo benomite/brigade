@@ -180,17 +180,22 @@ export function holdTheSettings(doc, { pont: brigade, projet: current, configura
     const { libelle: wording, lignes: lines } = pose.retirer;
     const ask = buttonOfTheFamily(doc, `${wording}…`, () => ((removalAsked = project.nom), setRemoval(project, pose)), { sorte: "danger" });
     ask.title = lines.join("\n");
-    const yes = buttonOfTheFamily(doc, YES(`remove “${project.nom}” from the app`), () => void remove(project), { sorte: "danger" });
+    const yes = pose.stopHere === undefined || pose.appOnly === undefined
+      ? [buttonOfTheFamily(doc, YES(`remove “${project.nom}” from the app`), () => void remove(project, false), { sorte: "danger" })]
+      : [buttonOfTheFamily(doc, pose.stopHere, () => void remove(project, true), { sorte: "danger" }), buttonOfTheFamily(doc, pose.appOnly, () => void remove(project, false), { sorte: "danger" })];
     const no = buttonOfTheFamily(doc, CANCEL, () => ((removalAsked = ""), setRemoval(project, pose)), { sorte: "discret" });
-    removal.replaceChildren(row("Remove this project from the app's sidebar", [], removalAsked === project.nom ? [yes, no] : [ask], refusal(notRemoved.refus)));
+    removal.replaceChildren(row("Remove this project from the app's sidebar", [], removalAsked === project.nom ? [...yes, no] : [ask], refusal(notRemoved.refus)));
   }
   /** @param {Project} project */
   async function readRemoval(project) {
     setRemoval(project, await brigade.retrait(project.nom));
   }
-  /** @param {Project} project */
-  async function remove(project) {
-    const rendered = await brigade.retirerDeLApp(project.nom);
+  /**
+   * @param {Project} project
+   * @param {boolean} stopHere
+   */
+  async function remove(project, stopHere) {
+    const rendered = await brigade.retirerDeLApp(project.nom, stopHere);
     removalAsked = "";
     if ("avis" in rendered) return say(rendered.avis);
     notRemoved = { projet: project.nom, refus: rendered.refus };

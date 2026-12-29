@@ -6,7 +6,10 @@ import { execFileSync } from "node:child_process";
 import { appendFileSync, existsSync, mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { SEATBELT, MINIMUM_VERSION, atLeast } from "../../runtime/src/shared/sandbox-probes.ts";
+import { projectsFile, projectsOfTheKitchen } from "../../runtime/src/shared/projects.ts";
+import { writeWhole } from "../../runtime/src/shared/read-json.ts";
 import type { LocalCopy } from "./first-launch.ts";
+import type { ServedHere } from "./removal.ts";
 import type { SignInForGit } from "./account/git-sign-in.ts";
 import { isOneMac } from "./platform.ts";
 import { isRepositoryOf, NAMES_OF_PROVIDERS, type Provider } from "./projects/services.ts";
@@ -37,12 +40,13 @@ type Options = {
 
 const WORD = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
 const VERSION = /(\d+\.\d+\.\d+)/;
-const file = (stationDir: string) => join(stationDir, "kitchen", "projects");
 const refuse = (refus: string, detail?: string): ReadOfServed => ({ refus, ...(detail === undefined ? {} : { detail }) });
+const unwritable = (error: unknown) => refuse(`this computer's kitchen could not be written to (${error instanceof Error ? error.message : String(error)})`);
+const alike = (a: string | undefined, b: string) => a?.toLowerCase() === b.toLowerCase();
 
 function linesOf(stationDir: string): string[][] {
   let text = "";
-  try { text = readFileSync(file(stationDir), "utf8"); } catch {}
+  try { text = readFileSync(projectsFile(stationDir), "utf8"); } catch {}
   return text.split("\n").map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#")).map((line) => line.split(/\s+/));
 }
 
@@ -66,7 +70,7 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
     const given = await options.lendSignIn();
     return "refus" in given ? refuse(`this computer's kitchen could neither fetch nor push ${repository}: ${given.refus}`, given.detail) : undefined;
   };
-  if (served().some((repo) => repo.toLowerCase() === repository.toLowerCase())) return (await lend()) ?? { depots: served() };
+  if (served().some((repo) => alike(repo, repository))) return (await lend()) ?? { depots: served() };
 
   const name = options.project?.nom ?? repository.split("/").at(-1) ?? repository;
   if (!WORD.test(name)) return refuse(`“${name}” cannot name a folder in this computer's kitchen`);
@@ -90,10 +94,25 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
   try {
     mkdirSync(join(stationDir, "kitchen"), { recursive: true });
     let text = "";
-    try { text = readFileSync(file(stationDir), "utf8"); } catch {}
-    appendFileSync(file(stationDir), `${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`);
+    try { text = readFileSync(projectsFile(stationDir), "utf8"); } catch {}
+    appendFileSync(projectsFile(stationDir), `${text === "" || text.endsWith("\n") ? "" : "\n"}${line}\n`);
   } catch (error) {
-    return refuse(`this computer's kitchen could not be written to (${error instanceof Error ? error.message : String(error)})`);
+    return unwritable(error);
   }
   return { depots: served() };
+}
+
+export function servedHere(stationDir: string, repository: string): ServedHere | undefined {
+  const served = projectsOfTheKitchen(stationDir).find(({ repo }) => alike(repo, repository));
+  return served === undefined ? undefined : { projectsFile: projectsFile(stationDir), kitchenName: served.name, clone: served.clone, state: join(stationDir, "kitchen", served.name) };
+}
+
+export function stopServingHere(stationDir: string, repository: string): ReadOfServed {
+  try {
+    const lines = readFileSync(projectsFile(stationDir), "utf8").split("\n");
+    writeWhole(projectsFile(stationDir), lines.filter((line) => line.trim().startsWith("#") || !alike(line.trim().split(/\s+/)[1], repository)).join("\n"));
+  } catch (error) {
+    return unwritable(error);
+  }
+  return { depots: projectsOfTheKitchen(stationDir).map(({ repo }) => repo) };
 }
