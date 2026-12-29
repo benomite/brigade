@@ -206,19 +206,16 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       column.append(el("h2", undefined, side === "before" ? "Before the change" : "After the change"));
       const parts = el("ul");
       for (const part of diagram[side].parts) {
-        const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
-        item.append(el("strong", undefined, part.name), el("span", "revue-schema-marque", part.change ?? ""));
+        const item = partItem(part, part.change ?? "");
         if (part.files.length > 0) item.append(el("small", undefined, part.files.join(", ")));
         parts.append(item);
       }
       column.append(parts);
-      const names = new Map(diagram[side].parts.map((part) => [part.id, part.name]));
+      const names = partNames(diagram[side].parts);
       if (diagram[side].links.length > 0) column.append(el("p", "revue-schema-liens", diagram[side].links.map((link) => `${names.get(link.from)} → ${names.get(link.to)}`).join("\n")));
       schema.append(column);
     }
-    const question = el("div", "revue-schema-question");
-    question.append(el("h2", undefined, diagram.question.text), el("p", undefined, diagram.question.answers.join(" / ")));
-    schema.append(question);
+    schema.append(questionBlock(diagram.question));
   }
 
   /** @param {Exclude<Review["diagram"], null | { invalid: string }>} diagram */
@@ -231,19 +228,36 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     }
     const stack = el("ol", "revue-schema-pile");
     const { parts, links } = diagram[side];
-    const names = new Map(parts.map((part) => [part.id, part.name]));
+    const names = partNames(parts);
     parts.forEach((part, index) => {
-      const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
-      item.append(el("strong", undefined, part.name));
-      if (part.change !== undefined) item.append(el("span", "revue-schema-marque", MARKS[part.change]));
+      const item = partItem(part, part.change === undefined ? undefined : MARKS[part.change]);
       const outgoing = links.filter((link) => link.from === part.id).map((link) => names.get(link.to));
       if (outgoing.length > 0) item.append(el("small", undefined, `→ ${outgoing.join(", ")}`));
       stack.append(item);
       if (index < parts.length - 1) stack.append(el("li", "revue-schema-fleche", "↓"));
     });
-    const question = el("div", "revue-schema-question");
-    question.append(el("h2", undefined, diagram.question.text), el("p", undefined, diagram.question.answers.join(" / ")));
-    schema.append(toggle, stack, question);
+    schema.append(toggle, stack, questionBlock(diagram.question));
+  }
+
+  /**
+   * @param {Exclude<Review["diagram"], null | { invalid: string }>["after"]["parts"][number]} part
+   * @param {string | undefined} mark
+   */
+  function partItem(part, mark) {
+    const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
+    item.append(el("strong", undefined, part.name));
+    if (mark !== undefined) item.append(el("span", "revue-schema-marque", mark));
+    return item;
+  }
+
+  /** @param {{ id: string, name: string }[]} parts */
+  const partNames = (parts) => new Map(parts.map((part) => [part.id, part.name]));
+
+  /** @param {{ text: string, answers: string[] }} question */
+  function questionBlock(question) {
+    const block = el("div", "revue-schema-question");
+    block.append(el("h2", undefined, question.text), el("p", undefined, question.answers.join(" / ")));
+    return block;
   }
 
   const onCard = () => phone && seen.kind === "review" && seen.diagram != null && !("invalid" in seen.diagram);
