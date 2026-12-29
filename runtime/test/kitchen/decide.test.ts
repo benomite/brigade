@@ -89,6 +89,12 @@ test("a green delivery is reviewed within the pass places; a pending one waits",
   assert.deepEqual(actions, [{ kind: "review", issue: 1, pr: 1001 }]);
 });
 
+test("a ticket a merged delivery served, still open, is never taken, reviewed, requeued or given to the manager again (#6578)", () => {
+  const issues = [issue(1, ["fire"]), issue(2, ["fire", "in-pass"]), issue(3, ["fire", "taken"]), issue(4), issue(5, ["fire"])];
+  const actions = decide(issues, [pr(2)], context({ places: 4, served: new Set([1, 2, 3, 4]), running: { cooks: [], passes: [], manager: false, supervisor: true } }));
+  assert.deepEqual(actions, [{ kind: "take", issue: 5 }]);
+});
+
 test("a ticket in pass without a pull request, or taken without a cook, goes back on the rail", () => {
   const actions = decide([issue(1, ["fire", "in-pass"]), issue(2, ["fire", "taken"]), issue(3, ["fire", "taken"])], [], context({ places: 1, running: { cooks: [3], passes: [], manager: true, supervisor: true } }));
   assert.deepEqual(actions, [
