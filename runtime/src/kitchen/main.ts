@@ -14,15 +14,19 @@ import { secretsOf, openKitchen, projectTurns } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
 import { stationId, projectLock } from "../lock/index.ts";
 import { stationRule } from "../stations/index.ts";
+import { tokensCommand } from "../token-report/index.ts";
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
+if (process.argv[2] === "tokens") process.exit(await tokensCommand(root, process.argv.slice(3)));
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;
 const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
-const footing = footingGuard((line) => console.log(`${new Date().toISOString()} kitchen: ${line}`));
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
+const footing = footingGuard(log("kitchen"));
+const newGh = () => ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env);
+const identity = identityOf(process.env);
 function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env, project.clone));
@@ -50,7 +54,7 @@ function kitchenOf(project: KitchenProject) {
       clone: project.clone,
       worktrees: worktreesOf(project),
       state,
-      gh: footing.guarded(ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env)),
+      gh: footing.guarded(newGh()),
       git,
       tools: {
         station: () => ({ name: stationId(root), capabilities: capabilitiesOf(process.env), secrets: secretNames(process.env.BRIGADE_SECRETS_FILE) }),
@@ -82,8 +86,8 @@ if (import.meta.main) {
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
   announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state(), enginesWait: sorted((served) => served.engineWaiting()) }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   let names: string[] = [];
-  const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
-  const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
+  const stationGh = newGh(); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity, projects: () => names, say: console.error });
+  const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identity.nom, say: console.error });
   const file = projectsFile(root);
   const serve = projectTurns(log);
   async function turnOf(name: string, served: Served): Promise<void> {

@@ -15,7 +15,7 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../station/index.ts"; imp
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";
 import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles, ciLogsOf } from "../ci/index.ts";
-import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
+import { sentBackLedger } from "../tokens/index.ts"; import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
  import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
@@ -64,7 +64,7 @@ export function openKitchen(options: KitchenOptions) {
       await parkForSupervisor(act, issue.number, `refused ${tries} times. Last reason: ${reason}${details}`);
       return log(`#${issue.number} parked for the supervisor after ${tries} tries — ${reason}`);
     }
-    const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : [];
+    const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : []; sentBackLedger.record(options.state, issue.number);
     await act.comment(issue.number, `Sent back to a cook${counts ? ` (try ${tries}/${TRIES_MAX})` : ""}: ${reason}${inPlace ? IN_PLACE : ""}${details}`);
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
@@ -270,7 +270,7 @@ export function openKitchen(options: KitchenOptions) {
         }
         await upkeep(async () => {
           if (run.worktree !== null) reviews.close(run.worktree);
-          await recordCost(run, issue?.labels, act, log);
+          await recordCost(run, issue, act, options.state, log);
         }, `${run.name} ended, it could not be cleared up`);
         await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
       }

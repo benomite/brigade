@@ -2,6 +2,7 @@
 
 import { created } from "../element/element.js";
 import { roleMark } from "../role-mark/role-mark.js";
+import { tokensBar } from "../tokens-by-role/tokens-by-role.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -121,6 +122,7 @@ export function card(doc, item, { epic, holder, gestures }) {
     }
     made.append(fact);
   }
+  if (item.byRole !== undefined) made.append(tokensBar(doc, item.byRole));
   if (size === "large" && item.action !== undefined) made.append(button(doc, item.action, `go to the question of #${item.ticket}`, "board-card-action", () => gestures.showCard(item.ticket)));
   return made;
 }
