@@ -9,7 +9,7 @@ import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 export type FakeIssue = { number: number; title: string; body: string; labels: string[]; comments: string[]; closed: boolean; author?: string; blockedBy?: number[]; reason?: string; saidAt?: string; closedAt?: string };
-export type FakePr = { additions?: number; deletions?: number; number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; completedAt?: string; mergedHead?: string; sha?: string; cancelled?: string[]; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
+export type FakePr = { additions?: number; deletions?: number; number: number; head: string; checks: "SUCCESS" | "FAILURE"; merged: boolean; base?: string; running?: boolean; conflicting?: boolean; log?: string; body?: string; noCi?: boolean; completedAt?: string; mergedHead?: string; sha?: string; cancelled?: string[]; closed?: string; job?: number; notes?: Array<{ path: string; start_line: number; annotation_level: string; message: string }> };
 
 export function fakeGh() {
   const issues = new Map<number, FakeIssue>();
@@ -20,7 +20,8 @@ export function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  const options = { headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, epicBranchOfRun8: "", results: new Map<string, { sha: string; conclusion: string; test?: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
+  // `closesOnMerge`: GitHub closes a merged `Closes #N` at once; false, it has not closed it yet.
+  const options = { closesOnMerge: true, headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, epicBranchOfRun8: "", results: new Map<string, { sha: string; conclusion: string; test?: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
   // What GitHub reports as a PR's head: the tip of its branch in the origin when there is one, else a made-up one.
   const tipOf = (p: FakePr) => {
     if (p.sha !== undefined) return p.sha;
@@ -120,7 +121,7 @@ export function fakeGh() {
               nodes: [...issues.values()].filter((i) => !i.closed).map((i) => ({ number: i.number, title: i.title, body: i.body, author: { login: i.author ?? "chef" }, authorAssociation: "OWNER", labels: { nodes: i.labels.map((name) => ({ name })) }, blockedBy: { nodes: (i.blockedBy ?? []).map((number) => ({ number, state: issues.get(number)?.closed ? "CLOSED" : "OPEN" })) }, comments: { totalCount: i.comments.length, nodes: i.comments.slice(-5).map((body, at, last) => ({ body, ...(at === last.length - 1 && i.saidAt !== undefined ? { createdAt: i.saidAt } : {}) })) } })), // `comments(last: 5)`, as the real query
             },
             pullRequests: {
-              nodes: prs.filter((p) => !p.merged).map((p) => ({ number: p.number, headRefName: p.head, headRefOid: p.sha ?? tipOf(p), mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: p.running === true ? "IN_PROGRESS" : "COMPLETED", conclusion: p.running === true ? null : p.checks, completedAt: p.running === true ? null : p.completedAt }] } } } }] } })),
+              nodes: prs.filter((p) => !p.merged && p.closed === undefined).map((p) => ({ number: p.number, headRefName: p.head, headRefOid: p.sha ?? tipOf(p), mergeable: p.conflicting === true ? "CONFLICTING" : "MERGEABLE", commits: { nodes: [{ commit: { checkSuites: { nodes: p.noCi === true ? [] : [{ status: p.running === true ? "IN_PROGRESS" : "COMPLETED", app: { slug: "github-actions" } }, { status: "QUEUED", app: { slug: "claude" } }] }, statusCheckRollup: p.noCi === true ? null : { state: p.checks, contexts: { nodes: [{ __typename: "CheckRun", name: "tests", status: p.running === true ? "IN_PROGRESS" : "COMPLETED", conclusion: p.running === true ? null : p.checks, completedAt: p.running === true ? null : p.completedAt }] } } } }] } })),
             },
           },
         },
@@ -165,7 +166,7 @@ export function fakeGh() {
         options.failCreates -= 1;
         throw new Error("gh pr create -R: failed to run git: fatal: Unable to read current working directory");
       }
-      if (prs.some((p) => !p.merged && p.head === flag("--head"))) throw new Error("a pull request already exists");
+      if (prs.some((p) => !p.merged && p.closed === undefined && p.head === flag("--head"))) throw new Error("a pull request already exists");
       prs.push({ number: 100 + prs.length, head: flag("--head"), checks: "SUCCESS", merged: false, base: flag("--base"), body: input ?? "" });
       if (options.createdThenFails > 0) {
         options.createdThenFails -= 1;
@@ -174,10 +175,11 @@ export function fakeGh() {
       return "";
     }
     if (args[0] === "pr" && args[1] === "edit") {
-      if (!options.lossyEdits) (prs.find((p) => !p.merged && (p.head === args[2] || String(p.number) === args[2])) as FakePr).body = input ?? "";
+      if (!options.lossyEdits) (prs.find((p) => !p.merged && p.closed === undefined && (p.head === args[2] || String(p.number) === args[2])) as FakePr).body = input ?? "";
       return "";
     }
     if (args[0] === "pr" && args[1] === "view") return JSON.stringify({ files: options.files.map((path) => ({ path })), body: prs.find((p) => p.number === n || p.head === args[2])?.body ?? "", state: prs.find((p) => p.number === n)?.merged ? "MERGED" : "OPEN" });
+    if (args[0] === "pr" && args[1] === "close") return void ((prs.find((p) => p.number === n) as FakePr).closed = flag("--comment")), "";
     if (args[0] === "pr" && args[1] === "merge") {
       if (options.failMerges > 0) {
         options.failMerges -= 1;
@@ -188,7 +190,7 @@ export function fakeGh() {
       pr.merged = true;
       pr.mergedHead = flag("--match-head-commit");
       // GitHub closes `Closes #N` only on the default branch: a child merged into an epic branch stays open.
-      if (pr.base === "main") (issues.get(Number(/^(?:cook\/(\d+)|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
+      if (pr.base === "main" && options.closesOnMerge) (issues.get(Number(/^(?:cook\/(\d+)|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
       return "";
     }
     if (args[0] === "label") return "";
