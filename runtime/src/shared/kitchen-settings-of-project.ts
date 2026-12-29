@@ -2,6 +2,7 @@ import { proofMissing, readSettings, reviewsOfOldKeys, type KitchenSettings } fr
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
+import type { StationsDeclaration } from "./stations-rule.ts";
 import { TOOLS_DECLARATION, readTools, type Tool } from "./tools-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
@@ -37,6 +38,14 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
   }
 }
 
+const stationsRow = (stations: StationsDeclaration | undefined) => ({
+  name: "stations", key: "stations",
+  value: stations === undefined ? "default: any station" : "malformed" in stations ? "malformed: no station cooks this project" : [stations.names.length ? `names: ${stations.names.join(", ")}` : "", stations.traits.length ? `traits: ${stations.traits.join(", ")}` : ""].filter(Boolean).join(" · "),
+  does: "The stations that may cook the project (.brigade/kitchen.json): a station may if its name is listed or it carries every listed trait (its settings file's traits); any other station refuses the project and says why.",
+  problems: stations !== undefined && "malformed" in stations ? [stations.malformed] : [],
+  control: undefined,
+});
+
 export type ControlOfSetting = { kind: "choice"; options: string[]; current: string } | { kind: "list"; items: string[] };
 export type ShownSettings = { header: string | null; errors: string[]; rows: { name: string; key: string; value: string; does: string; problems: string[]; control?: ControlOfSetting }[] };
 
@@ -61,6 +70,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
     rows: [
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
+      stationsRow(settings.stations),
       ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined, proofMissing(settings.reviews[i], tools.tools))),
       toolsRow,
       ...shownCloser,

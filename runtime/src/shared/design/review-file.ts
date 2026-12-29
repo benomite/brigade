@@ -1,9 +1,10 @@
 import { LIMITS, misleading } from "./limits.ts";
 import { GITHUB, readProviders, type Providers } from "../providers.ts";
+import { readStationsRule, type StationsDeclaration } from "../stations-rule.ts";
 export { LIMITS, pngProblem, visible } from "./limits.ts";
 
 export type ReviewRule = { paths: string[]; proof: string | null; judge: string; reference?: string; epic?: boolean };
-export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; warning?: string };
+export type KitchenSettings = { reviews: ReviewRule[]; providers?: Providers; stations?: StationsDeclaration; warning?: string };
 export type OldKeys = Record<string, any>;
 
 const isList = (value: unknown): value is string[] => Array.isArray(value) && value.every((one) => typeof one === "string");
@@ -65,7 +66,8 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   if ("unreadable" in providers) return providers;
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
   const reviews = [...declared, ...reviewsOfOldKeys(file as OldKeys)];
-  return { reviews, providers, ...(warning === undefined ? {} : { warning }) };
+  const stations = readStationsRule(file.stations);
+  return { reviews, providers, ...(stations === undefined ? {} : { stations }), ...(warning === undefined ? {} : { warning }) };
 }
 
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null; sample?: string; build?: string };
