@@ -62,6 +62,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings): ShownSettings
       row("ticketStore", (settings.providers ?? GITHUB).ticketStore, false, "The service that holds the project's tickets, labels and comments (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       row("codeHost", (settings.providers ?? GITHUB).codeHost, false, "The service that holds the project's code, deliveries and CI results (.brigade/kitchen.json); read-only: GitHub is the one Brigade serves today.", undefined),
       ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined, proofMissing(settings.reviews[i], tools.tools))),
+      row("engines", settings.engines?.join(", ") ?? "any engine", settings.engines === undefined, "The engines allowed to read the project's code (.brigade/kitchen.json); no agent of the project starts on another one, the station's fallback engine included.", undefined, settings.enginesProblem === undefined ? [] : [`${settings.enginesProblem}: no agent of the project starts until it is fixed`]),
       toolsRow,
       ...shownCloser,
     ],

@@ -1,3 +1,4 @@
+import type { AllowedEngines } from "../engine/index.ts";
 import { readSettings, type KitchenSettings, type Git, timedOut } from "../shared/index.ts";
 
 export async function settingsOfBase(git: Git, clone: string, base: string): Promise<KitchenSettings | { unreadable: string }> {
@@ -11,12 +12,14 @@ export async function settingsOfBase(git: Git, clone: string, base: string): Pro
 }
 
 export function watchSettings(git: Git, clone: string, base: string, say: (line: string) => void) {
-  let current: KitchenSettings | null = null, told = "";
+  let current: KitchenSettings | null = null, told = "", engines: AllowedEngines;
   return {
     settings: () => current,
+    engines: (): AllowedEngines => engines,
     async read() {
       const read = await settingsOfBase(git, clone, base);
       current = "unreadable" in read ? null : read;
+      if (!("unreadable" in read)) engines = read.enginesProblem === undefined ? read.engines : { problem: read.enginesProblem };
       const problem = "unreadable" in read ? `${read.unreadable}: nothing merges until it is fixed` : (read.warning ?? "");
       if (problem !== told && problem !== "") say(problem);
       told = problem;

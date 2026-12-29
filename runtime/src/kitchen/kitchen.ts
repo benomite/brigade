@@ -31,6 +31,7 @@ export type KitchenOptions = {
   finished?: (run: Finished) => void;
   freeMb?: () => number;
   quotaWait?: () => number | null;
+  engineBlocked?: () => string | null;
   moveTickets?: boolean;
   places: () => number; passPlaces?: number;
   settings?: () => KitchenSettings | null;
@@ -114,7 +115,7 @@ export function openKitchen(options: KitchenOptions) {
     }
     const done = parseDone(run.result);
     if (read.ahead === 0 && done !== null) {
-      if (options.quotaWait?.() != null) return (waited.add(run.name), "wait");
+      if (engineHeld()) return (waited.add(run.name), "wait");
       const proof = mask(done).trim(), ticket = await act.text(issue.number);
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
@@ -239,6 +240,7 @@ export function openKitchen(options: KitchenOptions) {
   let labelled = false, ticketsMoved = options.moveTickets === undefined;
   let stuckReasons: ReadonlyMap<number, string> = new Map();
   let notTaken: ReadonlyMap<number, string> = new Map(); const passWaits = new Set<number>(); const refusedDefects: string[] = [];
+  const engineHeld = () => options.quotaWait?.() != null || options.engineBlocked?.() != null;
   const waited = new Set<string>();
   let diskFull = false;
   let waitedQuota = false;
@@ -314,13 +316,13 @@ export function openKitchen(options: KitchenOptions) {
     diskFull = mb < 500; const repairing = new Set<number>(); if (waiting) for (const action of decided) if (action.kind === "review" && await repairsSettings(state.prs.find((pr) => pr.issue === action.issue))) repairing.add(action.issue);
     const actions = decided.filter((action) => {
       if (diskFull && ["take", "review", "manager", "supervisor"].includes(action.kind)) return false;
-      const quota = options.quotaWait?.();
-      if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
+      const quota = options.quotaWait?.(), blocked = options.engineBlocked?.() ?? null;
+      if ((quota != null || blocked !== null) && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(blocked ?? `no agent starts until ${new Date(quota as number).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
       const skipped = waiting && !(action.kind === "review" && repairing.has(action.issue)) && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved))), n = (action as { issue: number }).issue, id = `${action.kind} ${n}`;
       if (skipped && !waited.has(id)) { waited.add(id); log(`#${n} ${action.kind} skipped: kitchen.json cannot be read`); if (action.kind === "review") void saySettingsHold(commentsOf, act.comment, n).catch(() => undefined); }
       return !skipped;
     });
-    if (options.quotaWait?.() == null) waitedQuota = false;
+    if (!engineHeld()) waitedQuota = false;
     for (const issue of state.issues) issues.set(issue.number, issue);
     const prs = new Map(state.prs.map((pr) => [pr.issue, pr]));
     for (const action of actions) { if (superseded()) return; if (action.kind === "review" && live().filter(going("pass")).length >= (options.passPlaces ?? 2)) { passWaits.add(action.issue); continue; }

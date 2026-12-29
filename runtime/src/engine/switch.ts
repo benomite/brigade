@@ -3,10 +3,11 @@ import { dirname } from "node:path";
 import { readJson, writeState } from "../shared/index.ts";
 import type { Engine } from "./engine.ts";
 
-export type Choice = { engine: Engine; fallback: boolean; until: number | null } | { waitUntil: number };
+export type Choice = { engine: Engine; fallback: boolean; until: number | null } | { waitUntil: number } | { blocked: string };
+export type AllowedEngines = readonly string[] | undefined | { problem: string };
 export type EngineState = { id: string; fallback: boolean; until: number | null };
 export type EngineSwitch = {
-  choose(): Choice;
+  choose(allowed?: AllowedEngines): Choice;
   observe(engineId: string | undefined, stream: string): void;
   state(): EngineState;
 };
@@ -24,16 +25,18 @@ export function engineSwitch(options: { engines: readonly Engine[]; settings: ()
   const pick = (id: string | undefined) => options.engines.find((one) => one.id === id);
   const first = (): Engine => options.engines[0] as Engine;
   const mainOf = (): Engine => pick(options.settings().engine) ?? first();
-  const choose = (): Choice => {
+  const choose = (allowed?: AllowedEngines): Choice => {
+    if (allowed !== undefined && "problem" in allowed) return { blocked: allowed.problem };
     const settings = options.settings();
     const main = mainOf();
     const fallback = settings.fallbackEngine === main.id ? undefined : pick(settings.fallbackEngine);
     const ends = exhausted(), end = (one: Engine): number | null => { const at = ends[one.id]; return typeof at === "number" && at > now() ? at : null; };
-    const mainEnd = end(main);
-    if (mainEnd === null) return { engine: main, fallback: false, until: null };
-    const fallbackEnd = fallback === undefined ? null : end(fallback);
-    if (fallback !== undefined && fallbackEnd === null) return { engine: fallback, fallback: true, until: mainEnd };
-    return { waitUntil: Math.min(mainEnd, fallbackEnd ?? mainEnd) };
+    const permitted = (one: Engine) => allowed === undefined || allowed.includes(one.id);
+    const candidates = [main, ...(fallback === undefined ? [] : [fallback])].filter(permitted);
+    if (candidates.length === 0) return { blocked: `none of the station's engines (${[main, ...(fallback === undefined ? [] : [fallback])].map((one) => one.id).join(", ")}) is allowed` };
+    const free = candidates.find((one) => end(one) === null);
+    if (free === undefined) return { waitUntil: Math.min(...candidates.map((one) => end(one) as number)) };
+    return { engine: free, fallback: free !== main, until: free === main ? null : end(main) };
   };
   return {
     choose,
@@ -48,8 +51,24 @@ export function engineSwitch(options: { engines: readonly Engine[]; settings: ()
     },
     state() {
       const chosen = choose();
+      if ("blocked" in chosen) return { id: mainOf().id, fallback: false, until: null };
       if ("waitUntil" in chosen) return { id: mainOf().id, fallback: false, until: chosen.waitUntil };
       return { id: chosen.engine.id, fallback: chosen.fallback, until: chosen.until };
     },
   };
+}
+
+export function allowedEngines(declared: AllowedEngines, known: readonly Engine[]): AllowedEngines {
+  if (declared === undefined || "problem" in declared) return declared;
+  const unknown = declared.filter((id) => !known.some((one) => one.id === id)) ?? [];
+  if (unknown.length === 0) return declared;
+  return { problem: `.brigade/kitchen.json: "engines" names ${unknown.map((id) => JSON.stringify(id)).join(", ")}, which ${unknown.length === 1 ? "is" : "are"} not an engine of Brigade (${known.map((one) => one.id).join(", ")})` };
+}
+
+export function engineWait(sw: Pick<EngineSwitch, "choose">, allowed: AllowedEngines): string | null {
+  if (allowed === undefined) return null;
+  const chosen = sw.choose(allowed);
+  if ("blocked" in chosen) return `no agent of the project starts: ${chosen.blocked}${Array.isArray(allowed) ? `; the project allows ${allowed.join(", ")}` : ""}`;
+  if ("waitUntil" in chosen) return `no agent of the project starts until ${new Date(chosen.waitUntil).toISOString()}: every engine it allows (${(allowed as readonly string[]).join(", ")}) is out of quota`;
+  return null;
 }
