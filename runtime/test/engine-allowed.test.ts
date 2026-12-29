@@ -79,7 +79,7 @@ for (const role of ROLES) {
     const dir = repertoireTemporaire(t);
     station({ engine: "A", fallbackEngine: "B" }, (sw) => {
       let allowed: AllowedEngines = ["B"];
-      const launcher = launcherOf({ project: "demo", env: { HOME: join(dir, "home"), PATH: "/usr/bin:/bin", TMPDIR: dir, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "state") }, binary: "claude", engines: [A, B, C], switch: enginesOfProject(sw, () => allowed, [A, B, C]).switch, probes: LINUX, state: join(dir, "state"), clone: join(dir, "state", "clone"), worktrees: join(dir, "state", "wt"), hosts: () => [], portsFile: join(dir, "ports"), portOf: () => 9 });
+      const launcher = launcherOf({ project: "demo", env: { HOME: join(dir, "home"), PATH: "/usr/bin:/bin", TMPDIR: dir, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "state") }, binary: "claude", engines: [A, B, C], switch: sw, allowed: enginesOfProject(sw, () => allowed, [A, B, C]).allowed, probes: LINUX, state: join(dir, "state"), clone: join(dir, "state", "clone"), worktrees: join(dir, "state", "wt"), hosts: () => [], portsFile: join(dir, "ports"), portOf: () => 9 });
       assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
       const calibration = { model: "sonnet", effort: "low" };
       assert.equal(launcher.launch(role, dir, false, calibration, "input").engine, "B");
@@ -98,7 +98,7 @@ test("at startup the station's engines are checked for their safeguards even whi
   const unsafe: Engine = { ...A, safeguards: {} };
   const sw = engineSwitch({ engines: [unsafe, B], settings: () => ({ engine: "A" }), file: join(dir, "quota.json"), now: () => 1_000 });
   const unread: AllowedEngines = { problem: "`.brigade/kitchen.json` has not been read yet" };
-  const place = { project: "demo", env: { HOME: join(dir, "home"), PATH: "/usr/bin:/bin", TMPDIR: dir, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "state") }, binary: "claude", switch: enginesOfProject(sw, () => unread, [unsafe, B]).switch, probes: LINUX, state: join(dir, "state"), clone: join(dir, "state", "clone"), worktrees: join(dir, "state", "wt"), hosts: () => [], portsFile: join(dir, "ports"), portOf: () => 9 };
-  const launcher = launcherOf({ ...place, stationSwitch: sw });
+  const place = { project: "demo", env: { HOME: join(dir, "home"), PATH: "/usr/bin:/bin", TMPDIR: dir, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "state") }, binary: "claude", switch: sw, allowed: enginesOfProject(sw, () => unread, [unsafe, B]).allowed, probes: LINUX, state: join(dir, "state"), clone: join(dir, "state", "clone"), worktrees: join(dir, "state", "wt"), hosts: () => [], portsFile: join(dir, "ports"), portOf: () => 9 };
+  const launcher = launcherOf(place);
   assert.match("refused" in launcher ? launcher.refused : "", /^no agent launched: engine A cannot supply the safeguard/);
 });

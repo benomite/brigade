@@ -19,7 +19,6 @@ export function enginesOfProject(sw: EngineSwitch, declared: () => AllowedEngine
   const allowed = () => allowedEngines(declared(), known);
   return {
     allowed,
-    switch: { ...sw, choose: () => sw.choose(allowed()) },
     waiting: () => engineWait(sw, allowed()),
     quotaWait: (): number | string | null => {
       const chosen = sw.choose(allowed());
