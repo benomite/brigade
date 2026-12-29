@@ -1,6 +1,6 @@
 # What leaves the machine
 
-For a project that declares `"engines"` in `.brigade/kitchen.json`, this page says what still goes out of the station while its agents work, and what never does. The project's settings in the app show the same list in a row named "what leaves the machine".
+For a project that declares `"engines"` in `.brigade/kitchen.json`, this page says what still goes out of the station while its agents work, and what never does. `shownKitchenSettings` shows the same list in a row named "what leaves the machine" when it is given the calculation; the app does not give it yet.
 
 ## What goes out
 
