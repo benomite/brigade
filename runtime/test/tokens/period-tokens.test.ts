@@ -18,7 +18,11 @@ function station(lines: string[]): string {
 
 const sentBack = (when: number) => ({ author: "kitchen", body: "Sent back to a cook (try 1/3): red CI", at: when });
 const host = {
-  mergedPrs: async () => [
+  queue: async () => ({ issues: [], prs: [], epicBranches: [7] }),
+  mergedPrs: async (target: string) => target === "epic/7" ? [
+    { number: 6, opened: "", merged: new Date(at(30, 11)).toISOString(), branch: "cook/14" },
+    { number: 7, opened: "", merged: new Date(at(29, 11)).toISOString(), branch: "cook/10" },
+  ] : [
     { number: 1, opened: "", merged: new Date(at(30, 9)).toISOString(), branch: "cook/10" },
     { number: 2, opened: "", merged: new Date(at(28, 9)).toISOString(), branch: "cook/11" },
     { number: 3, opened: "", merged: new Date(at(20, 9)).toISOString(), branch: "cook/12" },
@@ -56,13 +60,13 @@ test("the work of a period counts tickets merged, sends back, and tickets taken 
     run("e", at(29, 10), "cook", 12, 1),
   ]);
   const read = JSON.parse(await periodTokens(root, "shop", "main", host, NOW));
-  assert.deepEqual(read.day.work, { merged: 1, sentBack: 1, reworked: 1 });
-  assert.deepEqual(read.week.work, { merged: 2, sentBack: 2, reworked: 2 });
+  assert.deepEqual(read.day.work, { merged: 2, sentBack: 1, reworked: 1 });
+  assert.deepEqual(read.week.work, { merged: 3, sentBack: 2, reworked: 2 });
 });
 
 test("a project with no run yet reads as zero", async () => {
   const root = mkdtempSync(join(tmpdir(), "period-"));
-  const read = JSON.parse(await periodTokens(root, "shop", "main", { mergedPrs: async () => [], comments: async () => [] }, NOW));
+  const read = JSON.parse(await periodTokens(root, "shop", "main", { queue: async () => ({ issues: [], prs: [], epicBranches: [] }), mergedPrs: async () => [], comments: async () => [] }, NOW));
   assert.equal(read.week.total, 0);
   assert.deepEqual(read.week.work, { merged: 0, sentBack: 0, reworked: 0 });
 });
