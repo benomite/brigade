@@ -148,7 +148,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   `Try again`. Claude Code must be logged in on this computer before a project opens (`claude auth status`).
   **On GitLab** (docs/captures/5759/direction.md): a `GitHub | GitLab` switch sits at the top of the screen, GitHub the default, so the
   GitHub flow is the one above, unchanged. With GitLab picked, the screen asks for the GitLab sign-in (`glab auth login`, in the
-  browser, `app/src/vue/addition-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
+  browser, `app/src/vue/add-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
   that has nothing on GitHub — then lists the gitlab.com projects of the account (`glab api`, `app/src/account/projects/repositories-gitlab.ts`,
   bridge `depotsGitLab`; a link or `group/subgroup/project` pasted is read by `lireUnProjetGitLab`). One click clones it from
   gitlab.com with the computer's git, which holds the GitLab sign-in (`account/git-sign-in.ts`), and the tickets follow the code.
@@ -179,7 +179,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
 - **A repository you cannot write to** opens read-only: the rail is read, no gesture is offered, and one line gives
   `how to get write access` and `fork it` (`app/src/read-only.ts`).
 
-Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue/read-only/`.
+Code: `app/src/vue/add-project/`, `app/src/vue/project/`, `app/src/vue/read-only/`.
 
 ## All projects
 
@@ -189,7 +189,7 @@ The app opens on **All projects** (the round **T** tile), in the approved look (
   parked for someone other than the chef, `N tickets parked: the kitchen stopped on them`, never `No ticket needs a human`;
   with nothing waiting anywhere, that one line is `No ticket needs a human`. A project that could not be read (its last
   reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
-- **What awaits you** (`home-of-projects.js`, #6432): under the head, every TODO card of every project read, one block per
+- **What awaits you** (`home/hold-the-home.js`, #6432): under the head, every TODO card of every project read, one block per
   project — its name and color, then its TODO as it sits at the top of the project (`kitchen/kitchen.js`), every card
   unfolded: its ticket, its question, who and until when, and its buttons (the recommended one is not filled with the
   accent here). A click on a choice answers from Home; the ticket's number opens the project and the card's sheet, a design

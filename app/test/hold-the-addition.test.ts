@@ -1,8 +1,7 @@
-// L'écran « Add a project » : ses dépôts, un dépôt choisi ou collé (vue/addition-of-project.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { holdTheAddition } from "../src/vue/addition-of-project.js";
-import { holdTheOpening } from "../src/vue/opening-of-project.js";
+import { holdTheAddition } from "../src/vue/add-project/hold-the-addition.js";
+import { holdTheOpening } from "../src/vue/project/hold-the-opening.js";
 import { Fake } from "./helpers/false-vue.ts";
 import { documentOfFakes } from "./helpers/document-of-fakes.ts";
 

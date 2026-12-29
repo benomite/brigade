@@ -1,9 +1,7 @@
-// #3925, puis #4627 : la veille du rail se relit toutes les 60 s (5 s en #3925 : 8 658 demandes comptées par heure sous une
-// cuisine affairée, le quota entier du compte), une lecture ne reste fraîche que 55 s.
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { openStandbyOfBoard, holdReadsOfBoard } from "../../../src/board/rail.ts";
-import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../../../src/vue/served/freshness.ts";
+import { FRESHNESS_MAX_OF_A_READ_MS, INTERVAL_OF_THE_STANDBY_MS } from "../../../src/vue/projects-served/freshness.ts";
 
 const REPOSITORY = "acme/kitchen";
 const T0 = Date.parse("2026-11-20T10:00:00Z");

@@ -101,3 +101,10 @@ export function setRepositoryHeld(doc, { acces: access, clone, refus: refusal, w
   }
   return pose;
 }
+
+/** @param {Fabrique} doc @param {HTMLElement} container @param {{ acces?: Access | null, clone?: Clone | null, refus?: Refusal | null, worktree?: Failure | null } | undefined} seenOne @param {(url: string) => unknown} authorize */
+export function setTheRepositoryHeldOfProject(doc, container, seenOne, authorize) {
+  const retained = setRepositoryHeld(doc, { acces: seenOne?.acces ?? null, clone: seenOne?.clone ?? null, refus: seenOne?.refus ?? null, worktree: seenOne?.worktree ?? null, maintenant: Date.now(), copier: (command) => void navigator.clipboard.writeText(command), ouvrir: (url) => void authorize(url) });
+  container.hidden = retained === null;
+  container.replaceChildren(...(retained === null ? [] : [retained]));
+}

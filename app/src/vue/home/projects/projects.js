@@ -8,7 +8,7 @@ export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 
 /** @typedef {import("../../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {"cooking" | "waiting" | "parked" | "held" | "stuck" | "paused" | "idle" | "breaker" | "stopped"} StateOfProject */
-/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string, puces?: import("../../addition-project/services.js").Chip[] }} ProjectOfBlock */
+/** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string, puces?: import("../../add-project/services.js").Chip[] }} ProjectOfBlock */
 /** @typedef {{ ouvrir(name: string): void, ajouter(): void, pastille?(said: string, your: string): any }} ActionsOfBlock */
 
 /** @type {Record<StateOfProject, { dit: string, ton: string }>} */

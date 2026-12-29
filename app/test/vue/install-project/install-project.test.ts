@@ -1,9 +1,3 @@
-// Un projet dont la mise en place vient de passer, qu'aucune station ne sert (#3400, épique #3396) : sa page demande
-// aussitôt quelle station le sert, cet ordinateur en tête. D'abord l'état tenu et la question devant un faux document ;
-// puis la vue jouée entière (vue.js tel qu'il est, un faux pont) : « Add a project », un dépôt choisi et donné à une station
-// du compte hors ligne, sa mise en place lue pas faite ; sa PR de mise en place mergée, la lecture suivante le dit prêt —
-// aucune station ne le sert, la question vient, et « this computer » l'ajoute à la liste que sert cet ordinateur, le geste
-// de Settings (`servirUnProjet`).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../../../src/bar.ts";
@@ -15,12 +9,11 @@ import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
 import type { SeenOfStations } from "../../../src/stations/stations.ts";
 import type { Terminal } from "../../../src/terminals.ts";
-import { CLOSE, NOBODY, LATER, setTheRequestOfStation, QUESTION, SERVED_HERE, SERVED_BY, holdTheRequestsOfStation } from "../../../src/vue/installation-project/installation-project.js";
+import { CLOSE, NOBODY, LATER, setTheRequestOfStation, QUESTION, SERVED_HERE, SERVED_BY, holdTheRequestsOfStation } from "../../../src/vue/install-project/install-project.js";
 import { HERE, type Choice } from "../../../src/vue/stations/choice.js";
 import { Fake, playTheVue, type Played, type Answers, repos } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
-// La question posée devant le faux document : ce qu'elle rend est un `Faux`.
 const set = (...args: Parameters<typeof setTheRequestOfStation>) => setTheRequestOfStation(...args) as unknown as Fake;
 const REPOSITORY = "chef/secondes";
 const buttons = (or: Fake) => or.dessous("button").filter(({ className }) => className !== "aide").map(({ textContent }) => textContent);
@@ -123,14 +116,12 @@ describe("ce que la page dit", () => {
   });
 });
 
-// La vue jouée entière.
 const PATH = "/home/chef/.config/brigade/app.json";
 const A = "2026-11-12T10:04:12.000Z";
 const SECOND: Terminal = { id: 1, projet: "secondes", genre: "second", titre: "second · claude", note: "", arrete: false };
 const MISSING = { ready: false, missingBindings: ["Gates"], missingLabels: ["fire"] };
 const READY = { ready: true, missingBindings: [], missingLabels: [] };
 const NO_STATION = { a: A, stations: [] } as unknown as SeenOfStations;
-// Une station du compte, hors ligne depuis hier : choisie, elle ne sert le projet qu'à son retour.
 const ATELIER: StationRecorded = {
   id: "g1",
   name: "atelier",
@@ -156,7 +147,6 @@ const startup = (stations: SeenOfStations | undefined) => () => ({
   calibrage: { modeles: MODELS, efforts: EFFORTS },
   ...(stations === undefined ? {} : { stations }),
 });
-// Le rail de secondes, lu sur GitHub : ses tickets fire attendent, aucun cook.
 const facts = (): Facts => ({
   etat: "ouverte",
   lu: A,
@@ -165,8 +155,6 @@ const facts = (): Facts => ({
 });
 const request = (vue: Played) => vue.element("installation-projet");
 
-// « Add a project », le dépôt chef/secondes, sa page ouverte, sa mise en place lue pas faite.
-// `merger()` : la PR de mise en place mergée, la lecture suivante du rail la relit.
 async function seconds(answers: Answers = {}, stations: SeenOfStations | null = NO_STATION) {
   let ready = false;
   let vue: Played | undefined;

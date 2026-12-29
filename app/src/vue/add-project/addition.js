@@ -237,7 +237,9 @@ function signInToGitLabSaid(doc, connection, action) {
   return [actions(doc, [button]), ...(connection !== undefined && "refus" in connection ? [lineError(doc, sentence(doc, "span", connection.refus), connection.detail, { classe: "refus" })] : [])];
 }
 /**
- * @param {Fabrique} doc @param {Opening} opening @param {{ connexion?: Connection, gitlab?: import("./gitlab.js").StateOfGitLab }} state
+ * @param {Fabrique} doc
+ * @param {Opening} opening
+ * @param {{ connexion?: Connection, gitlab?: import("./gitlab.js").StateOfGitLab }} state
  * @param {{ ouvrir: (station: string, project: string, repository: string, base?: string, where?: Where) => void, seConnecter: () => void, seConnecterAGitLab?: () => void, seConnecterAClaude?: () => void, ouvrirLaPage: (url: string) => void }} action
  */
 export function openingSaid(doc, opening, state, action) {

@@ -1,10 +1,9 @@
 // @ts-check
-import { holdTheKnowledge } from "./know-how/know-how.js";
+import { holdTheKnowledge } from "./know-how.js";
 
-// Le savoir-faire de chaque projet (know-how/), tenu une fois par projet : lu sur GitHub par le process principal.
 /**
  * @param {Document} document
- * @param {{ pont: import("./bridge.d.ts").Bridge, reposer: (project: { nom: string }, keep?: boolean) => void }} env
+ * @param {{ pont: import("../bridge.d.ts").Bridge, reposer: (project: { nom: string }, keep?: boolean) => void }} env
  */
 export function holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: rest }) {
   /** @type {Map<string, ReturnType<typeof holdTheKnowledge>>} */

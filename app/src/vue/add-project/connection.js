@@ -28,8 +28,11 @@ export function actions(doc, buttons) {
 }
 
 /**
- * @param {Fabrique} doc @param {Connection | undefined} connection @param {string} wording
- * @param {{ seConnecter: () => void, ouvrirLaPage: (url: string) => void }} action @param {{ recommande?: boolean, sorte?: import("../components/button/button.js").Kind }} [options]
+ * @param {Fabrique} doc
+ * @param {Connection | undefined} connection
+ * @param {string} wording
+ * @param {{ seConnecter: () => void, ouvrirLaPage: (url: string) => void }} action
+ * @param {{ recommande?: boolean, sorte?: import("../components/button/button.js").Kind }} [options]
  */
 export function connectionSaid(doc, connection, wording, action, { recommande: recommended = true, sorte: kind } = {}) {
   const inRoute = connection !== undefined && ("enRoute" in connection || "code" in connection);

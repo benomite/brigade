@@ -7,9 +7,9 @@ import { PALETTE } from "../src/colors.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import type { Opening } from "../src/first-launch.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { ADD, EXPECTED, NO, CLONE_IN, PASTE, SINCE_ONE_COMPUTER, UNREADABLE, READING, SEARCH, REREAD, WITHOUT_ACCOUNT, TITLE, NO_REPOSITORY, CREATE_ON_GITHUB, NEW_REPOSITORY_PAGE, REFRESH } from "../src/vue/addition-project/addition.js";
-import { ITSELF_CONNECT } from "../src/vue/addition-project/account.js";
-import { NOT_ONE_REPOSITORY } from "../src/vue/addition-project/step-project.js";
+import { ADD, EXPECTED, NO, CLONE_IN, PASTE, SINCE_ONE_COMPUTER, UNREADABLE, READING, SEARCH, REREAD, WITHOUT_ACCOUNT, TITLE, NO_REPOSITORY, CREATE_ON_GITHUB, NEW_REPOSITORY_PAGE, REFRESH } from "../src/vue/add-project/addition.js";
+import { ITSELF_CONNECT } from "../src/vue/add-project/account.js";
+import { NOT_ONE_REPOSITORY } from "../src/vue/add-project/step-project.js";
 import { RETRY } from "../src/vue/lexicon/lexicon.js";
 import { type Fake, type Played, playTheVue, type Answers, repos } from "./helpers/false-vue.ts";
 

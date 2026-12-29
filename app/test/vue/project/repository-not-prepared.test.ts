@@ -1,7 +1,6 @@
-// L'avis d'un projet pas préparé pour Brigade (#2628) : préparé, pas préparé, en route, raté.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { afterTheRead, IN_ROUTE, UNKNOWN, sentenceOfRefusal, setOpinionOfRepository, PREPARE, RETRY, type State } from "../../../src/vue/page-project/repository-not-prepare.js";
+import { afterTheRead, IN_ROUTE, UNKNOWN, sentenceOfRefusal, setOpinionOfRepository, PREPARE, RETRY, type State } from "../../../src/vue/project/repository-not-prepared.js";
 import { setOpinionOfTodo } from "../../../src/vue/todo/opinion-todo.js";
 import { Fake } from "../../helpers/false-vue.ts";
 

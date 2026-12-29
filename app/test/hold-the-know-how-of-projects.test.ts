@@ -1,7 +1,6 @@
-// Le savoir-faire de chaque projet, tenu une fois par projet (vue/knowledge-of-projects.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { holdTheKnowledgeOfProjects } from "../src/vue/knowledge-of-projects.js";
+import { holdTheKnowledgeOfProjects } from "../src/vue/know-how/hold-the-know-how-of-projects.js";
 import { documentOfFakes } from "./helpers/document-of-fakes.ts";
 
 describe("the know-how of the projects", () => {

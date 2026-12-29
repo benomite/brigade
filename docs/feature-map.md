@@ -12,7 +12,7 @@ All the projects on one page: who is at work, what needs a human, the stations o
 
 - Reach: open the app, or click `Home` in the left bar.
 - Screens: `tous-les-projets`, `tous-les-projets-telephone`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
-- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/home-of-projects.test.ts`
+- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/hold-the-home.test.ts`
 
 ## Left bar
 
@@ -52,7 +52,7 @@ Pick one of the account's repositories with a click; the app prepares it and say
 
 - Reach: `Add a project` in the left bar.
 - Screens: `ajout`, `ajout-claude-non-connecte`, `ajout-gitlab`, `ajout-gitlab-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
-- Tests: `app/test/addition-of-project.test.ts`, `app/test/addition.test.ts`
+- Tests: `app/test/hold-the-addition.test.ts`, `app/test/addition.test.ts`
 
 ## Onboarding of a project
 
@@ -157,7 +157,7 @@ The project's lessons: list, edit in place, remove.
 
 - Reach: a project, then `Know-how`.
 - Screens: `savoir-faire-liste`, `savoir-faire-edition`, `savoir-faire-vide`
-- Tests: `app/test/knowledge-of-projects.test.ts`
+- Tests: `app/test/hold-the-know-how-of-projects.test.ts`
 
 ## Settings tab
 

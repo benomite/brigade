@@ -1,7 +1,6 @@
-// L'ouverture d'un projet (vue/open-project.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { holdTheOpeningOfProject } from "../src/vue/open-project.js";
+import { holdTheOpeningOfProject } from "../src/vue/project/hold-the-opening-of-project.js";
 
 const rig = (terminals: { id: number; genre: string }[] = [], refus?: string) => {
   const calls: string[] = [];

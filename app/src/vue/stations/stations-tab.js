@@ -1,4 +1,4 @@
-// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu et les gestes.
+// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (components/element/element.js), ce qu'elle a lu et les gestes.
 
 import { buttonAction } from "../components/action-button/action-button.js";
 import { created } from "../components/element/element.js";

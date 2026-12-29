@@ -1,7 +1,6 @@
-// L'accueil : ses projets, sa tête, sa question (vue/home-of-projects.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { holdTheHome, colorOfTheHome } from "../src/vue/home-of-projects.js";
+import { holdTheHome, colorOfTheHome } from "../src/vue/home/hold-the-home.js";
 import { setBlockOfProjects } from "../src/vue/home/projects/ProjectsBlock.js";
 import { Fake } from "./helpers/false-vue.ts";
 import { documentOfFakes } from "./helpers/document-of-fakes.ts";
@@ -86,7 +85,6 @@ describe("the home", () => {
   });
 });
 
-// #5638 : la cuisine de cet ordinateur arrêtée n'est jamais dite « idle ».
 const IDLE = { nom: "brigade-demo", ton: "vert", dit: "nothing cooking, nothing waits for you", survol: "" };
 const buttonOf = (root: Fake, label: string) => root.dessous("button").find(({ textContent }) => textContent === label);
 describe("this computer's kitchen, stopped", () => {
@@ -147,7 +145,6 @@ describe("the cards to look at on the home", () => {
   });
 });
 
-// #6432: the home lists every TODO card of every project, as at the top of the project, and its rows never contradict its head.
 const asking = (ticket: number, question: string, extra: object = {}) => ({ ticket, titre: `Ticket ${ticket}`, parque: { chef: true, qui: "the chef", quoi: question, jusqua: null }, todo: { sorte: "product-question", question, choix: [{ texte: "Yes" }, { texte: "No" }], recommandation: { rang: 2 }, prixDuTexte: "" }, ...extra });
 const read = (cooks: number, cards: object[], extra: object = {}) => ({ tableau: { haut: { ligne: { cooks, readAt: 1 } }, compteurs: [], rail: { colonnes: [{ nom: "On the rail", ton: "gris", compte: String(cards.length), cartes: cards }] }, ...extra } }) as never;
 const entries = (root: Fake) => root.descendants().filter(({ className }) => className === "entree-du-todo");

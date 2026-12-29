@@ -3,7 +3,7 @@
 import { buttonAction } from "../components/action-button/action-button.js";
 import { hover } from "../components/hover/hover.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { connectionSaid } from "../addition-project/connection.js";
+import { connectionSaid } from "../add-project/connection.js";
 import { NOT_STILL } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */

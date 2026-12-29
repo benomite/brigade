@@ -1,7 +1,7 @@
 // @ts-check
 import { button } from "../components/button/button.js";
 import { THIS_COMPUTER } from "../lexicon/lexicon.js";
-import { connectionSaid } from "../addition-project/connection.js";
+import { connectionSaid } from "../add-project/connection.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Prerequisites} Prerequisites */
@@ -29,8 +29,9 @@ const stateSaid = (one) => {
 };
 
 /**
- * @param {HTMLElement} place @param {Fabrique} doc
- * @param {{ pont: BridgeOfWelcome, apres: () => void }} options `apres`: the newcomer goes on.
+ * @param {HTMLElement} place
+ * @param {Fabrique} doc
+ * @param {{ pont: BridgeOfWelcome, apres: () => void }} options
  */
 export async function holdWelcome(place, doc, { pont: bridge, apres: after }) {
   /** @param {string} tag @param {string} className @param {string} [text] */

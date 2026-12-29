@@ -1,8 +1,7 @@
-// Le premier lancement : l'ouverture d'un dépôt et la connexion à GitHub (vue/opening-of-project.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { holdTheOpening } from "../src/vue/opening-of-project.js";
-import { openingSaid } from "../src/vue/addition-project/addition.js";
+import { holdTheOpening } from "../src/vue/project/hold-the-opening.js";
+import { openingSaid } from "../src/vue/add-project/addition.js";
 import { documentOfFakes } from "./helpers/document-of-fakes.ts";
 import type { Fake } from "./helpers/false-vue.ts";
 

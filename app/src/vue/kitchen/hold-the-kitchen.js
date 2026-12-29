@@ -1,6 +1,6 @@
 // @ts-check
 import { hover } from "../components/hover/hover.js";
-import { setRepositoryHeld } from "../installation-project/repository-held.js";
+import { setTheRepositoryHeldOfProject } from "../install-project/repository-held.js";
 import { CANCEL, READ_OF } from "../lexicon/lexicon.js";
 import { inMovement, holdTheMove } from "./move-of-kitchen.js";
 
@@ -196,9 +196,7 @@ export function holdTheKitchen(env) {
     else lineOfStationsOfProject.textContent = readEntries ? `No station cooks ${project.nom} yet.` : READ_OF("your stations on GitHub");
     setTheMove(project, or, inProgress, readEntries);
     const seenOne = env.projectSeen(project);
-    const retained = setRepositoryHeld(document, { acces: seenOne?.acces ?? null, clone: seenOne?.clone ?? null, refus: seenOne?.refus ?? null, worktree: seenOne?.worktree ?? null, maintenant: Date.now(), copier: (command) => void navigator.clipboard.writeText(command), ouvrir: (url) => void brigade.autoriserSurGitHub(url) });
-    repositoryHeld.hidden = retained === null;
-    repositoryHeld.replaceChildren(...(retained === null ? [] : [retained]));
+    setTheRepositoryHeldOfProject(document, repositoryHeld, seenOne, (url) => brigade.autoriserSurGitHub(url));
     const saysByTheAlert = (seenOne?.acces ?? seenOne?.worktree?.acces ?? seenOne?.refus ?? null) !== null;
     const rows = env.narrow() && env.tabOf(project) !== env.tabRail;
     const onStations = env.tabOf(project) === env.tabStations;
