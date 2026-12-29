@@ -1,8 +1,0 @@
-{
-  "question": "How should the app show tokens by role on the card, the sheet and the project?",
-  "sketches": [
-    { "letter": "A", "name": "One line, one bar", "image": "a.png", "reason": "The card keeps its one-row tags and adds the total with a thin bar split by role; the sheet shows the split by role; the project gets one band with day and week, the work bought and the tokens on no ticket. Least new surface, and the role marks keep their colors.", "recommended": true },
-    { "letter": "B", "name": "Roles on the card", "image": "b.png", "reason": "The card names its top roles with their mark and amount; the sheet is a table by role and by try; the project is a table by role for today and the week, with the cost per merged ticket. Most exact, but the card's row grows.", "recommended": false },
-    { "letter": "C", "name": "A Tokens tab", "image": "c.png", "reason": "The card only shows its total; the sheet has a Tokens section; the project gets its own tab with the week day by day, by role, the work bought and the tokens on no ticket. Most room to read, one more tab to open.", "recommended": false }
-  ]
-}
