@@ -7,7 +7,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/design/chef-approval.ts";
+import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type AskingKitchen, type ChefKitchen } from "../src/design/chef-approval.ts";
 import { OPENING, requestBody, reviewState, standingReview, type Said } from "../src/shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
 import { readDiagram } from "../src/shared/design/diagram.ts";
@@ -206,9 +206,9 @@ test("a request with no fingerprint, posted before #4878, never approves: the ch
   const head = commit({ "risk/a.ts": "changed" }, "work");
   const comments: Array<string | { author?: string; body: string }> = [old(100, null), "merge"].map((body) => ({ body }));
   const merged: string[] = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments as Array<{ body: string }>, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments as Array<{ body: string }>, merge: async (_one, _pr, at) => void merged.push(at), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, head);
@@ -226,9 +226,9 @@ test("the request to the judge carries the pass's diagram and question, kept as 
   sh(clone, "checkout", "-q", "-b", "work");
   const head = commit({ "risk/a.ts": "changed" }, "work");
   const comments: Array<{ body: string }> = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {},
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   const diagram = { before: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } };
@@ -245,10 +245,10 @@ test("a diagram that is not the delivery's change is refused like a wrong proof,
   sh(clone, "checkout", "-q", "-b", "work");
   const head = commit({ "risk/a.ts": "changed", "other/b.rs": "changed" }, "work");
   const comments: Array<{ body: string }> = [];
-  const moves: string[] = [];
-  const kitchen: ChefKitchen = {
+  const moves: string[] = [], refusals: string[] = [];
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async (_n: number, add: string[]) => void moves.push(...add), open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {},
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {}, refuse: async (reason) => void refusals.push(reason),
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   const drawn = (...files: string[]) => JSON.stringify({ before: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } });
@@ -258,9 +258,9 @@ test("a diagram that is not the delivery's change is refused like a wrong proof,
   comments.length = 0;
   moves.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn("risk/a.ts", "other/b.rs", "docs/ghost.md") + "\n```");
-  assert.deepEqual(moves, ["in-pass"]);
-  assert.match(comments[0]?.body as string, /parts naming a file the delivery does not change: Reader/);
-  assert.equal(standingReview(comments.map((one) => one.body)), null);
+  assert.deepEqual(moves, []);
+  assert.deepEqual(comments, []);
+  assert.match(refusals.splice(0)[0] as string, /parts naming a file the delivery does not change: Reader/);
   comments.length = 0;
   moves.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n{\n```\nlater:\n```diagram\n" + drawn("risk/a.ts", "other/b.rs") + "\n```\nVERDICT: merge");
@@ -271,10 +271,27 @@ test("a diagram that is not the delivery's change is refused like a wrong proof,
   assert.deepEqual(moves, ["parked:chef", "approved"]);
   comments.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn("risk/a.ts") + "\n```");
-  assert.match(comments[0]?.body as string, /no changed part covers: other\/b\.rs/);
+  assert.match(refusals.splice(0)[0] as string, /no changed part covers: other\/b\.rs/);
   comments.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n{\n```");
-  assert.match(comments[0]?.body as string, /not valid JSON/);
+  assert.match(refusals[0] as string, /not valid JSON/);
+});
+
+test("a delivery with no risk zone is merged even when the pass's diagram does not cover its files (#6600)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const head = commit({ "other/b.rs": "changed" }, "work");
+  const merged: string[] = [], refusals: string[] = [];
+  const kitchen: AskingKitchen = {
+    act: { comment: async () => "", labels: async () => {}, open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => [], merge: async (_one, _pr, at) => void merged.push(at), log: () => {}, refuse: async (reason) => void refusals.push(reason),
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
+  const part = { id: "a", name: "Reader", files: ["docs/ghost.md"], change: "changed" };
+  const drawn = JSON.stringify({ before: { parts: [part], links: [] }, after: { parts: [part], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } });
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn + "\n```");
+  assert.deepEqual(merged, [head]);
+  assert.deepEqual(refusals, []);
 });
 
 test("the chef's approval holds after the base is merged in and a tool's file is committed, and is asked again, naming the file, when the delivery's own content changes (#6120, 1, 2)", async () => {
@@ -283,9 +300,9 @@ test("the chef's approval holds after the base is merged in and a tool's file is
   const first = commit({ "risk/a.ts": "a\nb\n" }, "work");
   const comments: Array<{ body: string }> = [];
   const merged: string[] = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, first);
@@ -343,10 +360,10 @@ test("while the design review is on, a lone ticket with no proof goes from the p
   const merged: string[] = [];
   const labels: string[][] = [];
   const posted: string[] = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void labels.push([add.join(), remove.join()]), open: async () => 0 },
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
-    comments: async () => [], merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+    comments: async () => [], merge: async (_one, _pr, at) => void merged.push(at), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, head);
@@ -367,10 +384,10 @@ test("a repair-main approved with an unseen proof is merged with one line saying
   sh(clone, "push", "-q", "origin", "risky");
   const run = async (labels: string[], at: string, branch: string) => {
     const merged: string[] = [], posted: string[] = [], moved: string[][] = [];
-    const kitchen: ChefKitchen = {
+    const kitchen: AskingKitchen = {
       act: { comment: async (_n: number, body: string) => (posted.push(body), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void moved.push([add.join(), remove.join()]), open: async () => 0 },
       git, clone, base: "main", branch, zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
-      comments: async () => [], merge: async (_one, _pr, sha) => void merged.push(sha), log: () => {},
+      comments: async () => [], merge: async (_one, _pr, sha) => void merged.push(sha), log: () => {}, refuse: async () => {},
     };
     await mergeOrAsk(kitchen, { number: 1, title: "t", labels, trusted: true, dependsOn: [] }, 100, at);
     return { merged, posted, moved };
@@ -393,10 +410,10 @@ test("a request to a named judge: another person's `merge` merges nothing and th
   sh(clone, "push", "-q", "origin", "work");
   const comments: Array<{ author?: string; body: string }> = [];
   const merged: string[] = [], labels: string[][] = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ author: "kitchen", body: `${body}${tail}` }), ""), labels: async (_n: number, add: string[] = [], remove: string[] = []) => void labels.push([add.join(), remove.join()]), open: async () => 0 },
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, judges: { zone: () => "alice", release: "chef", design: () => "chef" },
-    comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+    comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   const pr = { number: 100, issue: 1, checks: "success", conflicting: false } as unknown as Parameters<typeof onChefAnswer>[2];
@@ -451,9 +468,9 @@ test("the chef is asked again only when a file the rule covers changed since the
   sh(clone, "checkout", "-q", "-b", "work");
   const comments: Array<{ body: string }> = [];
   const merged: string[] = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {},
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async (_one, _pr, at) => void merged.push(at), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, commit({ "risk/a.ts": "a\nmine\n", "docs.md": "d-mine\n" }, "work"));
@@ -495,10 +512,10 @@ test("with screens no display could show, the chef is asked again only when a ri
   const { clone, sh, commit, git } = repository();
   sh(clone, "checkout", "-q", "-b", "work");
   const comments: Array<{ body: string }> = [];
-  const kitchen: ChefKitchen = {
+  const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, design: { reviews: reviewsOfOldKeys({ risk: ["risk/"], design: "chef", screens: ["app/vue/"] }) },
-    comments: async () => comments, merge: async () => assert.fail("never merged unseen"), log: () => {},
+    comments: async () => comments, merge: async () => assert.fail("never merged unseen"), log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass", "approved"], trusted: true, dependsOn: [] };
   await mergeOrAsk(kitchen, issue, 100, commit({ "app/vue/card.txt": "screen", "lib/x.ts": "x" }, "work"));
