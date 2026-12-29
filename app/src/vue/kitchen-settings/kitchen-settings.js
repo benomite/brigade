@@ -1,19 +1,26 @@
 // @ts-check
-// The settings the kitchen applies to a project, in its Settings: one row (components/setting) per setting, with its
-// value, `default: …` when the project leaves it so, one line on what it does, and its control: changing it proposes a pull request on the
-// project, and the row keeps showing the value of the base branch until it is merged. `shown` is the bridge's `reglagesDeLaCuisine`: plain strings, built in the main process.
 
 import { rowOfSetting, saysOfSetting } from "../components/setting/setting.js";
 import { lineError } from "../components/line-error/line-error.js";
 
-/** @param {any} doc @param {string} tag @param {string} text @param {string} [className] */
+/**
+ * @param {any} doc
+ * @param {string} tag
+ * @param {string} text
+ * @param {string} [className]
+ */
 const block = (doc, tag, text, className = "") => Object.assign(doc.createElement(tag), { textContent: text, className });
 
 /** @typedef {import("../../../../runtime/src/shared/kitchen-settings-of-project.ts").ShownSettings} ShownSettings */
 /** @typedef {{ key: string, value: string | string[] }} Change */
 /** @typedef {{ enCours: string } | { pr: string, numero: number } | { refus: string, detail?: string }} State */
 
-/** @param {any} doc @param {ShownSettings["rows"][number]} one @param {State | undefined} state @param {(change: Change) => void} change */
+/**
+ * @param {any} doc
+ * @param {ShownSettings["rows"][number]} one
+ * @param {State | undefined} state
+ * @param {(change: Change) => void} change
+ */
 function controlOf(doc, one, state, change) {
   const control = one.control;
   if (control === undefined) return [];
@@ -29,7 +36,6 @@ function controlOf(doc, one, state, change) {
     });
     return [field];
   }
-  // One entry per line; applies when the field is left or changed, like every other control.
   const field = doc.createElement("textarea");
   field.ariaLabel = `${one.name}, one per line`;
   field.disabled = busy;
@@ -40,7 +46,8 @@ function controlOf(doc, one, state, change) {
 }
 
 /**
- * @param {any} doc @param {ShownSettings} shown
+ * @param {any} doc
+ * @param {ShownSettings} shown
  * @param {{ etats?: ReadonlyMap<string, State>, changer?: (change: Change) => void, ouvrir?: (url: string) => void }} [gestes]
  * @returns {any[]}
  */

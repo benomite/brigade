@@ -1,7 +1,6 @@
-// L'onglet retenu de chaque projet (vue/tab-memory.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { tabMemory } from "../src/vue/tab-memory.js";
+import { tabMemory } from "../src/vue/tab-memory/tab-memory.js";
 
 const storageOf = (initial?: string) => {
   const values = new Map<string, string>(initial === undefined ? [] : [["brigade.onglets-des-projets", initial]]);

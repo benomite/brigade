@@ -15,7 +15,7 @@ import { cardOfChefOfTodo, type CardOfTodo } from "./card-todo.ts";
 import type { ToLookAt } from "../../runtime/src/shared/to-look-at.ts";
 import type { CardOfChef, FileAsked } from "./board/todo-github.ts";
 import { NOT_ASKED, NOT_ASKED_NEXT } from "./board/parked-chef-github.ts";
-import { quotaRead, type QuotaGithub } from "./vue/stations-quota/quota-read.ts";
+import { quotaRead, type QuotaGithub } from "./vue/stations/quota-read.ts";
 import type { ImagesShare } from "./board/epic-groups.ts";
 export const COMMAND = "facts";
 
@@ -41,7 +41,7 @@ const WHO_M_AWAITING_OF_CHEF: Readonly<Record<string, string>> = {
 const sentenceOfChef = (kind: string): string => WHO_M_AWAITING_OF_CHEF[kind] ?? `Waits for you: ${kind}.`;
 
 // Un ticket que le bloc `attend` nomme, et ce que `faits` en donne : son titre et l'adresse de son issue, nulle quand elle n'en a pas ;
-// l'app n'en compose aucune. Une carte qui attend un autre humain du projet que le compte connecté (vue/cards-assigned/) : TODO la replie
+// l'app n'en compose aucune. Une carte qui attend un autre humain du projet que le compte connecté (vue/connection-github/) : TODO la replie
 // sous « Awaiting others », avec `qui` elle attend (logins GitHub) ; tout humain du projet l'ouvre et y répond.
 export type ExpectedOfOthers = Expected & { qui: string[] };
 export type Expected = { ticket: number; titre: string; url: string | null; chef?: CardOfChef; illisible?: string };

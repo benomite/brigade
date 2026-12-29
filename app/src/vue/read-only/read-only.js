@@ -1,7 +1,4 @@
 // @ts-check
-// La ligne d'un projet en lecture seule : le compte GitHub de cet ordinateur ne peut pas écrire dans son dépôt. Elle se
-// pose en tête du projet et dit en mots simples pourquoi aucun geste n'y est offert ; deux liens : obtenir l'écriture,
-// ou forker le dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément.
 
 import { button } from "../components/button/button.js";
 
@@ -13,8 +10,11 @@ export const READ_ONLY = (repository) => `Read-only: your GitHub account cannot 
 export const GET_THE_ACCESS = "how to get write access";
 export const FORKER = "fork it";
 
-// La ligne, et ses deux liens. `ouvrir` : la page que le lien demande, ouverte par le process principal.
-/** @param {Fabrique} doc @param {string} repository @param {(page: Page) => void} open */
+/**
+ * @param {Fabrique} doc
+ * @param {string} repository
+ * @param {(page: Page) => void} open
+ */
 export function lineReadOnly(doc, repository, open) {
   const line = doc.createElement("div");
   line.className = "lecture-seule";

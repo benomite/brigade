@@ -1,4 +1,3 @@
-/* The first preparation of the shared list (migration.js): a raised strip with two groups, the unreadable one in yellow. */
 #migration {
   flex: none;
   padding: var(--pas-3);

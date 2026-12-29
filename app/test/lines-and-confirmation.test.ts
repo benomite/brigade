@@ -1,5 +1,3 @@
-// Les trois composants de #2919 : la ligne vide, la ligne d'erreur et la confirmation en ligne. Chacun se reconnaît à son
-// attribut (`data-ligne`, pas à la classe de l'écran), tient en une ligne, et la confirmation n'ouvre aucune fenêtre.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { confirmationOfAction } from "../src/vue/components/confirmation/confirmation.js";
@@ -52,5 +50,41 @@ describe("la confirmation en ligne", () => {
     assert.equal(confirmation.className, "confirmation");
     assert.equal(confirmation.role, "");
     assert.equal([confirmation, ...confirmation.descendants()].some(({ balise }) => balise === "dialog"), false);
+  });
+});
+
+describe("la lecture indisponible", () => {
+  test("une ligne courte en clair ; le détail technique n'est dans le texte visible que survolé", () => {
+    const detail = "connect to host box port 22: Connection refused";
+    const reading = lineError(doc, "historique indisponible", detail) as Fake;
+    assert.equal(reading.children[0]?.textContent, "historique indisponible");
+    assert.equal(reading.textContent.includes("Connection refused"), false);
+    reading.children[1]!.children[0]!.declencher("focus");
+    assert.ok(reading.textContent.includes(detail));
+  });
+
+  test("sans détail, pas de survol", () => {
+    assert.equal((lineError(doc, "historique indisponible", "") as Fake).childElementCount, 1);
+  });
+});
+
+describe("la confirmation de geste", () => {
+  const rendered = (price?: string | number | null) => confirmationOfAction(doc, { titre: "stop the kitchen", prix: price, oui: "yes", non: "no" }, { oui: () => {}, non: () => {} }) as Fake;
+  const lines = (confirmation: Fake) => confirmation.children.filter(({ className }) => className === "prix");
+
+  test("un geste qui coûte affiche son prix, en une seule ligne", () => {
+    const confirmation = rendered("3 cooks running\nand their work is lost");
+    assert.equal(lines(confirmation).length, 1);
+    assert.equal(lines(confirmation)[0]?.textContent, "3 cooks running and their work is lost");
+  });
+
+  test("un geste sans coût n'affiche aucune ligne de prix", () => {
+    for (const price of [undefined, null, 0, ""]) assert.equal(lines(rendered(price)).length, 0, String(price));
+  });
+
+  test("les deux réponses y sont, « oui » en recommandé", () => {
+    const [, yes, not] = rendered().children;
+    assert.equal(yes?.className, "recommande");
+    assert.equal(not?.textContent, "no");
   });
 });

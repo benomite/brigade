@@ -1,7 +1,6 @@
-// Les terminaux qu'une fenêtre rechargée retrouve (vue/terminals-found-again.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { findAgainTheTerminals } from "../src/vue/terminals-found-again.js";
+import { findAgainTheTerminals } from "../src/vue/terminal/terminals-found-again.js";
 
 const terminal = (id: number) => ({ id }) as never;
 

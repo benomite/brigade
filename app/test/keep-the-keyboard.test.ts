@@ -1,7 +1,6 @@
-// Le champ où le chef écrit garde le clavier et sa sélection quand la vue redessine sa zone (vue/keep-the-keyboard.js).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { keepTheKeyboard } from "../src/vue/keep-the-keyboard.js";
+import { keepTheKeyboard } from "../src/vue/keyboard/keep-the-keyboard.js";
 
 function field(field: string, key: string | undefined, selection = { debut: 0, fin: 0, sens: "none" }) {
   const taken: unknown[][] = [];

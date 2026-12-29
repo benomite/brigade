@@ -1,7 +1,6 @@
-// Le trait de la case glissée dans la barre (vue/mark-of-drop.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { markRepository } from "../src/vue/mark-of-drop.js";
+import { markRepository } from "../src/vue/home/mark-of-drop.js";
 import { Fake } from "./helpers/false-vue.ts";
 
 describe("the line of the dragged entry", () => {

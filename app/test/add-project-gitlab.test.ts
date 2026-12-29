@@ -1,6 +1,3 @@
-// Adding a project on GitLab (#5774): where its tickets live and where its code lives, GitHub or GitLab each. The local copy is cloned from
-// gitlab.com when the code is there, the project is written with its declaration, the request carries it to the stations, the lists are
-// read by `glab`, and a project on GitHub is added exactly as before.
 import assert from "node:assert/strict";
 import { chmodSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -13,7 +10,7 @@ import { pathOfOrigin } from "../src/gestures/gestures.ts";
 import { openOfAStation, type LocalCopy, type OptionsOfOpen } from "../src/first-launch.ts";
 import { documentOfRequest, readRequest } from "../src/projects/request.ts";
 import { cloneAddressOf, isGitLabProject, isRepositoryOf, pageOf, servicesOf, usesGitLab } from "../src/projects/services.ts";
-import { chipsOf, gitLabProjectPastedBy, usesGitLab as viewUsesGitLab, servicesOf as viewServicesOf } from "../src/vue/addition-project/services.js";
+import { chipsOf, gitLabProjectPastedBy, usesGitLab as viewUsesGitLab, servicesOf as viewServicesOf } from "../src/vue/add-project/services.js";
 import { serveHere } from "../src/serve-here.ts";
 import { followConfiguration } from "../src/tracking.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
@@ -32,7 +29,6 @@ const program = (t: TestContext, body: string) => {
 const git = process.env.BRIGADE_GIT_BIN || "git";
 
 describe("the local copy of a project whose code is on GitLab", { skip: WITHOUT_POSIX }, () => {
-  // A `git` that clones nothing but makes the folder a clone of the address it was given; every other command is the real git's.
   const fakeGit = (t: TestContext, log: string) => program(t, `if [ "$1" = clone ]; then echo "$@" >> "${log}"; mkdir -p "$4" && cd "$4" && ${git} init -q && ${git} remote add origin "$3"; else exec ${git} "$@"; fi`);
 
   test("it is cloned from gitlab.com by git, with no GitHub CLI in it, and reopened without a second clone", async (t) => {
@@ -198,7 +194,6 @@ describe("what is read of a GitLab project", () => {
     assert.equal(isRepositoryOf("github", "chef/atelier/cantine"), false);
     assert.equal(cloneAddressOf("gitlab", "chef/cantine"), "https://gitlab.com/chef/cantine.git");
     assert.equal(pageOf("github", "chef/parade"), "https://github.com/chef/parade");
-    // The view and the main process read a project's services the same way.
     for (const one of [{}, { ticketStore: "gitlab" }, { codeHost: "gitlab" }, { ticketStore: "gitlab", codeHost: "gitlab" }, { codeHost: "notion" }]) {
       assert.deepEqual(viewServicesOf(one), servicesOf(one));
       assert.equal(viewUsesGitLab(servicesOf(one)), usesGitLab(servicesOf(one)));

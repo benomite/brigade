@@ -1,7 +1,4 @@
 // @ts-check
-// A ticket's life on one line: a mark for each step, each stretch as long as its step lasted, so a long wait or a
-// send-back shows at a glance. Scrubbed with the pointer (passing over a stretch shows its step) or the arrow keys; the line
-// under it says the step: when, what, how long, what it cost; a legend names its marks. Does not touch `document` (sheet.js). Skin: `sheet.css`.
 
 import { durationInClear } from "../project/delay.js";
 
@@ -9,18 +6,23 @@ import { durationInClear } from "../project/delay.js";
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
 const WORDS = { filed: "filed", qualified: "ready to cook", taken: "taken by a cook", delivered: "delivered", "sent back": "sent back", approved: "approved by the pass", parked: "parked", answered: "answered", merged: "merged", released: "released" };
-// The step shown on each sheet, while the app runs: a sheet drawn again keeps it.
 const chosen = new Map();
 
 /** @param {number} tokens */
 const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : `${Math.max(1, Math.round(tokens / 1000))}k`);
-/** @param {Event} step @param {number | null} lasted */
+/**
+ * @param {Event} step
+ * @param {number | null} lasted
+ */
 const sentence = ({ event, at, try: n, tokens }, lasted) =>
   [`${at.slice(0, 10)} ${at.slice(11, 16)}`, `${WORDS[event]}${n === undefined ? "" : `, try ${n}`}`, ...(lasted === null ? [] : [durationInClear(lasted)]), ...(tokens === undefined ? [] : [`${tokensText(tokens)} tokens`])].join(" · ");
 
 const LEGEND = [["a step", "legende-marque"], ["sent back by the pass", "legende-marque", "sent back"], ["as long as its step lasted", "legende-trait"]];
 
-/** @param {Fabrique} doc @param {Event[]} steps */
+/**
+ * @param {Fabrique} doc
+ * @param {Event[]} steps
+ */
 function legendOf(doc, steps) {
   const legend = Object.assign(doc.createElement("ul"), { className: "legende", ariaLabel: "legend of the ticket's life" });
   for (const [text, className, event] of LEGEND.filter(([, , event]) => event === undefined || steps.some((step) => step.event === event))) {
@@ -33,7 +35,11 @@ function legendOf(doc, steps) {
   return legend;
 }
 
-/** @param {Fabrique} doc @param {string} key the sheet's ticket @param {Event[]} steps in order, at least one */
+/**
+ * @param {Fabrique} doc
+ * @param {string} key
+ * @param {Event[]} steps
+ */
 export function renderTimeline(doc, key, steps) {
   const lasted = steps.map(({ at }, rank) => Date.parse(steps[rank + 1]?.at ?? at) - Date.parse(at));
   const whole = lasted.reduce((sum, ms) => sum + ms, 0);
@@ -65,7 +71,6 @@ export function renderTimeline(doc, key, steps) {
     chosen.set(key, at);
     stretches.forEach((stretch, other) => stretch.classList.toggle("choisi", other === at));
     line.ariaValueNow = String(at + 1);
-    // The last step has no end yet, or is the end: no duration.
     line.ariaValueText = said.textContent = sentence(/** @type {Event} */ (steps[at]), at === steps.length - 1 ? null : (lasted[at] ?? 0));
   };
   line.addEventListener("keydown", (/** @type {KeyboardEvent} */ event) => {

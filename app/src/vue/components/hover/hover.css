@@ -1,0 +1,15 @@
+.survol { position: relative; display: inline-flex; align-items: center; }
+.survol .bulle {
+  position: absolute;
+  top: 100%;
+  left: 0;
+  z-index: 10;
+  max-width: 28em;
+  width: max-content;
+  padding: var(--pas-2) var(--pas-3);
+  border: 1px solid var(--line);
+  border-radius: var(--rayon-bouton);
+  background: var(--surface-card);
+  color: var(--text-soft);
+  box-shadow: 0 2px 8px var(--ombre);
+}

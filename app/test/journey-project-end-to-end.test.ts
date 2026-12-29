@@ -1,8 +1,3 @@
-// « Add a project », de bout en bout (#3181) : l'écran ne fait que choisir le dépôt. Sur un ordinateur neuf — aucun projet,
-// aucune station appairée, `gh` connecté —, « + » ouvre la liste des dépôts du compte, les derniers poussés d'abord, et un
-// clic sur l'un crée le projet dans la colonne de gauche et ouvre sa page : deux clics, rien de tapé. Ni dossier, ni
-// branche demandés — celle d'intégration est la branche par défaut que GitHub donne —, ni bloc d'étapes, ni compte à
-// choisir, ni fichier de configuration nommé, ni erreur avant un geste. La vue est jouée telle qu'elle est (helpers/false-vue.ts).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import { forTheBar } from "../src/bar.ts";
@@ -12,22 +7,20 @@ import { PALETTE } from "../src/colors.ts";
 import { HEADINGS } from "../src/tabs.ts";
 import type { Opening } from "../src/first-launch.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
-import { ADD, EXPECTED, NO, CLONE_IN, PASTE, SINCE_ONE_COMPUTER, UNREADABLE, READING, SEARCH, REREAD, WITHOUT_ACCOUNT, TITLE, NO_REPOSITORY, CREATE_ON_GITHUB, NEW_REPOSITORY_PAGE, REFRESH } from "../src/vue/addition-project/addition.js";
-import { ITSELF_CONNECT } from "../src/vue/addition-project/account.js";
-import { NOT_ONE_REPOSITORY } from "../src/vue/addition-project/step-project.js";
-import { RETRY } from "../src/vue/lexicon.js";
+import { ADD, EXPECTED, NO, CLONE_IN, PASTE, SINCE_ONE_COMPUTER, UNREADABLE, READING, SEARCH, REREAD, WITHOUT_ACCOUNT, TITLE, NO_REPOSITORY, CREATE_ON_GITHUB, NEW_REPOSITORY_PAGE, REFRESH } from "../src/vue/add-project/addition.js";
+import { ITSELF_CONNECT } from "../src/vue/add-project/account.js";
+import { NOT_ONE_REPOSITORY } from "../src/vue/add-project/step-project.js";
+import { RETRY } from "../src/vue/lexicon/lexicon.js";
 import { type Fake, type Played, playTheVue, type Answers, repos } from "./helpers/false-vue.ts";
 
 const PATH = "/home/chef/.config/brigade/app.json";
 const COPIES = "/home/chef/Brigade";
-// Les dépôts du compte, tels que GitHub les rend : les derniers poussés d'abord — le sien, puis celui d'une organisation.
 const REPOSITORIES = [
   { depot: "chef/parade", base: "main" },
   { depot: "atelier-org/cantine", base: "trunk" },
   { depot: "chef/vieux", base: "master" },
 ];
 
-// Un ordinateur neuf : le fichier des projets est vide.
 const startup = () => ({
   configuration: forTheBar({ chemin: PATH, projets: [] }),
   poste: { nom: "this computer", mac: false },
@@ -38,8 +31,6 @@ const startup = () => ({
   calibrage: { modeles: MODELS, efforts: EFFORTS },
   });
 
-// L'app neuve, son pont doublé : `ouvrir` rend la copie qu'on lui dicte, après avoir écrit le projet dans le fichier,
-// comme le process principal (first-launch.ts) — la liste arrive par `surConfiguration`.
 async function theApp(answers: Answers & { copie?: (name: string, repository: string) => Opening } = {}) {
   let vue: Played | undefined;
   const { copie: copy = (name: string, repository: string) => ({ state: "open" as const, project: name, repository: repository, folder: `${COPIES}/${name}`, cloned: true }), ...others } = answers;
@@ -71,15 +62,12 @@ async function openTheAddition(vue: Played) {
 describe("un nouveau venu connecté à GitHub est dans la page de son projet deux clics après « Add a project »", () => {
   test("« + », puis un dépôt : le projet est dans la colonne de gauche, sa page ouverte, sa branche celle de GitHub, son clone dit en une ligne", async () => {
     const vue = await theApp();
-    // Premier clic : « Add a project ».
     await openTheAddition(vue);
     assert.equal(vue.element("ajout").hidden, false);
     assert.equal(screen(vue).dessous("h2")[0]?.textContent, TITLE);
     assert.ok(screen(vue).dessous("p").some((pose) => pose.textContent === EXPECTED));
-    // Les dépôts du compte et de ses organisations, dans l'ordre où GitHub les rend : les derniers poussés d'abord.
     assert.deepEqual(repositoriesSeen(vue), REPOSITORIES.map(({ depot: repository }) => repository));
     assert.equal(vue.appels.filter(({ geste: action }) => action === "depotsDuChef").length, 1);
-    // Deuxième clic : le dépôt.
     button(screen(vue), "chef/parade").click();
     await repos();
     assert.deepEqual(vue.dernier("ouvrirDUneStation"), ["parade", "chef/parade", "main"]);
@@ -94,7 +82,6 @@ describe("un nouveau venu connecté à GitHub est dans la page de son projet deu
     assert.equal(CLONE_IN("/x/parade"), "Cloned into /x/parade");
     assert.equal(CLONE_IN("/Users/chef/Brigade/parade"), "Cloned into ~/Brigade/parade");
     assert.equal(CLONE_IN("C:\\Users\\chef\\Brigade\\parade"), "Cloned into ~\\Brigade\\parade");
-    // Rien d'autre n'a été demandé : ni dossier, ni connexion, ni station.
     assert.equal(vue.appels.some(({ geste: action }) => ["choisirDossier", "lireClone", "ajouter", "seConnecterAGitHub", "ajouterAUneStation", "confierAUneStation", "servirUnProjet"].includes(action)), false);
   });
 
