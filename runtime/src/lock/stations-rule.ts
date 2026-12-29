@@ -1,7 +1,8 @@
 import { isWords, stationLabels } from "../shared/index.ts";
 import { stationId } from "./station-id.ts";
 
-export function stationRefusal(declared: unknown, root: string): string | null {
+export function stationRefusal(declared: unknown, root: string, unreadable: string | null = null): string | null {
+  if (unreadable !== null) return `${unreadable}: the station ${JSON.stringify(stationId(root))} refuses the project until it can read its "stations" rule`;
   if (declared === undefined) return null;
   const { names, traits } = { names: [], traits: [], ...(typeof declared === "object" ? declared : null) } as Record<string, unknown>;
   const name = stationId(root);

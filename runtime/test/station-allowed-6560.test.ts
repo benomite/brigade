@@ -61,3 +61,8 @@ test("the project's settings show a stations row: the rule, or the default", () 
   assert.equal(rowOf(null)?.value, "default: any station");
   assert.equal(rowOf('{"stations":{"names":["a"],"traits":["eu"]}}')?.value, '{"names":["a"],"traits":["eu"]}');
 });
+
+test("a kitchen.json that cannot be read refuses the project, while a readable one without stations allows it", () => {
+  assert.match(stationRefusal(undefined, root, ".brigade/kitchen.json cannot be read from origin/main: bad") ?? "", /cannot be read.*refuses the project/);
+  assert.equal(stationRefusal(undefined, root, null), null);
+});

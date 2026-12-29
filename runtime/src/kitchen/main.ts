@@ -37,7 +37,7 @@ function kitchenOf(project: KitchenProject) {
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
       declaration = await readProjectDeclaration(baseReader(git, project.clone, project.base));
     },
-    stationRefusal: () => stationRefusal(watched.settings()?.stations, root),
+    stationRefusal: () => stationRefusal(watched.settings()?.stations, root, watched.unreadable()),
     kitchen: openKitchen({
       repo: project.repo,
       ticketsRepo: project.ticketsRepo,

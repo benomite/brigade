@@ -11,12 +11,14 @@ export async function settingsOfBase(git: Git, clone: string, base: string): Pro
 }
 
 export function watchSettings(git: Git, clone: string, base: string, say: (line: string) => void) {
-  let current: KitchenSettings | null = null, told = "";
+  let current: KitchenSettings | null = null, unreadable: string | null = null, told = "";
   return {
     settings: () => current,
+    unreadable: () => unreadable,
     async read() {
       const read = await settingsOfBase(git, clone, base);
       current = "unreadable" in read ? null : read;
+      unreadable = "unreadable" in read ? read.unreadable : null;
       const problem = "unreadable" in read ? `${read.unreadable}: nothing merges until it is fixed` : (read.warning ?? "");
       if (problem !== told && problem !== "") say(problem);
       told = problem;
