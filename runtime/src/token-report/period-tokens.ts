@@ -12,11 +12,9 @@ type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "queue">;
 type Dated = { ticket: number; at: number };
 type Work = { merged: Dated[]; sentBack: number[]; reworked: Dated[] };
 const MERGED_CACHE_MS = 10 * 60_000;
-const MONDAY_FIRST = 6;
-const DAYS_IN_WEEK = 7;
+const daysSinceMonday = (now: Date) => (now.getDay() + 6) % 7;
 
-const dayStart = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-const weekStart = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + MONDAY_FIRST) % DAYS_IN_WEEK)).getTime();
+const midnight = (now: Date, daysBack: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack).getTime();
 
 function reworkedRuns(records: readonly TokenRecord[]): Dated[] {
   const taken = new Set<number>();
@@ -35,8 +33,7 @@ async function mergedPrsOf(dir: string, host: Host, base: string, now: number) {
   if (now - cached.readAt < MERGED_CACHE_MS) return cached.prs;
   const targets = [base, ...(await host.queue()).epicBranches.map(epicBranch)];
   const prs = (await Promise.all(targets.map((target) => host.mergedPrs(target)))).flat();
-  mkdirSync(dir, { recursive: true });
-  writeState(file, { readAt: now, prs });
+  mkdirSync(dir, { recursive: true }), writeState(file, { readAt: now, prs });
   return prs;
 }
 
@@ -44,6 +41,7 @@ function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
   return {
     since: new Date(since).toISOString(),
     ...splitTokens(records.filter((record) => record.at >= since)),
+    noTicket: splitTokens(records.filter((record) => record.at >= since && record.issue === null)).roles,
     work: {
       merged: new Set(work.merged.filter((one) => one.at >= since).map((one) => one.ticket)).size,
       sentBack: work.sentBack.filter((at) => at >= since).length,
@@ -60,5 +58,6 @@ export async function periodTokens(station: string, project: string, base: strin
     return ticket === undefined ? [] : [{ ticket: Number(ticket), at: Date.parse(pr.merged ?? "") }];
   });
   const work = { merged, sentBack: sentBackLedger.of(station, project).map(({ at }) => at), reworked: reworkedRuns(records) };
-  return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, dayStart(now)), week: periodOf(records, work, weekStart(now)) });
+  const week = midnight(now, daysSinceMonday(now));
+  return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, midnight(now, 0)), week: periodOf(records, work, week) });
 }

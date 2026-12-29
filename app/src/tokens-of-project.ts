@@ -12,10 +12,11 @@ const isCount = (value: unknown): value is number => typeof value === "number" &
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null;
 
 function periodOf(read: unknown): PeriodOfTokens | undefined {
-  if (!isObject(read) || !isObject(read.roles) || !isObject(read.work) || !isCount(read.total)) return undefined;
-  const { roles, work } = read;
-  if (!TOKEN_ROLES.every((role) => isCount(roles[role])) || !isCount(work.merged) || !isCount(work.sentBack) || !isCount(work.reworked)) return undefined;
-  return { roles: Object.fromEntries(TOKEN_ROLES.map((role) => [role, roles[role]])) as Record<TokenRole, number>, total: read.total, work: { merged: work.merged, sentBack: work.sentBack, reworked: work.reworked } };
+  if (!isObject(read) || !isObject(read.roles) || !isObject(read.noTicket) || !isObject(read.work) || !isCount(read.total)) return undefined;
+  const { roles, noTicket, work } = read;
+  if (!TOKEN_ROLES.every((role) => isCount(roles[role]) && isCount(noTicket[role])) || !isCount(work.merged) || !isCount(work.sentBack) || !isCount(work.reworked)) return undefined;
+  const byRole = (counts: Record<string, unknown>) => Object.fromEntries(TOKEN_ROLES.map((role) => [role, counts[role]])) as Record<TokenRole, number>;
+  return { roles: byRole(roles), noTicket: byRole(noTicket), total: read.total, work: { merged: work.merged, sentBack: work.sentBack, reworked: work.reworked } };
 }
 
 export function tokensOfCommandOutput(output: string): TokensOfProject {

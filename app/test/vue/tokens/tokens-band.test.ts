@@ -1,3 +1,4 @@
+import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
 import { holdTheTokensBand } from "../../../src/vue/tokens/tokens-band.js";
@@ -7,9 +8,9 @@ import { Fake, repos } from "../../helpers/false-vue.ts";
 const THE_REAL = { ...source };
 afterEach(() => void Object.assign(source, THE_REAL));
 
-const period = (roles: Record<string, number>, work: Record<string, number>) => ({ roles, total: Object.values(roles).reduce((sum, one) => sum + one, 0), work });
-const DAY = period({ cook: 120_000, pass: 30_000, manager: 4_000, supervisor: 0, closer: 1_500_000 }, { merged: 3, sentBack: 1, reworked: 2 });
-const WEEK = period({ cook: 900_000, pass: 200_000, manager: 50_000, supervisor: 10_000, closer: 0 }, { merged: 12, sentBack: 4, reworked: 5 });
+const period = (roles: Record<string, number>, work: Record<string, number>, noTicket: Record<string, number> = { cook: 0, pass: 0, manager: 0, supervisor: 0, closer: 0 }) => ({ roles, noTicket, total: Object.values(roles).reduce((sum, one) => sum + one, 0), work });
+const DAY = period({ cook: 120_000, pass: 30_000, manager: 4_000, supervisor: 0, closer: 1_500_000 }, { merged: 3, sentBack: 1, reworked: 2 }, { cook: 0, pass: 0, manager: 4_000, supervisor: 0, closer: 0 });
+const WEEK = period({ cook: 900_000, pass: 200_000, manager: 50_000, supervisor: 10_000, closer: 0 }, { merged: 12, sentBack: 4, reworked: 5 }, { cook: 0, pass: 0, manager: 50_000, supervisor: 10_000, closer: 0 });
 
 async function shown(reading: unknown, { rejects = false }: { rejects?: boolean } = {}) {
   Object.assign(source, { lire: async () => (rejects ? Promise.reject(new Error("boom")) : reading) });
@@ -25,7 +26,7 @@ test("the project shows the day and the week, each with the command's total and 
   const day = block(band, "Today");
   assert.match(day.textContent, /1\.7M tokens/);
   assert.deepEqual(
-    day.descendants().filter((one) => one.className === "tokens-role").map((one) => `${one.dataset.role}:${one.textContent}`),
+    day.descendants().filter((one) => one.className === "tokens-roles").flatMap((list) => list.descendants().filter((one) => one.className === "tokens-role")).map((one) => `${one.dataset.role}:${one.textContent}`),
     ["manager:4k", "cook:120k", "pass:30k", "supervisor:0", "closer:1.5M"],
   );
   assert.match(block(band, "This week").textContent, /1\.2M tokens/);
@@ -36,6 +37,18 @@ test("the role bar splits the total, so what is spent on no ticket stays under i
   const widths = day.descendants().filter((one) => one.className === "tokens-part").map((one) => Number.parseFloat(one.style.getPropertyValue("width")));
   assert.equal(widths.length, 5);
   assert.ok(Math.abs(widths.reduce((sum, width) => sum + width, 0) - 100) < 1e-9);
+});
+
+test("the project shows, for the day and the week, the tokens spent on no ticket with each role's mark", async () => {
+  const band = await shown({ day: DAY, week: WEEK });
+  const lines = (title: string) => block(band, title).descendants().filter((one) => one.className === "tokens-sans-ticket").flatMap((list) => list.descendants().filter((one) => one.className === "tokens-role")).map((one) => `${one.dataset.role}:${one.textContent}`);
+  assert.deepEqual(lines("Today"), ["manager:4k", "cook:0", "pass:0", "supervisor:0", "closer:0"]);
+  assert.deepEqual(lines("This week"), ["manager:50k", "cook:0", "pass:0", "supervisor:10k", "closer:0"]);
+});
+
+test("the band keeps the rail's margin, like the other blocks of the project view", () => {
+  const css = readFileSync(new URL("../../../src/vue/tokens/tokens-band.css", import.meta.url), "utf8");
+  assert.match(css, /\.tokens-du-projet \{[^}]*margin: var\(--pas-3\) var\(--pas-4\) 0;/);
 });
 
 test("next to the tokens, the project shows the work bought: tickets merged, sent back, reworked", async () => {
