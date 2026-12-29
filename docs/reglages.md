@@ -44,7 +44,11 @@ One JSON object, read by `readSettings` in `runtime/src/shared/design/review-fil
 
 **A risk zone judged by `"chef"` waits for the chef only when it touches a leg of the lethal trifecta.** A risk zone is a review with `proof: null`. The pass ends its answer with a `TRIFECTA:` line (`agents/kitchen/pass.md`, read by `parseTrifecta` in `runtime/src/kitchen/final-answer.ts`): `TRIFECTA: none` when the delivery opens no new way out (network, host, upload), lets no new untrusted text reach an agent and switches off no safeguard; otherwise the leg and what opens it, in one line. With `none`, the kitchen merges the approved delivery, comments `To look at: PR #<n> merged: it touches a risk zone (<files>), and the pass found it reopens no leg of the lethal trifecta…` with the marker `<!-- brigade:look pr=<n> images=none -->` (the screens' hash when it changes screens too), and sets `look:chef`. Any other line, a doubt, or no line at all, and the delivery waits for the chef: its card says `it touches a risk zone (<files>) and a leg of the lethal trifecta (<the pass's line>)`. The rule is the same on every project: the only files it reads are those of the project's own reviews.
 
-**A missing file** is no review: nothing held for the chef, no captures. **A file that cannot be read** (not valid JSON, not an object, `reviews` malformed) merges nothing: the pass starts none, no approved ticket is taken and no sketches are asked, until the file is fixed. A cook still starts.
+#### Stations that may cook the project
+
+`"stations": {"names": ["<station name>"], "traits": ["<trait>"]}` (`stationRule`, `runtime/src/stations/stations-rule.ts`). A station may cook the project if its name is in `names`, or if it carries every trait in `traits`. A station declares its traits in its settings file (`BRIGADE_STATION_SETTINGS`), as `"traits": ["…"]`: free words (a region, whose machine it is), Brigade recognises none. No `stations` key: any station cooks the project. A station that may not cook it starts no agent of the project and reports `station-not-allowed` in `en-service`, with a reason naming the rule, its name and its traits. A malformed `stations` value (not an object, `names` or `traits` not lists of words, neither listed) is refused the same way, with what is wrong: it never means "any station". It is shown in the project's Settings as the `stations` row.
+
+**A missing file** is no review: nothing held for the chef, no captures. **A file that cannot be read** (not valid JSON, not an object, `reviews` malformed) merges nothing: the pass starts none, no approved ticket is taken and no sketches are asked, until the file is fixed. No agent starts and no ticket is taken until it is fixed.
 
 Example, which is Brigade's own file in short:
 
@@ -106,6 +110,7 @@ machine reads them. What a station decides for itself:
 - **its cook cap** — how many cooks it runs at once (`cooks <N>`, or `cooks auto`);
 - **its capabilities** — what the machine knows how to do (`code`, `navigateur-headless`…), and whether
   it takes the ordinary tickets (`ordinaires`, `ensemble`) — see [`runtime/README.md`](runtime/README.md);
+- **its traits** — `"traits": ["…"]` in its settings file (`BRIGADE_STATION_SETTINGS`): the words a project's `stations` rule may ask for;
 - **its folders** — where it puts its clones and its worktrees (`BRIGADE_STATION_DIR` on a server);
 - **its projects** — one line per project it serves, and whether this station is the project's main one.
 
