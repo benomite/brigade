@@ -1,7 +1,7 @@
 import { ENDPOINT_SHOWN, readJson, readText } from "../../shared/index.ts";
 
 export type Endpoint = { baseUrl: string; host: string; model: string; keyFile: string | null; key: string | null };
-export type EndpointReading = { endpoint: Endpoint } | { missing: string[] };
+type EndpointReading = { endpoint: Endpoint } | { missing: string[] };
 
 type Declared = { engine?: unknown; fallbackEngine?: unknown; endpoint?: { baseUrl?: unknown; model?: unknown; keyFile?: unknown } };
 

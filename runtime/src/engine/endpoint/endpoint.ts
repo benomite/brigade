@@ -6,7 +6,7 @@ import { codex } from "../codex/codex.ts";
 import { argumentsCodex, codexEnvironment } from "../codex/launch.ts";
 import { privateHome } from "../codex/credential.ts";
 
-export const KEY_VARIABLE = "BRIGADE_ENDPOINT_API_KEY";
+const KEY_VARIABLE = "BRIGADE_ENDPOINT_API_KEY";
 const PROVIDER = "brigade-endpoint";
 
 const providerArguments = (endpoint: Endpoint): string[] => {
