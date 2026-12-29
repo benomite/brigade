@@ -12,7 +12,7 @@ type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "queue">;
 type Dated = { ticket: number; at: number };
 type Work = { merged: Dated[]; sentBack: number[]; reworked: Dated[] };
 const MERGED_CACHE_MS = 10 * 60_000;
-const MONDAY_FIRST = 6, DAYS_IN_WEEK = 7;
+const daysSinceMonday = (now: Date) => (now.getDay() + 6) % 7;
 
 const midnight = (now: Date, daysBack: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack).getTime();
 
@@ -58,6 +58,6 @@ export async function periodTokens(station: string, project: string, base: strin
     return ticket === undefined ? [] : [{ ticket: Number(ticket), at: Date.parse(pr.merged ?? "") }];
   });
   const work = { merged, sentBack: sentBackLedger.of(station, project).map(({ at }) => at), reworked: reworkedRuns(records) };
-  const week = midnight(now, (now.getDay() + MONDAY_FIRST) % DAYS_IN_WEEK);
+  const week = midnight(now, daysSinceMonday(now));
   return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, midnight(now, 0)), week: periodOf(records, work, week) });
 }
