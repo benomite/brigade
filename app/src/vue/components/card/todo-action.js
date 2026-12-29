@@ -1,10 +1,6 @@
 // @ts-check
-// Le geste d'une carte de TODO : quand la carte demande au chef un geste à faire lui-même (« Gesture for the chef: From
-// a machine with GitHub access, run: gh issue create … »), il se lit en entier — à la ligne, jamais coupé — et un
-// bouton « copy » met la commande exacte dans le presse-papiers. Sans geste, ni ce bloc ni ce bouton. Ce module ne
-// touche pas `document` : il reçoit de quoi créer un élément et de quoi copier.
 
-import { button } from "../components/button/button.js";
+import { button } from "../button/button.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
@@ -13,8 +9,6 @@ export const COPY = "copy";
 export const COPIED = "copied";
 export const COPY_FAILED = "copy failed";
 
-// Ce que la question d'une carte dit du geste : le texte dit avant la commande, et la commande — ce qui suit « run: » ;
-// sans « run: », tout le geste est la commande. Nul quand la question n'est pas un geste du chef.
 /** @param {string | null} question @returns {{ avant: string, commande: string } | null} */
 export function actionOfTheQuestion(question) {
   if (question === null || !question.startsWith(BRAND)) return null;
@@ -25,8 +19,6 @@ export function actionOfTheQuestion(question) {
   return { avant: action.slice(0, cut.index).trim(), commande: (cut[1] ?? "").trim() };
 }
 
-// Le bloc : le libellé, ce qui précède la commande, la commande entière dans un cadre qui passe à la ligne, et son
-// bouton. `copier` rend une promesse : le bouton dit « copied » quand elle tient, « copy failed » (la raison au survol) sinon.
 /** @param {Fabrique} doc @param {{ avant: string, commande: string }} geste @param {(text: string) => Promise<unknown> | undefined} copy */
 export function blockOfAction(doc, { avant: before, commande: command }, copy) {
   const block = doc.createElement("div");

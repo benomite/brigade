@@ -100,7 +100,7 @@ A question or a merge for the chef: choose, write, send; what was sent and where
 
 - Reach: a cream card on Home or in a project's TODO column, then `Answer`.
 - Screens: `espace-projet-sans-question`, `todo-card-direction`, `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
-- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`, `app/test/park-without-question.test.ts`, `runtime/test/kitchen/park-without-question.test.ts`
+- Tests: `app/test/vue/components/card-todo.test.ts`, `app/test/vue/components/todo-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`, `app/test/park-without-question.test.ts`, `runtime/test/kitchen/park-without-question.test.ts`
 
 ## To look at
 

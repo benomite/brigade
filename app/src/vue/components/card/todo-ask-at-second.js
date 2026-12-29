@@ -1,19 +1,13 @@
 // @ts-check
-// « ask the second », sur toute carte de TODO : un clic passe la carte au second du projet. Le process principal y
-// écrit un premier message tout prêt (numéro de l'issue, question de la carte, ce que dit l'issue :
-// handover-second.ts), sans Entrée. Bouton secondaire, sous tout le reste ; il attend que la demande parte, puis dit où
-// elle en est, ou pourquoi rien n'est écrit. Ce module ne touche pas `document` : il reçoit de quoi créer un élément et
-// le geste du clic.
 
-import { button } from "../components/button/button.js";
-import { lineError } from "../components/line-error/line-error.js";
+import { button } from "../button/button.js";
+import { lineError } from "../line-error/line-error.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
 export const ASK = "ask the second";
 export const REQUEST_IN_ROUTE = "asking the second…";
 
-// La rangée du bouton. `second` : la demande de ce ticket, partie de la carte ou de sa fiche — absente, rien n'est parti.
 /**
  * @param {Fabrique} doc
  * @param {number} ticket

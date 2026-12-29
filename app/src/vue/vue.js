@@ -18,7 +18,7 @@ import { heldCardOf } from "./components/card/held.js";
 import { keepTheKeyboard } from "./keyboard/keep-the-keyboard.js";
 import { holdTheDesignReview } from "./design-review/open-design.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
-import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
+import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card/todo-answer.js";
 import { holdTheRepositoryOpinion } from "./project/hold-the-repository-opinion.js";
 import { holdTheRestOfKnowHow } from "./know-how/hold-the-rest-of-know-how.js";
 import { holdTheRequestOfStationHere } from "./install-project/hold-the-request-of-station.js";
@@ -223,7 +223,7 @@ const foldsOfTodo = new Map();
 const unfoldsOfTop = new Map();
 /** @param {string} project */
 const unfoldsOf = (project) => unfoldsOfTop.get(project) ?? unfoldsOfTop.set(project, new Set()).get(project) ?? new Set();
-/** @type {Map<string, { question: string | null, etat: import("./components/card-todo/card-todo.js").State }>} */
+/** @type {Map<string, { question: string | null, etat: import("./components/card/todo.js").State }>} */
 const answersAtCards = new Map();
 /** @type {Map<string, string>} */
 const draftsOfCards = new Map();

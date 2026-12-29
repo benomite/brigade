@@ -106,7 +106,7 @@ function setOneArticle(doc, article, value) {
 }
 
 /** @param {Fabrique} doc @param {Files} fichiers @returns {Promise<any>} */
-export async function openCardProject(doc, { lire: read, ecrire: write }) {
+export async function openProjectSheet(doc, { lire: read, ecrire: write }) {
   const readEntry = await readTheCard(read);
   if (readEntry.lecture === "absente") return undefined;
   const root = created(doc, "section");

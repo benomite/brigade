@@ -2,13 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { describe, test } from "node:test";
-import { answerOnGithub } from "../src/board-actions/answer-github.ts";
-import { cardOfChefOfTodo, type Answer, type AnswerFile } from "../src/card-todo.ts";
-import { GITHUB_FILE_LIMIT } from "../src/code-host/github.ts";
-import { REPOS, setCardOfTodo, ADD_THIS_FILE, REMOVE_FILE } from "../src/vue/components/card-todo/card-todo.js";
-import { ADD_FILES } from "../src/vue/lexicon/lexicon.js";
-import { FILE_LIMIT } from "../src/vue/todo-card/files.js";
-import { Fake, repos } from "./helpers/false-vue.ts";
+import { answerOnGithub } from "../../../src/board-actions/answer-github.ts";
+import { cardOfChefOfTodo, type Answer, type AnswerFile } from "../../../src/card-todo.ts";
+import { GITHUB_FILE_LIMIT } from "../../../src/code-host/github.ts";
+import { REPOS, setCardOfTodo, ADD_THIS_FILE, REMOVE_FILE } from "../../../src/vue/components/card/todo.js";
+import { ADD_FILES } from "../../../src/vue/lexicon/lexicon.js";
+import { FILE_LIMIT } from "../../../src/vue/components/card/todo-files.js";
+import { Fake, repos } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
 const PARK = "Which voice?\n- [resume] Keep this one\n\n<!-- brigade:files branch=cook/9-github -->";
@@ -134,10 +134,10 @@ describe("la réponse avec deux fichiers, de bout en bout (#6013)", () => {
   });
 
   test("sur le téléphone, le champ est le même, et la WebView garde le sélecteur de fichiers du système", () => {
-    const java = fileURLToPath(new URL("../android/natif/app/src/main/java/com/github/benomite/brigade", import.meta.url));
+    const java = fileURLToPath(new URL("../../../android/natif/app/src/main/java/com/github/benomite/brigade", import.meta.url));
     const activity = readFileSync(`${java}/MainActivity.java`, "utf8");
     assert.doesNotMatch(activity, /setWebChromeClient/);
     assert.doesNotMatch(activity, /WebChromeClient/);
-    assert.match(readFileSync(new URL("../src/vue/home/question.js", import.meta.url), "utf8"), /card-todo/);
+    assert.match(readFileSync(new URL("../../../src/vue/home/question.js", import.meta.url), "utf8"), /components\/card\/todo\.js/);
   });
 });

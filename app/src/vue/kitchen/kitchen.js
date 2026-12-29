@@ -1,7 +1,7 @@
 // @ts-check
 
 import { recommendationOf } from "../recommendation/recommendation.js";
-import { answerSaid, seenOfTheCard } from "../components/card-todo/card-todo.js";
+import { answerSaid, seenOfTheCard } from "../components/card/todo.js";
 import { button } from "../components/button/button.js";
 import { parkedTodo } from "../parked/parked-todo.js";
 import { CHEF, chefRecords } from "../parked/records.js";
@@ -39,11 +39,15 @@ export function lineParked(doc, parked) {
 
 /** @typedef {"repondre"} KindOfAction */
 /** @typedef {{ texte: string, recommande: boolean, sorte: KindOfAction, reponse?: import("../../card-todo.ts").Answer, ouvre?: true }} ActionOfTodo */
-/** @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card-todo/card-todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo */
+/**
+ * @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card/todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo
+ */
 
 const READ_ONLY = "read-only: nothing is decided from here";
 
-/** @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]} */
+/**
+ * @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]}
+ */
 export function actionsOfTodo(card, actions) {
   const { todo } = card;
   if (todo === undefined) return [];

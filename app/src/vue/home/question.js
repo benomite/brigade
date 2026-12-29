@@ -1,5 +1,5 @@
 // @ts-check
-import { seenOfTheCard } from "../components/card-todo/card-todo.js";
+import { seenOfTheCard } from "../components/card/todo.js";
 import { button } from "../components/button/button.js";
 import { nameOf } from "./home.js";
 
@@ -12,7 +12,7 @@ export const BACK = "Back to Home";
  * @param {{ nom: string }[]} projects
  * @param {(project: any) => import("../../facts.ts").Drawable | undefined} heldOf
  * @param {string} column
- * @param {(project: any, ticket: number, todo: Card["todo"]) => import("../components/card-todo/card-todo.js").State} stateOf
+ * @param {(project: any, ticket: number, todo: Card["todo"]) => import("../components/card/todo.js").State} stateOf
  * @returns {Card[]}
  */
 export function cardsAwaiting(projects, heldOf, column, stateOf) {

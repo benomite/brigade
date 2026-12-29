@@ -28,7 +28,7 @@ import { discussionOfGitHub } from "./card-github.ts";
 import { pathConfiguration, EXAMPLE, type Project } from "./config.ts";
 import { quietUntil, withoutLateWhenQuiet } from "./first-launch-quiet.ts";
 import { readTheAgents } from "./team-of-the-box.ts";
-import { writeInTheProject, readInTheProject } from "./vue/card-project/card-project-folder.ts";
+import { writeInTheProject, readInTheProject } from "./vue/settings/project-sheet-folder.ts";
 import { choice, whole, PALETTE, ROLES } from "./colors.ts";
 import { sharedList, READ_EVERY_MS } from "./shared-list/gist.ts";
 import { transportOfGh } from "./account/shared-list/transport-gh.ts";

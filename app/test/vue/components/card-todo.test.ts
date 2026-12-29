@@ -1,33 +1,24 @@
-// La carte de TODO, sur le rail du projet (#1281, épique #1277) : la vue jouée telle qu'elle est, devant
-// un faux document (helpers/false-vue.ts), sur ce que le process principal range des faits (facts.ts, card-todo.ts). Une
-// carte du chef lue de GitHub montre sa question, un bouton par choix, un champ de texte libre et son bouton « send ».
-// Un clic sur un choix envoie la réponse, et la carte la dit envoyée, en attente de la cuisine, sans autre clic. Ce que
-// la vue sait montrer d'une réponse lue — jouée, ou pas jouée et pourquoi — se joue sur le module seul, une réponse
-// écrite à la main.
-// Le module de la carte est aussi lu seul, sur un faux document (vue/card-todo.js).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { forTheBar } from "../../src/bar.ts";
-import { cardOfChefOfTodo, type CardRead, type SendSeen, type Rendered } from "../../src/card-todo.ts";
-import type { CardOfChef } from "../../src/board/todo-github.ts";
-import { EXAMPLE } from "../../src/config.ts";
-import { PALETTE } from "../../src/colors.ts";
-import { readWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
-import { holdFacts, type Facts } from "../../src/facts.ts";
-import { HEADINGS } from "../../src/tabs.ts";
-import { EFFORTS, MODELS } from "../../src/projects/projects.ts";
-import type { Reading } from "../../src/box.ts";
-import { WITHOUT_DONE } from "../../src/actions-github.ts";
-import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../src/vue/components/card-todo/card-todo.js";
-import { Fake, type Played, playTheVue, type Answers, repos } from "../helpers/false-vue.ts";
-import { red } from "../helpers/red.ts";
+import { forTheBar } from "../../../src/bar.ts";
+import { cardOfChefOfTodo, type CardRead, type SendSeen, type Rendered } from "../../../src/card-todo.ts";
+import type { CardOfChef } from "../../../src/board/todo-github.ts";
+import { EXAMPLE } from "../../../src/config.ts";
+import { PALETTE } from "../../../src/colors.ts";
+import { readWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
+import { holdFacts, type Facts } from "../../../src/facts.ts";
+import { HEADINGS } from "../../../src/tabs.ts";
+import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
+import type { Reading } from "../../../src/box.ts";
+import { WITHOUT_DONE } from "../../../src/actions-github.ts";
+import { afterRendered, FIELD, REQUEST_IN_ROUTE, ASK, QUEUED, QUEUED_DETAIL, IN_MY_WORDS, SEND, SENDING as SENDING_SAYS, PLAYED, NOT_PLAYED, NOTHING_SENT, CHANGE_ANSWER, SEE_THE_TASK, setCardOfTodo, REPOS, seenOfTheCard } from "../../../src/vue/components/card/todo.js";
+import { Fake, type Played, playTheVue, type Answers, repos } from "../../helpers/false-vue.ts";
+import { red } from "../../helpers/red.ts";
 
 const A = "2026-10-21T10:04:12.000Z";
 const PARADE = "parade";
 const ISSUE = (ticket: number) => `https://github.com/chef/parade/issues/${ticket}`;
 
-// Les deux cartes, telles que leur issue les pose sur GitHub (board/todo-github.ts) : la question, puis un choix par ligne
-// — `- [suite] texte` —, puis ce qui se passe.
 const DESIGN: CardRead = {
   type: "design",
   question: "Does the SIRET field read as the mockup draws it?",
@@ -57,7 +48,6 @@ const FACTS: Facts = {
   ],
 };
 
-// Les mêmes, avec ce qui se passe en une phrase, sous leurs choix.
 const DESIGN_RESUME = "The SIRET form is redrawn and its delivery is green.";
 const PRODUCT_RESUME = "The journal export is ready to cook.";
 
@@ -84,20 +74,15 @@ async function open(answers: Answers = {}): Promise<Played> {
   await repos();
   return vue;
 }
-// Les faits que la box rend, en JSON, passés par le process principal tel qu'il est : la vue reçoit ce qu'il range.
 function receive(vue: Played, facts: unknown = FACTS) {
   const reading: Reading = { projet: PARADE, demande: 0, a: A, sorties: [{ commande: "facts", texte: JSON.stringify(facts) }] };
   const receivedOne = holdFacts().recevoir(reading);
   vue.dire("surFaits", { ...receivedOne, demande: vue.dernier("faits")[0] as number });
 }
-// Une réponse lue, pour la carte de #21 : le second choix, posté à ce commentaire. Aucune lecture n'en porte plus
-// (#2061) ; la vue sait encore la montrer, et c'est ce qui est joué ici.
 const SENDING = { commentaire: 500, reponse: PRODUCT.choix[1]?.texte ?? "", le: A } as const;
 const wait = (comment = 500): SendSeen => ({ ...SENDING, commentaire: comment, etat: "attente" });
 const plays = (comment = 500): SendSeen => ({ ...SENDING, commentaire: comment, etat: "joue", dit: "Done — choose #21 2 — cost: the kitchen takes #21 up again" });
 const refuses = (comment = 500): SendSeen => ({ ...SENDING, commentaire: comment, etat: "refuse", dit: "Not done — choose #21 2: a cook is working on #21", raison: "a cook is working on #21" });
-// TODO n'est pas une colonne (#3458) : ses cartes sont dans le rail, rouges dans la colonne de leur étape, et l'entrée
-// le compte de l'accueil les compte (plus d'entrée « TODO (N) » sur le rail, #3523).
 const todo = (vue: Played): Fake => vue.element("rail");
 const account = (vue: Played) => String(red(todo(vue)).length);
 const slip = (vue: Played, ticket: number): Fake | undefined => todo(vue).dessous("li").find((pose) => pose.className === "board-card" && pose.dataset.ticket === String(ticket));
@@ -105,16 +90,13 @@ const card = (vue: Played, ticket: number): Fake => slip(vue, ticket) ?? assert.
 const button = (or: Fake, text: string): Fake => or.dessous("button").find((pose) => pose.textContent === text) ?? assert.fail(`pas de bouton « ${text} »`);
 const choice = (or: Fake) => or.dessous("button").filter((pose) => pose.className === "choix");
 const field = (or: Fake): Fake => or.dessous("textarea")[0] ?? assert.fail("pas de champ de texte libre");
-// Où en est la réponse, sur la carte : sa ligne, et ce qui en est au survol.
 const whereItStands = (or: Fake): Fake | undefined => or.dessous("p").find((pose) => pose.className === "ou-en-est");
-// Une carte répondue : la réponse rappelée, ni choix ni champ — rien n'y est à trancher —, et où elle en est.
 function answeredOne(setOne: Fake, answer: string, line: string) {
   assert.equal(setOne.dessous("p").find((pose) => pose.className === "reponse-envoyee")?.textContent, `"${answer}"`);
   assert.equal(choice(setOne).length, 0, "aucun choix offert : la question n'est plus sans réponse");
   assert.equal(setOne.dessous("textarea").length, 0);
   assert.equal(whereItStands(setOne)?.dessous("span")[0]?.textContent, line);
 }
-// Envoyée, en attente de la cuisine : la ligne, son détail au survol, et le bord de la carte qui bat.
 function queued(setOne: Fake, answer: string) {
   answeredOne(setOne, answer, QUEUED);
   assert.equal(setOne.dataset.envoi, "attente");
@@ -138,12 +120,10 @@ describe("la carte de TODO, sur le rail du projet", () => {
     const readEntry = (sending: SendSeen) => ({ ...(cardOfChefOfTodo(chefOf(PRODUCT)) ?? assert.fail("carte illisible")), envoi: sending });
     const set = (sending: SendSeen) => (setCardOfTodo(doc, 21, readEntry(sending), REPOS, { brouillon: "", cle: "p#21" }, nothing) as Fake[])[0] ?? assert.fail("rien de posé");
     queued(set(wait()), PRODUCT.choix[1]?.texte ?? "");
-    // Jouée : la carte le dit, sa ligne au survol, et son bord ne bat plus.
     const played = set(plays());
     answeredOne(played, PRODUCT.choix[1]?.texte ?? "", PLAYED);
     assert.equal(played.dataset.envoi, "jouee");
     assert.equal(whereItStands(played)?.dessous("button").find((pose) => pose.className === "aide")?.ariaLabel, "Done — choose #21 2 — cost: the kitchen takes #21 up again");
-    // Pas jouée : la raison en une ligne, sa réponse au survol, et la carte rend ses choix.
     const refused = set(refuses());
     assert.equal(refused.dataset.envoi, undefined);
     const line = refused.dessous("p").find((pose) => pose.className === "refus") ?? assert.fail("pas de ligne de refus");
@@ -242,7 +222,6 @@ describe("les formes de la carte (spec 7.4)", () => {
 
   test("a task for a human: its title and See what to do on GitHub, nothing to answer", async () => {
     let opened = 0;
-    // From the labels: an open issue that carries `human` (and not `parked:chef`) is read as a wait of the chef.
     const read = await readWhatAwaitingTheChef({ depot: "chef/parade", appeler: () => assert.fail("a human ticket reads no comment"), parqueesPourLeChef: [{ ticket: 78, titre: "Create the repository secret", url: ISSUE(78), creee: A, labels: ["human"] }] });
     assert.ok(read.lue);
     const chef = read.attentes[0]?.chef ?? assert.fail("no card");

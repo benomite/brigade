@@ -5,11 +5,11 @@ import { recommendationOf } from "../../recommendation/recommendation.js";
 import { created } from "../element/element.js";
 import { hover } from "../hover/hover.js";
 import { button as buttonOfTheFamily } from "../button/button.js";
-import { card as cardOfTheBoard } from "../card/card.js";
+import { card as cardOfTheBoard } from "./card.js";
 import { OPEN_DESIGN, RETRY, ADD_FILES } from "../../lexicon/lexicon.js";
-import { givenFor, problemsOfFiles, sizeSaid } from "../../todo-card/files.js";
-import { rowOfSecond } from "../../todo-card/ask-at-second.js";
-import { blockOfAction, actionOfTheQuestion } from "../../todo-card/action.js";
+import { givenFor, problemsOfFiles, sizeSaid } from "./todo-files.js";
+import { rowOfSecond } from "./todo-ask-at-second.js";
+import { blockOfAction, actionOfTheQuestion } from "./todo-action.js";
 
 /** @typedef {import("../element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../../card-todo.ts").CardOfTodo} CardOfTodo */
@@ -53,7 +53,7 @@ export const REMOVE_FILE = "Remove";
 export const GIVEN = "given";
 export const MISSING = "missing";
 export const ADD_THIS_FILE = "Add";
-export { REQUEST_IN_ROUTE, ASK } from "../../todo-card/ask-at-second.js";
+export { REQUEST_IN_ROUTE, ASK } from "./todo-ask-at-second.js";
 export const FIELD_OF_CARD = "reponse-carte";
 
 /** @param {Answer} answer @param {Rendered | undefined} rendered @returns {State} */
@@ -90,7 +90,6 @@ export function detailsOfCard(doc, text) {
   for (const paragraph of text.split(/\n{2,}/)) fold.append(created(doc, "p", paragraph));
   return fold;
 }
-
 
 /** @param {Fabrique} doc @param {readonly { chemin: string, quoi: string }[]} asked @param {import("../../../card-todo.ts").AnswerFile[]} attached @param {{ joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions */
 function setFiles(doc, asked, attached, actions) {
