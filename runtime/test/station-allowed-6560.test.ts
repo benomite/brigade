@@ -6,7 +6,7 @@ import { test } from "node:test";
 import { REFUSAL_CODES, readSettings } from "../src/shared/index.ts";
 import { shownKitchenSettings } from "../src/shared/kitchen-settings-of-project.ts";
 import { stationId } from "../src/lock/index.ts";
-import { stationVeto } from "../src/account/index.ts";
+import { stationRule } from "../src/stations/index.ts";
 
 const root = mkdtempSync(join(tmpdir(), "station-"));
 const settings = join(root, "settings.json");
@@ -14,7 +14,7 @@ writeFileSync(settings, '{"traits":["eu","company"]}');
 process.env.BRIGADE_STATION_SETTINGS = settings;
 const name = stationId(root);
 const watching = (settings: ReturnType<typeof readSettings>, unreadable: string | null = null) => ({ settings: () => ("unreadable" in settings ? null : settings), unreadable: () => unreadable });
-const refusalOf = (stations: unknown) => stationVeto(watching(readSettings(JSON.stringify({ stations }))), root);
+const refusalOf = (stations: unknown) => stationRule(watching(readSettings(JSON.stringify({ stations }))), root).veto()?.text ?? null;
 
 test("a project with no stations key is cooked by any station", () => {
   assert.equal(refusalOf(undefined), null);
@@ -67,6 +67,13 @@ test("the project's settings show a stations row: the rule, or the default", () 
 });
 
 test("a kitchen.json that cannot be read refuses the project, while a readable one without stations allows it", () => {
-  assert.match(stationVeto(watching(readSettings(null), ".brigade/kitchen.json cannot be read from origin/main: bad"), root) ?? "", /cannot be read.*refuses the project/);
-  assert.equal(stationVeto(watching(readSettings(null)), root), null);
+  assert.match(stationRule(watching(readSettings(null), ".brigade/kitchen.json cannot be read from origin/main: bad"), root).veto()?.text ?? "", /cannot be read.*refuses the project/);
+  assert.equal(stationRule(watching(readSettings(null)), root).veto(), null);
+  assert.equal(stationRule(watching(readSettings(null), "unreadable"), root).veto()?.code, "station-not-allowed");
+});
+
+test("an agent never launches while the station refuses the project, and launches again once it may cook it", () => {
+  const launch = (unreadable: string | null) => stationRule(watching(readSettings(null), unreadable), root).guard((role: string) => `launched ${role}`)("cook");
+  assert.throws(() => launch("kitchen.json cannot be read"), /no agent launched: kitchen.json cannot be read.*refuses the project/);
+  assert.equal(launch(null), "launched cook");
 });

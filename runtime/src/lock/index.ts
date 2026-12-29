@@ -5,7 +5,3 @@ export {
 export {
   stationId,
 } from "./station-id.ts";
-export {
-  isWords,
-  stationLabels,
-} from "./station-labels.ts";
