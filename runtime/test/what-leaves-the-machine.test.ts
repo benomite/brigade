@@ -42,7 +42,7 @@ test("a project with a remote engine: the row lists the code host, the Claude AP
 
 test("a project with a local engine: the row says the station itself, and the relay lets through no host for it", (t) => {
   const seen = project(repertoireTemporaire(t), '{"engines":["endpoint"]}', '{"tools":[]}', "http://localhost:11434/v1");
-  assert.match(seen.value, /model endpoint: the station itself/);
+  assert.deepEqual(seen.value.split("\n").filter((one) => one.startsWith("model endpoint")), ["model endpoint: the station itself"]);
   assertMatchesTheRelay(seen);
 });
 

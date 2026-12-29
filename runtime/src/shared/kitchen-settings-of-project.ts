@@ -46,8 +46,8 @@ const line = (what: string, rules: Rule[], ...origins: string[]) => `${what}: ${
 function whatLeaves(settings: KitchenSettings, tools: ToolsOfProject, endpointHosts: string[]): ShownSettings["rows"] {
   if (settings.engines === undefined) return [];
   const rules = [...projectRules([...tools.tools.flatMap((tool) => tool.hosts), ...tools.legacyHosts], settings.providers ?? GITHUB), ...engineRules(endpointHosts)];
-  const station = endpointHosts.some((host) => typeof ruleOf(host) === "string") ? ["model endpoint: the station itself"] : [];
-  const lines = [line("code host", rules, "github", "gitlab"), line("Claude API", rules, "anthropic"), line("model endpoint", rules, "engine"), ...station, line("project hosts", rules, "project")];
+  const modelEndpoint = endpointHosts.some((host) => typeof ruleOf(host) === "string") ? "model endpoint: the station itself" : line("model endpoint", rules, "engine");
+  const lines = [line("code host", rules, "github", "gitlab"), line("Claude API", rules, "anthropic"), modelEndpoint, line("project hosts", rules, "project")];
   return [{ name: "what leaves the machine", key: "what leaves the machine", value: lines.join("\n"), does: "What the relay lets out for this project (docs/what-leaves-the-machine.md).", problems: [] }];
 }
 
