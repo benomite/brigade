@@ -106,13 +106,7 @@ export {
   worktreesOf,
   type KitchenProject,
 } from "./projects.ts";
-export {
-  readStationsRule,
-  stationRefusal,
-  stationTraits,
-  type StationsDeclaration,
-  type StationsRule,
-} from "./stations-rule.ts";
+export { isWords, stationLabels } from "./station-traits.ts";
 export {
   GITHUB,
   type Providers,

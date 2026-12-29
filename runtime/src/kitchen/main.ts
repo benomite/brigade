@@ -1,6 +1,6 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
-import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, stationRefusal, stationTraits, type StationsDeclaration, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
+import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
 import { machineProbes, startTurn, BASE_RULES, throughTheDoor, readProjectDeclaration, type HostRule } from "../sandbox/index.ts";
 import { projectHosts, baseReader, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
@@ -11,7 +11,7 @@ import { ghCli, deniedOn } from "../code-host/index.ts";
 import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools/index.ts";
 import { secretsOf, openKitchen, projectTurns } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
-import { stationId, projectLock } from "../lock/index.ts";
+import { stationId, stationRefusal, projectLock } from "../lock/index.ts";
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
@@ -37,7 +37,7 @@ function kitchenOf(project: KitchenProject) {
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
       declaration = await readProjectDeclaration(baseReader(git, project.clone, project.base));
     },
-    stations: (): StationsDeclaration | undefined => watched.settings()?.stations,
+    stationRefusal: () => stationRefusal(watched.settings()?.stations, root),
     kitchen: openKitchen({
       repo: project.repo,
       ticketsRepo: project.ticketsRepo,
@@ -75,19 +75,17 @@ if (import.meta.main) {
   const causes = new Map<string, RefusalCode>();
   const failures = new Map<string, { message: string; turns: number }>();
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
-  announceInService(root, () => ({ servis: [...kitchens.keys()].filter((name) => causes.get(name) !== "station-not-allowed"), refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   let names: string[] = [];
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const file = projectsFile(root);
   const serve = projectTurns(log);
-  const stationName = () => { try { return stationId(root); } catch { return identityOf(process.env).nom; } };
   async function turnOf(name: string, served: Served): Promise<void> {
     try {
       await served.readBase();
-      const refusal = stationRefusal(served.stations(), { name: stationName(), traits: stationTraits(process.env.BRIGADE_STATION_SETTINGS) });
-      if (refusal !== null) { if (refusals.get(name) !== refusal) log(name)(refusal); refusals.set(name, refusal); causes.set(name, "station-not-allowed"); return; }
-      if (causes.get(name) === "station-not-allowed") { refusals.delete(name); causes.delete(name); }
+      const refusal = served.stationRefusal();
+      if (refusal !== null) { refusals.set(name, refusal); causes.set(name, "station-not-allowed"); return; }
       await served.lock.check();
       await served.kitchen.turn(); failures.delete(name);
     } catch (error) {
@@ -109,7 +107,7 @@ if (import.meta.main) {
       if ("refused" in served) {
         if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused); refusals.set(project.name, served.refused);
         const cause = (served as { cause?: RefusalCode }).cause; if (cause !== undefined) causes.set(project.name, cause); else causes.delete(project.name);
-      } else { if (causes.get(project.name) !== "station-not-allowed") { refusals.delete(project.name); causes.delete(project.name); } kitchens.set(project.name, served); }
+      } else { refusals.delete(project.name); causes.delete(project.name); kitchens.set(project.name, served); }
     }
     serve(projects.flatMap((project) => { const served = kitchens.get(project.name); return served === undefined ? [] : [{ name: project.name, turn: () => turnOf(project.name, served) }]; }));
   }
