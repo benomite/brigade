@@ -115,7 +115,7 @@ A screen change the pass merged on its proof, or a risk-zone change that reopens
 Approve a change that touches the screens: before and after side by side, `Approve and merge` or `Send back`.
 
 - Reach: a card that says `Review`.
-- Screens: `design-review`, `design-review-eleven`, `design-review-eleven-tall`, `design-review-image-error`, `design-review-new-screen`, `design-review-phone`, `design-review-unknown`
+- Screens: `design-review`, `design-review-diagram`, `design-review-diagram-phone`, `design-review-diagram-security`, `design-review-eleven`, `design-review-eleven-tall`, `design-review-image-error`, `design-review-new-screen`, `design-review-phone`, `design-review-unknown`
 - Tests: `app/test/design-review/answer-design.test.ts`, `app/test/design-review/read-review.test.ts`, `app/test/vue/design-review/design-review.test.ts`, `scripts/capture-ecran/test/design-review-keyboard.test.ts`
 - Diagram: `docs/design-review-flow.md`
 

@@ -30,12 +30,6 @@ export function reviewState(comments: readonly Said[], current: { pr: number; im
   return answer?.decision === "approve" ? { kind: "approved", head: request.head } : answer?.decision === "send-back" ? { kind: "send-back", text: answer.text } : { kind: "wait" };
 }
 
-export function reviewWords(comments: readonly Said[], pr: number): string | undefined {
-  const standing = standingReview(comments);
-  const answer = standing?.answer?.value;
-  return standing?.request.kind === "review" && standing.request.pr === pr && answer?.decision === "send-back" ? answer.text : undefined;
-}
-
 export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean; since?: readonly string[]; leg?: string | null }): string {
   const files = reasons.risky.map((file) => file.replace(/\s+/g, " ")).join(", ");
   const why = [
