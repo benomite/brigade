@@ -4,6 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
+import { entryPoints } from "../services/services.ts";
 
 const SRC = resolve(import.meta.dirname, "../../src");
 const UNITES = resolve(import.meta.dirname, "../../paquet/systemd");
@@ -60,7 +61,7 @@ function closureOf(entry: string): Set<string> {
 }
 
 test("every file under runtime/src is in the import closure of kitchen/main.ts or of what the package launches (#4712)", () => {
-  const roots = [join(SRC, "kitchen/main.ts"), ...racinesDesUnites(), ...racinesDeLInstallateur(), ...racinesDeLApp(), ...racinesDesAdaptateurs()];
+  const roots = [join(SRC, "kitchen/main.ts"), ...racinesDesUnites(), ...racinesDeLInstallateur(), ...racinesDeLApp(), ...racinesDesAdaptateurs(), ...entryPoints().map((file) => join(SRC, file))];
   assert.ok(roots.length >= 5, "the kitchen, the three programs the units launch and the installer's Max connection");
   assert.ok(roots.every((root) => existsSync(root)), "every ExecStart names a file of runtime/src");
   assert.ok(racinesDesAdaptateurs().length >= 3, "the registries name the GitHub adapters and Claude's");

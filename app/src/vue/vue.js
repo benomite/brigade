@@ -11,6 +11,7 @@ import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
 import { created } from "./components/element/element.js";
 import { holdTheAgents } from "./agents/agents.js";
+import { holdTheTokensBand } from "./tokens/tokens-band.js";
 import { openCardOf } from "./components/card/opened.js";
 import { conversationsOfCards } from "./sheet/conversations.js";
 import { readActions } from "./sheet/actions.js";
@@ -191,6 +192,7 @@ const projectsOfTheHome = Object.assign(created(document, "section"), { id: "acc
 const blockOfProjects = setBlockOfProjects(document, projectsOfTheHome);
 const headOfTheHome = Object.assign(created(document, "section"), { id: "accueil-tete" });
 const stationsOfProject = element("stations-du-projet");
+const tokensBand = holdTheTokensBand(document);
 const agentsOfProject = holdTheAgents(document, { stations: (name) => { const project = projectOf(name); return project && stationsTab.top(project, Date.now()); } });
 /** @type {Set<string>} */
 const othersUnfolded = new Set();
@@ -638,7 +640,7 @@ function setRail(project) {
 const { freshness, signStale, waitsOfRail } = holdTheStaleRail({ document, rail, current: () => current, heldOnes, panelAFicher, setRail, every: (poll, ms) => setInterval(poll, ms) });
 const { keepTheCardInMain, setTheCardsResolved } = holdTheCardsResolved({ document, rail, heldCard, tableauOf, draftsOfCards, questionsOfDrafts, current: () => current, setRail, openIssue, button });
 const railOf = holdTheRail({
-  draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL,
+  draftsOfLooks, document, rail, tabOf, agentsOfProject, tokensBand, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, renderCardOfOthers, openIssue, openPr, openDesign, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL,
   setTabStations: (/** @type {Project} */ project) => rail.replaceChildren(stationsTab.tab(project)),
   answersHeld: { answers: answersAtCards, drafts: draftsOfCards, questions: questionsOfDrafts },
   stateOfTheCard: (/** @type {Project} */ project, /** @type {number} */ ticket, /** @type {any} */ todo) => stateOfTheCard(project, ticket, todo),

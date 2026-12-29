@@ -207,12 +207,14 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/todo-github.ts", // the files a parked card asks for, read from its comment (#6012)
+    "app/src/board/tokens-by-role.ts",
     "app/src/board/writing.ts",
     "app/src/code-host/github.ts",
     "app/src/code-host/none.ts", // a GitLab project's board has no merge request to show (#5770)
     "app/src/ticket-store/github.ts",
     "app/src/ticket-store/gitlab.ts", // the GitLab issues, read in the shape the board reads (#5770)
     "app/src/ticket-store/provider.ts",
+    "app/src/vue/components/tokens-by-role/tokens-text.js", // the one way a token count is written, no import
     // A cook's plan, as the kitchen keeps it in its comment, no import (#4052).
     "runtime/src/shared/cook-plan.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).
@@ -229,6 +231,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "runtime/src/shared/providers.ts",
     // The kitchen's word on a failed take, which a Ready card says (#5611), no import.
     "runtime/src/shared/take-failed.ts",
+    "runtime/src/shared/tokens-by-role.ts",
     // Whose ticket the kitchen takes (#5577), no I/O.
     "runtime/src/shared/trust.ts",
   ]);

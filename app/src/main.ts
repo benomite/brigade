@@ -1,5 +1,6 @@
 import { watchTheSeconds } from "./second/relay.ts";
 import { channelOf, readState, writeState } from "./second/conversation.ts";
+import { readTheTokensByTicket, readTheTokensOfProject, runTheTokensCommand } from "./tokens-of-project.ts";
 import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
@@ -42,6 +43,7 @@ import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
 import { providerOf } from "./ticket-store/provider.ts";
 import { withTheDirectionQuestion, messageToSecond } from "./board/direction-card.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
+import { withTokensByRole } from "./board/tokens-by-role.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/connection-github/cards-assigned.ts";
 import { tokenOfGh } from "./account/board/token-gh.ts";
@@ -244,7 +246,9 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
   const repository = await repositoryOfProject(project);
   nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
   const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
-  const withQuota = withTheQuota(readOne.lu ? await withTheDirectionQuestion(readOne, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => readOne) : readOne, quota);
+  const kitchenHere = kitchens.cuisineDe(project);
+  const split = readOne.lu && kitchenHere !== undefined ? await withTokensByRole(readOne, readTheTokensByTicket({ locale: kitchenHere.locale, project: project.nom, run: runTheTokensCommand })) : readOne;
+  const withQuota = withTheQuota(split.lu ? await withTheDirectionQuestion(split, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => split) : split, quota);
   return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
 };
 const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
@@ -747,6 +751,10 @@ ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(aims.tickets === "gitlab" ? callGitLab : callUnderBudget, readsOfAgents), provider: providerOf(aims.tickets), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
   for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
   return read;
+});
+ipcMain.handle("tokensOfProject", (_, name: unknown) => {
+  const aims = knownOne(name);
+  return aims === undefined ? { sans: `${String(name)} is no longer in the projects file` } : readTheTokensOfProject({ locale: kitchens.cuisineDe(aims)?.locale, project: aims.nom, run: runTheTokensCommand });
 });
 ipcMain.handle("openAgentLink", (_, url: unknown) => opens(typeof url === "string" && linksOfAgents.has(url) ? url : undefined));
 ipcMain.handle("lireUnFichierDuProjet", (_, name: unknown, path: unknown) => readInTheProject(knownOne(name), path));

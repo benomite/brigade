@@ -1,5 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
 import { engineOfRun, type Finished } from "./runs.ts";
+import { recordRunTokens, type Ticket } from "../tokens/index.ts";
 const SPENT = /^spent:(\d+(?:\.\d)?)([km])$/;
 
 export function spentLabel(tokens: number): string {
@@ -22,18 +22,19 @@ async function writeEngine(run: Finished, labels: readonly string[], act: Act): 
 }
 
 type Act = { labels: (issue: number, add: string[], remove?: string[]) => Promise<unknown> };
-export async function recordCost(run: Finished, labels: readonly string[] | undefined, act: Act, log: (line: string) => void): Promise<void> {
-  if (run.issue === null || labels === undefined) return;
+export async function recordCost(run: Finished, ticket: Ticket | undefined, act: Act, state: string, log: (line: string) => void): Promise<void> {
+  const { kind } = run;
+  if (kind === "second") return;
   try {
-    const stream = `${run.dir}/stream.jsonl`;
-    const spent = existsSync(stream) ? engineOfRun(run.engine).readQuota(readFileSync(stream, "utf8")) : 0;
-    if (run.kind === "cook" && run.engine !== undefined) await writeEngine(run, labels, act);
+    const spent = recordRunTokens(state, { ...run, kind }, ticket, engineOfRun(run.engine));
+    if (run.issue === null || ticket === undefined) return;
+    if (run.kind === "cook" && run.engine !== undefined) await writeEngine(run, ticket.labels, act);
     if (spent === 0) return;
-    const old = labels.filter((label) => SPENT.test(label));
+    const old = ticket.labels.filter((label) => SPENT.test(label));
     const next = spentLabel(old.reduce((sum, label) => sum + tokensOfLabel(label), spent));
     if (old.length === 1 && old[0] === next) return;
     await act.labels(run.issue, [next], old.filter((label) => label !== next));
   } catch (error) {
-    log(`#${run.issue} its cost was not written — ${(error as Error).message}`);
+    log(`${run.name} its cost was not written — ${(error as Error).message}`);
   }
 }

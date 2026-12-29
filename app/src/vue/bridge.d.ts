@@ -92,6 +92,7 @@ export type Bridge = {
   seConnecterAClaude?(): Promise<ResultOfClaudeLogin>;
   ouvrirLaPage?(url: string): Promise<boolean>;
   agentsAtWork?(project: string): Promise<unknown>;
+  tokensOfProject?(project: string): Promise<unknown>;
   openAgentLink?(url: string): Promise<boolean>;
   repondreCarte(project: string, ticket: number, answer: import("../card-todo.ts").Answer): Promise<import("../card-todo.ts").Rendered | undefined>;
   readDesign(project: string, ticket: number): Promise<import("../design-review/read-review.ts").DesignSeen | { refused: string }>;

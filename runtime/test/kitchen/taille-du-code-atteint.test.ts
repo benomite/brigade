@@ -37,6 +37,8 @@ const CEILINGS: Record<string, number> = {
   supervision: 430,
   "project-engines": 70,
   "ticket-store": 80,
+  "token-report": 150,
+  tokens: 130,
   tools: 700,
   update: 990,
   "project-kitchen": 170,
