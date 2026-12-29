@@ -5,6 +5,7 @@ export {
 } from "./closer-settings.ts";
 export {
   isClosing,
+  TOKEN_ROLES,
 } from "./closing.ts";
 export {
   planComment,
@@ -184,8 +185,3 @@ export {
 export {
   programsOf,
 } from "./script-programs.ts";
-export {
-  TOKEN_ROLES,
-  type PeriodOfTokens,
-  type TokenRole,
-} from "./tokens-by-role.ts";
