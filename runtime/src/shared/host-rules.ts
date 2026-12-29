@@ -7,15 +7,3 @@ export function ruleOf(line: string): Rule | string {
   if (port !== undefined && Number(port) > 65535) return "that port does not exist";
   return { hote: host, sousDomaines: etoile !== undefined, port: port === undefined ? null : Number(port), origine: "project" };
 }
-
-const domains = (origin: Origin, ...hosts: string[]): Rule[] => hosts.map((host) => ({ hote: host, sousDomaines: true, port: null, origine: origin }));
-
-export const BASE_RULES: Rule[] = [...domains("anthropic", "anthropic.com", "claude.ai", "claude.com"), ...domains("github", "github.com", "githubusercontent.com")];
-
-export function projectRules(hosts: string[], services: { ticketStore: string; codeHost: string } = { ticketStore: "github", codeHost: "github" }): Rule[] {
-  return [...BASE_RULES, ...(services.ticketStore === "gitlab" || services.codeHost === "gitlab" ? domains("gitlab", "gitlab.com") : []), ...hosts.map(ruleOf).filter((rule) => typeof rule !== "string")];
-}
-
-export function engineRules(endpointHosts: string[]): Rule[] {
-  return endpointHosts.map(ruleOf).flatMap((rule) => (typeof rule === "string" ? [] : [{ ...rule, origine: "engine" }]));
-}

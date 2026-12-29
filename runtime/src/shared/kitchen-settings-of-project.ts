@@ -2,11 +2,9 @@ import { proofMissing, readSettings, reviewsOfOldKeys, type KitchenSettings } fr
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
 import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
-import { whatLeavesTheMachine, type StationEngineSettings } from "./what-leaves-the-machine.ts";
 import { TOOLS_DECLARATION, readTools, type Tool } from "./tools-declaration.ts";
 
 export const SETTINGS_FILE = ".brigade/kitchen.json";
-export { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject };
 export type ToolsOfProject = { tools: Tool[]; legacyHosts: string[]; problems: string[] };
 export type ReadOfKitchenSettings = { settings: KitchenSettings | { unreadable: string }; tools: ToolsOfProject; closer: CloserOfProject; branche: string | null; fromOldKeys?: number } | { sans: string; detail?: string };
 export type ReaderOfFiles = (repository: string, path: string, branch: string | null) => Promise<{ status: number; data: unknown }>;
@@ -41,7 +39,7 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
 export type ControlOfSetting = { kind: "choice"; options: string[]; current: string } | { kind: "list"; items: string[] };
 export type ShownSettings = { header: string | null; errors: string[]; rows: { name: string; key: string; value: string; does: string; problems: string[]; control?: ControlOfSetting }[] };
 
-export function shownKitchenSettings(read: ReadOfKitchenSettings, station: StationEngineSettings = { endpointHosts: [] }): ShownSettings {
+export function shownKitchenSettings(read: ReadOfKitchenSettings, leaving?: (read: ReadOfKitchenSettings) => ShownSettings["rows"]): ShownSettings {
   if ("sans" in read) return { header: null, errors: [read.detail === undefined ? read.sans : `${read.sans} ${read.detail}`], rows: [] };
   const { settings, tools, closer } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
@@ -65,7 +63,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings, station: Stati
       ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined, proofMissing(settings.reviews[i], tools.tools))),
       row("engines", Array.isArray(settings.engines) ? settings.engines.join(", ") : (settings.engines?.problem ?? "any engine"), settings.engines === undefined, "The engines allowed to read the project's code (.brigade/kitchen.json); no agent of the project starts on another one, the station's fallback engine included.", undefined),
       toolsRow,
-      ...(settings.engines === undefined ? [] : [row("what leaves the machine", whatLeavesTheMachine({ providers: settings.providers, tools: tools.tools, legacyHosts: tools.legacyHosts }, station).join("\n"), false, "Everything the station's relay lets out for this project, built from its declarations and the station's engine settings; anything not listed is refused (docs/what-leaves-the-machine.md).", undefined)]),
+      ...(leaving?.(read) ?? []),
       ...shownCloser,
     ],
   };

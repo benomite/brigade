@@ -1,12 +1,16 @@
-import { BASE_HOST_RULES, projectHostRules, type Rule } from "../shared/index.ts";
+import { ruleOf, type Origin, type Rule } from "../shared/index.ts";
 
 export type HostRule = Rule;
 const DEFAULT_PORTS = [443, 80];
-export const BASE_RULES: HostRule[] = BASE_HOST_RULES;
+const domains = (origin: Origin, ...hosts: string[]): HostRule[] => hosts.map((host) => ({ hote: host, sousDomaines: true, port: null, origine: origin }));
 
-export const STATION_RULES: HostRule[] = [...BASE_RULES, { hote: "blob.core.windows.net", sousDomaines: true, port: null, origine: "github" }];
+export const BASE_RULES: HostRule[] = [...domains("anthropic", "anthropic.com", "claude.ai", "claude.com"), ...domains("github", "github.com", "githubusercontent.com")];
 
-export const projectRules: (hosts: string[], services?: { ticketStore: string; codeHost: string }) => HostRule[] = projectHostRules;
+export const STATION_RULES: HostRule[] = [...BASE_RULES, ...domains("github", "blob.core.windows.net")];
+
+export function projectRules(hosts: string[], services: { ticketStore: string; codeHost: string } = { ticketStore: "github", codeHost: "github" }): HostRule[] {
+  return [...BASE_RULES, ...(services.ticketStore === "gitlab" || services.codeHost === "gitlab" ? domains("gitlab", "gitlab.com") : []), ...hosts.map(ruleOf).filter((rule) => typeof rule !== "string")];
+}
 
 export function allows(rules: HostRule[], host: string, port: number): boolean {
   const aims = host.toLowerCase().replace(/\.$/, "");

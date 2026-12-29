@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { allows } from "../src/sandbox/index.ts";
+import { whatLeavesTheMachine } from "../src/what-leaves/index.ts";
 import { publishedList } from "../src/station/door-log.ts";
 import { readSettings } from "../src/shared/design/review-file.ts";
 import { readTools } from "../src/shared/tools-declaration.ts";
@@ -20,7 +21,7 @@ function project(dir: string, kitchen: string, tools: string, endpoint?: string)
   const settings = readSettings(kitchen);
   const published = join(dir, "network.json");
   writeFileSync(published, JSON.stringify({ hosts: declared.flatMap((tool) => tool.hosts), services: { ticketStore: "github", codeHost: "github" }, engineHosts: station.endpointHosts }));
-  const shown = shownKitchenSettings({ settings, tools: { tools: declared, legacyHosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: null }, station);
+  const shown = shownKitchenSettings({ settings, tools: { tools: declared, legacyHosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: null }, whatLeavesTheMachine(station.endpointHosts));
   const value = shown.rows.find((one) => one.key === "what leaves the machine")?.value ?? "";
   const listed = value.split("\n").flatMap((line) => line.slice(line.indexOf(": ") + 2).split(", ")).filter((host) => host !== "nothing" && host !== "the station itself").map((host) => /^(\*\.)?([^:]+)(?::(\d+))?$/.exec(host) as RegExpExecArray);
   return { value, relay: publishedList({ published })(true), listed };
@@ -48,8 +49,8 @@ test("a project with a local engine: the row says the station itself, and the re
 
 test("a project with tools: each tool's hosts are listed, and they match the relay", (t) => {
   const seen = project(repertoireTemporaire(t), '{"engines":["claude-subscription"]}', TOOLS);
-  assert.match(seen.value, /tool npm-install: \*?registry\.npmjs\.org/);
-  assert.match(seen.value, /tool capture: \*\.cdn\.example\.org:8443/);
+  assert.match(seen.value, /project hosts: .*registry\.npmjs\.org/);
+  assert.match(seen.value, /project hosts: .*\*\.cdn\.example\.org:8443/);
   assertMatchesTheRelay(seen);
 });
 

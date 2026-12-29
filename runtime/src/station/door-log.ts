@@ -1,5 +1,6 @@
 import { existsSync, readFileSync } from "node:fs";
-import { writeWhole, LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, GITHUB, engineRules, type Providers } from "../shared/index.ts";
+import { writeWhole, LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, GITHUB, type Providers } from "../shared/index.ts";
+import { engineRules } from "../what-leaves/index.ts";
 import { OTHER_HOSTS, countRefusals, keepList } from "./door.ts";
 import { BASE_RULES, projectRules, type HostRule } from "../sandbox/index.ts";
 

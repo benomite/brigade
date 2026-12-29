@@ -46,6 +46,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `design/` | The review a human judges and the pass's proof: the chef's approval, the proof tool's run, `.brigade/kitchen.json` on the base |
 | `ticket-store/`, `code-host/` | The two services the kitchen runs on, and the only places that call GitHub or GitLab: their providers are folders of their own (`github/`, `gitlab/`); see [`../seams.md`](../seams.md) |
 | `engine/` | What runs an agent: Claude (its subscription or an API key) and Codex, each in a folder of its own; see [`../seams.md`](../seams.md) |
+| `what-leaves/` | What leaves the machine for a project: the hosts the relay lets through, listed from its declarations and the station's engine settings |
 | `project-engines/` | The engines a project allows (`.brigade/kitchen.json`), and the reason its agents wait when none can start |
 | `launch/` | How the kitchen launches an agent, a proof tool or a ticket's git in the agents' enclosure (`partition.ts`) |
 | `sandbox/` | The agents' enclosure: what an agent may do and reach, and the hooks that let a cook run its checks |

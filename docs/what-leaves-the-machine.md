@@ -21,6 +21,6 @@ Nothing else goes out. A connection to any other host is refused and logged.
 
 ## Where it is decided
 
-The list is never written by hand. It is built from the declarations and the station's engine settings by `whatLeavesTheMachine` (`runtime/src/shared/what-leaves-the-machine.ts`), from the same rules the relay applies (`runtime/src/shared/host-rules.ts`, `runtime/src/station/door-log.ts`). `runtime/test/what-leaves-the-machine.test.ts` compares the list with the relay's, for a remote engine, a local one and tools.
+The list is never written by hand. It is built from the declarations and the station's engine settings by `whatLeavesTheMachine` (`runtime/src/what-leaves/what-leaves-the-machine.ts`), from the same rules the relay applies (`runtime/src/sandbox/network.ts`, `runtime/src/station/door-log.ts`). `runtime/test/what-leaves-the-machine.test.ts` compares the list with the relay's, for a remote engine, a local one and tools.
 
 See [`stations-and-declarations.md`](stations-and-declarations.md) for what a project declares, and [`runtime/isolation-and-network-filter.md`](runtime/isolation-and-network-filter.md) for the filter itself.
