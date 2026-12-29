@@ -1,5 +1,3 @@
-// The computer's second and the channel share one conversation (#6406): a desktop exchange reaches the channel, what the phone or a
-// station said reaches the second's context, and a waiting message is answered once. Over an in-memory GitHub; `claude` is never run.
 import assert from "node:assert/strict";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -41,7 +39,6 @@ function fakeGitHub(): Transport {
 
 let tick = 1_800_000_000_000;
 let counter = 0;
-// One device of the project on the shared gist. The clock moves on at each call, so a later claim is a later claim.
 function device(transport: Transport, where: Where, station?: string) {
   return conversationChannel({ transport, project: "42", where, ...(station === undefined ? {} : { station }), now: () => (tick += 1000), quotaPause: () => false, random: () => `r${String(++counter).padStart(4, "0")}`, sleep: async () => {} });
 }
@@ -107,7 +104,6 @@ test("a phone exchange reaches the computer's second's context, once", async (t)
   assert.match(context, /the second on the station:\n\s+Yes, v1.4 is out\./);
   assert.doesNotMatch(context, /and the tests/, "what the computer said itself is not repeated");
 
-  // The next turn has nothing new from elsewhere.
   await onStop(channel, { transcript_path: transcriptOf(t, "Green.") }, "demo", state);
   assert.equal(await onPrompt(device(transport, "computer", COMPUTER), { prompt: "thanks" }, "demo", undefined, state), "");
 });
@@ -123,21 +119,17 @@ test("a message waiting in the channel is answered once: by the computer's secon
   let free = false;
   const relay = { channel: computer, free: () => free, write: (text: string) => ((written = text), true), state: { get: () => readState("demo", state), set: (next: Parameters<typeof writeState>[1]) => writeState("demo", next, state) } };
 
-  // The second is busy: the computer takes nothing, so the station answers.
   assert.equal(await relayOfWaiting(relay, new Set()), undefined);
   assert.equal(written, undefined);
 
-  // The second is free: the computer takes the message and writes it into the second.
   free = true;
   assert.equal(await relayOfWaiting(relay, new Set()), asked);
   assert.equal(written, "status?");
 
-  // The station, that read it waiting, loses the claim: it never answers.
   await station.read();
   assert.equal(await station.claim(asked), false);
   await assert.rejects(station.answer(asked, { text: "from the station" }), /not claimed by kitchen-1/);
 
-  // The second's turn publishes the answer, and no other second does.
   assert.equal(await onPrompt(computer, { prompt: "status?" }, "demo", undefined, state), "");
   await onStop(computer, { transcript_path: transcriptOf(t, "All quiet.") }, "demo", state);
   const entries = (await device(transport, "phone").read()).conversation!.entries as unknown as [Entry, Entry];

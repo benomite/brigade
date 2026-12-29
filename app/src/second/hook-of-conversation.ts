@@ -1,11 +1,7 @@
-// The hooks of the second for the conversation channel (conversation.ts), as the launch settings of the Second tab declare them
-// (launch.ts, `--settings`): `UserPromptSubmit` publishes the chef's message and gives what was said elsewhere; `Stop` publishes the
-// answer. Like hook-of-the-file.ts, this module reads nothing: only Node is imported.
 import { join, sep } from "node:path";
 import { cite1, type Target } from "../../../runtime/src/shared/second/hook-of-the-file.ts";
 import type { Hooks } from "../../../runtime/src/shared/second/launch.ts";
 
-// A prompt hook waits the claim's settle time (2 s) and a few calls to GitHub.
 const DELAY_OF_PROMPT_S = 60;
 const DELAY_OF_STOP_S = 45;
 

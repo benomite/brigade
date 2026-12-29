@@ -1,7 +1,3 @@
-// The Second screen of the phone: a project's conversation with its second, read and written in the project's conversation gist
-// (docs/runtime/conversation-channel.md) with the phone's own GitHub access, never through a station. This module holds what the
-// screen shows for each project (`SecondOfPhone`), reads the gist at the channel's rates (once a minute; every 15 seconds while an
-// answer is awaited; never during the quota pause) and posts the chef's message. It tells the view by `dire`.
 import { conversationChannel, AWAITING_EVERY_MS, AWAITING_FOR_MS, READ_EVERY_MS } from "../../../../runtime/src/shared/conversation-channel.ts";
 import { MAX_ATTACHMENT_BYTES, MAX_ATTACHMENTS, Refused, decodedBytes, type Conversation, type Offered } from "../../../../runtime/src/shared/conversation.ts";
 import type { MessageOfSecond, SecondOfPhone } from "../../../../runtime/src/shared/second-of-phone.ts";
@@ -15,14 +11,11 @@ export type Options = {
   appeler: CallGitHub;
   ecrire: Write;
   lireBrut: ReadRaw;
-  // The repository of a project (`owner/name`), nothing for a project the phone cannot read.
   depot: (project: string) => string | undefined;
-  // The end of the quota pause (ms), nothing outside it.
   pauseJusqua: () => number | null;
   maintenant: () => number;
   dire: (project: string, state: SecondOfPhone) => void;
   hasard?: () => string;
-  // Runs `doIt` later; returns what cancels it.
   planifier: (doIt: () => void, ms: number) => () => void;
 };
 
@@ -49,7 +42,6 @@ export function openTheSecondOfPhone(options: Options) {
   const schedule = options.planifier;
   type Held = { channel: ReturnType<typeof conversationChannel>; state: SecondOfPhone; reading?: Promise<void> };
   const held = new Map<string, Held>();
-  // The numeric ID of each project's repository: the channel names a project by it, whatever the code host.
   const ids = new Map<string, string>();
   const stationMemory = new Map<string, { etag: string | null; text: string }>();
   let watched: string | undefined;
@@ -86,8 +78,6 @@ export function openTheSecondOfPhone(options: Options) {
 
   const tell = (one: Held) => options.dire(one.state.projet, one.state);
 
-  // Is a station that serves the project running? Read from the stations' gists (`brigade-station.json`), conditionally: a 304 costs
-  // nothing. Unknown (not read) is not "none".
   async function stationRuns(project: string): Promise<boolean | undefined> {
     const repository = options.depot(project);
     if (repository === undefined) return undefined;
@@ -128,7 +118,6 @@ export function openTheSecondOfPhone(options: Options) {
     try {
       const read = await one.channel.read();
       const until = options.pauseJusqua();
-      // A throttled reading (just after a write) has no conversation: what the screen already holds stays.
       const messages = read.conversation !== null ? messagesOf(read.conversation, read.files) : read.status === "no-gist" ? [] : one.state.messages;
       const { lecture: _failed, pause: _paused, ...kept } = one.state;
       const next: SecondOfPhone = { ...kept, lue: true, messages, attend: messages.some(({ de, etat, at }) => de === "chef" && etat === "waiting" && options.maintenant() - Date.parse(at) < AWAITING_FOR_MS), ...(until === null ? {} : { pause: new Date(until).toISOString() }) };
@@ -149,7 +138,6 @@ export function openTheSecondOfPhone(options: Options) {
     if (running !== undefined) return running;
     const doing = readNow(project)
       .catch((error: unknown) => {
-        // The project's channel could not even be opened (its repository ID): said on the screen like a failed reading.
         const state: SecondOfPhone = { ...(held.get(project)?.state ?? { projet: project, lue: false, messages: [], attend: false }), lecture: saysOf(error) };
         options.dire(project, state);
       })
@@ -163,7 +151,6 @@ export function openTheSecondOfPhone(options: Options) {
     return doing;
   }
 
-  // The next reading of the watched project: every 15 seconds while an answer is awaited, else every minute.
   function plan(project: string): void {
     cancel?.();
     const awaiting = held.get(project)?.state.attend === true;
@@ -171,16 +158,13 @@ export function openTheSecondOfPhone(options: Options) {
   }
 
   return {
-    // The Second screen of a project is shown (or no project: it is left): it is read now, then at the channel's rates.
     regarder(project: string | undefined): Promise<void> {
       cancel?.();
       cancel = undefined;
       watched = project;
       return project === undefined ? Promise.resolve() : read(project);
     },
-    // What the screen of a project holds now.
     etat: (project: string): SecondOfPhone | undefined => held.get(project)?.state,
-    // The chef sends a message: posted to the channel; refused with its reason, the text is kept and `Try again` sends it again.
     async envoyer(project: string, text: string, pieces: Offered[] = []): Promise<SecondOfPhone> {
       let one: Held;
       try {

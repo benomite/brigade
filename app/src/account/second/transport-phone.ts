@@ -1,12 +1,9 @@
-// The phone's transport of the channel: its reads and writes of the secret gist go through the board's GitHub client, so the quota
-// pause and the ETags apply. Only the chef's messages are ever written from here (the channel's `post`).
 import { object, refusalOf, type AnswerGitHub, type CallGitHub } from "../board/client.ts";
 import type { Reading, Transport } from "../../../../runtime/src/shared/conversation-channel.ts";
 import type { MethodOfWriting } from "../../priority.ts";
 const BY_PAGE = 100;
 const PAGES_AT_MOST = 30;
 
-// GitHub's refusal, with its HTTP status: 401 means the phone's sign-in is no longer good.
 export class ChannelRefusal extends Error {
   readonly status: number;
   constructor(status: number, message: string) {

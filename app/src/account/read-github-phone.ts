@@ -346,7 +346,6 @@ export function openTheReadGitHub(options: Options) {
   const withoutWriting: SendGitHub = async () => {
     throw new Error("this phone has nothing to write to GitHub with");
   };
-  // The Second screen: the conversation of a project with its second, in its channel gist (second/second-phone.ts).
   const secondClient = clientOfThePriority({ jeton: options.jeton, appeler: call, envoyer: options.ecrire ?? withoutWriting });
   const second = openTheSecondOfPhone({
     appeler: (path, headers) => (path.startsWith("/gists?") ? listCall(path) : call(path, headers)),
