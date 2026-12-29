@@ -1,7 +1,7 @@
 # The three levels of settings
 
 Brigade has three places for a setting, and each setting lives at exactly one of them. The level
-is written next to each setting in the app (`app/src/vue/levels.js`, ticket 1310), so you can see
+is written next to each setting in the app (`app/src/vue/levels/levels.js`, ticket 1310), so you can see
 where a value is kept before you change it. The three levels are named with the glossary words
 ([`glossary.md`](glossary.md), §7 — *level*): **project**, **this computer** and **you**.
 
@@ -39,6 +39,8 @@ One JSON object, read by `readSettings` in `runtime/src/shared/design/review-fil
 `reviews` must be a list of such objects; any other shape, or a `judge` that is not `"chef"`, `"pass"` or a login, makes the file unreadable. A key the kitchen does not know is ignored. The reviews are shown in the project's Settings, under the level `project`.
 
 **A review with a proof tool whose judge is `"chef"` does not wait for the chef.** When the pass approves such a delivery and its proof was made (the before and after images exist), the kitchen merges it, then posts on the ticket a comment that starts with `To look at: PR #<n> merged`, shows the before and after images, and ends with the marker `<!-- brigade:look pr=<n> images=<hash of the captures> -->`, and sets the label `look:chef`: a mark to look at, which blocks nothing. The rule holds on any project. Still waiting for their judge, as before: a delivery whose proof was not made (it is repaired first), an epic's release review (`epic: true`), a review judged by a login other than `"chef"`, and a delivery that also touches such a zone. Sketches still ask the chef before the work.
+
+**A review sent to a human judge carries a before/after diagram and one question.** For every review whose `judge` is not `"pass"`, of any kind, the pass writes a ```` ```diagram ```` block in its answer (`agents/kitchen/pass.md`): the parts the delivery touches and the links between them, before and after, each changed part marked `added`, `removed` or `changed` and naming the files of the delivery it stands for, and the one question the judge answers, with its answers. The format is read in `runtime/src/shared/design/diagram.ts` and has no case for a project, an engine or a language. The kitchen keeps it with the review request, as the marker `<!-- brigade:review-diagram … -->` (`runtime/src/design/chef-approval.ts`), and the app draws it as text, with no network and no outside resource. A diagram outside the limits (`runtime/src/shared/design/limits.ts`) or unreadable is refused when read: the card shows the review's text as before and says why. The full text of the review stays. When the pass names a leg on its `TRIFECTA:` line, the diagram is that leg's: before and after, the agent, the private data it reaches, the text that reaches it (trusted or not) and its ways out, each a part linked to the agent, the part of the reopened leg marked as changed; its one question asks whether that leg may open. It is the same format, and says nothing of a project, a code host or a language.
 
 **A risk zone judged by `"chef"` waits for the chef only when it touches a leg of the lethal trifecta.** A risk zone is a review with `proof: null`. The pass ends its answer with a `TRIFECTA:` line (`agents/kitchen/pass.md`, read by `parseTrifecta` in `runtime/src/kitchen/final-answer.ts`): `TRIFECTA: none` when the delivery opens no new way out (network, host, upload), lets no new untrusted text reach an agent and switches off no safeguard; otherwise the leg and what opens it, in one line. With `none`, the kitchen merges the approved delivery, comments `To look at: PR #<n> merged: it touches a risk zone (<files>), and the pass found it reopens no leg of the lethal trifecta…` with the marker `<!-- brigade:look pr=<n> images=none -->` (the screens' hash when it changes screens too), and sets `look:chef`. Any other line, a doubt, or no line at all, and the delivery waits for the chef: its card says `it touches a risk zone (<files>) and a leg of the lethal trifecta (<the pass's line>)`. The rule is the same on every project: the only files it reads are those of the project's own reviews.
 
@@ -118,10 +120,10 @@ colors and writes them itself; see [`app.md`](app.md), "A project's colors".
 
 | Setting | Key in `app.json` | Note |
 |---|---|---|
-| The colors of a project (tab and accent) | `projets[].couleurs` | shown under `you` in the Settings screen (`app/src/vue/levels.js`) |
+| The colors of a project (tab and accent) | `projets[].couleurs` | shown under `you` in the Settings screen (`app/src/vue/levels/levels.js`) |
 | The short label of a project's tile in the bar | `projets[].sigle` | shown under `you` in the Settings screen; absent, the app derives one from the names (`app/src/acronym.ts`) |
 | The order of your projects in the bar | the order of `projets` | set by arranging the bar |
-| The kitchen's state in the menu bar (Mac) or the notification area (Windows) | `barreDeMenus` | `false` hides it; absent, it is shown. Set in Settings, under `you` (`app/src/vue/levels.js`); see [`app.md`](app.md), "The kitchen's state in the menu bar and the notification area" |
+| The kitchen's state in the menu bar (Mac) or the notification area (Windows) | `barreDeMenus` | `false` hides it; absent, it is shown. Set in Settings, under `you` (`app/src/vue/levels/levels.js`); see [`app.md`](app.md), "The kitchen's state in the menu bar and the notification area" |
 | Other display preferences | none yet | the app has no theme, density or font size |
 
 **Specific to this machine:**

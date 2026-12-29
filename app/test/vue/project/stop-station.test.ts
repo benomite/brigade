@@ -1,11 +1,11 @@
 // « Stop cooking here » (#3402, project/stations/StopStation.js) : le geste qui arrête chaque sorte de station, et ce que la
 // ligne en dit — le projet retiré, ou pourquoi rien n'a changé. Et la carte de cet ordinateur, que sa liste fait aller et
-// venir (stations-tab/state.js, `servantesDe`).
+// venir (stations/state.js, `servantesDe`).
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
 import type { StationVue } from "../../../src/stations/stations.ts";
 import { haltStation, FAILURE, STILL_SERVED, actionOfStop, REMOVED, type ActionsOfTheStop } from "../../../src/vue/project/stations/StopStation.js";
-import { NOT_ANNOUNCED, servingOf } from "../../../src/vue/stations-tab/state.js";
+import { NOT_ANNOUNCED, servingOf } from "../../../src/vue/stations/state.js";
 
 const REPOSITORY = "chef/parade";
 // Des gestes qui notent ce qu'on leur demande ; `listeApres` : ce que la station rend de sa liste.

@@ -1,5 +1,3 @@
-// The design review screen (spec 8.5): the module alone on a fake document, then the whole chain from a GitHub request to the
-// card and the opened view. Nothing is merged from here: the answer is one comment, posted by `send`.
 import { readFileSync } from "node:fs";
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
@@ -14,10 +12,10 @@ import type { CallGitHub, AnswerGitHub } from "../../../src/account/board/client
 import { readTheBoardOfRepository } from "../../../src/board/read.ts";
 import { withWhatAwaitingTheChef } from "../../../src/board/wait-of-chef.ts";
 import { readOfBoard, FACTS, STATUS } from "../../../src/board/rail.ts";
-import { shareOfCardsAssigned } from "../../../src/vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned } from "../../../src/vue/connection-github/cards-assigned.ts";
 import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
-import { setCardOfTodo, REPOS } from "../../../src/vue/components/card-todo/card-todo.js";
+import { setCardOfTodo, REPOS } from "../../../src/vue/components/card/todo.js";
 import { actionsOfTodo } from "../../../src/vue/kitchen/kitchen.js";
 import { Fake, FakeScreen, type Played, playTheVue, repos } from "../../helpers/false-vue.ts";
 
@@ -32,7 +30,7 @@ const screens = () => [
   { name: "Old banner", note: "Removed.", before: { data: PNG }, after: null },
 ];
 const seenOf = (list: object[] = screens()) =>
-  ({ kind: "review", request: { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" }, title: "Saved cards", asked: "Show the saved cards.", prUrl: "https://github.com/acme/parade/pull/7", reasons: "Protected files: app/src/colors.ts", screens: list }) as never;
+  ({ kind: "review", request: { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" }, title: "Saved cards", asked: "Show the saved cards.", prUrl: "https://github.com/acme/parade/pull/7", reasons: "Protected files: app/src/colors.ts", diagram: null, screens: list }) as never;
 
 function mount(over: { repository?: string; seen?: unknown; phone?: boolean; send?: (answer: unknown) => Promise<unknown> } = {}) {
   const log = { sent: [] as unknown[], retries: 0, closes: 0, opened: 0 };
@@ -53,7 +51,6 @@ const field = (view: Fake) => view.dessous("textarea")[0] ?? assert.fail("no fie
 const type = (view: Fake, text: string) => ((field(view).value = text), field(view).declencher("input"));
 const key = (view: Fake, name: string, target?: Fake) => view.declencher("keydown", { key: name, target: target ?? view });
 const stage = (view: Fake) => view.descendants().find((one) => one.className === "revue-scene") ?? assert.fail("no stage");
-// On screen: neither the element nor any of its parents is hidden (each screen change is one block, hidden as a whole).
 const onScreen = (one: Fake) => {
   for (let up: Fake | null = one; up !== null; up = up.parentElement) if (up.hidden) return false;
   return true;
@@ -424,7 +421,6 @@ describe("layout of the review (ticket 5304)", () => {
   });
 });
 
-// The proof of a review beyond its captures (#5983): an image next to its reference, an audio sample with a player, a link to a build, or none.
 describe("the proof next to its reference", () => {
   const proof = (over: object) => seenOf([{ name: "Voice", note: "n", before: null, after: null, reference: null, sample: null, build: null, ...over }]);
 
@@ -471,5 +467,22 @@ describe("the proof next to its reference", () => {
     await new Promise((done) => setImmediate(done));
     assert.deepEqual(log.sent, [{ decision: "approve", pr: 7, images: IMAGES, change: "none", text: "" }]);
     assert.equal(view.dessous("h2").some((one) => one.textContent === "Change approved"), true);
+  });
+});
+
+describe("the diagram and the question (#6546)", () => {
+  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }], links: [{ from: "a", to: "b" }] }, question: { text: "Is it clear?", answers: ["Yes", "No"] } };
+  const texts = (view: Fake) => view.descendants().map((one) => one.textContent);
+
+  test("the parts, their marks and files, the links, the question and its answers are drawn as text", () => {
+    const { view } = mount({ seen: { ...(seenOf() as object), diagram } });
+    const all = texts(view);
+    for (const text of ["Before", "After", "Reader", "Diagram", "added", "src/diagram.ts", "Reader → Diagram", "Is it clear?", "Yes / No"]) assert.ok(all.includes(text), text);
+  });
+
+  test("no diagram, or one that was refused, falls back to the text and says why", () => {
+    assert.ok(texts(mount().view).some((text) => /^No diagram: .*The pass did not give one\./.test(text)));
+    const refused = mount({ seen: { ...(seenOf() as object), diagram: { invalid: "the diagram is not valid JSON" } } }).view;
+    assert.ok(texts(refused).some((text) => /The diagram was refused: the diagram is not valid JSON/.test(text)));
   });
 });

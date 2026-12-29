@@ -38,6 +38,12 @@ Hors ces écarts, tu ne refuses jamais pour le style, le nommage, la forme des t
 
 Juste avant ton verdict, écris `TRIFECTA: none` si la livraison n'ouvre aucune nouvelle sortie (réseau, hôte, envoi), ne fait arriver aucun nouveau texte non fiable à un agent et n'éteint aucune protection ; sinon, en une ligne, `TRIFECTA: <a way out | untrusted text | a safeguard off> — <ce qui l'ouvre>`. Dans le doute, nomme la jambe : la livraison attendra le chef si elle touche une zone à risque.
 
+## Le schéma et la question
+
+Pour toute livraison, écris avant le `TRIFECTA:` un bloc ```` ```diagram ```` (JSON `{"before": {"parts", "links"}, "after": {"parts", "links"}, "question": {"text", "answers"}}`) : la cuisine le joint à chaque review qu'un humain juge. Une partie (`id`, `name`, `files`, `change`) est un morceau de la livraison, nommé comme le projet le nomme ; `change` (`removed` ou `changed` avant, `added` ou `changed` après) marque une partie qui change et lui impose au moins un fichier. Un lien est `from` → `to`. Pose **une** question, 2 à 6 réponses ; limites dans `runtime/src/shared/design/limits.ts`.
+
+Si ton `TRIFECTA:` nomme une jambe, le schéma est celui de cette jambe : avant et après, l'agent, les données privées qu'il atteint, le texte (fiable ou non) qui l'atteint et ses sorties, chacun une partie reliée à l'agent ; la partie de la jambe que la livraison rouvre porte `change`. La question demande si cette jambe peut s'ouvrir.
+
 ## Ta réponse
 
 Un refus dit au cook **quoi corriger** (fichier, critère, cas), en quelques lignes.

@@ -148,7 +148,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   `Try again`. Claude Code must be logged in on this computer before a project opens (`claude auth status`).
   **On GitLab** (docs/captures/5759/direction.md): a `GitHub | GitLab` switch sits at the top of the screen, GitHub the default, so the
   GitHub flow is the one above, unchanged. With GitLab picked, the screen asks for the GitLab sign-in (`glab auth login`, in the
-  browser, `app/src/vue/addition-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
+  browser, `app/src/vue/add-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
   that has nothing on GitHub — then lists the gitlab.com projects of the account (`glab api`, `app/src/account/projects/repositories-gitlab.ts`,
   bridge `depotsGitLab`; a link or `group/subgroup/project` pasted is read by `lireUnProjetGitLab`). One click clones it from
   gitlab.com with the computer's git, which holds the GitLab sign-in (`account/git-sign-in.ts`), and the tickets follow the code.
@@ -179,7 +179,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
 - **A repository you cannot write to** opens read-only: the rail is read, no gesture is offered, and one line gives
   `how to get write access` and `fork it` (`app/src/read-only.ts`).
 
-Code: `app/src/vue/addition-project/`, `app/src/vue/page-project/`, `app/src/vue/read-only/`.
+Code: `app/src/vue/add-project/`, `app/src/vue/project/`, `app/src/vue/read-only/`.
 
 ## All projects
 
@@ -189,7 +189,7 @@ The app opens on **All projects** (the round **T** tile), in the approved look (
   parked for someone other than the chef, `N tickets parked: the kitchen stopped on them`, never `No ticket needs a human`;
   with nothing waiting anywhere, that one line is `No ticket needs a human`. A project that could not be read (its last
   reading failed, or GitHub reads are paused) is not counted, and a yellow line says so.
-- **What awaits you** (`home-of-projects.js`, #6432): under the head, every TODO card of every project read, one block per
+- **What awaits you** (`home/hold-the-home.js`, #6432): under the head, every TODO card of every project read, one block per
   project — its name and color, then its TODO as it sits at the top of the project (`kitchen/kitchen.js`), every card
   unfolded: its ticket, its question, who and until when, and its buttons (the recommended one is not filled with the
   accent here). A click on a choice answers from Home; the ticket's number opens the project and the card's sheet, a design
@@ -263,7 +263,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
 - **A card's size and its one key fact** (#5277, `app/src/board/card-facts.ts`, decided in the main process; the view only places the card). Size: **large** when a human must act (`parked:chef` without `approved`, `parked:chef` with `approved`, or `human`), with its action: `Answer`, `Choose a direction` or `Review` (a design request), `Review and merge` (approved), `See what to do` (`human`); **medium** when it is moving or can be taken (Ready with nothing holding it, Cooking, Pass); **small** for a record (Served, parked, held by another ticket, not ready). A card assigned to someone else stays under `Awaiting others`: it is small, with no action, and not the chef's. A `parked:chef` card that asks nothing (#6433, [TODO cards](todo-cards.md)) is the kitchen's failure: medium, with no action, its first tag `No question asked` in yellow. Inside a column: large, then medium, then small; within a size, the kitchen's order stays. Every ticket keeps a card and is counted. The one key fact (`fact`, still read by the sheet and Home), the first that applies: the human action (`Waits for you`; for a merge card, its PR and changed lines, which it always has); `Take failed: <why>` (yellow); `Last try, 3 of 3` (yellow); `<time>, longer than usual` (yellow); `Urgent` (`prio:0` only); `Try 2 of 3`; the PR and its changed lines; the time. The first try shows nothing. A card never carries a CI state. **A card waiting for someone other than the chef** (#5580: Parked, `parked` or the old `waiting`, with no human action) reads as waiting first, never as urgent: under its title, `Waiting for <who>` (or `Waiting, not for you`), what for, and `Follow-up <date>` (or `No follow-up date`), read from the kitchen's last trusted comment that parked it (`Parked for the supervisor: …`, `The kitchen's supervisor: Parked: …`; the date after `until`, `follow up on`… in its reason; `app/src/board/card-waiting.ts`, one comments read per parked card, a 304 while nothing moves). That is its one key fact; its priority stays as a small tag, `prio <n> when back`, in place of `urgent`. **A Ready card whose take failed** (#5611) says so under its title, in the same block in yellow: `▲ Take failed`, then why, read from the kitchen's last trusted comment in the timeline the card already reads (`The take failed (try <n>/3): …`, `runtime/src/shared/take-failed.ts`); any later word of the kitchen ends it. A failed take never puts `taken`, so its card is never in Cooking. **`longer than usual`** is only on Cooking and Pass cards: take the median `durationMs` of the tickets served in the last 24 hours; with fewer than 5 durations there is no alert, otherwise it shows when the time in the column is above both twice the median and the median plus 15 minutes. It uses only what the board already read: no new GitHub call.
 
 - **Open epics in three groups** (#5280, drawn by #5283; `groupEpics` in `app/src/board/epic-groups.ts`, from the `epics` the board already reads). Every open epic, with its `done/total` count and what holds the rest, goes in one group, in this order: **Moving**, when one of its children is cooking, at the pass, or ready with no `waitsFor`, or when its own final PR `epic/<n>` → `main` is open and waits for no chef; it carries the number of cooks at work on it (said only when one works), and `humanToo` (the cream mark) when it also waits for a human. **Waiting for a human**: what to do, as `Try it on Windows with WSL · #4747` (the first child that needs a human, `human` or `parked:chef`, else `Answer the question · #N` or `Review and merge · #PR` when the epic waits for the chef); work still moving keeps it in the first group. **Held, with nothing for the chef to do**: with its reason (`parked` for an epic that carries the label; for a split epic, one line of what holds it, never each child the rail already shows: the open tickets its children wait for, then how many are parked and not ready, as `waits for #5, #8 · 1 parked · 2 not ready` (#6435); or `will be split into tickets`, after the manager's mark on the same line, for an epic with no child that carries `fire`; `waits for epic #57` for an epic with no child while a split epic of its group, `prio:0` or not, is cooked, with or without `fire`: the kitchen set it aside and splits it once that epic is closed, parked, has only its final PR left (#6327), or has only tickets left that wait for a human, `parked:chef` or `human` (#6497)). **Not on the rail**: an epic with no child, not parked and without `fire` (#5634); no agent splits it until `fire` is put on it. No group is named after a kanban column: there, Parked counts only the tickets that carry the label.
-- **The state line's facts** (`stateLine`, same file): the cooks at work (cards of Cooking), the last merge (ticket and `mergedAt` of the latest Served card) and the time of the reading. A failed reading keeps the last state with its time and says `stale`; with no earlier reading it says the project could not be read (`unread`, wording of `app/src/vue/rail-read-stale.js`). `main` is what the reading of main's head says (#5278): `green`, `checking` or `red`; left out when nothing was read or the project has no check. `images` is the share of the day's reviews that reached the chef with their images (#6276): read for the open project only, at most every ten minutes and never during the quota pause, from the trusted comments of the last 24 hours (`app/src/review-images-github.ts`), counted by the kitchen's own rule (`imagesOf`, `runtime/src/shared/design/decisions.ts`): a request that shows images, or one that shows none for screens it changes; left out when no such review was asked, or on GitLab.
+- **The state line's facts** (`stateLine`, same file): the cooks at work (cards of Cooking), the last merge (ticket and `mergedAt` of the latest Served card) and the time of the reading. A failed reading keeps the last state with its time and says `stale`; with no earlier reading it says the project could not be read (`unread`, wording of `app/src/vue/rail/read-stale.js`). `main` is what the reading of main's head says (#5278): `green`, `checking` or `red`; left out when nothing was read or the project has no check. `images` is the share of the day's reviews that reached the chef with their images (#6276): read for the open project only, at most every ten minutes and never during the quota pause, from the trusted comments of the last 24 hours (`app/src/review-images-github.ts`), counted by the kitchen's own rule (`imagesOf`, `runtime/src/shared/design/decisions.ts`): a request that shows images, or one that shows none for screens it changes; left out when no such review was asked, or on GitLab.
 - **The top of the project** (#5283, `app/src/vue/project/top/`; the order of direction C, `docs/captures/5275/direction.png`). Under the project name and its tabs, in this order, then the board:
   1. **The state line** (15px), for example `3 cooks at work. Main is green. Last merge #41, 10 min ago. Read 2 min ago.` `Main is green.`, `Main is being checked.` or `Main is red.` shows only when a reading of main's head says it; with nothing read, the line says nothing about main. `1 of 3 reviews in 24 h came with images.` follows when a review of the day changed screens. A failed reading keeps the last state, dimmed, with `Last read at <time>.` instead of the age; with no earlier reading the line says `This project could not be read.`
   2. **The first question waiting for the chef**, outlined with `#d8d2c6` (`--line-human`): the question, the recommendation, one button per choice and `Answer in my words`. When more wait, one line under it, `2 more wait for you`, unfolds them; an answered or put-off question leaves room for the next. Keys: `1` to `5` and Enter answer, Esc puts the question off, and the focus moves to the next card after an answer.
@@ -301,7 +301,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   answer already stands and only the label failed, it removes the label alone. `runtime/test/design/same-reading.test.ts` runs the
   app and the kitchen on the same comment threads and checks they agree.
   A child of an epic keeps its sketches in the epic's folder (`docs/captures/<epic>/sketches/`, found by the `Epic: #N` line of its body, then its own folder), as the kitchen writes them. `runtime/test/design/circuit.test.ts` runs the kitchen and these two functions on one fake GitHub, for each delivery of the design review.
-  (`app/src/vue/cards-assigned/`). The chef's TODO is the first question of the top of the project, the others unfolding from one line; its entries answer to
+  (`app/src/vue/connection-github/`). The chef's TODO is the first question of the top of the project, the others unfolding from one line; its entries answer to
   the keys `1`–`5` and Enter.
 - **How long a card waits for the chef** (#4951) is counted from the kitchen's request now waiting: the last comment of a
   trusted author (owner, member, collaborator) that is a question (`Parked for the chef`), a merge (`The pass approves PR #`),
@@ -325,7 +325,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
   `Try again`, which reads again. Esc or the close button closes it and gives the keyboard back to the card.
 - **A failed reading keeps the last rail**, dimmed, and says why on one line; with no network the line reads `offline since
   <time>`. GitHub's rate limit pauses the app's reads: one line says `GitHub quota: N of M left — reading resumes at <time>`
-  (`app/src/budget-github.ts`, `app/src/vue/cooks/github-pause.js`).
+  (`app/src/budget-github.ts`, `app/src/vue/agents/github-pause.js`).
 - **Main is green** is read, for the open project only, with the board reading: the base branch's head commit, its checks and
   statuses, at most once a minute, by conditional reads (ETag), never during the quota pause. It is `green` (all finished and
   good), `checking` (one not finished), `red` (one failed) or nothing (no check, or a failed reading), with the time of the
@@ -337,7 +337,7 @@ unknown (or what the server says when it is), and a plain `has not been read yet
 
 One line at the top says who cooks the project and whether it works (`Cooked by <station> · online`, a move in progress,
 `<station> is offline`, `Set to cook on <server>. Its state has not been read.`, `No station cooks this project`), then one card per station that serves it with its state, its
-engine, and what it holds (`app/src/vue/stations-tab/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
+engine, and what it holds (`app/src/vue/stations/`). Gestures: `Cook it on this computer`, `Choose who cooks it`, `Add
 a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`), and `Details` (the clone and worktrees
 folders, the Claude connection). **The engine on a card**: this computer's card reads its settings; another station's card shows the
 engine it publishes in its gist (`moteur` of `brigade-station.json`: id, fallback, until when, copied from `engine` of its `en-service`),
@@ -375,7 +375,7 @@ propose the change by pull request (`app/src/vue/know-how/`).
 One page over the rail, in two parts and a removal (`app/src/vue/settings/`). **In this app**, applied as soon as a control
 changes, one row each (`app/src/vue/components/setting/`): the label in the bar, the two colors, `Menu bar` (`Notification
 area` on Windows); every label starts with a capital. **In the repository**, shared by the project: the project sheet (`.brigade/fiche-projet.json`, eight items
-and `Save`, `app/src/vue/card-project/`), shown only where the project's files can be read and the project has a sheet: with none, the part is absent (#6435). Last, `Remove from the app…`, which
+and `Save`, `app/src/vue/settings/project-sheet.js`), shown only where the project's files can be read and the project has a sheet: with none, the part is absent (#6435). Last, `Remove from the app…`, which
 asks `Yes, remove "<name>" from the app` first. A color warning is a line under its row ([colors](#a-projects-colors)). The
 project's own settings change by pull request ([reglages.md](reglages.md)); the look is in [design.md](design.md).
 
@@ -440,7 +440,7 @@ On a Mac the app puts an icon in the menu bar, on Windows in the notification ar
 
 The Android app opens on **Sign in to GitHub** (the device flow, the token kept in the phone's vault) and then reads the
 chef's projects, rail and TODO from GitHub alone, with no station (`app/src/read-github-phone.ts`,
-`app/src/vue/connection-github.js`). It writes the chef's answers the way the desktop does
+`app/src/vue/connection-github/connection-github.js`). It writes the chef's answers the way the desktop does
 (`app/src/actions-github-phone.ts`), and a background poll every 15 minutes notifies a new card that awaits the chef, once,
 and dismisses it when answered (`app/src/notifications-todo.ts`, `app/android/`). The phone adds no project: a project is
 added from a computer.
@@ -463,7 +463,7 @@ One visual language, dark, dressing the frame and never the content (`app/src/vu
   something without a TODO question), its number, its title, one line of words, at most one signal line, the `parked` line, then
   `awaits <logins>`; a click on the card opens its sheet. The answers kept after a card left TODO (`setTheCardsResolved` in
   `app/src/vue/vue.js`) are a large card with no title: the number, the question it asked, the text to copy or `dismiss`.
-- **The TODO card** (`app/src/vue/components/card-todo/`): the board's card with the body of one of four forms (spec 7.4, and
+- **The TODO card** (`app/src/vue/components/card/todo.js`, the `todo` variant): the board's card with the body of one of four forms (spec 7.4, and
   `docs/design.md` section 3). A **question**: context, the choices (the recommended one first, with its reason), a field folded
   behind `answer in my own words`, `ask the second`, `Open on GitHub`. A **merge**: why it waits, the PR, the protected files by
   path, `Merge`, `Read the change` and a field to ask for a change. A **task** (`human`, read like `parked:chef` from the open issues, no comment needed): the title and `See what to do on GitHub`.
@@ -509,6 +509,9 @@ the browser (`app/src/help-community.ts`).
 - **The size is capped**: `app/test/taille-de-app-src.test.ts` fails when `app/src` goes above 46,300 lines of code; the cap is
   counted like the kitchen's code (#4777, #5821): prettier-formatted, without comments or blank lines, so adding a comment
   never fails it. Prose (`.md`, `.txt`) and binary assets such as fonts and images are not counted.
+- **Where the view's files live** (`app/src/vue/`): one folder per screen, and `components/` for every shared brick; nothing is loose at the root of `app/src/vue/` besides the view's entry (`index.html`).
+- **Before writing a screen**, read the gallery's component page (`capture --gallery <dir>`, page `components`) and the list of `app/src/vue/components/`. A use similar to an existing one reuses its component. A new shared use creates its component in `app/src/vue/components/`, never inside a screen, and adds its states to the gallery's component page.
+- **A card of the app is a variant of `components/card/`** (board, held, opened, TODO, project): a cook adds a variant to that component and never writes a second card.
 - **No test launches Electron.** `main.ts` and the view only wire things up; the view is played against a fake document
   (`app/test/helpers/false-vue.ts`) and a fake bridge, and the skin is read rule by rule. What gets painted is seen by
   launching the app, or from the screens of `scripts/capture-ecran/`.

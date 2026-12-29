@@ -1,7 +1,6 @@
-// Les touches du terminal : ce qui est écrit, et le geste de copier-coller (vue/terminal-keys.js).
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { displace, linesOfWheel, pressedPapers } from "../src/vue/terminal-keys.js";
+import { displace, linesOfWheel, pressedPapers } from "../src/vue/terminal/terminal-keys.js";
 
 describe("terminal keys", () => {
   it("writes the line-editing sequence for a modified arrow or Backspace, and leaves the rest to xterm", () => {

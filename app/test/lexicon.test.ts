@@ -1,10 +1,8 @@
-// Le lexique de l'app (app/src/vue/lexicon.js ; ticket 2910) : un mot par chose, sur tous les écrans.
-// Les mots qu'il a remplacés ne reviennent dans aucune chaîne de la vue, et ceux qu'il retient viennent de src/vue/lexicon.js.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { describe, test } from "node:test";
-import * as lexicon from "../src/vue/lexicon.js";
+import * as lexicon from "../src/vue/lexicon/lexicon.js";
 import { type String, stringsOfVue } from "./helpers/strings-of-vue.ts";
 
 const VUE = join(import.meta.dirname, "..", "src", "vue");
@@ -15,8 +13,6 @@ function files(folder: string): string[] {
 const sources = files(VUE).filter((path) => path.endsWith(".js") && !path.endsWith("lexicon.js"));
 const pages = files(VUE).filter((path) => path.endsWith(".html"));
 
-// Chaque ligne du tableau « Same thing said with different words » (l'inventaire des écrans de #2899) : les mots que le lexique remplace.
-// `sauf` : une chaîne qui n'est pas dite à l'écran (une valeur comparée, un état de donnée).
 type Rule = { chose: string; remplace: RegExp; mot: string; sauf?: (string: String) => boolean };
 const COMPARISON = /(===|!==|case|state:)\s*$/;
 const RULES: Rule[] = [
@@ -33,10 +29,8 @@ const RULES: Rule[] = [
   { chose: "running reads", remplace: /^reading\b.*…$/, mot: "LECTURE_DE" },
 ];
 
-// Les mots retenus : une vue les importe, elle n'en écrit pas de copie. « Add a project » reste libre dans index.html (du HTML ne s'importe pas).
 const HELD = [lexicon.THIS_COMPUTER, lexicon.PUT_A_DAY, lexicon.RETRY, lexicon.ADD_ONE_PROJECT, lexicon.RECORDING, lexicon.CANCEL];
 
-/** Les mots remplacés qui se lisent encore dans les chaînes de la vue, un par ligne : « fichier:ligne règle « texte » ». */
 export function returns(path: string, source: string): string[] {
   const saidOnes: string[] = [];
   for (const string of stringsOfVue(source)) {

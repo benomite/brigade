@@ -33,9 +33,9 @@ test("the pass checks a criterion itself before refusing for a missing proof, an
 });
 
 test("the instructions stay about the same length, and the runtime doc says the same (#5040, 3)", () => {
-  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass); #6359 one to pass.md (no refusal over kitchen-written or unproducible description text); #6443 one to cook.md (the entry points and the interfaces first); #6449 one to pass.md (the kitchen's way of coding); #6480 one to pass.md (the TRIFECTA line).
+  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass); #6359 one to pass.md (no refusal over kitchen-written or unproducible description text); #6443 one to cook.md (the entry points and the interfaces first); #6449 one to pass.md (the kitchen's way of coding); #6480 one to pass.md (the TRIFECTA line); #6546 one to pass.md (the diagram and its question); #6548 one to pass.md (the diagram of a named leg).
   const total = ["cook.md", "cook-again.md", "pass.md"].reduce((sum, name) => sum + words(read(`agents/kitchen/${name}`)), 0);
-  assert.ok(total <= 1770, `${total} words`);
+  assert.ok(total <= 1930, `${total} words`);
   const doc = read("docs/runtime/README.md").replace(/\s+/g, " ");
   assert.match(doc, /the cook breaks the code on purpose, and says so in its short report, only for code that decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks \(#5040\)/);
   assert.match(doc, /A proof missing from the report is never enough for the pass to refuse: it first checks the criterion from the code, the tests and the green CI/);
@@ -59,4 +59,13 @@ test("the cook's instructions have it run the CI checks that cover its files bef
   assert.match(cook, /lis les workflows de CI du projet .*filtres de chemins couvrent tes fichiers changés.*`working-directory`/);
   assert.match(cook, /Corrige tout rouge avant de livrer ; si aucun job ne couvre tes fichiers, ne lance rien de plus/);
   assert.match(cook, /autre OS, `services:`\/`container:`.*ne bloquent pas : nomme-les « non joués »\. Ton compte rendu liste les checks joués et les non joués/);
+});
+
+test("the pass's diagram of a named trifecta leg shows the agent, its data, its text and its ways out, marks the reopened leg and asks whether it may open (#6548)", () => {
+  const pass = read("agents/kitchen/pass.md").replace(/\s+/g, " ");
+  assert.match(pass, /Si ton `TRIFECTA:` nomme une jambe, le schéma est celui de cette jambe : avant et après, l'agent, les données privées qu'il atteint, le texte \(fiable ou non\) qui l'atteint et ses sorties/);
+  assert.match(pass, /la partie de la jambe que la livraison rouvre porte `change`\. La question demande si cette jambe peut s'ouvrir/);
+  const doc = read("docs/reglages.md").replace(/\s+/g, " ");
+  assert.match(doc, /When the pass names a leg on its `TRIFECTA:` line, the diagram is that leg's: before and after, the agent, the private data it reaches, the text that reaches it/);
+  assert.match(doc, /its one question asks whether that leg may open/);
 });
