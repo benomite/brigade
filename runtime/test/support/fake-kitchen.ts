@@ -20,8 +20,7 @@ export function fakeGh() {
   // `origin`: the bare repository a merge's head is checked against, as GitHub does with `--match-head-commit`.
   // `failCreates`: the next `gh pr create` calls that fail; `createdThenFails`: the next ones that open the PR, then fail.
   // `base`: the check-runs of the base's head (none: its result is missing), each with its job's log.
-  // `closesOnMerge`: GitHub closes a merged `Closes #N` at once; false, it has not closed it yet.
-  const options = { closesOnMerge: true, headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, epicBranchOfRun8: "", results: new Map<string, { sha: string; conclusion: string; test?: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
+  const options = { closesTicketAtOnceOnMerge: true, headRuns: [] as unknown[], base: [{ name: "tests", conclusion: "success", status: "completed", log: "" }], files: ["feature.txt"], failMerges: 0, lossyEdits: false, epicBranches: [] as number[], origin: "", failCreates: 0, createdThenFails: 0, epicBranchOfRun8: "", results: new Map<string, { sha: string; conclusion: string; test?: string }>(), epicRuns: [] as Array<{ name: string; conclusion: string; status: string; log: string }>, reruns: [] as string[], failReruns: false, failWhen: null as null | ((args: string[]) => boolean) };
   // What GitHub reports as a PR's head: the tip of its branch in the origin when there is one, else a made-up one.
   const tipOf = (p: FakePr) => {
     if (p.sha !== undefined) return p.sha;
@@ -190,7 +189,7 @@ export function fakeGh() {
       pr.merged = true;
       pr.mergedHead = flag("--match-head-commit");
       // GitHub closes `Closes #N` only on the default branch: a child merged into an epic branch stays open.
-      if (pr.base === "main" && options.closesOnMerge) (issues.get(Number(/^(?:cook\/(\d+)|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
+      if (pr.base === "main" && options.closesTicketAtOnceOnMerge) (issues.get(Number(/^(?:cook\/(\d+)|epic\/(\d+))$/.exec(pr.head)?.slice(1).find(Boolean))) as FakeIssue).closed = true;
       return "";
     }
     if (args[0] === "label") return "";

@@ -9,7 +9,7 @@ import type { Kind } from "../../src/kitchen/runs.ts";
 test("two deliveries of one ticket on a made-up project: the first is merged, no cook takes the ticket again, the second is closed unmerged naming the first (#6578)", async () => {
   const { root, clone, agent } = origin();
   const fake = fakeGh();
-  fake.options.closesOnMerge = false;
+  fake.options.closesTicketAtOnceOnMerge = false;
   const ticket = fake.add("Add a feature", ["fire"]);
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const lines: string[] = [], launched: Kind[] = [];
