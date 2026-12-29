@@ -19,7 +19,10 @@ export const buttonOfThePage = (url) => (url.startsWith("https://cli.github.com"
 export const tapeTheCode = (code) => `Type the code ${code} on the GitHub page that opened in your browser.`;
 export const COPIED_CODE = " It is also copied to your clipboard: paste it.";
 
-/** @param {Fabrique} doc @param {any[]} buttons */
+/**
+ * @param {Fabrique} doc
+ * @param {any[]} buttons
+ */
 export function actions(doc, buttons) {
   const pose = created(doc, "p");
   pose.className = "gestes";

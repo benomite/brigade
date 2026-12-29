@@ -16,16 +16,21 @@ import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon/lexicon.js";
  * @typedef {{ seConnecter: () => void, relireLeCompte: () => void, ouvrirLaPage: (url: string) => void }} ActionsOfGitLab
  */
 
-export const READ_OF_GITLAB = READ_OF(`the GitLab account of ${THIS_COMPUTER}`);
+const READ_OF_GITLAB = READ_OF(`the GitLab account of ${THIS_COMPUTER}`);
 export const WITHOUT_GITLAB_ACCOUNT = "Sign in to GitLab to list your gitlab.com projects.";
 export const SIGN_IN_GITLAB = "Sign in with GitLab";
 export const SIGNING_IN_GITLAB = "signing in…";
-export const ONCE = "Asked here, once, and only when GitLab is picked. A user who stays on GitLab is never asked for GitHub.";
-export const ACCEPT_ON_THE_PAGE = "Accept brigade on the GitLab page that opened in your browser.";
-export const REOPEN_THE_GITLAB_PAGE = "open the GitLab page again";
-export const WITHOUT_GITLAB_ANSWER = "Your GitLab account could not be read: the app gave no answer.";
+const ONCE = "Asked here, once, and only when GitLab is picked. A user who stays on GitLab is never asked for GitHub.";
+const ACCEPT_ON_THE_PAGE = "Accept brigade on the GitLab page that opened in your browser.";
+const REOPEN_THE_GITLAB_PAGE = "open the GitLab page again";
+const WITHOUT_GITLAB_ANSWER = "Your GitLab account could not be read: the app gave no answer.";
 
-/** @param {Fabrique} doc @param {StateOfGitLab} state @param {ActionsOfGitLab} action @returns {any[]} */
+/**
+ * @param {Fabrique} doc
+ * @param {StateOfGitLab} state
+ * @param {ActionsOfGitLab} action
+ * @returns {any[]}
+ */
 export function setTheAccountOfGitLab(doc, state, action) {
   const { compte: account, connexion: connection } = state;
   if (account === undefined) {

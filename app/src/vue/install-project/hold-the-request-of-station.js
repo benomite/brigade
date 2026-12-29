@@ -8,21 +8,15 @@ import { addTheStation, holdTheRequestsOfStation, setTheRequestOfStation } from 
 
 /**
  * @param {Document} document
- * @param {{
- *   section: HTMLElement,
- *   current: () => Project | undefined,
- *   readOnlyOf: (project: Project) => unknown,
- *   repositoryOf: (project: Project) => string,
- *   projectSeen: (project: Project) => { cuitSur?: unknown } | undefined,
- *   stationsViews: () => import("../../stations/stations.ts").SeenOfStations | undefined,
- *   workstationName: () => string,
- *   repositoriesServedHere: () => readonly string[] | undefined,
- *   serveTheRepository: (repository: string) => Promise<import("../projects-served/projects-served.js").ReadOfProjectsServed>,
- * }} env
+ * @param {{ section: HTMLElement, current: () => Project | undefined, readOnlyOf: (project: Project) => unknown, repositoryOf: (project: Project) => string, projectSeen: (project: Project) => { cuitSur?: unknown } | undefined, stationsViews: () => import("../../stations/stations.ts").SeenOfStations | undefined, workstationName: () => string, repositoriesServedHere: () => readonly string[] | undefined, serveTheRepository: (repository: string) => Promise<import("../projects-served/projects-served.js").ReadOfProjectsServed>, }} env
  */
 export function holdTheRequestOfStationHere(document, { section, current, readOnlyOf, repositoryOf, projectSeen, stationsViews, workstationName, repositoriesServedHere, serveTheRepository }) {
   const requestsOfStation = holdTheRequestsOfStation({ rendre: (name) => void (current()?.nom === name && set()) });
-  /** @param {Project} project @param {string} repository @param {readonly string[]} servedHere */
+  /**
+   * @param {Project} project
+   * @param {string} repository
+   * @param {readonly string[]} servedHere
+   */
   function servedByOneStation(project, repository, servedHere) {
     const said = projectSeen(project)?.cuitSur;
     return isListed(servedHere, repository) || (stationsViews()?.stations ?? []).some(({ projets: projects }) => projects.includes(project.nom)) || (said !== undefined && said !== null) || project.ici === true;

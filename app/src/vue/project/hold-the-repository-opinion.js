@@ -9,15 +9,7 @@ import { afterTheRead, UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from
 
 /**
  * @param {Document} document
- * @param {{
- *   pont: import("../bridge.d.ts").Bridge,
- *   band: HTMLElement,
- *   current: () => Project | undefined,
- *   itselfLit: (project: Project) => boolean,
- *   readOnlyOf: (project: Project) => string | undefined,
- *   requestsOfStation: { preparation: (project: string, step: string) => void },
- *   setRail: (project: Project) => void,
- * }} env
+ * @param {{ pont: import("../bridge.d.ts").Bridge, band: HTMLElement, current: () => Project | undefined, itselfLit: (project: Project) => boolean, readOnlyOf: (project: Project) => string | undefined, requestsOfStation: { preparation: (project: string, step: string) => void }, setRail: (project: Project) => void, }} env
  */
 export function holdTheRepositoryOpinion(document, { pont: brigade, band, current, itselfLit, readOnlyOf, requestsOfStation, setRail }) {
   /** @type {Map<string, State>} */
@@ -30,7 +22,10 @@ export function holdTheRepositoryOpinion(document, { pont: brigade, band, curren
     band.hidden = opinion === undefined && only.length === 0;
     band.replaceChildren(...only, ...(opinion === undefined ? [] : [opinion]));
   }
-  /** @param {Project} project @param {"page" | "todo"} place */
+  /**
+   * @param {Project} project
+   * @param {"page" | "todo"} place
+   */
   function opinionOfRepository(project, place) {
     if (!itselfLit(project) || project.depot === undefined || readOnlyOf(project) !== undefined) return undefined;
     const state = repositories.get(project.nom);
@@ -42,7 +37,10 @@ export function holdTheRepositoryOpinion(document, { pont: brigade, band, curren
     const prepare = () => void prepareTheRepository(project);
     return place === "page" ? setOpinionOfRepository(document, "page", state, prepare) : setOpinionOfTodo(document, state, prepare);
   }
-  /** @param {Project} project @param {State} state */
+  /**
+   * @param {Project} project
+   * @param {State} state
+   */
   function setTheRepository(project, state) {
     repositories.set(project.nom, state);
     requestsOfStation.preparation(project.nom, state.etape);
@@ -50,7 +48,10 @@ export function holdTheRepositoryOpinion(document, { pont: brigade, band, curren
     setTheBand(project);
     setRail(project);
   }
-  /** @param {Project} project @returns {Promise<string | undefined>} */
+  /**
+   * @param {Project} project
+   * @returns {Promise<string | undefined>}
+   */
   async function readTheRepository(project) {
     const read = /** @type {any} */ (brigade).checkRepoSetup;
     if (typeof read !== "function" || project.depot === undefined) return NOT_REACHED("the setup check");

@@ -7,17 +7,7 @@ import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.
 const REVIEW_MS = 30_000;
 /** @typedef {Omit<import("./LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteurs?: import("./LocalStation.js").EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, moteur?: { name: string, fallback: boolean, until: number | null, lacks?: string, fallbackLacks?: string } }} Read */
 /** @typedef {{ nom: string }} Named */
-/**
- * @typedef {{
- *   doc: import("../../components/element/element.js").Fabrique,
- *   pont: any,
- *   poste: () => { nom: string },
- *   telephone: () => boolean,
- *   stations: () => readonly any[],
- *   locale: () => string | null | undefined,
- *   redessiner: (project: string) => void,
- * }} Deps
- */
+/** @typedef {{ doc: import("../../components/element/element.js").Fabrique, pont: any, poste: () => { nom: string }, telephone: () => boolean, stations: () => readonly any[], locale: () => string | null | undefined, redessiner: (project: string) => void, }} Deps */
 
 /** @param {Deps} deps */
 export function localStationReader(deps) {
@@ -74,7 +64,10 @@ export function localStationReader(deps) {
       rest(read);
     });
   }
-  /** @param {Named} project @returns {any[]} */
+  /**
+   * @param {Named} project
+   * @returns {any[]}
+   */
   function lines(project) {
     if (read.projet !== project.nom || Date.now() - read.a > REVIEW_MS) readIt(project.nom);
     const readOne = read;
@@ -95,7 +88,8 @@ export function localStationReader(deps) {
     return linesSet;
   }
   /**
-   * @param {Named} project @param {{ id: string, ici: boolean }} servingOne 
+   * @param {Named} project
+   * @param {{ id: string, ici: boolean }} servingOne
    */
   function details(project, servingOne) {
     const readEntry = deps.stations().find(({ id }) => id === servingOne.id);

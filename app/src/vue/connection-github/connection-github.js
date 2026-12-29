@@ -16,9 +16,13 @@ export const EXPECTED = "Sign in with your GitHub account to see your projects."
 export const HELP =
   "Brigade reads your projects, their tickets and their stations on GitHub, under your own account: no station is involved. GitHub shows a one-time code here; type it on the GitHub page that opens. This phone then keeps its GitHub access in its vault — uninstalling the app forgets it.";
 export const ITSELF_CONNECT = "sign in with GitHub";
-export const NOT_OF_CONNECTION = "The GitHub sign-in could not be started on this phone.";
+const NOT_OF_CONNECTION = "The GitHub sign-in could not be started on this phone.";
 
-/** @param {HTMLElement} place @param {Fabrique} doc @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options */
+/**
+ * @param {HTMLElement} place
+ * @param {Fabrique} doc
+ * @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options
+ */
 export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after }) {
   const card = doc.createElement("section");
   card.className = "connexion-github";
@@ -76,8 +80,11 @@ export function holdConnectionGitHub(place, doc, { pont: bridge, apres: after })
   set();
 }
 
-/** @param {Fabrique} doc @param {string | null} account */
-export function setConnected(doc, account) {
+/**
+ * @param {Fabrique} doc
+ * @param {string | null} account
+ */
+function setConnected(doc, account) {
   const line = doc.createElement("p");
   line.className = "connecte";
   if (account === null) line.append("This phone is signed in to GitHub.");
@@ -91,7 +98,13 @@ export function setConnected(doc, account) {
   return line;
 }
 
-/** @param {Fabrique} doc @param {{ liste?: import("../bridge.d.ts").ListOfPhone }} telephone @param {number} projects @param {() => void} reconnecter @returns {HTMLElement[]} */
+/**
+ * @param {Fabrique} doc
+ * @param {{ liste?: import("../bridge.d.ts").ListOfPhone }} telephone
+ * @param {number} projects
+ * @param {() => void} reconnecter
+ * @returns {HTMLElement[]}
+ */
 export function setTheListGitHub(doc, { liste: list }, projects, reconnecter) {
   /** @param {string} text */
   const sentence = (text) => {
@@ -112,7 +125,13 @@ export function setTheListGitHub(doc, { liste: list }, projects, reconnecter) {
   return [line];
 }
 
-/** @param {HTMLElement} place @param {HTMLElement} frame @param {Fabrique} doc @param {{ github?: { compte: string | null } } | undefined} phone @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options */
+/**
+ * @param {HTMLElement} place
+ * @param {HTMLElement} frame
+ * @param {Fabrique} doc
+ * @param {{ github?: { compte: string | null } } | undefined} phone
+ * @param {{ pont: BridgeOfConnection, apres: (account: string | null) => void }} options
+ */
 export function holdConnectionOfPhone(place, frame, doc, phone, { pont: bridge, apres: after }) {
   if (phone === undefined) return;
   place.hidden = false;

@@ -22,8 +22,7 @@ export const kindOfChange = ({ before, after }) => (before === null && after ===
 /**
  * @param {Fabrique} doc
  * @param {{ screen: Pick<Screen, "name" | "note" | "before" | "after"> & { reference?: Picture | null }, phone: boolean, retry?: () => void, changed?: (mode: Mode) => void }} input
- * `retry` : a failed image offers `Try again`; `changed` : told when a tab is chosen or an image is loaded or fails.
- * @returns {any} the element; `show(mode)` shows before, after or both; `ready()` says every image is loaded
+ * @returns {any}
  */
 export function screenChange(doc, { screen, phone, retry, changed }) {
   const kind = kindOfChange(screen);

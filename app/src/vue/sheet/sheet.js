@@ -10,17 +10,27 @@ import { WORDS, nameOfRun } from "../stations/engines.js";
 /** @typedef {import("../../card-conversations.ts").Conversation} Conversation */
 /** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
 
-/** @param {readonly number[]} tickets @returns {[string, string]} */
+/**
+ * @param {readonly number[]} tickets
+ * @returns {[string, string]}
+ */
 export const waitsForRow = (tickets) => ["waits for", `${tickets.map((n) => `#${n}`).join(", ")}, still open: this ticket depends on ${tickets.length === 1 ? "it" : "them"}`];
 
-/** @param {Fabrique} doc @param {string} title @param {any[]} body */
+/**
+ * @param {Fabrique} doc
+ * @param {string} title
+ * @param {any[]} body
+ */
 const section = (doc, title, body) => {
   const made = doc.createElement("section");
   made.append(created(doc, "h4", title), ...body);
   return made;
 };
 
-/** @param {Fabrique} doc @param {Model} m */
+/**
+ * @param {Fabrique} doc
+ * @param {Model} m
+ */
 function renderConversation(doc, m) {
   const { conversation: talk } = m;
   const messages = talk?.messages ?? [];
@@ -78,7 +88,10 @@ function renderConversation(doc, m) {
   section.append(thread, foot);
   return section;
 }
-/** @param {Fabrique} doc @param {string} text */
+/**
+ * @param {Fabrique} doc
+ * @param {string} text
+ */
 function secondsLine(doc, text) {
   const made = doc.createElement("div");
   made.className = "message-second";
@@ -86,7 +99,10 @@ function secondsLine(doc, text) {
   return made;
 }
 
-/** @param {Fabrique} doc @param {Model} m */
+/**
+ * @param {Fabrique} doc
+ * @param {Model} m
+ */
 export function renderSheet(doc, m) {
   const { details: d } = m;
   const rows = [...m.lignes];

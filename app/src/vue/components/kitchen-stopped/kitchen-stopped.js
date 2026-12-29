@@ -13,14 +13,21 @@ export const STOPPED_ROW = `nothing cooks until ${THIS_COMPUTER}'s kitchen start
 /** @param {ProjectHere} project */
 export const stoppedHere = (project) => project.ici === true && (project.sansStation === true || project.cuisineArretee !== undefined);
 
-/** @param {readonly ProjectHere[]} projects @returns {{ why: string } | undefined} */
+/**
+ * @param {readonly ProjectHere[]} projects
+ * @returns {{ why: string } | undefined}
+ */
 export function kitchenStopped(projects) {
   const stopped = projects.filter(stoppedHere);
   if (stopped.length === 0) return undefined;
   return { why: stopped.find((project) => project.cuisineArretee !== undefined)?.cuisineArretee ?? "" };
 }
 
-/** @param {Fabrique} doc @param {{ why: string }} stopped @param {() => void} restart */
+/**
+ * @param {Fabrique} doc
+ * @param {{ why: string }} stopped
+ * @param {() => void} restart
+ */
 export function setKitchenStopped(doc, stopped, restart) {
   const root = doc.createElement("div");
   root.className = "cuisine-arretee";

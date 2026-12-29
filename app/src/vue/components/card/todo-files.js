@@ -15,12 +15,20 @@ export function sizeSaid(bytes) {
 /** @param {string} path */
 const baseOf = (path) => path.slice(path.lastIndexOf("/") + 1);
 
-/** @param {string} path @param {readonly AnswerFile[]} attached @returns {AnswerFile | undefined} */
+/**
+ * @param {string} path
+ * @param {readonly AnswerFile[]} attached
+ * @returns {AnswerFile | undefined}
+ */
 export function givenFor(path, attached) {
   return attached.find((one) => one.pour === path) ?? attached.find((one) => one.pour === undefined && one.nom === baseOf(path));
 }
 
-/** @param {readonly Asked[]} asked @param {readonly AnswerFile[]} attached @returns {string[]} */
+/**
+ * @param {readonly Asked[]} asked
+ * @param {readonly AnswerFile[]} attached
+ * @returns {string[]}
+ */
 export function problemsOfFiles(asked, attached) {
   return [
     ...asked.filter(({ chemin }) => givenFor(chemin, attached) === undefined).map(({ chemin }) => `${chemin} is asked for and not given`),

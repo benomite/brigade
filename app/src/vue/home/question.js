@@ -27,7 +27,10 @@ export function cardsAwaiting(projects, heldOf, column, stateOf) {
   });
 }
 
-/** @param {Fabrique} doc @param {{ ticket: number, projet: string, couleur?: string, carte: any, retour: () => void }} question */
+/**
+ * @param {Fabrique} doc
+ * @param {{ ticket: number, projet: string, couleur?: string, carte: any, retour: () => void }} question
+ */
 export function setTheQuestion(doc, { ticket, projet: project, couleur: color, carte: card, retour: back }) {
   const head = Object.assign(doc.createElement("header"), { className: "entete-de-la-question" });
   head.append(button(doc, BACK, back, { sorte: "secondaire" }), nameOf(doc, `#${ticket} · ${project}`, color));

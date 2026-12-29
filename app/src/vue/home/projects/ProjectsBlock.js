@@ -4,7 +4,10 @@
 
 export const TITLE = "Projects";
 
-/** @param {Fabrique} doc @param {any} content */
+/**
+ * @param {Fabrique} doc
+ * @param {any} content
+ */
 export function setBlockOfProjects(doc, content) {
   const root = doc.createElement("section");
   root.id = "accueil-bloc-projets";
@@ -21,7 +24,10 @@ export function setBlockOfProjects(doc, content) {
   return root;
 }
 
-/** @param {any} root @param {any} [button] */
+/**
+ * @param {any} root
+ * @param {any} [button]
+ */
 export function setAddition(root, button) {
   root.children[0].children[1].replaceChildren(...(button === undefined ? [] : [button]));
 }

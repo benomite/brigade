@@ -13,7 +13,7 @@ export const REQUEST_IN_ROUTE = "asking the second…";
  * @param {number} ticket
  * @param {{ envoi: true } | { parti: string } | { refus: string } | undefined} second
  * @param {() => void} ask
- * @param {string} [wording] le mot du bouton — celui de la carte de TODO par défaut ; une carte refusée dit « Ask the second »
+ * @param {string} [wording]
  */
 export function rowOfSecond(doc, ticket, second, ask, wording = ASK) {
   const row = doc.createElement("p");

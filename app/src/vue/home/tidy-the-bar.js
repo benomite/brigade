@@ -5,15 +5,7 @@ import { markRepository } from "./mark-of-drop.js";
 
 const SLIDES = "application/x-brigade-projet";
 
-/**
- * @param {{
- *   bar: HTMLElement,
- *   pont: import("../bridge.d.ts").Bridge,
- *   projects: () => readonly Project[],
- *   open: (project: Project) => unknown,
- *   setOpinion: (said: import("../../removal.ts").Opinion) => void,
- * }} env
- */
+/** @param {{ bar: HTMLElement, pont: import("../bridge.d.ts").Bridge, projects: () => readonly Project[], open: (project: Project) => unknown, setOpinion: (said: import("../../removal.ts").Opinion) => void, }} env */
 export function holdTheTidyOfTheBar({ bar, pont: brigade, projects, open, setOpinion }) {
   /** @type {{ nom: string, rang: number | undefined } | undefined} */
   let slides;
@@ -24,7 +16,10 @@ export function holdTheTidyOfTheBar({ bar, pont: brigade, projects, open, setOpi
     markRepository(bar, undefined, "avant");
     for (const entry of bar.children) entry.classList.toggle("glissee", false);
   }
-  /** @param {string} name @param {number} rank */
+  /**
+   * @param {string} name
+   * @param {number} rank
+   */
   async function tidy(name, rank) {
     const refusal = await brigade.ranger(name, rank);
     if (refusal !== undefined) setOpinion({ titre: `“${name}” was not moved in the bar`, lignes: [refusal] });
@@ -46,7 +41,10 @@ export function holdTheTidyOfTheBar({ bar, pont: brigade, projects, open, setOpi
     slides.rang = undefined;
     markRepository(bar, undefined, "avant");
   });
-  /** @param {HTMLElement} entry @param {Project} project */
+  /**
+   * @param {HTMLElement} entry
+   * @param {Project} project
+   */
   return function renderTidyable(entry, project) {
     entry.draggable = true;
     entry.addEventListener("dragstart", (event) => {

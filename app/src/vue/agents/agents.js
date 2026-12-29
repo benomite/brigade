@@ -13,17 +13,20 @@ import { sentenceOfTop } from "../stations/state.js";
 
 const TITLE = "The agents";
 const UNREADABLE = "The agents' reading is not readable";
-export const NO_ACTION = NOT_STILL("action read");
+const NO_ACTION = NOT_STILL("action read");
 const NOW = "Now";
 const IDLE = "Idle";
 export const NO_STATION = "No station serves this project, so the closer cannot run.";
 export const NOT_READ = "The stations are not read yet, so whether the closer can run is not known.";
-export const RUNS_THERE = (/** @type {string} */ where) => `${where} cooks this project: its closer runs there, and its state is not read here.`;
+const RUNS_THERE = (/** @type {string} */ where) => `${where} cooks this project: its closer runs there, and its state is not read here.`;
 const WAITING = "Waiting for its next pass";
 
 const isText = (/** @type {unknown} */ value) => typeof value === "string";
 const isTicket = (/** @type {any} */ one) => typeof one?.ticket === "number" && isText(one.url);
-/** @param {unknown} readOne @returns {readOne is import("./source.js").Agents} */
+/**
+ * @param {unknown} readOne
+ * @returns {readOne is import("./source.js").Agents}
+ */
 const isReading = (readOne) => {
   const { agents } = /** @type {any} */ (readOne) ?? {};
   return (
@@ -43,7 +46,10 @@ const detailOf = (error) => (error instanceof Error ? error.message : String(err
 const since = (/** @type {string} */ at, /** @type {number} */ now) => durationInClear(now - Date.parse(at));
 
 /** @typedef {{ lues: boolean, haut: import("../stations/state.js").Top, servantes: readonly { nom: string, ici: boolean }[] }} OfStations */
-/** @param {Fabrique} doc @param {{ maintenant?: () => number, stations?: (project: string) => OfStations | undefined }} [options] */
+/**
+ * @param {Fabrique} doc
+ * @param {{ maintenant?: () => number, stations?: (project: string) => OfStations | undefined }} [options]
+ */
 export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}) {
   const element = doc.createElement("section");
   element.className = "agents";
@@ -55,14 +61,22 @@ export function holdTheAgents(doc, { maintenant: now = Date.now, stations } = {}
   let notOpened = "";
   let request = 0;
 
-  /** @param {string} tag @param {string} className @param {string} [text] */
+  /**
+   * @param {string} tag
+   * @param {string} className
+   * @param {string} [text]
+   */
   const made = (tag, className, text) => {
     const created = doc.createElement(tag);
     created.className = className;
     if (text !== undefined) created.textContent = text;
     return created;
   };
-  /** @param {string} text @param {number} ticket @param {string} url */
+  /**
+   * @param {string} text
+   * @param {number} ticket
+   * @param {string} url
+   */
   const link = (text, ticket, url) => {
     const created = made("button", "agent-lien", text);
     created.type = "button";

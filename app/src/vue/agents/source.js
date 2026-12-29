@@ -8,11 +8,17 @@
 /** @typedef {{ agents: Agent[] }} Agents */
 
 export const source = {
-  /** @param {string} project @returns {Promise<unknown>} */
+  /**
+   * @param {string} project
+   * @returns {Promise<unknown>}
+   */
   lire: async (project) => {
     if (window.brigade.agentsAtWork === undefined) throw new Error("the app does not read the agents here");
     return window.brigade.agentsAtWork(project);
   },
-  /** @param {string} url @returns {Promise<boolean>} */
+  /**
+   * @param {string} url
+   * @returns {Promise<boolean>}
+   */
   ouvrir: async (url) => (window.brigade.openAgentLink === undefined ? false : window.brigade.openAgentLink(url)),
 };

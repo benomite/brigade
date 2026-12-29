@@ -11,8 +11,11 @@ import { lineError } from "../components/line-error/line-error.js";
 /** @typedef {import("../../projects/request.ts").Refusal} Refusal */
 /** @typedef {import("../../projects/request.ts").FailureOfClone} Clone */
 
-/** @param {string | null} nextTrial @param {number} now */
-export function nextTrialSays(nextTrial, now) {
+/**
+ * @param {string | null} nextTrial
+ * @param {number} now
+ */
+function nextTrialSays(nextTrial, now) {
   if (nextTrial === null) return "It is not retried by itself.";
   const instant = Date.parse(nextTrial);
   if (Number.isNaN(instant)) return "It is retried by itself.";
@@ -30,7 +33,11 @@ export const COPIED = "copied";
 /** @param {Access} access */
 export const commandOf = (access) => /`([^`]+)`/.exec(access.geste)?.[1] ?? access.geste;
 
-/** @param {Fabrique} doc @param {Access} access @param {(command: string) => void} copy */
+/**
+ * @param {Fabrique} doc
+ * @param {Access} access
+ * @param {(command: string) => void} copy
+ */
 function accessSays(doc, access, copy) {
   const detail = DETAIL_OF_GIT.exec(access.raison)?.[1];
   const reason = access.raison.replace(DETAIL_OF_GIT, "").replace(/\.?$/, ".");
@@ -46,7 +53,10 @@ function accessSays(doc, access, copy) {
   return pose;
 }
 
-/** @param {Fabrique} doc @param {Refusal} refusal */
+/**
+ * @param {Fabrique} doc
+ * @param {Refusal} refusal
+ */
 function refusalSays(doc, refusal) {
   const pose = created(doc, "div");
   const action = created(doc, "p", refusal.action);
@@ -59,9 +69,13 @@ export const DETAILS = "details";
 export const OPEN_ON_GITHUB = "open it on GitHub";
 
 /** @param {number} seconds */
-export const retrySays = (seconds) => (seconds < 120 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`);
+const retrySays = (seconds) => (seconds < 120 ? `${Math.max(1, Math.round(seconds))} s` : `${Math.round(seconds / 60)} min`);
 
-/** @param {Fabrique} doc @param {Clone} clone @param {(url: string) => void} open */
+/**
+ * @param {Fabrique} doc
+ * @param {Clone} clone
+ * @param {(url: string) => void} open
+ */
 function cloneSays(doc, clone, open) {
   const pose = created(doc, "div");
   const gesture = sentence(doc, "p", clone.ou === "" ? clone.geste : `${clone.geste} ${clone.ou}`);
@@ -78,7 +92,10 @@ function cloneSays(doc, clone, open) {
   return pose;
 }
 
-/** @param {Fabrique} doc @param {{ acces?: Access | null, clone?: Clone | null, refus?: Refusal | null, worktree?: Failure | null, maintenant: number, copier: (command: string) => void, ouvrir?: (url: string) => void }} retenu */
+/**
+ * @param {Fabrique} doc
+ * @param {{ acces?: Access | null, clone?: Clone | null, refus?: Refusal | null, worktree?: Failure | null, maintenant: number, copier: (command: string) => void, ouvrir?: (url: string) => void }} retenu
+ */
 export function setRepositoryHeld(doc, { acces: access, clone, refus: refusal, worktree, maintenant: now, copier: copy, ouvrir: open = () => {} }) {
   const blocked = access ?? worktree?.acces ?? null;
   const withoutCopy = blocked === null && clone !== null && clone !== undefined ? clone : null;
@@ -102,7 +119,12 @@ export function setRepositoryHeld(doc, { acces: access, clone, refus: refusal, w
   return pose;
 }
 
-/** @param {Fabrique} doc @param {HTMLElement} container @param {{ acces?: Access | null, clone?: Clone | null, refus?: Refusal | null, worktree?: Failure | null } | undefined} seenOne @param {(url: string) => unknown} authorize */
+/**
+ * @param {Fabrique} doc
+ * @param {HTMLElement} container
+ * @param {{ acces?: Access | null, clone?: Clone | null, refus?: Refusal | null, worktree?: Failure | null } | undefined} seenOne
+ * @param {(url: string) => unknown} authorize
+ */
 export function setTheRepositoryHeldOfProject(doc, container, seenOne, authorize) {
   const retained = setRepositoryHeld(doc, { acces: seenOne?.acces ?? null, clone: seenOne?.clone ?? null, refus: seenOne?.refus ?? null, worktree: seenOne?.worktree ?? null, maintenant: Date.now(), copier: (command) => void navigator.clipboard.writeText(command), ouvrir: (url) => void authorize(url) });
   container.hidden = retained === null;

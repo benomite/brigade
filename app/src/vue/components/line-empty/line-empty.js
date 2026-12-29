@@ -4,7 +4,11 @@ import { hover } from "../hover/hover.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-/** @param {Fabrique} doc @param {string} text @param {{ classe?: string, balise?: string, detail?: string }} [options] */
+/**
+ * @param {Fabrique} doc
+ * @param {string} text
+ * @param {{ classe?: string, balise?: string, detail?: string }} [options]
+ */
 export function lineEmpty(doc, text, { classe = "vide", balise = "p", detail = "" } = {}) {
   const created = doc.createElement(balise);
   created.className = classe;

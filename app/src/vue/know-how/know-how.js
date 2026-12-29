@@ -27,7 +27,10 @@ const IN_PROGRESS = "opening the pull request…";
 const EDITION = "Enter proposes the new text, Escape cancels";
 const SECTIONS = ["Conventions", "Pitfalls", "Tools"];
 
-/** @param {readonly Entry[]} entries @returns {[string, Entry[]][]} */
+/**
+ * @param {readonly Entry[]} entries
+ * @returns {[string, Entry[]][]}
+ */
 function bySection(entries) {
   /** @type {Map<string, Entry[]>} */
   const groups = new Map();
@@ -36,12 +39,19 @@ function bySection(entries) {
   return [...groups].sort(([a], [b]) => rank(a) - rank(b));
 }
 
-/** @param {{ line: number, file?: string }} entry @returns {number | string} */
+/**
+ * @param {{ line: number, file?: string }} entry
+ * @returns {number | string}
+ */
 const keyOf = (entry) => (entry.file === undefined || entry.file === ".brigade/know-how.md" ? entry.line : `${entry.file}:${entry.line}`);
 /** @param {Entry} entry */
 const fileOf = (entry) => (entry.file === undefined || entry.file === ".brigade/know-how.md" ? {} : { file: entry.file });
 
-/** @param {Fabrique} doc @param {State | undefined} state @param {(url: string) => void} open */
+/**
+ * @param {Fabrique} doc
+ * @param {State | undefined} state
+ * @param {(url: string) => void} open
+ */
 function saysOfTheEntry(doc, state, open) {
   if (state?.enCours !== undefined) return saysOfSetting(doc, { enCours: IN_PROGRESS });
   const said = state?.dit;
@@ -50,7 +60,9 @@ function saysOfTheEntry(doc, state, open) {
 }
 
 /**
- * @param {Fabrique} doc @param {Entry} entry @param {State | undefined} state
+ * @param {Fabrique} doc
+ * @param {Entry} entry
+ * @param {State | undefined} state
  * @param {{ editer: (entry: Entry) => void, taper: (entry: Entry, text: string) => void, annuler: (entry: Entry) => void, changer: (changeEntry: Change) => void, ouvrir: (url: string) => void }} gestes
  */
 function setTheEntry(doc, entry, state, { editer: edit, taper: type, annuler: cancel, changer: change, ouvrir: open }) {

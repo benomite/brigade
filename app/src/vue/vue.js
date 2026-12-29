@@ -9,7 +9,7 @@ import { holdTheProjectsServedHere, isListed } from "./projects-served/hold-the-
 import { holdTheSheet } from "./sheet/hold-the-sheet.js";
 import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
-import { shapeOf, brand as brandOfPill } from "./components/pill/pill.js";
+import { created } from "./components/element/element.js";
 import { holdTheAgents } from "./agents/agents.js";
 import { openCardOf } from "./components/card/opened.js";
 import { conversationsOfCards } from "./sheet/conversations.js";
@@ -23,7 +23,11 @@ import { holdTheRepositoryOpinion } from "./project/hold-the-repository-opinion.
 import { holdTheRestOfKnowHow } from "./know-how/hold-the-rest-of-know-how.js";
 import { holdTheRequestOfStationHere } from "./install-project/hold-the-request-of-station.js";
 import { holdTheTidyOfTheBar } from "./home/tidy-the-bar.js";
-import { logoOfBrigade } from "./home/logo-of-brigade.js";
+import { holdTheBar, sayOfNotRead, sayOfRefused } from "./home/hold-the-bar.js";
+import { holdTheOpinion } from "./project/hold-the-opinion.js";
+import { holdTheBackgroundNotice } from "./update/background-notice.js";
+import { holdTheTerminalViews } from "./terminal/terminal-views.js";
+import { labelOfStation, machinesToOpenOn, setTheNoteOfTheSecond, STATION_STOPPED, tabsOfTheProject, tabsOfTheTerminals } from "./project/tabs-of-project.js";
 import { LIST_OF_CHEF } from "./todo/todo.js";
 import { narrowScreen } from "./project/narrow/narrow.js";
 import { setCooking as setCookingOf } from "./rail/set-cooking.js";
@@ -38,7 +42,6 @@ import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
-import { hourShort } from "./rail/age-of-rail.js";
 import { holdTheKitchen } from "./kitchen/hold-the-kitchen.js";
 import { holdTheKnowledgeOfProjects } from "./know-how/hold-the-know-how-of-projects.js";
 import { findAgainTheTerminals } from "./terminal/terminals-found-again.js";
@@ -50,8 +53,7 @@ import { holdTheHome, colorOfTheHome } from "./home/hold-the-home.js";
 import { holdTheDemo } from "./demo/demo.js";
 import { tabMemory } from "./tab-memory/tab-memory.js";
 import { reasonOfTheFailure } from "./rail/reason-of-failure.js";
-import { displace, linesOfWheel, pressedPapers } from "./terminal/terminal-keys.js";
-import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT } from "./lexicon/lexicon.js";
+import { THIS_COMPUTER } from "./lexicon/lexicon.js";
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
@@ -131,6 +133,7 @@ const panelOfSecond = mountThePanel({
 window.addEventListener?.("resize", () => panelOfSecond.reborner());
 const message = element("message");
 const state = element("etat");
+const setOpinion = holdTheOpinion(document, element("avis"));
 const settings = holdTheSettings(document, { pont: brigade, projet: () => current, configuration: () => configuration, palette: () => PALETTE, poste: () => WORKSTATION, telephone: () => phone, avis: setOpinion });
 const projectsServedHere = holdTheProjectsServedHere(document, {
   pont: brigade,
@@ -178,21 +181,18 @@ const additionOfStation = holdTheAdditionOfStation({
 function restTheTabStations() {
   if (current !== undefined && tabOf(current) === STATIONS) setRail(current);
 }
-const opinion = element("avis");
-const alertOfKitchen = Object.assign(document.createElement("div"), { id: "alerte-de-cuisine" });
+const alertOfKitchen = Object.assign(created(document, "div"), { id: "alerte-de-cuisine" });
 const addition = element("ajout");
 const review = element("relecture");
-const projectsOfTheHome = Object.assign(document.createElement("section"), { id: "accueil-projets", className: "liste", ariaLabel: "Projects" });
+const projectsOfTheHome = Object.assign(created(document, "section"), { id: "accueil-projets", className: "liste", ariaLabel: "Projects" });
 const blockOfProjects = setBlockOfProjects(document, projectsOfTheHome);
-const headOfTheHome = Object.assign(document.createElement("section"), { id: "accueil-tete" });
+const headOfTheHome = Object.assign(created(document, "section"), { id: "accueil-tete" });
 const stationsOfProject = element("stations-du-projet");
 const agentsOfProject = holdTheAgents(document, { stations: (name) => { const project = projectOf(name); return project && stationsTab.top(project, Date.now()); } });
 /** @type {Set<string>} */
 const othersUnfolded = new Set();
 /** @type {Map<string, string>} */
 const draftsOfLooks = new Map();
-/** @type {Map<number, { terminal: Terminal, xterm: Xterm, ajuste: FitAddon, cadre: HTMLDivElement }>} */
-const views = new Map();
 /** @type {Map<string, string>} */
 const leaves = new Map();
 const tabs = tabMemory(storageOfTheVue(), [RAIL, STATIONS, AGENTS, KNOW_HOW, CONVERSATION]);
@@ -205,8 +205,6 @@ const tabOf = (project) => {
 const aRight = new Map();
 /** @type {{ projet: string, machines: { id: string, titre: string }[] } | undefined} */
 let choiceOfMachine;
-/** @type {Set<number>} */
-const closed = new Set();
 /** @type {Project | undefined} */
 let current;
 let adds = false;
@@ -274,8 +272,6 @@ function markRead(project) {
   if (inRead.has(project.nom) && itselfLit(project)) rail.dataset.lecture = "";
   else delete rail.dataset.lecture;
 }
-/** @type {Map<string, HTMLElement>} */
-const pills = new Map();
 /** @type {Map<string, { envoi: true } | { parti: string } | { refus: string }>} */
 const requestsAtSecond = new Map();
 /** @type {Map<string, import("../card-actions.ts").Proposes[] | { sans: string }>} */
@@ -300,50 +296,8 @@ const kitchen = holdTheKitchen({
   servedByThisComputer: isServedByThisComputer, narrow, tabOf, tabRail: RAIL, tabStations: STATIONS, itselfLit, restTheTabStations, displacementsRequests, button, block, messageOf,
 });
 const { kitchenOf, orCooked, displacementOf, refusalOfMove, theMove, relocate, openTheChoiceOfMachine, setStationsOfProject } = kitchen;
-/** @param {string} name */
-const token = (name) => getComputedStyle(document.documentElement).getPropertyValue(name).trim();
 let WORKSTATION = { nom: THIS_COMPUTER, mac: true };
-/** @param {number} id */
-function vue(id) {
-  let heldOne = views.get(id);
-  if (heldOne === undefined) {
-    const xterm = new Xterm({ fontFamily: token("--police-mono"), fontSize: 13, theme: { background: token("--surface-terminal"), foreground: token("--text-terminal"), cursor: token("--text") } });
-    const adjusts = new FitAddon();
-    const frame = Object.assign(document.createElement("div"), { hidden: true });
-    thread.append(frame);
-    xterm.loadAddon(adjusts);
-    xterm.open(frame);
-    xterm.onData((data) => brigade.ecrire(id, data));
-    xterm.attachCustomKeyEventHandler((key) => {
-      const gesture = pressedPapers(key, { mac: WORKSTATION.mac, selection: xterm.hasSelection() });
-      if (gesture === "copier" && key.type === "keydown" && xterm.hasSelection()) void navigator.clipboard?.writeText(xterm.getSelection());
-      if (gesture !== undefined) return false;
-      const displacement = displace(key);
-      if (displacement !== undefined) {
-        if (key.type === "keydown") brigade.ecrire(id, displacement);
-        return false;
-      }
-      if (key.key !== "Enter" || !key.shiftKey) return true;
-      if (key.type === "keydown") brigade.ecrire(id, vue(id).terminal.genre === "second" ? "\x1b\r" : "\x16\n");
-      return false;
-    });
-    let notches = 0;
-    xterm.attachCustomWheelEventHandler((wheel) => {
-      if (vue(id).terminal.scrollsSession !== true || xterm.buffer.active.type !== "alternate") return true;
-      notches -= linesOfWheel(wheel, { cellHeight: frame.clientHeight / xterm.rows || 16, rows: xterm.rows });
-      const lines = Math.trunc(notches);
-      notches -= lines;
-      if (lines !== 0) brigade.scroll(id, lines);
-      return false;
-    });
-    xterm.onResize(({ cols, rows }) => brigade.redimensionner(id, cols, rows));
-    /** @type {Terminal} */
-    const terminal = { id, projet: "", genre: "shell", titre: "", note: "", arrete: false };
-    heldOne = { terminal, xterm, ajuste: adjusts, cadre: frame };
-    views.set(id, heldOne);
-  }
-  return heldOne;
-}
+const { views, vue, forget, token, isClosed } = holdTheTerminalViews({ document, brigade, thread, workstation: () => WORKSTATION, Xterm, FitAddon });
 const ofCurrent = () => [...views.values()].filter(({ terminal }) => terminal.projet === current?.nom);
 const active = () => (current === undefined ? undefined : leaves.get(current.nom));
 const conversationShown = () => current !== undefined && active() === undefined && tabOf(current) === CONVERSATION;
@@ -360,34 +314,34 @@ function show() {
   space.textContent = current?.nom ?? "";
   const opened = current;
   tabsOfProject.hidden = opened === undefined;
-  const station = opened === undefined ? undefined : labelOfStation(opened);
+  const station = opened === undefined ? undefined : labelOfStationOf(opened);
   labelOfTheStation.hidden = station === undefined;
   labelOfTheStation.textContent = station?.dit ?? "";
   labelOfTheStation.title = station?.survol ?? "";
-  /** @param {{ id: string, titre: string }} page */
-  const ofPage = ({ id, titre: title }) => tab(title, () => chooseTab(id), visible === undefined && opened !== undefined && tabOf(opened) === id);
   tabsOfProject.replaceChildren(
     ...(opened === undefined
       ? []
-      : [
-          ...MENU.map(ofPage),
-          ...HEADINGS.map(({ titre: title, id }) => tab(title, () => activerHeading(id), headingOf(visible)?.id === id)),
-          ...(narrow() && phoneSeen === undefined ? [ofPage(CONVERSATION_TAB)] : []),
-        ]),
+      : tabsOfTheProject(document, {
+          menu: MENU,
+          headings: HEADINGS,
+          conversation: narrow() && phoneSeen === undefined ? CONVERSATION_TAB : undefined,
+          selectedPage: visible === undefined ? tabOf(opened) : undefined,
+          headingShown: headingOf(visible)?.id,
+          choosePage: chooseTab,
+          chooseHeading: activerHeading,
+        })),
   );
-  /**
-   * @param {string} title
-   * @param {number | undefined} id
-   */
-  const terminal = (title, id) => tab(title, () => showARight(id), current !== undefined && (id === undefined ? right === undefined || right.terminal.genre === "second" : id === right?.terminal.id));
   tabsTerminals.replaceChildren(
     ...(current === undefined
       ? []
-      : [
-          terminal(secondOfCurrent()?.terminal.titre ?? "Second", undefined),
-          ...ofCurrent().map(({ terminal: shell }) => shell).filter(({ genre: kind }) => kind !== "second").map(({ titre: title, id }) => terminal(title, id)),
-          ...(openable ? [clickable("+ shell", openShell)] : []),
-        ]),
+      : tabsOfTheTerminals(document, {
+          right: right?.terminal,
+          second: secondOfCurrent()?.terminal,
+          shells: ofCurrent().map(({ terminal: shell }) => shell).filter(({ genre: kind }) => kind !== "second"),
+          openable,
+          showARight,
+          openShell,
+        })),
   );
   const said = right?.terminal.bandeau;
   banner.hidden = said === undefined;
@@ -400,7 +354,10 @@ function show() {
   listMachines.replaceChildren(
     ...(choice === undefined
       ? []
-      : [block("span", "open a shell on"), ...choice.machines.map(({ id, titre: title }) => button(title, () => void openOn(choice.projet, id))), button(CANCEL, () => void ((choiceOfMachine = undefined), show()), "discret")]),
+      : machinesToOpenOn(document, choice, {
+          openOn: (machine) => void openOn(choice.projet, machine),
+          cancel: () => void ((choiceOfMachine = undefined), show()),
+        })),
   );
   note.textContent = notWritten;
   note.hidden = notWritten === "" || conversationShown();
@@ -415,7 +372,6 @@ function show() {
   aFocus = undefined;
   if (focuses !== undefined && !focuses.cadre.hidden) focuses.xterm.focus();
 }
-const SECOND_OPENING = "the second is opening…";
 /**
  * @param {boolean} openable
  * @param {Terminal | undefined} shows
@@ -427,15 +383,7 @@ function setSecond(openable, shows) {
   center.hidden = conversation;
   principal.toggleAttribute("data-conversation", conversation);
   headOfSecond.hidden = phoneSeen !== undefined;
-  const note =
-    current !== undefined && current.refus !== undefined
-      ? `“${current.nom}” does not open: ${current.refus} — it has no second`
-      : notWrittenSecond !== ""
-        ? notWrittenSecond
-        : (shows?.note ?? (openable ? SECOND_OPENING : ""));
-  columnSecond.toggleAttribute("data-opening", note === SECOND_OPENING);
-  if (shows?.aReprendre === true && note === shows.note) noteSecond.replaceChildren(note, " ", button("resume", () => brigade.ecrire(shows.id, "")));
-  else noteSecond.textContent = note;
+  setTheNoteOfTheSecond(document, { column: columnSecond, noteElement: noteSecond, project: current, written: notWrittenSecond, shows, openable, resume: (id) => brigade.ecrire(id, "") });
   thread.hidden = !openable || phoneSeen !== undefined;
 }
 /**
@@ -455,35 +403,6 @@ function keep(project, terminal) {
  */
 function button(text, gesture, kind = "secondaire") {
   return buttonOfTheFamily(document, text, gesture, { sorte: kind });
-}
-/**
- * @param {string} text
- * @param {() => void} gesture
- */
-function clickable(text, gesture) {
-  const created = document.createElement("button");
-  created.textContent = text;
-  created.addEventListener("click", gesture);
-  return created;
-}
-/**
- * @param {string} text
- * @param {() => void} gesture
- * @param {boolean} selected
- */
-function tab(text, gesture, selected) {
-  return Object.assign(clickable(text, gesture), { role: "tab", ariaSelected: String(selected) });
-}
-/**
- * @param {string} sign
- * @param {string} name
- * @param {() => void} gesture
- */
-function icon(sign, name, gesture) {
-  const created = clickable(sign, gesture);
-  created.title = name;
-  created.ariaLabel = name;
-  return created;
 }
 /** @param {number | undefined} id */
 function showARight(id) {
@@ -555,59 +474,15 @@ listMachines.addEventListener("keydown", (event) => {
   show();
 });
 /**
- * @param {string} balise
+ * @param {string} tag
  * @param {string} text
  * @param {string} [className]
  */
-function block(balise, text, className = "") {
-  const created = document.createElement(balise);
-  created.textContent = text;
-  if (className !== "") created.className = className;
-  return created;
+function block(tag, text, className) {
+  return created(document, tag, text, className);
 }
 function tint() {
   document.documentElement.style.setProperty("--accent", (adds ? undefined : current?.couleurs?.accent) ?? "");
-}
-/** @param {import("../removal.ts").Opinion} said */
-function setOpinion(said) {
-  opinion.replaceChildren(block("strong", said.titre), ...said.lignes.map((line) => block("p", line)), button("Got it", () => (opinion.hidden = true)));
-  opinion.hidden = false;
-}
-/**
- * @param {string} word
- * @param {string | undefined} your
- */
-function pill(word, your) {
-  const created = brandOfPill(document, your);
-  created.title = word;
-  return created;
-}
-/** @param {string} name */
-function markPill(name) {
-  const setOne = pills.get(name);
-  if (setOne === undefined) return;
-  const held = heldOnes.get(name);
-  delete setOne.dataset.ton;
-  delete setOne.dataset.forme;
-  setOne.dataset.lu = held === undefined ? "en-cours" : "tableau" in held ? "oui" : "non";
-  if (held !== undefined && "tableau" in held && held.tableau.ton !== undefined) {
-    setOne.dataset.ton = held.tableau.ton;
-    const shape = shapeOf(held.tableau.ton);
-    if (shape !== undefined) setOne.dataset.forme = shape;
-  }
-  const outsideLine = outsideLines.get(name);
-  const said =
-    outsideLine !== undefined
-      ? `offline since ${hourShort(outsideLine)}${held !== undefined && "tableau" in held ? ` — ${held.tableau.mot ?? held.tableau.etat} when last read` : ""}`
-      : held === undefined
-        ? "first read in progress…"
-        : "tableau" in held
-          ? (held.tableau.mot ?? held.tableau.etat)
-          : `no facts read — ${held.titre}`;
-  setOne.textContent = held !== undefined && !("tableau" in held) ? "!" : "";
-  const entry = /** @type {HTMLElement} */ (setOne.parentElement);
-  entry.title = `${name} — ${said}`;
-  entry.ariaLabel = entry.title;
 }
 /**
  * @param {Project} project
@@ -675,15 +550,8 @@ card.addEventListener("keydown", (event) => {
 window.addEventListener?.("online", () => {
   if (outsideLines.size > 0) readTheFacts();
 });
-/**
- * @param {Project} project
- * @returns {{ dit: string, survol: string } | undefined}
- */
-function labelOfStation(project) {
-  if (project.sansStation === true) return { dit: `${THIS_COMPUTER} · stopped`, survol: STATION_STOPPED };
-  const taken = counterOf(project.nom, "taken") ?? 0;
-  return taken > 0 ? { dit: "cooking", survol: `${taken} ticket${taken === 1 ? "" : "s"} taken, read on GitHub` } : undefined;
-}
+/** @param {Project} project */
+const labelOfStationOf = (project) => labelOfStation(project, counterOf(project.nom, "taken") ?? 0);
 /** @param {Project} project */
 const sayOfNoRail = (project) => sayOfNoRailOf({ stationsViews, projectsSeen, topOfProject: stationsTab.top }, project);
 /**
@@ -695,12 +563,11 @@ const cardOnTheRail = (name, ticket) => cardOnTheRailOf(tableauOf(name), ticket)
 const labelsOfStation = new Map();
 /** @param {Project} project */
 function restTheLabelOfStation(project) {
-  const said = labelOfStation(project)?.dit;
+  const said = labelOfStationOf(project)?.dit;
   if (labelsOfStation.get(project.nom) === said && labelsOfStation.has(project.nom)) return;
   labelsOfStation.set(project.nom, said);
   if (current?.nom === project.nom) show();
 }
-const STATION_STOPPED = `${THIS_COMPUTER}'s station is not running`;
 /** @param {Project} project */
 function setCooking(project) {
   setCookingOf({ document, alertOfKitchen, open: () => chooseTab(STATIONS) }, projectSeen(project));
@@ -878,6 +745,19 @@ async function openPr(project, ticket) {
   notWritten = (await brigade.ouvrirPr(project.nom, ticket)) ? "" : `the PR of #${ticket} was not opened: it is no longer among the served tickets of the latest facts read, its address is not https, or the workstation could not open it`;
   show();
 }
+const theBar = holdTheBar(document, {
+  bar,
+  configuration: () => configuration,
+  heldOnes,
+  outsideLines,
+  itselfLit,
+  renderTidyable: (entry, project) => renderTidyable(entry, project),
+  open: (project) => void open(project),
+  openAll: () => openAll(),
+  openAddition: () => openAddition(),
+  setOpinion,
+});
+const { pill, markPill } = theBar;
 const theDemo = holdTheDemo({ pont: brigade, render: () => setHome(), openAddition: () => openAddition() });
 const { setHome } = holdTheHome(document, {
   brigade,
@@ -1040,18 +920,9 @@ const open = holdTheOpeningOfProject({
   focus: (id) => (aFocus = id),
 });
 
-/** @param {number} id */
-function forget(id) {
-  const closedOne = views.get(id);
-  closedOne?.xterm.dispose();
-  closedOne?.cadre.remove();
-  views.delete(id);
-  closed.add(id);
-}
-
 let terminalsFoundAgain = false;
 brigade.surSortie((id, data) => {
-  if (terminalsFoundAgain && !closed.has(id)) vue(id).xterm.write(data);
+  if (terminalsFoundAgain && !isClosed(id)) vue(id).xterm.write(data);
 });
 brigade.surEtat((terminal) => {
   if (terminal.genre === "shell" && terminal.arrete) {
@@ -1088,33 +959,8 @@ brigade.surMiseAJour((seenOne) => {
 const bannerOfVersion = holdBanner(element("nouvelle-version"), document, { telecharger: (url) => brigade.telechargerVersion(url), installer: () => brigade.installerMiseAJour() });
 brigade.surAvisDeVersion((opinion) => bannerOfVersion.recevoir(opinion));
 void Promise.resolve(brigade.avisDeVersion()).then((opinion) => bannerOfVersion.recevoir(opinion), () => undefined);
-const noticeOfBackground = element("avis-de-fond");
-let seenAfterWelcome = false;
-let noticeMarked = false;
-const markBackgroundNoticeSeen = () => {
-  if (!noticeMarked) {
-    noticeMarked = true;
-    void brigade.avisDeFondVu?.();
-  }
-};
-/** @param {{ title: string, body: string } | undefined} notice */
-const showBackgroundNotice = (notice) => {
-  if (notice === undefined || !noticeOfBackground.hidden) return;
-  const title = document.createElement("strong");
-  title.textContent = notice.title + ". ";
-  const close = document.createElement("button");
-  close.type = "button";
-  close.textContent = "OK";
-  close.addEventListener("click", () => {
-    markBackgroundNoticeSeen();
-    noticeOfBackground.replaceChildren();
-    noticeOfBackground.hidden = true;
-  });
-  noticeOfBackground.replaceChildren(title, notice.body, " ", close);
-  noticeOfBackground.hidden = false;
-  if (element("bienvenue").hidden) markBackgroundNoticeSeen();
-  else seenAfterWelcome = true;
-};
+const noticeOfBackground = holdTheBackgroundNotice(document, { place: element("avis-de-fond"), welcome: element("bienvenue"), brigade });
+const showBackgroundNotice = noticeOfBackground.show;
 brigade.surAvisDeFond?.(showBackgroundNotice);
 void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => undefined);
 waitForQuiet(bannerOfVersion, brigade.finDuSilence?.());
@@ -1151,74 +997,18 @@ const renderTidyable = holdTheTidyOfTheBar({ bar, pont: brigade, projects: () =>
 
 function display() {
   review.hidden = configuration.nonRelu === undefined;
-  review.textContent = configuration.nonRelu === undefined ? "" : [
-    `${configuration.chemin} changed, and could not be re-read:`,
-    `  → ${configuration.nonRelu}`,
-    "Your projects are the ones from before, and nothing is closed. The app re-reads it as soon as it changes.",
-  ].join("\n");
+  review.textContent = sayOfNotRead(configuration);
   for (const name of [...heldOnes.keys()]) if (!configuration.projets.some((project) => project.nom === name)) heldOnes.delete(name);
-  pills.clear();
-  bar.replaceChildren(
-    ...configuration.projets.map((project) => {
-      const entry = icon("", project.nom, () => void open(project));
-      const label = document.createElement("span");
-      label.className = "sigle-de-case";
-      label.textContent = project.etiquette;
-      entry.append(label);
-      renderTidyable(entry, project);
-      entry.classList.toggle("refuse", project.refus !== undefined);
-      const tab = project.couleurs?.onglet;
-      entry.classList.toggle("teinte", tab !== undefined);
-      if (tab !== undefined) entry.style.setProperty("--teinte", tab);
-      if (itselfLit(project)) {
-        const setOne = brandOfPill(document, undefined, { coin: true });
-        entry.append(setOne);
-        pills.set(project.nom, setOne);
-        markPill(project.nom);
-      }
-      return entry;
-    }),
-  );
-  bar.append(...(configuration.partages ?? []).map((shared) => {
-    const entry = icon("", shared.illisible === undefined ? `${shared.nom} · no folder on ${THIS_COMPUTER}` : `${shared.nom} · 404`, () => setOpinion({ titre: shared.nom, lignes: [shared.illisible ?? `No folder on ${THIS_COMPUTER}: it is prepared when you open the project here.`] }));
-    entry.classList.toggle("refuse", true);
-    entry.classList.toggle("partage", true);
-    entry.classList.toggle("illisible", shared.illisible !== undefined);
-    entry.textContent = shared.sigle;
-    return entry;
-  }));
+  theBar.setTheEntries();
   readTheFacts(false);
   if (configuration.refus !== undefined) {
     current = undefined;
     adds = false;
     mark();
-    message.textContent = [
-      "The app could not read your projects file, and does not touch it.",
-      "",
-      configuration.chemin,
-      `  → ${configuration.refus}`,
-      "",
-      "Its shape — nothing in it is to be copied as is, each value between < > is to be replaced:",
-      "",
-      example,
-      "",
-      "The app re-reads this file as soon as it changes: fix it, and it follows.",
-    ].join("\n");
+    message.textContent = sayOfRefused(configuration, example);
     return show();
   }
-  const entry = icon("", "All projects", openAll);
-  entry.id = "entree-tous";
-  entry.append(logoOfBrigade());
-  const foot = icon("+", ADD_ONE_PROJECT, openAddition);
-  foot.id = "entree-ajout";
-  bar.prepend(entry);
-  bar.append(foot);
-  if (configuration.listePasAJour !== undefined) {
-    const late = document.createElement("span");
-    late.id = "liste-pas-a-jour";
-    late.textContent = configuration.listePasAJour.lueLe === null ? "not up to date" : `not up to date\nlist of ${new Date(configuration.listePasAJour.lueLe).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-    bar.append(late);
-  }
+  theBar.setTheEnds();
 
   const same = configuration.projets.find((project) => project.nom === current?.nom);
   const expected = theOpening.takeTheOpened(projectOf);
@@ -1243,7 +1033,7 @@ if (brigade.migration !== undefined) void holdMigration(element("migration"), do
 let configuration = startup.configuration;
 if (configuration.projets.length === 0 && startup.telephone === undefined && brigade.prerequis !== undefined) {
   theDemo.hold();
-  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome(), seenAfterWelcome && markBackgroundNoticeSeen()) });
+  void holdWelcome(element("bienvenue"), document, { pont: /** @type {any} */ (brigade), apres: () => (theDemo.release(), setHome(), noticeOfBackground.markSeenAfterWelcome()) });
 }
 if (brigade.iconeDeFond !== undefined) {
   void settings.readTheIcon();

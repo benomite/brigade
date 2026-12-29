@@ -9,12 +9,7 @@ import { THIS_COMPUTER, NOT_REACHED, READING } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ depots: string[] } | { refus: string }} ReadOfProjectsServed */
-/**
- * @typedef {{
- *   projetsServis?(): Promise<ReadOfProjectsServed | undefined>,
- *   servirUnProjet?(repository: string, served: boolean): Promise<ReadOfProjectsServed>,
- * }} BridgeOfProjectsServed
- */
+/** @typedef {{ projetsServis?(): Promise<ReadOfProjectsServed | undefined>, servirUnProjet?(repository: string, served: boolean): Promise<ReadOfProjectsServed>, }} BridgeOfProjectsServed */
 /** @typedef {{ nom: string, depot?: string }} ProjectOfTheApp */
 /** @typedef {{ lecture?: ReadOfProjectsServed }} StateOfProjectsServed */
 
@@ -69,7 +64,10 @@ export function holdTheProjectsServed({ pont: bridge, rendre: render }) {
   };
 }
 
-/** @param {readonly ProjectOfTheApp[]} projects @param {readonly string[]} repositories */
+/**
+ * @param {readonly ProjectOfTheApp[]} projects
+ * @param {readonly string[]} repositories
+ */
 export function linesOfProjects(projects, repositories) {
   const servedOnes = new Set(repositories.map(key));
   const knownOnes = new Set();
@@ -84,7 +82,10 @@ export function linesOfProjects(projects, repositories) {
   return lines;
 }
 
-/** @param {Fabrique} doc @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi */
+/**
+ * @param {Fabrique} doc
+ * @param {{ etat: StateOfProjectsServed, projets: readonly ProjectOfTheApp[], ici: string }} quoi
+ */
 export function setTheProjectsServed(doc, { etat: state, projets: projects, ici: here }) {
   const root = created(doc, "div");
   root.className = "projets-servis";

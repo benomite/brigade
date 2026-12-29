@@ -9,7 +9,10 @@ function sentenceOfPause({ jusqua: until, restant: left, total }) {
   return `GitHub quota: ${quota} — reading resumes at ${hourOf(until)}`;
 }
 
-/** @param {{ createElement(balise: string): any }} doc @param {{ jusqua: string, restant?: number, total?: number }} pause */
+/**
+ * @param {{ createElement(balise: string): any }} doc
+ * @param {{ jusqua: string, restant?: number, total?: number }} pause
+ */
 export function setThePause(doc, pause) {
   const line = doc.createElement("p");
   line.className = "pause-github";

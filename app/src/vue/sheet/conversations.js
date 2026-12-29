@@ -22,7 +22,10 @@ export function conversationsOfCards(env) {
     conversations,
     drafts,
     refusals,
-    /** @param {Project} project @param {number} ticket */
+    /**
+     * @param {Project} project
+     * @param {number} ticket
+     */
     async read(project, ticket) {
       try {
         const read = await env.brigade.lireConversationDeCarte(project.nom, ticket);
@@ -32,7 +35,11 @@ export function conversationsOfCards(env) {
       }
       if (env.isOpen(project, ticket)) env.render();
     },
-    /** @param {Project} project @param {number} ticket @param {string} message */
+    /**
+     * @param {Project} project
+     * @param {number} ticket
+     * @param {string} message
+     */
     async send(project, ticket, message) {
       const key = `${project.nom}#${ticket}`;
       refusals.delete(key);

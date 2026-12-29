@@ -39,7 +39,12 @@ export function rowOfSetting(doc, { nom: name, cle: key, niveau: level, valeur: 
   return row;
 }
 
-/** @param {Fabrique} doc @param {Says | undefined} said @param {{ ouvrir?: (url: string) => void }} [gestes] @returns {any[]} */
+/**
+ * @param {Fabrique} doc
+ * @param {Says | undefined} said
+ * @param {{ ouvrir?: (url: string) => void }} [gestes]
+ * @returns {any[]}
+ */
 export function saysOfSetting(doc, said, { ouvrir: open } = {}) {
   if (said === undefined) return [];
   if ("refus" in said) return said.refus === "" ? [] : [lineError(doc, said.refus, said.detail ?? "", { classe: "dit refus", alerte: true })];

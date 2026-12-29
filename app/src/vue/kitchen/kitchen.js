@@ -29,7 +29,10 @@ const dayUtc = (iso) => {
 /** @param {NonNullable<Card["parque"]>} parque */
 const saysParked = ({ qui: who, jusqua: until }) => `parked — waits for ${who}, ${until === null ? "no date set" : `until ${dayUtc(until)}`}`;
 
-/** @param {Fabrique} doc @param {NonNullable<Card["parque"]>} parked */
+/**
+ * @param {Fabrique} doc
+ * @param {NonNullable<Card["parque"]>} parked
+ */
 export function lineParked(doc, parked) {
   const line = doc.createElement("p");
   line.className = "parque";
@@ -39,14 +42,14 @@ export function lineParked(doc, parked) {
 
 /** @typedef {"repondre"} KindOfAction */
 /** @typedef {{ texte: string, recommande: boolean, sorte: KindOfAction, reponse?: import("../../card-todo.ts").Answer, ouvre?: true }} ActionOfTodo */
-/**
- * @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card/todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo
- */
+/** @typedef {{ etat: (ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card/todo.js").State, jouer: (ticket: number, kind: KindOfAction, answer?: import("../../card-todo.ts").Answer) => void }} ActionsOfTodo */
 
 const READ_ONLY = "read-only: nothing is decided from here";
 
 /**
- * @param {Card} card @param {ActionsOfTodo} actions @returns {ActionOfTodo[]}
+ * @param {Card} card
+ * @param {ActionsOfTodo} actions
+ * @returns {ActionOfTodo[]}
  */
 export function actionsOfTodo(card, actions) {
   const { todo } = card;
@@ -59,8 +62,8 @@ export function actionsOfTodo(card, actions) {
 }
 
 /**
- * @param {Fabrique} doc @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo,
- * deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
+ * @param {Fabrique} doc
+ * @param {{ cartes: readonly Card[], ouvrir: (card: Card) => void, gestes?: ActionsOfTodo, deplie: { ouvert: boolean }, answered?: Map<number, string>, later?: Set<number> }} todo
  */
 export function setTheTodo(doc, { cartes: cards, ouvrir: open, gestes: actions, deplie: unfolded, answered = new Map(), later = new Set() }) {
   const present = new Set(cards.map(({ ticket }) => ticket));

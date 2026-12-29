@@ -1,15 +1,6 @@
-// The project know-how file: one file per project, `.brigade/know-how.md`, that every cook
-// reads first and adds to (agents/kitchen/cook.md). Markdown with three sections, `## Conventions`, `## Pitfalls`, `## Tools`;
-// each entry is one line, `- text (#ticket)`. This module reads its entries and rewrites one of them — the text of an
-// entry, or the entry removed —, leaving every other line of the file byte for byte. It writes nothing anywhere: the
-// caller delivers the new text (the app proposes it by a pull request, know-how-github.ts).
-
 export const KNOW_HOW_FILE = ".brigade/know-how.md";
-// A cook writes its lesson in its own file there, `<ticket>.md`, so that two deliveries never conflict.
 export const KNOW_HOW_DIR = ".brigade/know-how";
 
-// An entry: its section (the `## ` heading above it, "" before any heading), its text without the ticket, its source
-// ticket (null when the line names none), and `line`, its 0-based index in the file split on "\n".
 export type KnowHowEntry = { section: string; text: string; ticket: number | null; line: number };
 const HEADING = /^##\s+(.+?)\s*$/;
 const ENTRY = /^-\s+(.*?)\s*$/;
@@ -37,7 +28,6 @@ export function parseKnowHow(text: string): KnowHowEntry[] {
   });
 }
 
-// The lines of the file, and the entry at `line` — or why there is none: a stale line number never rewrites another line.
 function lineToChange(text: string, line: number) {
   const lines = text.split("\n");
   const raw = lines[line];
@@ -46,8 +36,6 @@ function lineToChange(text: string, line: number) {
   return { lines, raw, entry };
 }
 
-// The new text of an entry: one line, not empty — an entry holds in one line —, and no ` (#ticket)` of its own at its
-// end: the entry keeps its source ticket, and a second one would be read in its place.
 export function entryText(saisie: unknown): string {
   const text = typeof saisie === "string" ? saisie.trim() : "";
   if (text === "") throw new Error("an entry needs a text");
@@ -56,8 +44,6 @@ export function entryText(saisie: unknown): string {
   return text;
 }
 
-// The file with the entry at `line` rewritten to `newText`: its ` (#ticket)` kept, its line ending kept, every other line
-// unchanged.
 export function editEntry(text: string, line: number, newText: string): string {
   const { lines, raw, entry } = lineToChange(text, line);
   const ending = raw.endsWith("\r") ? "\r" : "";

@@ -7,13 +7,17 @@ import { WORDS } from "./engines.js";
 /** @typedef {{ name: string, fallback: boolean, until: number | null, lacks?: string, fallbackLacks?: string }} Shown */
 
 /** @param {number} at */
-export function timeOf(at) {
+function timeOf(at) {
   const date = new Date(at);
   const hour = `${String(date.getHours()).padStart(2, "0")}:${String(date.getMinutes()).padStart(2, "0")}`;
   return date.toDateString() === new Date().toDateString() ? hour : `${date.toLocaleDateString("en-GB", { day: "numeric", month: "short" })}, ${hour}`;
 }
 
-/** @param {Fabrique} doc @param {Shown | undefined} shown @returns {any[]} */
+/**
+ * @param {Fabrique} doc
+ * @param {Shown | undefined} shown
+ * @returns {any[]}
+ */
 export function linesOfEngine(doc, shown) {
   if (shown === undefined) return [];
   const line = doc.createElement("p");

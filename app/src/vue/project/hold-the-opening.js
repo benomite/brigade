@@ -5,18 +5,7 @@ import { CLONE_IN } from "../add-project/addition.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 
-/**
- * @param {{
- *   pont: import("../bridge.d.ts").Bridge,
- *   adds: () => boolean,
- *   phone: () => unknown,
- *   setTheAddition: () => void,
- *   readTheRepositories: () => Promise<void>,
- *   setOpinion: (said: import("../../removal.ts").Opinion) => void,
- *   projectOf: (name: string) => Project | undefined,
- *   open: (project: Project) => Promise<void>,
- * }} env
- */
+/** @param {{ pont: import("../bridge.d.ts").Bridge, adds: () => boolean, phone: () => unknown, setTheAddition: () => void, readTheRepositories: () => Promise<void>, setOpinion: (said: import("../../removal.ts").Opinion) => void, projectOf: (name: string) => Project | undefined, open: (project: Project) => Promise<void>, }} env */
 export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, readTheRepositories: readTheRepositoriesOfTheAddition, setOpinion, projectOf, open }) {
   /** @type {{ connexion?: import("../add-project/connection.js").Connection, connexionGitLab?: import("../add-project/gitlab.js").ConnectionOfGitLab, ouverture?: import("../add-project/addition.js").Opening }} */
   const first = {};
@@ -45,7 +34,13 @@ export function holdTheOpening({ pont: brigade, adds, phone, setTheAddition, rea
     if (adds()) setTheAddition();
   }
 
-  /** @param {string} station @param {string} project @param {string} repository @param {string} [base] @param {import("../add-project/addition.js").Where} [where] */
+  /**
+   * @param {string} station
+   * @param {string} project
+   * @param {string} repository
+   * @param {string} [base]
+   * @param {import("../add-project/addition.js").Where} [where]
+   */
   async function openOfAStation(station, project, repository, base, where) {
     first.ouverture = { station, projet: project, depot: repository, ...(base === undefined ? {} : { base }), ...(where === undefined ? {} : { ou: where }) };
     setTheFirst();

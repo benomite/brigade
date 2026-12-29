@@ -8,7 +8,7 @@ import { created } from "../components/element/element.js";
 /** @typedef {import("../../projects/request.ts").Refusal} Refusal */
 /** @typedef {import("../../projects/request.ts").FailureOfClone} Clone */
 
-export const OPEN_COOKS = "open Cooks";
+const OPEN_COOKS = "open Cooks";
 
 const DETAIL_OF_GIT = /\s*\(git: ([^)]*)\)\.?$/;
 

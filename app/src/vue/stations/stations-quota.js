@@ -8,12 +8,12 @@ import { lineEmpty } from "../components/line-empty/line-empty.js";
 /** @typedef {{ station: string, projet: string, typeAppel: string, nombre: number }} Call */
 /** @typedef {{ limite: string, pauseJusqua?: string | null, utilise: number, maximum: number, renouvellement?: string | null, parStationEtProjet?: readonly Call[] }} QuotaGithub */
 
-export const THRESHOLD_OF_ALERT = 0.8;
+const THRESHOLD_OF_ALERT = 0.8;
 export const TITLE = "GitHub quota";
 export const WITHOUT_DATA = "No GitHub calls recorded over the last hour.";
 export const UNREADABLE = "GitHub quota unreadable";
 export const DETAIL = "Calls over the last hour";
-export const DETAIL_RESUME = "per station and per project";
+const DETAIL_RESUME = "per station and per project";
 const LIMITS = /** @type {Record<string, string>} */ ({ core: "reads and writes", ecriture: "writes" });
 
 const numberFinished = (/** @type {unknown} */ n) => typeof n === "number" && Number.isFinite(n);
@@ -46,7 +46,10 @@ export function linesOfTheUsage(calls) {
 
 let detailOpen = false;
 
-/** @param {Fabrique} doc @param {QuotaGithub} quota */
+/**
+ * @param {Fabrique} doc
+ * @param {QuotaGithub} quota
+ */
 export function setTheQuota(doc, quota) {
   const root = created(doc, "section");
   root.className = "quota-github";

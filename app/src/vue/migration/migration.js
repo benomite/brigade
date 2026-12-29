@@ -8,7 +8,12 @@ import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 /** @type {Record<string, string>} */
 const TAGS = { computer: THIS_COMPUTER, station: "this station", phone: "phone list" };
 
-/** @param {Fabrique} doc @param {string} title @param {Array<{ repository: string, reason?: string, sources: string[] }>} rows @param {string} [kind] */
+/**
+ * @param {Fabrique} doc
+ * @param {string} title
+ * @param {Array<{ repository: string, reason?: string, sources: string[] }>} rows
+ * @param {string} [kind]
+ */
 function group(doc, title, rows, kind = "pret") {
   const section = doc.createElement("section");
   section.className = `groupe-migration ${kind}`;
@@ -31,7 +36,11 @@ function group(doc, title, rows, kind = "pret") {
   return section;
 }
 
-/** @param {HTMLElement} place @param {Fabrique} doc @param {{ migration: () => Promise<Plan | null>, migrationConfirmee: () => Promise<{ refus: string } | undefined>, migrationAnnulee: () => Promise<void> }} bridge */
+/**
+ * @param {HTMLElement} place
+ * @param {Fabrique} doc
+ * @param {{ migration: () => Promise<Plan | null>, migrationConfirmee: () => Promise<{ refus: string } | undefined>, migrationAnnulee: () => Promise<void> }} bridge
+ */
 export async function holdMigration(place, doc, bridge) {
   const plan = await bridge.migration().catch(() => null);
   if (plan === null || plan === undefined) return;

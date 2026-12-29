@@ -8,7 +8,13 @@ import { roleMark } from "../role-mark/role-mark.js";
 /** @typedef {import("../role-mark/role-mark.js").AgentRole} AgentRole */
 /** @typedef {{ openCard(card: BoardCard, element: any): void, openIssue(ticket: number): void, showCard(ticket: number): void }} CardGestures */
 
-/** @param {Fabrique} doc @param {string} text @param {string} title @param {string} className @param {() => void} gesture */
+/**
+ * @param {Fabrique} doc
+ * @param {string} text
+ * @param {string} title
+ * @param {string} className
+ * @param {() => void} gesture
+ */
 const button = (doc, text, title, className, gesture) => {
   const made = created(doc, "button", text, className);
   made.title = title;
@@ -23,12 +29,19 @@ const STEPS = { done: "done", doing: "in progress", next: "next" };
 
 /** @type {Partial<Record<import("../../../board/kitchen-board.ts").BoardColumnKey, AgentRole>>} */
 const HOLDERS = { backlog: "manager", cooking: "cook", pass: "pass" };
-/** @param {string} column @returns {AgentRole | undefined} */
+/**
+ * @param {string} column
+ * @returns {AgentRole | undefined}
+ */
 const holderOfColumn = (column) => HOLDERS[/** @type {keyof typeof HOLDERS} */ (column)];
 /** @param {string} column */
 export const holderOption = (column) => { const holder = holderOfColumn(column); return holder === undefined ? {} : { holder }; };
 
-/** @param {Fabrique} doc @param {BoardCard} item @param {{ epic?: string, holder?: AgentRole, gestures: CardGestures }} options */
+/**
+ * @param {Fabrique} doc
+ * @param {BoardCard} item
+ * @param {{ epic?: string, holder?: AgentRole, gestures: CardGestures }} options
+ */
 export function card(doc, item, { epic, holder, gestures }) {
   const size = item.size ?? "small";
   const made = doc.createElement("li");

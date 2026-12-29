@@ -42,7 +42,10 @@ const message = (error) => (error instanceof Error ? error.message : String(erro
 /** @param {unknown} value */
 const isList = (value) => Array.isArray(value) && value.every((element) => typeof element === "string");
 
-/** @param {Files["lire"]} read @returns {Promise<Reading>} */
+/**
+ * @param {Files["lire"]} read
+ * @returns {Promise<Reading>}
+ */
 async function readTheCard(read) {
   /** @type {string | null} */
   let text;
@@ -67,7 +70,10 @@ async function readTheCard(read) {
   return { lecture: "lue", fiche: object };
 }
 
-/** @param {unknown} before @param {string} typed */
+/**
+ * @param {unknown} before
+ * @param {string} typed
+ */
 function valueInput(before, typed) {
   if (Array.isArray(before)) return typed.split("\n").map((line) => line.trim()).filter((line) => line !== "");
   return typed.trim();
@@ -78,7 +84,11 @@ function articlesEmpty(card) {
   return ARTICLES.filter(({ cle: key, requis: required }) => required && /** @type {string | string[]} */ (card[key]).length === 0);
 }
 
-/** @param {Fabrique} doc @param {(typeof ARTICLES)[number]} article @param {unknown} value */
+/**
+ * @param {Fabrique} doc
+ * @param {(typeof ARTICLES)[number]} article
+ * @param {unknown} value
+ */
 function setOneArticle(doc, article, value) {
   const row = created(doc, "div");
   row.className = "article";
@@ -105,7 +115,11 @@ function setOneArticle(doc, article, value) {
   return { rangee: row, champ: field };
 }
 
-/** @param {Fabrique} doc @param {Files} fichiers @returns {Promise<any>} */
+/**
+ * @param {Fabrique} doc
+ * @param {Files} fichiers
+ * @returns {Promise<any>}
+ */
 export async function openProjectSheet(doc, { lire: read, ecrire: write }) {
   const readEntry = await readTheCard(read);
   if (readEntry.lecture === "absente") return undefined;

@@ -1,5 +1,3 @@
-// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (components/element/element.js), ce qu'elle a lu et les gestes.
-
 import { buttonAction } from "../components/action-button/action-button.js";
 import { created } from "../components/element/element.js";
 import { folded } from "../components/folded/folded.js";
@@ -20,81 +18,55 @@ import { nameOfRun } from "./engines.js";
 /** @typedef {import("./state.js").Serving} Serving */
 /** @typedef {import("./state.js").Kind} Kind */
 /** @typedef {import("./choice.js").Choice} Choice */
-/**
- * @typedef {{
- * projet: string,
- * poste: string,
- * lues: boolean,
- * haut: Top,
- * ramener?: string,
- * versIci?: boolean,
- * cuireIci?: boolean,
- * servantes: readonly Serving[],
- * enCuisson?: boolean,
- * choix?: { titre: string, choix: readonly Choice[], deplacement: boolean, enCours?: string, refus?: { ligne: string,
- * detail: string } },
- * dit?: { texte: string, refus: boolean, detail?: string },
- * deplacable: { offert: boolean, pourquoi: string },
- * arret?: { id: string, enCours: boolean },
- * details: ReadonlyMap<string, readonly any[]>,
- * ouverts: ReadonlySet<string>,
- * lecture?: boolean,
- * quiCuit?: boolean,
- * quota?: import("./stations-quota.js").QuotaGithub,
- * serveur?: string,
- * avertir?: string,
- * moteurIci?: { name: string, fallback: boolean, until: number | null }, }} SeenOfTheTab
- */
-/**
- * @typedef {{
- *   choisirQuiCuit(): void,
- *   deplacer(): void,
- *   versIci(): void,
- *   cuireIci(): void,
- *   confirmerIci(): void,
- *   renoncerIci(): void,
- *   choisir(choice: Choice): void,
- *   annuler(): void,
- *   arreter(id: string): void,
- *   confirmerArret(id: string): void,
- *   renoncerArret(): void,
- *   basculer(id: string, opened: boolean): void,
- * }} ActionsOfTheTab
- */
+/** @typedef {{ projet: string, poste: string, lues: boolean, haut: Top, ramener?: string, versIci?: boolean, cuireIci?: boolean, servantes: readonly Serving[], enCuisson?: boolean, choix?: { titre: string, choix: readonly Choice[], deplacement: boolean, enCours?: string, refus?: { ligne: string, detail: string } }, dit?: { texte: string, refus: boolean, detail?: string }, deplacable: { offert: boolean, pourquoi: string }, arret?: { id: string, enCours: boolean }, details: ReadonlyMap<string, readonly any[]>, ouverts: ReadonlySet<string>, lecture?: boolean, quiCuit?: boolean, quota?: import("./stations-quota.js").QuotaGithub, serveur?: string, avertir?: string, moteurIci?: { name: string, fallback: boolean, until: number | null }, }} SeenOfTheTab */
+/** @typedef {{ choisirQuiCuit(): void, deplacer(): void, versIci(): void, cuireIci(): void, confirmerIci(): void, renoncerIci(): void, choisir(choice: Choice): void, annuler(): void, arreter(id: string): void, confirmerArret(id: string): void, renoncerArret(): void, basculer(id: string, opened: boolean): void, }} ActionsOfTheTab */
 
 export const READING = READ_OF("your stations on GitHub");
 export const DISPLACE = "Move to another station";
 export const STOP = "Stop cooking here";
 export const DETAILS = "Details";
-export const DETAILS_RESUME = "folders, sandbox, Claude connection, cooks at once, ordinary tickets";
+const DETAILS_RESUME = "folders, sandbox, Claude connection, cooks at once, ordinary tickets";
 export const AT_REST = "idle";
 /** @type {(workstation: string) => Record<Kind, string>} */
-export const WHAT_IT_IS = (workstation) => ({
+const WHAT_IT_IS = (workstation) => ({
   ici: `${workstation}: cooks while the app is open`,
   box: "always-on box: cooks while your computer sleeps",
   ordinateur: "another computer: cooks while Brigade is open on it",
 });
-export const IN_LINE = "online";
-export const STARTS = "starting";
+const IN_LINE = "online";
+const STARTS = "starting";
 /** @param {string} project */
 export const WHO_COOKED = (project) => `Who cooks ${project}?`;
 export const ADD = "Add a station";
 /** @param {string} project */
 export const WHO_OF_OTHER = (project) => `Which station also cooks ${project}?`;
-export const NO_CHOICE = "No other station can take it: each of yours already cooks it.";
-/** @param {string} project @param {string} of */
+const NO_CHOICE = "No other station can take it: each of yours already cooks it.";
+/**
+ * @param {string} project
+ * @param {string} of
+ */
 export const OR_DISPLACE = (project, of) => `Move ${project}'s kitchen from ${of} to:`;
-export const PRICE_OF_DISPLACEMENT = "Its cooks in flight stop and their tickets go back to the rail; its whole journal follows it.";
-/** @param {string} project @param {string} station */
+const PRICE_OF_DISPLACEMENT = "Its cooks in flight stop and their tickets go back to the rail; its whole journal follows it.";
+/**
+ * @param {string} project
+ * @param {string} station
+ */
 export const STOP_LABEL = (project, station) => `Stop cooking ${project} on ${station}?`;
-/** @param {string} project @param {string} station */
-export const PRICE_OF_THE_STOP = (project, station) => `${station} takes no more of ${project}'s tickets; its cooks in flight finish.`;
-export const YES_STOP = YES("stop cooking here");
+/**
+ * @param {string} project
+ * @param {string} station
+ */
+const PRICE_OF_THE_STOP = (project, station) => `${station} takes no more of ${project}'s tickets; its cooks in flight finish.`;
+const YES_STOP = YES("stop cooking here");
 
 /** @param {Top} top */
 export const yourOfTop = (top) => (top.vert ? "vert" : top.etat === "deplacement" || top.etat === "redemarre" ? "jaune" : top.etat === "hors-ligne" ? "rouge" : "gris");
 
-/** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {ActionsOfTheTab} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {SeenOfTheTab} seenOne
+ * @param {ActionsOfTheTab} actions
+ */
 function lineOfTop(doc, seenOne, actions) {
   const { haut: top } = seenOne;
   const line = created(doc, "div");
@@ -134,7 +106,11 @@ function lineOfTop(doc, seenOne, actions) {
   return line;
 }
 
-/** @param {Fabrique} doc @param {SeenOfTheTab} vu @param {ActionsOfTheTab} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {SeenOfTheTab} vu
+ * @param {ActionsOfTheTab} actions
+ */
 function buttonOfDisplacement(doc, { deplacable: movable }, actions) {
   const action = buttonAction(doc, DISPLACE, actions.deplacer);
   const button = action.children?.[0];
@@ -145,7 +121,11 @@ function buttonOfDisplacement(doc, { deplacable: movable }, actions) {
   return action;
 }
 
-/** @param {Fabrique} doc @param {NonNullable<SeenOfTheTab["choix"]>} choice @param {ActionsOfTheTab} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {NonNullable<SeenOfTheTab["choix"]>} choice
+ * @param {ActionsOfTheTab} actions
+ */
 function theChoice(doc, choice, actions) {
   const root = created(doc, "section");
   root.className = "choix-des-stations";
@@ -172,7 +152,7 @@ function theChoice(doc, choice, actions) {
 }
 
 /** @param {Serving} station */
-export const stateSays = ({ etat: state, dit: said }) =>
+const stateSays = ({ etat: state, dit: said }) =>
   state === "en-ligne" ? { mot: IN_LINE, ton: "vert" } : state === "demarre" ? { mot: STARTS, ton: "jaune" } : state === "redemarre" ? { mot: said, ton: "jaune" } : { mot: said, ton: state === "illisible" ? "gris" : "rouge" };
 
 /** @param {Pick<Serving, "id" | "nom">} station */
@@ -181,7 +161,12 @@ export const keyOf = ({ id, nom: name }) => (id === "" ? name : id);
 /** @param {Serving} station */
 const engineOfRemote = ({ moteur }) => (moteur === undefined ? undefined : { name: nameOfRun(moteur.id), fallback: moteur.fallback, until: moteur.until });
 
-/** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {Serving} station @param {ActionsOfTheTab} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {SeenOfTheTab} seenOne
+ * @param {Serving} station
+ * @param {ActionsOfTheTab} actions
+ */
 function card(doc, seenOne, station, actions) {
   const root = created(doc, "section");
   root.className = "carte-de-station";
@@ -248,7 +233,11 @@ function card(doc, seenOne, station, actions) {
   return root;
 }
 
-/** @param {Fabrique} doc @param {SeenOfTheTab} seenOne @param {ActionsOfTheTab} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {SeenOfTheTab} seenOne
+ * @param {ActionsOfTheTab} actions
+ */
 export function setTheTabOfStations(doc, seenOne, actions) {
   const root = created(doc, "section");
   root.className = "onglet-des-stations";

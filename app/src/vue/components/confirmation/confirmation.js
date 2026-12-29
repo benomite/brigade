@@ -6,7 +6,11 @@ import { button } from "../button/button.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-/** @param {Fabrique} doc @param {{ titre: string, prix?: number | string | null, phrase?: string, aide?: string, oui?: string, non: string, choix?: { libelle: string, dit: string, partir: () => void }[], aCote?: boolean }} confirmation @param {{ oui?: () => void, non: () => void }} actions */
+/**
+ * @param {Fabrique} doc
+ * @param {{ titre: string, prix?: number | string | null, phrase?: string, aide?: string, oui?: string, non: string, choix?: { libelle: string, dit: string, partir: () => void }[], aCote?: boolean }} confirmation
+ * @param {{ oui?: () => void, non: () => void }} actions
+ */
 export function confirmationOfAction(doc, { titre: title, prix: price, phrase: sentence, aide: help = "", oui: yes, non: not, choix: choice, aCote: aSide = false }, actions) {
   const root = doc.createElement("section");
   root.className = "confirmation";
@@ -27,7 +31,10 @@ export function confirmationOfAction(doc, { titre: title, prix: price, phrase: s
     root.append(button(doc, yes ?? "", actions.oui ?? (() => {}), { sorte: "recommande" }), button(doc, not, actions.non, { sorte: "discret" }));
     return root;
   }
-  /** @param {any} answer @param {string} said */
+  /**
+   * @param {any} answer
+   * @param {string} said
+   */
   const row = (answer, said) => {
     const line = doc.createElement("p");
     line.className = "gestes";

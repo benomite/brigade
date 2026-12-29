@@ -18,16 +18,18 @@ const SIZES = ["large", "medium", "small"];
 const EMPTY = { backlog: "no ticket in the backlog", ready: "no ticket is ready", cooking: "no cook at work", pass: "no delivery waits for the pass", parked: "no ticket is parked", served: "nothing served in the last 24 h" };
 
 /** @param {KitchenBoard} board */
-export const firstColumn = (board) => {
+const firstColumn = (board) => {
   const columns = columnsOf(board);
   return (columns.find(({ cards }) => cards.some(({ size }) => size === "large")) ?? columns.find(({ cards }) => cards.length > 0) ?? columns[0])?.key;
 };
 
 /** @param {BoardCard[]} cards */
-export const bySize = (cards) => [...cards].sort((a, b) => SIZES.indexOf(a.size ?? "small") - SIZES.indexOf(b.size ?? "small"));
+const bySize = (cards) => [...cards].sort((a, b) => SIZES.indexOf(a.size ?? "small") - SIZES.indexOf(b.size ?? "small"));
 
 /**
- * @param {Fabrique} doc @param {KitchenBoard} given @param {CardGestures} gestures
+ * @param {Fabrique} doc
+ * @param {KitchenBoard} given
+ * @param {CardGestures} gestures
  * @param {{ selected?: string, select(key: string): void }} options
  */
 export function narrowBoard(doc, given, gestures, { selected, select }) {

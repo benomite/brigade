@@ -12,7 +12,11 @@ import { chipsOf, servicesOf, usesGitLab } from "../add-project/services.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 
-/** @param {Document} document @param {string} balise @param {string} text */
+/**
+ * @param {Document} document
+ * @param {string} balise
+ * @param {string} text
+ */
 const block = (document, balise, text) => {
   const created = document.createElement(balise);
   created.textContent = text;
@@ -22,38 +26,7 @@ const block = (document, balise, text) => {
 /** @param {Project} project */
 export const colorOfTheHome = ({ couleurs }) => (couleurs?.accent ?? couleurs?.onglet) === undefined ? {} : { couleur: couleurs?.accent ?? couleurs?.onglet };
 
-/**
- * @typedef {{
- *   homeSeen: () => import("../../home.ts").Home | undefined,
- *   configuration: () => import("../../bar.ts").Shown,
- *   heldOnes: Map<string, import("../../facts.ts").Drawable>,
- *   outsideLines: Map<string, string>,
- *   stale: Map<string, unknown>,
- *   stationsViews: () => import("../../stations/stations.ts").SeenOfStations | undefined,
- *   phoneSeen: () => import("../bridge.d.ts").Phone | undefined,
- *   serverOf: (project: Project) => { nom: string } | undefined,
- *   narrow: () => boolean,
- *   stateOfTheCard: (project: Project, ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card/todo.js").State,
- *   answerAtTheCard: (project: Project, ticket: number, answer: import("../../card-todo.ts").Answer) => unknown,
- *   foldsOfTodo: Map<string, { answered: Map<number, string>, later: Set<number> }>,
- *   openCard: (project: Project, card: import("../../facts.ts").Card) => unknown,
- *   openDesign: (project: Project, ticket: number) => unknown,
- *   open: (project: Project) => unknown,
- *   brigade: import("../bridge.d.ts").Bridge,
- *   draftsOfLooks: Map<string, string>,
- *   openAddition: () => void,
- *   demo: (doc: Document, noProject: boolean, stopped: { why: string } | undefined) => HTMLElement | undefined,
- *   restartTheKitchen: () => void,
- *   pill: (word: string, your: string | undefined) => HTMLElement,
- *   ask: (one: any) => void,
- *   mark: () => void,
- *   renderTheQuestion: () => void,
- *   forgetThePhone: () => unknown,
- *   headOfTheHome: HTMLElement,
- *   projectsOfTheHome: HTMLElement,
- *   blockOfProjects: HTMLElement,
- * }} EnvOfTheHome
- */
+/** @typedef {{ homeSeen: () => import("../../home.ts").Home | undefined, configuration: () => import("../../bar.ts").Shown, heldOnes: Map<string, import("../../facts.ts").Drawable>, outsideLines: Map<string, string>, stale: Map<string, unknown>, stationsViews: () => import("../../stations/stations.ts").SeenOfStations | undefined, phoneSeen: () => import("../bridge.d.ts").Phone | undefined, serverOf: (project: Project) => { nom: string } | undefined, narrow: () => boolean, stateOfTheCard: (project: Project, ticket: number, todo: import("../../card-todo.ts").CardOfTodo) => import("../components/card/todo.js").State, answerAtTheCard: (project: Project, ticket: number, answer: import("../../card-todo.ts").Answer) => unknown, foldsOfTodo: Map<string, { answered: Map<number, string>, later: Set<number> }>, openCard: (project: Project, card: import("../../facts.ts").Card) => unknown, openDesign: (project: Project, ticket: number) => unknown, open: (project: Project) => unknown, brigade: import("../bridge.d.ts").Bridge, draftsOfLooks: Map<string, string>, openAddition: () => void, demo: (doc: Document, noProject: boolean, stopped: { why: string } | undefined) => HTMLElement | undefined, restartTheKitchen: () => void, pill: (word: string, your: string | undefined) => HTMLElement, ask: (one: any) => void, mark: () => void, renderTheQuestion: () => void, forgetThePhone: () => unknown, headOfTheHome: HTMLElement, projectsOfTheHome: HTMLElement, blockOfProjects: HTMLElement, }} EnvOfTheHome */
 
 /** @param {{ tickets?: string, code?: string }} project */
 const chipsOfTheProject = (project) => {
@@ -64,7 +37,10 @@ const chipsOfTheProject = (project) => {
 /** @type {Set<string>} */
 const looksUnfolded = new Set();
 
-/** @param {Document} document @param {EnvOfTheHome} env */
+/**
+ * @param {Document} document
+ * @param {EnvOfTheHome} env
+ */
 function looksOfProjects(document, env) {
   return env.configuration().projets.flatMap((project) => {
     const held = env.heldOnes.get(project.nom);
@@ -80,7 +56,10 @@ function looksOfProjects(document, env) {
 /** @type {Set<string>} */
 const todosFolded = new Set();
 
-/** @param {Document} document @param {EnvOfTheHome} env */
+/**
+ * @param {Document} document
+ * @param {EnvOfTheHome} env
+ */
 function todosOfProjects(document, env) {
   return env.configuration().projets.flatMap((project) => {
     const held = env.heldOnes.get(project.nom);
@@ -107,10 +86,16 @@ function todosOfProjects(document, env) {
   });
 }
 
-/** @param {Document} document @param {EnvOfTheHome} env */
+/**
+ * @param {Document} document
+ * @param {EnvOfTheHome} env
+ */
 export function holdTheHome(document, env) {
   const { heldOnes } = env;
-  /** @param {string} name @returns {number | undefined} */
+  /**
+   * @param {string} name
+   * @returns {number | undefined}
+   */
   function accountOfTodo(name) {
     const held = heldOnes.get(name);
     if (held === undefined || !("tableau" in held)) return undefined;

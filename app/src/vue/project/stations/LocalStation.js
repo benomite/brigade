@@ -15,14 +15,14 @@ import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon/lexicon.js";
 /** @typedef {{ poste: string, projet: string, station?: Station | null, dossiers?: Folders, moteurs?: EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, }} StateOfTheStationLocale */
 export { READING };
 export const CLONE = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station keeps ${project}'s clone. The station chooses it: it is read here, it does not change`;
-export const WORKTREES = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station puts the worktrees of ${project}'s cooks. Each cook writes only in its own. The station chooses it: it is read here, it does not change`;
-export const CONNECTION = {
+const WORKTREES = (/** @type {string} */ project) => `where ${THIS_COMPUTER}'s station puts the worktrees of ${project}'s cooks. Each cook writes only in its own. The station chooses it: it is read here, it does not change`;
+const CONNECTION = {
   connectee: { dit: "connected", survol: "this station's Claude Code is signed in to your Max account: its cooks can run" },
   perdue: { dit: "lost", survol: "nothing cooks on this station until you log in again" },
   inconnue: { dit: "unknown", survol: "this station could not tell whether its Claude Code is signed in" },
 };
-export const CONNECTION_KILLS = "not said";
-export const CONNECTION_KILLS_HOVER = "this station has not published its Claude connection: it is offline, or its version does not say it";
+const CONNECTION_KILLS = "not said";
+const CONNECTION_KILLS_HOVER = "this station has not published its Claude connection: it is offline, or its version does not say it";
 
 /**
  * @param {Fabrique} doc
@@ -66,11 +66,11 @@ function engines(doc, { moteurs: offered, moteurDit: said }, { moteur: change = 
   if (offered === undefined) return [];
   const all = offered.offerts.filter((one) => one.lacks === undefined || one.id === offered.choix).map((one) => ({ value: one.id, text: one.name }));
   /**
- * @param {string} label
- * @param {{ value: string, text: string }[]} options
- * @param {string} current
- * @param {(value: string) => void} apply
- */
+   * @param {string} label
+   * @param {{ value: string, text: string }[]} options
+   * @param {string} current
+   * @param {(value: string) => void} apply
+   */
   const select = (label, options, current, apply) => {
     const field = Object.assign(doc.createElement("select"), { ariaLabel: label, disabled: said !== undefined && "enCours" in said });
     for (const { value, text } of options) field.append(Object.assign(doc.createElement("option"), { value, textContent: text }));
