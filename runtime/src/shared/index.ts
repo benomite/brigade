@@ -79,6 +79,7 @@ export {
   CLAUDE_API_SHOWN,
   CLAUDE_SHOWN,
   CODEX_SHOWN,
+  ENDPOINT_SHOWN,
 } from "./engines-shown.ts";
 export {
   GENERATED_FILE,

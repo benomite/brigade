@@ -1,7 +1,7 @@
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { readText } from "../shared/index.ts";
-import { ENGINES, binaryOfEngine, engineOf, missingSafeguard, startAgent, type Engine, type EngineSwitch } from "../engine/index.ts";
+import { ENGINES, binaryOfEngine, engineOf, missingSafeguard, runsOnCodexCli, startAgent, type Engine, type EngineSwitch } from "../engine/index.ts";
 import { kitchenEnclosure, type EnclosurePlace } from "./kitchen-sandbox.ts";
 import { proxyVariables, LOCAL_PLATFORM } from "../sandbox/index.ts";
 import type { KitchenOptions } from "../kitchen/index.ts";
@@ -12,7 +12,7 @@ export type LaunchPlace = EnclosurePlace & { project: string; binary: string; en
 export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; finished: KitchenOptions["finished"] } | { refused: string } {
   let made: ReturnType<typeof kitchenEnclosure> | undefined;
   const enclosureOf = () => (made ??= kitchenEnclosure(place));
-  const stationed = (one: Engine): Engine => one.id === "codex" ? engineOf(one, { binary: binaryOfEngine(one, place.env, place.binary), platform: place.probes.plateforme, enclosure: !("refused" in enclosureOf()), version: place.codexVersion }) : one;
+  const stationed = (one: Engine): Engine => runsOnCodexCli(one) ? engineOf(one, { binary: binaryOfEngine(one, place.env, place.binary), platform: place.probes.plateforme, enclosure: !("refused" in enclosureOf()), version: place.codexVersion }) : one;
   const now = place.switch?.choose();
   const candidates = now === undefined ? (place.engines ?? [ENGINES[0] as Engine]) : "engine" in now ? [now.engine] : [];
   for (const engine of candidates) {

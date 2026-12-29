@@ -18,6 +18,7 @@ export {
   engineBinary,
   engineOf,
   ENGINES,
+  runsOnCodexCli,
 } from "./engines.ts";
 export {
   engineSettings,
@@ -25,3 +26,6 @@ export {
   type AllowedEngines,
   type EngineSwitch,
 } from "./switch.ts";
+export {
+  endpointHosts,
+} from "./endpoint/settings.ts";
