@@ -1,42 +1,27 @@
 // @ts-check
-// Le TODO du chef fait des tickets parked qui l'attendent (spec 2026-11-24-simplified-process, règle 16) : exactement
-// les enregistrements dont « who » est le chef, et aucun autre. Chaque item dit qui, pour quoi et jusqu'à quand, et
-// porte ses boutons : un clic répond — l'action de réponse, une fois, avec le ticket et la réponse choisie —, et l'item
-// quitte le TODO. C'est le TODO que le rail pose (kitchen.js, `poserLeTodo`), qui lui donne les boutons de chaque
-// carte. `choices` : les mêmes pour chaque item, ou ceux de son ticket — le recommandé, plein. `open` : son numéro
-// ouvre sa carte, d'un clic (`openTitle` au survol). En lecture seule (`readOnly`, la raison), l'item se lit sans
-// bouton. Au clavier : un item qui a le focus se répond — `1` à `5` ses choix, Entrée le recommandé,
-// Échap le replie sur une ligne (« later »), qu'Entrée rouvre. Répondu, à la souris ou au clavier, un item se replie
-// sur une ligne qui dit la réponse envoyée, et le focus passe au suivant. Ce module ne touche pas `document` : il
-// reçoit de quoi créer un élément, la vue lui donne le sien et les tests un faux.
 
 import { button } from "../components/button/button.js";
 import { waitingFor } from "./records.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("./records.js").ParkedRecord} ParkedRecord */
 /** @typedef {{ texte: string, recommande?: boolean, ouvre?: boolean }} Choice */
-/**
- * @typedef {{ records: readonly ParkedRecord[], chef: string, choices: readonly string[] | ((record: ParkedRecord) => readonly Choice[]),
- *   answer: (ticket: number, choice: string) => unknown, readOnly?: string, open?: (ticket: number) => void,
- *   openTitle?: (ticket: number) => string,
- *   answered?: Map<number, string>, later?: Set<number> }} Options
- */
+/** @typedef {{ records: readonly ParkedRecord[], chef: string, choices: readonly string[] | ((record: ParkedRecord) => readonly Choice[]), answer: (ticket: number, choice: string) => unknown, readOnly?: string, open?: (ticket: number) => void, openTitle?: (ticket: number) => string, answered?: Map<number, string>, later?: Set<number> }} Options */
 
 const NO_WHAT = "for what: not given";
 const NO_UNTIL = "no date set";
 /** @param {number} n */
 const headOf = (n) => `TODO (${n})`;
 export const LATER = "later";
-export const ANSWERED = "answered";
-// La clé d'un item, que la vue reconnaît pour lui rendre le clavier (vue.js, `renderTheKeyboard`).
-export const KEY_OF_ENTRY = "entree-du-todo";
+const ANSWERED = "answered";
+const KEY_OF_ENTRY = "entree-du-todo";
 const CHOICE_KEYS = ["1", "2", "3", "4", "5"];
-// Une frappe dans un champ est du texte, jamais un choix.
 const TYPING = ["INPUT", "TEXTAREA", "SELECT"];
 
-// Qui il attend et jusqu'à quand, sur une ligne ; et pour quoi, quand rien ne le dit au-dessus.
-/** @param {Fabrique} doc @param {ParkedRecord} record */
+/**
+ * @param {Fabrique} doc
+ * @param {ParkedRecord} record
+ */
 function whoAndWhen(doc, { who, what, until }) {
   const line = doc.createElement("span");
   line.className = "qui-jusqua";
@@ -44,7 +29,10 @@ function whoAndWhen(doc, { who, what, until }) {
   return line;
 }
 
-/** @param {Fabrique} doc @param {Options} options */
+/**
+ * @param {Fabrique} doc
+ * @param {Options} options
+ */
 export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open, openTitle = (ticket) => `open #${ticket}'s card`, answered = new Map(), later = new Set() }) {
   const itsOwn = waitingFor(records, chef);
   const frame = doc.createElement("div");
@@ -84,7 +72,6 @@ export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open
       if (readOnly !== undefined) return item;
       /** @type {readonly Choice[]} */
       const theChoice = typeof choices === "function" ? choices(record) : choices.map((text) => ({ texte: text }));
-      // Le prochain item qui attend encore une réponse, après celui-ci, sinon avant : il prend le focus.
       const next = () => {
         /** @type {any[]} */
         const all = [...list.children];
@@ -93,7 +80,6 @@ export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open
       };
       /** @param {Choice} choice */
       const choose = ({ texte: text, ouvre: opens }) => {
-        // Un bouton qui ouvre la carte (la réponse s'y écrit) ne quitte pas le TODO : la carte, une fois répondue, le fera.
         if (opens === true && open !== undefined) return open(ticket);
         if (answered.has(ticket)) return;
         answered.set(ticket, text);
@@ -102,7 +88,6 @@ export function parkedTodo(doc, { records, chef, choices, answer, readOnly, open
         head.textContent = headOf(remaining);
         foldTo(`${ANSWERED}: “${text}”`);
         item.tabIndex = -1;
-        // Le focus d'abord : la réponse redessine le rail, qui rend le clavier à l'item qui l'a.
         next()?.focus();
         answer(ticket, text);
       };

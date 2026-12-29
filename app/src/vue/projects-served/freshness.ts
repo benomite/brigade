@@ -1,0 +1,2 @@
+export const INTERVAL_OF_THE_STANDBY_MS = 60_000;
+export const FRESHNESS_MAX_OF_A_READ_MS = 55_000;

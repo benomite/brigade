@@ -7,7 +7,7 @@ export const dayOf = (date: Date) => `${date.getFullYear()}-${two(date.getMonth(
 const CONTROL = /[\x00-\x1f\x7f]/;
 const DAY = /^([0-9]{4})-([0-9]{2})-([0-9]{2})$/;
 const WITHOUT_CONTROL = "nothing is written: what you typed carries a control character, and a line break would have sent the command";
-export const WITHOUT_WHAT = "nothing is written: say what it waits for, in your words";
+const WITHOUT_WHAT = "nothing is written: say what it waits for, in your words";
 const WITHOUT_WHO = "nothing is written: say whom it waits for — the client, a team, a person";
 
 function relaunchOf(value: string, today: Date): string | { refus: string } {

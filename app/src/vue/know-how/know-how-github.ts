@@ -1,15 +1,10 @@
-// The project know-how file, read and changed from Settings: `.brigade/know-how.md` of the project's repository, on its
-// integration branch, read on GitHub with the token of this computer's `gh`. Its entries are parsed by entries.ts. An
-// entry edited or removed is never written in place: the new file is proposed by a pull request towards the integration
-// branch (`proposerLeFichier`, caps-duration.ts), which the pass reviews like any other change. This module composes
-// the requests; what carries them is given (`ClientDeLaPriorite`).
 import { editEntry, entryText, KNOW_HOW_DIR, KNOW_HOW_FILE, parseKnowHow, removeEntry, type KnowHowEntry } from "./entries.ts";
 import { githubHost } from "../../code-host/github.ts";
 import { refusalOf } from "../../account/board/client.ts";
 import { proposeTheFile, type PrOpen } from "../../caps-duration.ts";
 import type { ClientOfThePriority } from "../../priority.ts";
 import { PROPOSES } from "../../box.ts";
-import { NOT_REACHED } from "../lexicon.js";
+import { NOT_REACHED } from "../lexicon/lexicon.js";
 type MarkdownRead = { texte: string; sha: string } | { texte: null; sha: null };
 async function readTheMarkdown(client: ClientOfThePriority, repository: string, branch: string | null, path: string): Promise<MarkdownRead> {
   const readOne = await githubHost(repository, client.lire).file(path, branch);
@@ -20,20 +15,14 @@ async function readTheMarkdown(client: ClientOfThePriority, repository: string, 
   return { texte: Buffer.from(content, "base64").toString("utf8"), sha };
 }
 
-// `file`: the file of the repository an entry lives in — `.brigade/know-how.md` or one `.brigade/know-how/<n>.md`.
 export type KnowledgeEntry = KnowHowEntry & { file: string };
-export type KnowledgeRead = { entries: KnowledgeEntry[]; vide: boolean };
-// What the screen receives: the entries and where they were read, or why the file was not read — one line, the detail on
-// hover. A missing file is not a failure: it is the empty state.
+type KnowledgeRead = { entries: KnowledgeEntry[]; vide: boolean };
 export type ReadOfKnowledge = (KnowledgeRead & { depot: string; branche: string | null }) | { sans: string; detail?: string };
-// A change of one entry, named by its line in the file read; `avant`, the text the screen showed, refuses a change made
-// on a file that moved since.
 export type ChangeOfKnowledge = { kind: "edit"; line: number; text: string; avant?: string; file?: string } | { kind: "remove"; line: number; avant?: string; file?: string };
 export type RenderedOfKnowledge = ({ propose: string; kind: "edit" | "remove" } & PrOpen) | { refus: string; detail?: string };
 const isObject = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
 const message = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// The files of `.brigade/know-how/` on the branch, in name order; none when the directory is missing (404).
 async function perTicketFiles(client: ClientOfThePriority, repository: string, branch: string | null): Promise<string[]> {
   const readOne = await githubHost(repository, client.lire).file(KNOW_HOW_DIR, branch);
   if (readOne.status === 404) return [];
@@ -45,9 +34,6 @@ async function perTicketFiles(client: ClientOfThePriority, repository: string, b
 
 const isKnowHowFile = (path: string) => path === KNOW_HOW_FILE || new RegExp(`^${KNOW_HOW_DIR.replace(/[.]/g, "\\.")}/[^/]+\\.md$`).test(path);
 
-// The entries of `.brigade/know-how.md` and of every file of `.brigade/know-how/` on the branch (null: the repository's
-// default one). A missing file (404) or a file without an entry is empty; any other answer of GitHub throws. An entry
-// without a ticket in its line takes the one in its file's name (`4700.md`).
 export async function readTheKnowledge(client: ClientOfThePriority, repository: string, branch: string | null): Promise<KnowledgeRead> {
   const entries: KnowledgeEntry[] = [];
   const main = await readTheMarkdown(client, repository, branch, KNOW_HOW_FILE);
@@ -71,9 +57,6 @@ function changeOf(received: unknown): ChangeOfKnowledge {
   throw new Error("the change is neither an edit nor a removal");
 }
 
-// Proposes one entry edited or removed, as the screen sends it: the file read again — its last state and the `sha` GitHub
-// demands —, that one line changed, then a pull request opened towards the integration branch. The one path of a change,
-// the screen's included (`changerLeSavoir`). Throws, with what went wrong.
 export async function proposeTheChange(client: ClientOfThePriority, repository: string, branch: string | null, received: unknown): Promise<PrOpen & { kind: "edit" | "remove" }> {
   const change = changeOf(received);
   const file = change.file ?? KNOW_HOW_FILE;
@@ -83,18 +66,14 @@ export async function proposeTheChange(client: ClientOfThePriority, repository: 
   if (entry === undefined || (change.avant !== undefined && change.avant !== entry.text)) throw new Error(`${file} changed since it was read: read it again`);
   if (change.kind === "edit" && change.text === entry.text) throw new Error("the entry already says so");
   const text = change.kind === "edit" ? editEntry(readOne.texte, change.line, change.text) : removeEntry(readOne.texte, change.line);
-  // The last entry of a per-ticket file leaves nothing: the file itself is deleted.
   const emptied = file !== KNOW_HOW_FILE && change.kind === "remove" && parseKnowHow(text).length === 0;
   const said = `${change.kind === "edit" ? "edit" : "remove"} a know-how entry${entry.ticket === null ? "" : ` (#${entry.ticket})`}`;
   const openOne = await proposeTheFile(client, repository, branch, { chemin: file, texte: emptied ? null : text, sha: readOne.sha, dit: said, ou: "Settings > Project know-how" });
   return { kind: change.kind, ...openOne };
 }
 
-// The project the screen names, as the main process knows it: `projet` (undefined: no longer in the projects file), and
-// how its repository and its integration branch are found (main.ts, `depotDuProjet`, `brancheDuProjet`).
-export type ProjectOfKnowledge<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ClientOfThePriority };
+type ProjectOfKnowledge<P> = { nom: unknown; projet: P | undefined; depotDe: (project: P) => Promise<string>; brancheDe: (project: P) => string | null; client: ClientOfThePriority };
 
-// The screen's reading: never throws, a failure says so in one line.
 export async function readTheKnowledgeOfProject<P>({ nom: name, projet: project, depotDe: repositoryOf, brancheDe: branchOf, client }: ProjectOfKnowledge<P>): Promise<ReadOfKnowledge> {
   if (project === undefined) return { sans: `${String(name)} is no longer in the projects file` };
   try {

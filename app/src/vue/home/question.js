@@ -1,24 +1,18 @@
 // @ts-check
-// A question of Home, full screen on a narrow window: a back button with the ticket and its project, then the
-// TODO card of that ticket (components/card-todo), which says the answer's way: `Sending "<answer>"…`, the sent record, or
-// `Nothing was sent. Your answer is still here.` with `Try again`. The cards that wait for the chef are listed here too.
-// It touches no `document`: it receives what creates an element. Its skin is `question.css`.
-import { seenOfTheCard } from "../components/card-todo/card-todo.js";
+import { seenOfTheCard } from "../components/card/todo.js";
 import { button } from "../components/button/button.js";
 import { nameOf } from "./home.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ projet: string, ticket: number, todo: import("../../card-todo.ts").CardOfTodo }} Card */
 
 export const BACK = "Back to Home";
 
-// The cards that wait for the chef, one list over the projects read: the "Awaiting you" column of each, with its question. A
-// project that is read only, or a card already answered, is not in it.
 /**
  * @param {{ nom: string }[]} projects
  * @param {(project: any) => import("../../facts.ts").Drawable | undefined} heldOf
  * @param {string} column
- * @param {(project: any, ticket: number, todo: Card["todo"]) => import("../components/card-todo/card-todo.js").State} stateOf
+ * @param {(project: any, ticket: number, todo: Card["todo"]) => import("../components/card/todo.js").State} stateOf
  * @returns {Card[]}
  */
 export function cardsAwaiting(projects, heldOf, column, stateOf) {
@@ -33,7 +27,10 @@ export function cardsAwaiting(projects, heldOf, column, stateOf) {
   });
 }
 
-/** @param {Fabrique} doc @param {{ ticket: number, projet: string, couleur?: string, carte: any, retour: () => void }} question */
+/**
+ * @param {Fabrique} doc
+ * @param {{ ticket: number, projet: string, couleur?: string, carte: any, retour: () => void }} question
+ */
 export function setTheQuestion(doc, { ticket, projet: project, couleur: color, carte: card, retour: back }) {
   const head = Object.assign(doc.createElement("header"), { className: "entete-de-la-question" });
   head.append(button(doc, BACK, back, { sorte: "secondaire" }), nameOf(doc, `#${ticket} · ${project}`, color));

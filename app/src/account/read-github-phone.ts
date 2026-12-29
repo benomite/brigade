@@ -18,7 +18,7 @@ import { clientOfThePriority, type SendGitHub } from "../priority.ts";
 import { FILE_PROJECTS, readRequest } from "../projects/request.ts";
 import { nameOfProject } from "../projects/projects.ts";
 import { withWhatAwaitingTheChef } from "../board/wait-of-chef.ts";
-import { shareOfCardsAssigned } from "../vue/cards-assigned/cards-assigned.ts";
+import { shareOfCardsAssigned } from "../vue/connection-github/cards-assigned.ts";
 import { clientGitHub, bodyRead, object, refusalOf, type CallGitHub, type Send, type AnswerGitHub } from "./board/client.ts";
 import { readTheBoardOfRepository, type ReadOfBoardOfRepository, type BoardRead } from "../board/read.ts";
 import { readConditional, type MemoryOfReads } from "../board/rail-github.ts";

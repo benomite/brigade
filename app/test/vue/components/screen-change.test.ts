@@ -1,6 +1,3 @@
-// One screen change (components/screen-change/): its name, before and after side by side on a computer, one at a time on a
-// phone, a new screen with its only image, an image that cannot be read with its reason. The design review and the card to
-// look at both draw their screens through it, and nothing else of the view draws before and after.
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join, relative, sep } from "node:path";
@@ -8,7 +5,7 @@ import { describe, test } from "node:test";
 import { IMAGE_FAILED, screenChange } from "../../../src/vue/components/screen-change/screen-change.js";
 import { designReview } from "../../../src/vue/design-review/design-review.js";
 import { setTheLooks } from "../../../src/vue/todo/look.js";
-import { RETRY } from "../../../src/vue/lexicon.js";
+import { RETRY } from "../../../src/vue/lexicon/lexicon.js";
 import { documentOfFakes } from "../../helpers/document-of-fakes.ts";
 import { Fake } from "../../helpers/false-vue.ts";
 
@@ -101,7 +98,6 @@ describe("one screen change", () => {
   });
 });
 
-// The same element, as a list of what is drawn: tag, class, text of the leaves, what is hidden or pressed, the images.
 const drawn = (one: Fake): unknown => [one.balise, one.className, one.hidden, one.ariaPressed, (one as unknown as { src?: string }).src ?? "", one.children.length === 0 ? one.textContent : one.children.map(drawn)];
 
 describe("the design review and the card to look at show a screen change the same way", () => {

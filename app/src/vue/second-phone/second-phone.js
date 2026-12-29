@@ -1,12 +1,8 @@
 // @ts-check
-// The Second screen of the phone: a project's conversation with its second, as the ticket sheet's conversation on a phone
-// draws one (sheet/sheet.js) — the chef's messages and the second's, oldest first, the field and `Send` at the bottom —, read
-// from the project's channel gist (account/second/second-phone.ts, through the bridge). Each state is one sentence with its reason.
-// This module does not touch `document`: it receives what creates an element (a fake in the tests). Skin: `second-phone.css`.
 
 import { button } from "../components/button/button.js";
-import { block } from "../bricks.js";
-import { RETRY } from "../lexicon.js";
+import { created } from "../components/element/element.js";
+import { RETRY } from "../lexicon/lexicon.js";
 import { renderMarkdown } from "./markdown.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -15,7 +11,7 @@ import { renderMarkdown } from "./markdown.js";
 /** @typedef {{ nom: string, type: string, octets: number, base64: string }} Attached */
 /** @typedef {{ projet: string, etat: State | undefined, champ: any, brouillon: string, pieces: Attached[], selecteurs: any[], refus: string | undefined, surBrouillon: (text: string) => void, envoyer: (text: string) => void, joindre: (camera: boolean) => void, retirer: (index: number) => void, relire: () => void, ouvrirLien: (url: string) => void }} Model */
 
-export const KEY_OF_DRAFTS = "brigade.brouillons-du-second";
+const KEY_OF_DRAFTS = "brigade.brouillons-du-second";
 export const SENTENCES = {
   reading: "Reading the conversation on GitHub…",
   empty: (/** @type {string} */ project) => `Nothing said yet. Your first message goes to the second of ${project}, which answers from a station.`,
@@ -45,10 +41,10 @@ function renderMessage(doc, message, m) {
   const made = doc.createElement("div");
   made.className = message.de === "chef" ? "message-chef" : "message-second";
   made.dataset.id = message.id;
-  const meta = block(doc, "span", `${message.de === "chef" ? "" : "second · "}${WHERE[message.ou]} ${timeOf(message.at)}`.trim(), "ou");
+  const meta = created(doc, "span", `${message.de === "chef" ? "" : "second · "}${WHERE[message.ou]} ${timeOf(message.at)}`.trim(), "ou");
   made.append(meta, renderMarkdown(doc, message.texte, m.ouvrirLien));
   for (const piece of message.pieces ?? []) {
-    if (piece.vignette === undefined) made.append(block(doc, "span", `${piece.nom} · ${sizeText(piece.octets)}`, "piece"));
+    if (piece.vignette === undefined) made.append(created(doc, "span", `${piece.nom} · ${sizeText(piece.octets)}`, "piece"));
     else {
       const thumbnail = doc.createElement("img");
       thumbnail.className = "vignette";
@@ -61,7 +57,7 @@ function renderMessage(doc, message, m) {
 }
 
 /** @param {Fabrique} doc @param {Model} m */
-export function renderSecondOfPhone(doc, m) {
+function renderSecondOfPhone(doc, m) {
   const state = m.etat;
   const section = doc.createElement("section");
   section.className = "conversation-telephone";
@@ -76,7 +72,7 @@ export function renderSecondOfPhone(doc, m) {
     const made = doc.createElement("p");
     made.className = className;
     made.dataset.etat = etat;
-    made.append(block(doc, "span", text), ...more);
+    made.append(created(doc, "span", text), ...more);
     return made;
   };
 
@@ -86,9 +82,9 @@ export function renderSecondOfPhone(doc, m) {
     thread.append(renderMessage(doc, message, m));
     if (message.etat === "failed") thread.append(line("erreur-fil", "erreur", SENTENCES.failed(message.raison ?? "no reason was given"), [button(doc, RETRY, () => m.envoyer(message.texte), { grand: true })]));
   }
-  if (sending) thread.append(block(doc, "p", SENTENCES.sending, "attente"));
+  if (sending) thread.append(created(doc, "p", SENTENCES.sending, "attente"));
   else if (state?.attend === true) {
-    const waiting = block(doc, "p", SENTENCES.answering, "attente");
+    const waiting = created(doc, "p", SENTENCES.answering, "attente");
     waiting.dataset.etat = "attente";
     thread.append(waiting);
   }
@@ -119,7 +115,7 @@ export function renderSecondOfPhone(doc, m) {
   const attached = doc.createElement("div");
   attached.className = "pieces-jointes";
   m.pieces.forEach((piece, index) => {
-    const chip = block(doc, "span", `${piece.nom} · ${sizeText(piece.octets)}`, "piece");
+    const chip = created(doc, "span", `${piece.nom} · ${sizeText(piece.octets)}`, "piece");
     const remove = button(doc, "Remove", () => m.retirer(index), { sorte: "discret", grand: true });
     remove.ariaLabel = `Remove ${piece.nom}`;
     attached.append(chip, remove);
@@ -154,8 +150,6 @@ function readDrafts(storage) {
 }
 
 /**
- * The screen, mounted in `root`: shown for a project, it asks the bridge to read the channel and draws what comes back; the chef's
- * text is a draft per project, kept in the view's storage; a send goes to the channel and the answer comes by `surSecond`.
  * @param {{ document: Fabrique, racine: any, pont: any, stockage: { getItem(key: string): string | null, setItem(key: string, value: string): void } | undefined }} options
  */
 export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridge, stockage: storage }) {
@@ -175,7 +169,6 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
     try {
       storage?.setItem(KEY_OF_DRAFTS, JSON.stringify(Object.fromEntries(drafts)));
     } catch {
-      // Without storage the draft lives while the app runs.
     }
   };
   /** @param {string} project */
@@ -199,7 +192,6 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
   /** @param {string} project @param {State} state */
   const receive = (project, state) => {
     states.set(project, state);
-    // A send that did not go through gives the text back to the field when nothing new was written there.
     if (state.envoi !== undefined && fieldOf(project).value === "") {
       fieldOf(project).value = state.envoi.texte;
       setDraft(project, state.envoi.texte);
@@ -251,7 +243,6 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
     if (shown === undefined) return;
     const project = shown;
     const field = fieldOf(project);
-    // A redraw takes the field out of the page and puts it back: the keyboard stays with it.
     const focused = field.ownerDocument?.activeElement === field;
     root.replaceChildren(
       renderSecondOfPhone(doc, {
@@ -280,7 +271,6 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
   }
   bridge.surSecond?.(receive);
   return {
-    // The Second screen of `project` is shown; nothing: it is left, and nothing is read for it any more.
     show(/** @type {string | undefined} */ project) {
       if (project === shown) return;
       shown = project;
@@ -288,7 +278,6 @@ export function mountTheSecondOfPhone({ document: doc, racine: root, pont: bridg
       draw();
       void bridge.regarderLeSecond?.(project);
     },
-    // What a screen shows, as the view draws it again (a resize, a tab): the same state, the same draft.
     draw,
     state: (/** @type {string} */ project) => states.get(project),
     draft: (/** @type {string} */ project) => drafts.get(project) ?? "",

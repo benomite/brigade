@@ -1,7 +1,4 @@
 // @ts-check
-// A message of the second, as the phone shows it: the markdown the second writes — paragraphs, lists, code, bold, italic, links — drawn
-// as elements, never as HTML: every text goes in with `textContent`, and only an `http(s)` address becomes a link. A link does not
-// navigate the app's WebView: it asks `open` for the phone's browser (app/android/web/pont.js, `ouvrirLeLien`).
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
@@ -41,7 +38,6 @@ function inline(doc, text, open) {
       const close = whole.lastIndexOf("](");
       out.push(link(doc, whole.slice(1, close), whole.slice(close + 2, -1), open));
     } else if (bare !== undefined) {
-      // A sentence's full stop or comma after an address is not part of it.
       const url = whole.replace(/[.,;:!?]+$/, "");
       out.push(link(doc, url, url, open), whole.slice(url.length));
     } else {
