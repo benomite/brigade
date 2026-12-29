@@ -17,7 +17,7 @@ export type CodeHost = {
   pullsText(branches: string[] | null): Promise<string>;
   previousReport(issue: number, delivery: number, mask: (raw: string) => string, log: (line: string) => void): Promise<string>;
   result(branch: string, sha: string): Promise<Result>; hasRun(branch: string, sha: string): Promise<boolean>; whatFailed(failures: Failure[], mask: (raw: string) => string): Promise<string>;
-  failedLogs(delivery: number | string): Promise<Array<{ name: string; steps?: string; log: string }>>;
+  failedLogs(delivery: number | string): Promise<Array<{ name: string; steps?: string; failures?: string; log: string }>>;
 };
 export { branchOf, issueOfBranch } from "./github/github.ts";
 export { bringBaseIn } from "./github/branch.ts";
