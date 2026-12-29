@@ -4,27 +4,22 @@ import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { READING, NOT_REACHED } from "../lexicon/lexicon.js";
 import { source } from "./source.js";
-import { roleMark } from "../components/role-mark/role-mark.js";
+import { tokensText } from "../../../../runtime/src/shared/tokens-text.ts";
+import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../../../runtime/src/shared/tokens-by-role.ts").PeriodOfTokens} Period */
-/** @typedef {import("../../../../runtime/src/shared/tokens-by-role.ts").TokenRole} TokenRole */
 
-/** @type {readonly TokenRole[]} */
-export const TOKEN_ROLES = ["cook", "pass", "manager", "supervisor", "closer"];
 const REREAD_AFTER_MS = 60_000;
 const TITLE = "Tokens of the project";
 const UNREADABLE = "The tokens are not readable";
 const PERIODS = /** @type {const} */ ([["day", "Today"], ["week", "This week"]]);
 const WORK = /** @type {const} */ ([["merged", "merged"], ["sentBack", "sent back"], ["reworked", "reworked"]]);
 
-/** @param {number} tokens */
-export const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens));
-
 /** @param {unknown} readOne @returns {readOne is { day: Period, week: Period }} */
 const isReading = (readOne) => {
   const { day, week } = /** @type {any} */ (readOne) ?? {};
-  return [day, week].every((period) => typeof period?.total === "number" && TOKEN_ROLES.every((role) => typeof period.roles?.[role] === "number") && WORK.every(([key]) => typeof period.work?.[key] === "number"));
+  return [day, week].every((period) => typeof period?.total === "number" && AGENT_ROLES.every((role) => typeof period.roles?.[role] === "number") && WORK.every(([key]) => typeof period.work?.[key] === "number"));
 };
 
 /**
@@ -58,7 +53,7 @@ export function holdTheTokensBand(doc, { maintenant: now = Date.now } = {}) {
     bar.role = "img";
     bar.ariaLabel = `${title}: ${tokensText(period.total)} tokens by role`;
     const roles = made("ul", "tokens-roles");
-    for (const role of TOKEN_ROLES) {
+    for (const role of AGENT_ROLES) {
       const share = period.total === 0 ? 0 : (period.roles[role] / period.total) * 100;
       const piece = made("span", "tokens-part");
       piece.dataset.role = role;

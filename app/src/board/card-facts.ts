@@ -1,12 +1,10 @@
 // What a card gets beyond its labels (docs/app.md, "A card's size and its one key fact"): the size and the one key fact
 // are decided here, so the view only places the card.
 import type { BoardCard, BoardColumn, CardTag } from "./kitchen-board.ts";
+import { tokensText } from "../../../runtime/src/shared/tokens-text.ts";
 const RANK = { large: 0, medium: 1, small: 2 } as const;
 const MINUTE = 60_000;
 const time = (ms: number): string => (ms < 60 * MINUTE ? `${Math.max(1, Math.round(ms / MINUTE))}m` : `${Math.floor(ms / (60 * MINUTE))}h ${Math.round((ms % (60 * MINUTE)) / MINUTE)}m`);
-
-// The tokens a ticket spent, in words: 340k, 1.2M.
-const tokensText = (tokens: number): string => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : `${Math.round(tokens / 1000)}k`);
 
 // The median of the durations of the tickets served in the last 24 hours (`today`; a child merged on its epic long ago is not one), or null under 5 of them: no alert.
 function medianOf(columns: readonly BoardColumn[], today: ReadonlySet<number>): number | null {

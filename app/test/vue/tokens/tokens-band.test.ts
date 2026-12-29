@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { afterEach, test } from "node:test";
-import { holdTheTokensBand, TOKEN_ROLES } from "../../../src/vue/tokens/tokens-band.js";
+import { holdTheTokensBand } from "../../../src/vue/tokens/tokens-band.js";
 import { source } from "../../../src/vue/tokens/source.js";
 import { Fake, repos } from "../../helpers/false-vue.ts";
 
@@ -26,10 +26,9 @@ test("the project shows the day and the week, each with the command's total and 
   assert.match(day.textContent, /1\.7M tokens/);
   assert.deepEqual(
     day.descendants().filter((one) => one.className === "tokens-role").map((one) => `${one.dataset.role}:${one.textContent}`),
-    ["cook:120k", "pass:30k", "manager:4k", "supervisor:0", "closer:1.5M"],
+    ["manager:4k", "cook:120k", "pass:30k", "supervisor:0", "closer:1.5M"],
   );
   assert.match(block(band, "This week").textContent, /1\.2M tokens/);
-  assert.deepEqual(TOKEN_ROLES, ["cook", "pass", "manager", "supervisor", "closer"]);
 });
 
 test("the role bar splits the total, so what is spent on no ticket stays under its role", async () => {

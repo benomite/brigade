@@ -1,6 +1,7 @@
 // @ts-check
 
 import { durationInClear } from "../project/delay.js";
+import { tokensText } from "../../../../runtime/src/shared/tokens-text.ts";
 
 /** @typedef {import("../../details-github.ts").Event} Event */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -8,8 +9,6 @@ import { durationInClear } from "../project/delay.js";
 const WORDS = { filed: "filed", qualified: "ready to cook", taken: "taken by a cook", delivered: "delivered", "sent back": "sent back", approved: "approved by the pass", parked: "parked", answered: "answered", merged: "merged", released: "released" };
 const chosen = new Map();
 
-/** @param {number} tokens */
-const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : `${Math.max(1, Math.round(tokens / 1000))}k`);
 /**
  * @param {Event} step
  * @param {number | null} lasted
