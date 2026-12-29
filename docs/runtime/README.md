@@ -136,6 +136,7 @@ Where each part of a turn lives:
 | Each project's turns on their own, a turn left behind | `kitchen/project-turns.ts` |
 | The agents' prompts, and what the kitchen reads in their answers (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the JSON gestures) | `kitchen/agents.ts`, `kitchen/final-answer.ts` |
 | Each agent run, a folder that outlives the kitchen; its cost on the quota | `kitchen/runs.ts`, `kitchen/run-cost.ts` |
+| The tokens of every finished run (role cook, pass, manager, supervisor or closer; ticket or none; engine), one line each in `tokens.jsonl` of the project's kitchen state, written once per run. `BRIGADE_STATION_DIR=<station> node runtime/src/kitchen/tokens.ts <project> <ticket>` prints a ticket's tokens by role as JSON (`{"ticket","roles","total"}`); the `spent:` label keeps the total | `kitchen/token-ledger.ts`, `kitchen/tokens.ts` |
 | An answer applied gesture by gesture, kept across a temporary GitHub error; the manager's retries; a shell lost by an agent | `kitchen/kept-answers.ts`, `kitchen/host-temporary.ts`, `kitchen/manager-retries.ts`, `kitchen/lost-shell.ts` |
 | The cook's plan on its ticket's card | `kitchen/cook-plan.ts`, `shared/cook-plan.ts` |
 | The supervisor's `chef`, `blocked` and `kitchen` gestures | `kitchen/ask-chef.ts`, `ticket-store/github/kitchen-defect.ts` |
