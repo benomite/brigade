@@ -1,0 +1,41 @@
+import { ENDPOINT_SHOWN, readJson, readText } from "../../shared/index.ts";
+
+export type Endpoint = { baseUrl: string; host: string; model: string; keyFile: string | null; key: string | null };
+type EndpointReading = { endpoint: Endpoint } | { missing: string[] };
+
+type Declared = { engine?: unknown; fallbackEngine?: unknown; endpoint?: { baseUrl?: unknown; model?: unknown; keyFile?: unknown } };
+
+const text = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value.trim() : null);
+
+const declaredEndpoint = (settingsFile: string | undefined) => (settingsFile ? readJson<Declared | null>(settingsFile, null)?.endpoint : undefined);
+
+export const endpointKeyFile = (settingsFile: string | undefined): string | null => text(declaredEndpoint(settingsFile)?.keyFile);
+
+export function readEndpoint(settingsFile: string | undefined): EndpointReading {
+  if (!settingsFile) return { missing: ["BRIGADE_STATION_SETTINGS names no settings file, so the endpoint is not declared"] };
+  const declared = declaredEndpoint(settingsFile);
+  const baseUrl = text(declared?.baseUrl), model = text(declared?.model), keyFile = text(declared?.keyFile);
+  const missing: string[] = [];
+  let host: string | null = null;
+  if (baseUrl === null) missing.push(`no endpoint.baseUrl in ${settingsFile}: the base URL of the model's API`);
+  else {
+    try {
+      const url = new URL(baseUrl);
+      if (url.protocol !== "https:" && url.protocol !== "http:") throw new Error("not http(s)");
+      host = url.host;
+    } catch {
+      missing.push(`endpoint.baseUrl “${baseUrl}” in ${settingsFile} is not an http(s) URL`);
+    }
+  }
+  if (model === null) missing.push(`no endpoint.model in ${settingsFile}: the name of the model`);
+  const key = keyFile === null ? null : text(readText(keyFile, null));
+  if (keyFile !== null && key === null) missing.push(`endpoint.keyFile “${keyFile}” is unreadable or empty: it must name a file that holds the API key`);
+  return missing.length > 0 || baseUrl === null || model === null || host === null ? { missing } : { endpoint: { baseUrl, host, model, keyFile, key } };
+}
+
+export function endpointHosts(settingsFile: string | undefined): string[] {
+  const declared = settingsFile ? readJson<Declared | null>(settingsFile, null) : null;
+  if (declared?.engine !== ENDPOINT_SHOWN.id && declared?.fallbackEngine !== ENDPOINT_SHOWN.id) return [];
+  const reading = readEndpoint(settingsFile);
+  return "endpoint" in reading ? [reading.endpoint.host] : [];
+}
