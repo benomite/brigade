@@ -7,13 +7,13 @@ import { proxyVariables, LOCAL_PLATFORM } from "../sandbox/index.ts";
 import type { KitchenOptions } from "../kitchen/index.ts";
 import { agentTemp } from "./agent-temp.ts";
 
-export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engines?: readonly Engine[]; switch?: EngineSwitch; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null; denied?: () => readonly string[] };
+export type LaunchPlace = EnclosurePlace & { project: string; binary: string; engines?: readonly Engine[]; switch?: EngineSwitch; stationSwitch?: EngineSwitch; portsFile?: string; portOf: () => number | null; codexVersion?: () => string | null; denied?: () => readonly string[] };
 
 export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch"]; finished: KitchenOptions["finished"] } | { refused: string } {
   let made: ReturnType<typeof kitchenEnclosure> | undefined;
   const enclosureOf = () => (made ??= kitchenEnclosure(place));
   const stationed = (one: Engine): Engine => runsOnCodexCli(one) ? engineOf(one, { binary: binaryOfEngine(one, place.env, place.binary), platform: place.probes.plateforme, enclosure: !("refused" in enclosureOf()), version: place.codexVersion }) : one;
-  const now = place.switch?.choose();
+  const now = (place.stationSwitch ?? place.switch)?.choose();
   const candidates = now === undefined ? (place.engines ?? [ENGINES[0] as Engine]) : "engine" in now ? [now.engine] : [];
   for (const engine of candidates) {
     const missing = missingSafeguard(stationed(engine));

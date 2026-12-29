@@ -30,7 +30,7 @@ function kitchenOf(project: KitchenProject) {
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   const engineOf = enginesOfProject(engines, watched.engines, ENGINES);
   let hosts: HostRule[] = BASE_RULES, declaration: string | null = null;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engineOf.switch, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engineOf.switch, stationSwitch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
   return {
     engineWaiting: engineOf.waiting,
