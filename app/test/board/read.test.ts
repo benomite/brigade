@@ -214,6 +214,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/ticket-store/github.ts",
     "app/src/ticket-store/gitlab.ts", // the GitLab issues, read in the shape the board reads (#5770)
     "app/src/ticket-store/provider.ts",
+    "app/src/vue/components/tokens-by-role/tokens-text.js", // the one way a token count is written, no import
     // A cook's plan, as the kitchen keeps it in its comment, no import (#4052).
     "runtime/src/shared/cook-plan.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).

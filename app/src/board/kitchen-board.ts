@@ -11,7 +11,7 @@ import type { CodeHost } from "../code-host/host.ts";
 import { ticketOfThePR } from "./rail-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withFacts } from "./card-facts.ts";
-import { parseTokensByRole, TOKEN_ROLES, type TokensByRole } from "./tokens-by-role.ts";
+import { parseRoles, TOKEN_ROLES, type TokensByRole } from "./tokens-by-role.ts";
 import { waitsFor } from "../../../runtime/src/shared/dependencies.ts";
 import { PLAN_HEAD, planIn, type PlanStep } from "../../../runtime/src/shared/cook-plan.ts";
 import { isTrusted } from "./parked-chef-github.ts";
@@ -359,7 +359,7 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   tries: (v) => (typeof v === "number" ? v : undefined),
   pr: (v) => (v === null ? null : link(v)),
   tokens: (v) => (typeof v === "number" ? v : undefined),
-  byRole: (v) => (typeof v === "object" && v !== null && TOKEN_ROLES.every((role) => typeof (v as Record<string, unknown>)[role] === "number") ? parseTokensByRole(JSON.stringify({ roles: v })) : undefined),
+  byRole: (v) => (typeof v === "object" && v !== null && TOKEN_ROLES.every((role) => typeof (v as Record<string, unknown>)[role] === "number") ? parseRoles(v as Record<string, unknown>) : undefined),
   forTheChef: (v) => (v === true ? true : undefined),
   untrusted: (v) => (v === true ? true : undefined),
   waitsFor: (v) => (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "number") ? (v as number[]) : undefined),

@@ -1,20 +1,15 @@
 // @ts-check
 
 import { created } from "../element/element.js";
-import { roleMark, WORDS } from "../role-mark/role-mark.js";
+import { AGENT_ROLES, roleMark, WORDS } from "../role-mark/role-mark.js";
+import { tokensText } from "./tokens-text.js";
 
 /** @typedef {import("../role-mark/role-mark.js").AgentRole} AgentRole */
 /** @typedef {Record<AgentRole, number>} TokensByRole */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
-/** @type {readonly (keyof TokensByRole)[]} */
-const ROLES = ["cook", "pass", "manager", "supervisor", "closer"];
-
-/** @param {number} tokens */
-export const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens));
-
 /** @param {TokensByRole} byRole */
-const spending = (byRole) => ROLES.filter((role) => byRole[role] > 0);
+const spending = (byRole) => AGENT_ROLES.filter((role) => byRole[role] > 0);
 
 /**
  * @param {Fabrique} doc

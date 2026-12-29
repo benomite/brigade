@@ -6,23 +6,26 @@ import { TOKEN_ROLES, type TokenRole } from "../../../runtime/src/shared/tokens-
 
 export { TOKEN_ROLES };
 export type TokensByRole = Record<TokenRole, number>;
-export type ReadTokensOfTicket = (ticket: number) => Promise<string | undefined>;
+export type ReadTokensOfProject = () => Promise<string | undefined>;
 
-export function parseTokensByRole(output: string | undefined): TokensByRole | undefined {
+export function parseRoles(roles: Record<string, unknown> | undefined): TokensByRole | undefined {
+  const split = Object.fromEntries(TOKEN_ROLES.map((role) => [role, roles?.[role]])) as Record<string, unknown>;
+  const counts = Object.values(split);
+  return counts.every((tokens) => typeof tokens === "number" && tokens >= 0) && counts.some((tokens) => (tokens as number) > 0) ? (split as TokensByRole) : undefined;
+}
+
+export function parseTokensByTicket(output: string | undefined): ReadonlyMap<number, TokensByRole> {
   try {
-    const roles = (JSON.parse(output ?? "") as { roles?: Record<string, unknown> }).roles;
-    const split = Object.fromEntries(TOKEN_ROLES.map((role) => [role, roles?.[role]])) as Record<string, unknown>;
-    const counts = Object.values(split);
-    return counts.every((tokens) => typeof tokens === "number" && tokens >= 0) && counts.some((tokens) => (tokens as number) > 0) ? (split as TokensByRole) : undefined;
+    const byTicket = JSON.parse(output ?? "") as Record<string, { roles?: Record<string, unknown> }>;
+    return new Map(Object.entries(byTicket).flatMap(([ticket, one]) => { const byRole = parseRoles(one?.roles); return byRole === undefined ? [] : [[Number(ticket), byRole] as const]; }));
   } catch {
-    return undefined;
+    return new Map();
   }
 }
 
 export const totalOfRoles = (byRole: TokensByRole): number => TOKEN_ROLES.reduce((sum, role) => sum + byRole[role], 0);
 
-async function splitOf(card: BoardCard, read: ReadTokensOfTicket): Promise<BoardCard> {
-  const byRole = parseTokensByRole(await read(card.ticket));
+function withSplit(card: BoardCard, byRole: TokensByRole | undefined): BoardCard {
   if (byRole === undefined) return card;
   const total = totalOfRoles(byRole);
   const before = card.tokens === undefined ? undefined : tokensTag(card.tokens);
@@ -30,9 +33,10 @@ async function splitOf(card: BoardCard, read: ReadTokensOfTicket): Promise<Board
   return { ...card, byRole, tokens: total, ...(card.facts === undefined ? {} : { facts: [...facts, { text: tokensTag(total) }] }) };
 }
 
-export async function withTokensByRole(readOne: BoardRead, read: ReadTokensOfTicket): Promise<BoardRead> {
+export async function withTokensByRole(readOne: BoardRead, read: ReadTokensOfProject): Promise<BoardRead> {
   const board = readOne.faits.kitchenBoard as KitchenBoard | undefined;
   if (board === undefined) return readOne;
-  const columns: BoardColumn[] = await Promise.all(board.columns.map(async (column) => ({ ...column, cards: await Promise.all(column.cards.map((card) => splitOf(card, read))) })));
+  const byTicket = parseTokensByTicket(await read());
+  const columns: BoardColumn[] = board.columns.map((column) => (column.key === "backlog" ? column : { ...column, cards: column.cards.map((card) => withSplit(card, byTicket.get(card.ticket))) }));
   return { ...readOne, faits: { ...readOne.faits, kitchenBoard: { ...board, columns } } };
 }
