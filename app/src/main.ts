@@ -107,10 +107,10 @@ import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch
 import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
 import { ticketStoreOfFolder } from "./second/card/store.ts";
 import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
-import { probesOfThisMachine, serveHere } from "./serve-here.ts";
+import { servedHere, probesOfThisMachine, serveHere, stopServingHere } from "./serve-here.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
-import { holdRemovals } from "./removal.ts";
+import { holdRemovals, type WhereServed } from "./removal.ts";
 import { FOLDER as FOLDER_OF_SETUP, setTheSetup } from "./setup/setup.ts";
 import { memoriesInFile } from "./memories.ts";
 import { githubOfStations } from "./account/stations/github.ts";
@@ -486,15 +486,27 @@ ipcMain.handle("ranger", (_, name: unknown, rank: unknown) => {
   return typeof rank === "number" ? tracking.ranger(aims.nom, rank) : `nothing was done: “${String(rank)}” is not a place in the bar`;
 });
 const gone = (name: unknown) => ({ refus: `nothing was done: “${String(name)}” is no longer in the projects file` });
-ipcMain.handle("retrait", (_, name: unknown) => {
+function whereServed(project: Project, repository: string): WhereServed {
+  const here = role.role === "station" ? servedHere(rootOfTheStation, repository) : undefined;
+  const ownGist = role.role === "station" ? localGist(rootOfTheStation) : null;
+  const seen = stations.vu();
+  return {
+    ...(here === undefined ? {} : { here }),
+    elsewhere: (seen?.stations ?? []).filter(({ id, projets }) => id !== ownGist && projets.includes(project.nom)).map(({ nom, machine }) => ({ nom, machine })),
+    stationsRead: seen !== undefined && seen.sans === undefined,
+  };
+}
+ipcMain.handle("retrait", async (_, name: unknown) => {
   const aims = knownOne(name);
-  return aims === undefined ? undefined : removals.etat(aims);
+  return aims === undefined ? undefined : removals.etat(aims, whereServed(aims, await repositoryOfProject(aims)));
 });
-ipcMain.handle("retirerDeLApp", async (_, name: unknown) => {
+ipcMain.handle("retirerDeLApp", async (_, name: unknown, stopHere: unknown) => {
   const aims = knownOne(name);
   if (aims === undefined) return gone(name);
-  const refusal = await sharedProjects.remove(await repositoryOfProject(aims));
-  return refusal === undefined ? removals.retirerDeLApp(aims) : { refus: `Not removed — ${refusal}` };
+  const repository = await repositoryOfProject(aims);
+  const where = whereServed(aims, repository);
+  const refusal = await sharedProjects.remove(repository);
+  return refusal === undefined ? removals.retirerDeLApp(aims, where, stopHere === true ? () => stopServingHere(rootOfTheStation, repository) : undefined) : { refus: `Not removed — ${refusal}` };
 });
 ipcMain.handle("espace", (_, name: unknown) => terminals.espace(project(name)));
 ipcMain.handle("terminauxOuverts", () => terminals.ouverts());

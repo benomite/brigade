@@ -25,7 +25,7 @@ export type Bridge = {
   relancerLaStation?(): Promise<string | undefined>;
   ranger(project: string, rank: number): Promise<string | undefined>;
   retrait(project: string): Promise<Removal | undefined>;
-  retirerDeLApp(project: string): Promise<{ avis: Opinion } | { refus: string }>;
+  retirerDeLApp(project: string, stopHere?: boolean): Promise<{ avis: Opinion } | { refus: string }>;
   espace(project: string): Promise<Terminal[]>;
   terminauxOuverts?(): Promise<Open[]>;
   machines(project: string): Promise<{ id: string; titre: string }[]>;

@@ -146,6 +146,7 @@ Where each part of a turn lives:
 | The supervisor's `chef`, `blocked` and `kitchen` gestures | `kitchen/ask-chef.ts`, `ticket-store/github/kitchen-defect.ts` |
 | A cook's take and end through its ticket repository; the clone's fetch of it | `repositories/ticket-cook.ts`, `repositories/ticket-fetch.ts`, `launch/ticket-git.ts` |
 | A delivery kept, then pushed and its pull request opened; three failures park it for the supervisor | `repositories/kept-deliveries.ts` |
+| A ticket served once: the delivery that served it kept until the ticket closes, no cook takes it again, no other delivery of it merged, each one closed naming the served one | `repositories/served-tickets.ts` |
 | The previous report a cook sent back gets | `code-host/github/previous-report.ts` |
 | The pass's own repository at the commit it judges | `repositories/review-repo.ts` |
 | The sweep of closed tickets' folders | `repositories/worktree-sweep.ts` |

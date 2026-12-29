@@ -302,6 +302,7 @@ main > header,
 }
 #avis {
   position: fixed;
+  z-index: 5;
   right: 16px;
   bottom: 48px;
   max-width: min(520px, calc(100% - 32px));
