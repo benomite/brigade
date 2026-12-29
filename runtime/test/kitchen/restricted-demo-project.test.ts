@@ -96,7 +96,7 @@ test("a ticket of the declared project is cooked from the rail to a merge on the
 
   const otherStation = startStation(through(modelOfOtherStation, ["eu"]));
   const otherEngine = startStation({ traits: [ALLOWED_TRAIT] });
-  await jusqua(() => otherStation.inService()?.causes?.demo !== undefined && otherEngine.inService()?.enginesWait?.demo !== undefined);
+  await jusqua(() => otherStation.inService()?.causes?.demo !== undefined && /the project allows endpoint$/.test(otherEngine.inService()?.enginesWait?.demo ?? ""));
   await Promise.all([otherStation.stop(), otherEngine.stop()]);
   assert.ok((REFUSAL_CODES as readonly string[]).includes("station-not-allowed"));
   assert.equal(otherStation.inService()?.causes?.demo, "station-not-allowed");
