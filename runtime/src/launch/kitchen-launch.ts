@@ -15,10 +15,8 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const stationed = (one: Engine): Engine => runsOnCodexCli(one) ? engineOf(one, { binary: binaryOfEngine(one, place.env, place.binary), platform: place.probes.plateforme, enclosure: !("refused" in enclosureOf()), version: place.codexVersion }) : one;
   const now = (place.stationSwitch ?? place.switch)?.choose();
   const candidates = now === undefined ? (place.engines ?? [ENGINES[0] as Engine]) : "engine" in now ? [now.engine] : [];
-  for (const engine of candidates) {
-    const missing = missingSafeguard(stationed(engine));
-    if (missing !== null) return { refused: `no agent launched: ${missing}` };
-  }
+  const missingAtStart = candidates.map((engine) => missingSafeguard(stationed(engine))).find((missing) => missing !== null);
+  if (missingAtStart !== undefined) return { refused: `no agent launched: ${missingAtStart}` };
   const enclosure = enclosureOf();
   if ("refused" in enclosure) return enclosure;
   if (place.probes.plateforme !== LOCAL_PLATFORM && !place.portsFile) return { refused: `no agent launched: on ${place.probes.plateforme} no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)` };
