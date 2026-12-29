@@ -52,6 +52,7 @@ const SPLITS: Record<number, TokensByRole> = {
   12: { cook: 310_000, pass: 90_000, manager: 25_000, supervisor: 0, closer: 0 },
   43: { cook: 180_000, pass: 0, manager: 20_000, supervisor: 0, closer: 0 },
   30: { cook: 220_000, pass: 60_000, manager: 15_000, supervisor: 5_000, closer: 0 },
+  9: { cook: 140_000, pass: 40_000, manager: 10_000, supervisor: 0, closer: 5_000 },
 };
 const withSplits = (facts: Facts): Facts => ({
   ...facts,
