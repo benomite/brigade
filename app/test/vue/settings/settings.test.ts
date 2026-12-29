@@ -9,10 +9,11 @@ import { EXAMPLE } from "../../../src/config.ts";
 import { PALETTE } from "../../../src/colors.ts";
 import { HEADINGS } from "../../../src/tabs.ts";
 import { EFFORTS, MODELS } from "../../../src/projects/projects.ts";
+import type { Removal } from "../../../src/removal.ts";
 import { type Fake, openRead, playTheVue, repos } from "../../helpers/false-vue.ts";
 
 const PARADE = "parade";
-const RETIRER = { projet: PARADE, titre: "Remove from the app", retirer: { libelle: "Remove from the app", lignes: ["Takes it off the bar."] } };
+const RETIRER: Removal = { projet: PARADE, titre: "Remove from the app", retirer: { libelle: "Remove from the app", lignes: ["Takes it off the bar."] } };
 const startup = () => ({
   configuration: forTheBar({ chemin: "/tmp/app.json", projets: [{ nom: PARADE, dossier: "/tmp/parade" }] }, () => true),
   palette: PALETTE,
@@ -22,7 +23,7 @@ const startup = () => ({
   calibrage: { modeles: MODELS, efforts: EFFORTS },
 });
 const SHEET = { work: "an episode", stages: ["script"], tools: [], rules: [], risks: [], served: "the published episode", recurring: [], humans: ["the chef"] };
-const play = async (bridge: { lireUnFichierDuProjet?: () => string; ecrireUnFichierDuProjet?: () => Promise<undefined>; colorer?: () => Promise<string | undefined> } = {}) => {
+const play = async (bridge: { lireUnFichierDuProjet?: () => string; ecrireUnFichierDuProjet?: () => Promise<undefined>; colorer?: () => Promise<string | undefined>; retrait?: () => Removal; retirerDeLApp?: (project: string, stopHere?: boolean) => Promise<{ refus: string }> } = {}) => {
   const vue = await playTheVue({ demarrage: startup, espace: () => [], retrait: () => RETIRER, retirerDeLApp: async () => ({ refus: "the file is read-only" }), ...bridge });
   (vue.element("projets").children.at(1) ?? assert.fail("no tile for parade")).click();
   await repos();
@@ -96,6 +97,23 @@ describe("Settings in two parts", () => {
     (row().dessous("button")[0] ?? assert.fail("no yes")).click();
     await repos();
     assert.match(row().textContent, /the file is read-only/);
+  });
+
+  test("Remove from the app… of a project this computer's station serves asks whether to stop serving it here too", async () => {
+    const asked: unknown[][] = [];
+    const served = { ...RETIRER, stopHere: `Yes, remove “${PARADE}” and stop serving it here`, appOnly: `Yes, remove “${PARADE}” from the app only` };
+    const vue = await play({ retrait: () => served, retirerDeLApp: async (...said: [string, boolean?]) => (asked.push(said), { refus: "the file is read-only" }) });
+    const row = () => vue.element("retrait").children[0] ?? assert.fail("no removal row");
+    (row().dessous("button").find(({ textContent }) => textContent === "Remove from the app…") ?? assert.fail("no button")).click();
+    await repos();
+    assert.deepEqual(row().dessous("button").map(({ textContent }) => textContent), [served.stopHere, served.appOnly, "Cancel"]);
+    (row().dessous("button")[0] ?? assert.fail("no stop here")).click();
+    await repos();
+    (row().dessous("button").find(({ textContent }) => textContent === "Remove from the app…") ?? assert.fail("no button")).click();
+    await repos();
+    (row().dessous("button")[1] ?? assert.fail("no app only")).click();
+    await repos();
+    assert.deepEqual(asked, [[PARADE, true], [PARADE, false]]);
   });
 
   test("a color redraws with the fresh project when the configuration arrives before the bridge answers", async () => {
