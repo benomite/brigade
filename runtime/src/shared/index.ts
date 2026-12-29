@@ -76,9 +76,16 @@ export {
   TRUSTED_TEXT_ONLY,
 } from "./engine/codex-trusted.ts";
 export {
+  endpointHosts,
+  endpointKeyFile,
+  readEndpoint,
+  type Endpoint,
+} from "./engine/endpoint-settings.ts";
+export {
   CLAUDE_API_SHOWN,
   CLAUDE_SHOWN,
   CODEX_SHOWN,
+  ENDPOINT_SHOWN,
 } from "./engines-shown.ts";
 export {
   GENERATED_FILE,

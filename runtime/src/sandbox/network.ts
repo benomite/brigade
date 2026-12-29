@@ -8,8 +8,8 @@ export const BASE_RULES: HostRule[] = [...domains("anthropic", "anthropic.com", 
 
 export const STATION_RULES: HostRule[] = [...BASE_RULES, ...domains("github", "blob.core.windows.net")];
 
-export function projectRules(hosts: string[], services: { ticketStore: string; codeHost: string } = { ticketStore: "github", codeHost: "github" }): HostRule[] {
-  return [...BASE_RULES, ...(services.ticketStore === "gitlab" || services.codeHost === "gitlab" ? domains("gitlab", "gitlab.com") : []), ...hosts.map(ruleOf).filter((rule) => typeof rule !== "string")];
+export function projectRules(hosts: string[], services: { ticketStore: string; codeHost: string } = { ticketStore: "github", codeHost: "github" }, engineHosts: string[] = []): HostRule[] {
+  return [...BASE_RULES, ...(services.ticketStore === "gitlab" || services.codeHost === "gitlab" ? domains("gitlab", "gitlab.com") : []), ...hosts.map(ruleOf).filter((rule) => typeof rule !== "string"), ...engineHosts.map(ruleOf).flatMap((rule) => (typeof rule === "string" ? [] : [{ ...rule, origine: "engine" }]))];
 }
 
 export function allows(rules: HostRule[], host: string, port: number): boolean {
