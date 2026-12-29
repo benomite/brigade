@@ -3,12 +3,13 @@
 import { RETRY } from "../lexicon/lexicon.js";
 import { renderTimeline } from "./timeline.js";
 import { created } from "../components/element/element.js";
+import { tokensList } from "../components/tokens-by-role/tokens-by-role.js";
 import { WORDS, nameOfRun } from "../stations/engines.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */
 /** @typedef {import("../../card-conversations.ts").Conversation} Conversation */
-/** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
+/** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, byRole?: import("../../board/tokens-by-role.ts").TokensByRole, total?: number, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
 
 /**
  * @param {readonly number[]} tickets
@@ -119,6 +120,7 @@ export function renderSheet(doc, m) {
   }
   const out = [];
   if (rows.length > 0) out.push(list);
+  if (m.byRole !== undefined && m.total !== undefined) out.push(section(doc, "Tokens by role", [tokensList(doc, m.byRole, m.total)]));
   if (d === undefined) out.push(created(doc, "p", "Reading the details on GitHub…", "lecture"));
   else if ("sans" in d) {
     const lost = doc.createElement("p");

@@ -71,3 +71,5 @@
 .board-card .board-card-why { color: var(--text-soft); }
 .board-card .board-card-follow-up { color: var(--text-muted); }
 .board-card-head .role-mark { margin-left: auto; }
+.tokens-bar { display: flex; gap: 1px; height: 4px; border-radius: 2px; overflow: hidden; }
+.tokens-bar-part { background: currentColor; min-width: 2px; }

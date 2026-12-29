@@ -2,6 +2,7 @@
 
 import { created } from "../element/element.js";
 import { roleMark } from "../role-mark/role-mark.js";
+import { tokensBar } from "../tokens-by-role/tokens-by-role.js";
 
 /** @typedef {import("../../../board/kitchen-board.ts").BoardCard} BoardCard */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
@@ -113,6 +114,7 @@ export function card(doc, item, { epic, holder, gestures }) {
     tags.append(waits);
   }
   if (tags.children.length > 0) made.append(tags);
+  if (item.byRole !== undefined) made.append(tokensBar(doc, item.byRole));
   else if (item.fact !== undefined) {
     const fact = created(doc, "p", item.fact.text, "board-card-line");
     if (item.fact.yellow === true) {
