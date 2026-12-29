@@ -66,18 +66,28 @@ export function parseDiagram(text: string): ReviewDiagram | { invalid: string } 
   return { before: before as Side, after: after as Side, question: question as Question };
 }
 
+export function diagramRefusal(text: string, files: string[]): string | null {
+  const drawn = parseDiagram(text);
+  if ("invalid" in drawn) return drawn.invalid;
+  const { before, after } = drawn;
+  const parts = [...before.parts, ...after.parts].filter((p) => p.change);
+  const stray = parts.filter((p) => p.files.some((f) => !files.includes(f)));
+  const bare = files.filter((f) => !parts.some((p) => p.files.includes(f)));
+  return stray.length + bare.length === 0 ? null : `parts naming a file the delivery does not change: ${stray.map((part) => part.name)}; changed files no changed part covers: ${bare}`;
+}
+
 const PREFIX = "<!-- brigade:review-diagram ";
 const MARKER = /^<!-- brigade:review-diagram ([A-Za-z0-9+/=]*) -->$/;
 const bytesToBase64 = (bytes: Uint8Array) => btoa([...bytes].map((byte) => String.fromCharCode(byte)).join(""));
-const base64ToText = (base64: string) => new TextDecoder().decode(Uint8Array.from(atob(base64), (char) => char.charCodeAt(0)));
+const base64ToText = (text: string) => new TextDecoder().decode(Uint8Array.from(atob(text), (c) => c.charCodeAt(0)));
 
 export const diagramMarker = (diagram: string): string => `${PREFIX}${bytesToBase64(new TextEncoder().encode(diagram).slice(0, LIMITS.diagramBytes + 1))} -->`;
 
 export function readDiagram(body: string): ReviewDiagram | { invalid: string } | null {
-  const found = body.split(/\r?\n/).findLast((line) => MARKER.test(line.trimEnd()));
-  if (found === undefined) return null;
+  const found = body.split(/\r?\n/).map((line) => MARKER.exec(line.trimEnd())).findLast(Boolean);
+  if (!found) return null;
   try {
-    return parseDiagram(base64ToText((MARKER.exec(found.trimEnd()) as RegExpExecArray)[1] as string));
+    return parseDiagram(base64ToText(found[1] as string));
   } catch {
     return { invalid: "the diagram is not readable" };
   }

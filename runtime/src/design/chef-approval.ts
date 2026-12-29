@@ -1,5 +1,5 @@
 import { unjudged, type Issue, type PullRequest, type Gestures } from "../kitchen/index.ts";
-import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, diagramMarker, type KitchenSettings, LABELS } from "../shared/index.ts";
+import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, diagramMarker, diagramRefusal, type KitchenSettings, LABELS } from "../shared/index.ts";
 import { freeRed, openEpicChild } from "../epics/index.ts";
 import { checkCaptures, type Captures } from "./captures.ts";
 import { proofRef } from "./proof.ts";
@@ -58,8 +58,10 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
-  if (seen?.kind === "bad") {
-    k.log(`#${n} has bad captures, so it is not merged: the pass judges it again — ${seen.reason}`);
+  const wrongDiagram = diagram === null ? null : diagramRefusal(diagram, files);
+  if (seen?.kind === "bad" || wrongDiagram !== null) {
+    k.log(`#${n} has bad captures or a diagram that is not the delivery, so it is not merged: the pass judges it again — ${seen?.kind === "bad" ? seen.reason : wrongDiagram}`);
+    if (wrongDiagram !== null) await k.act.comment(n, `The kitchen: ${inert(wrongDiagram)}`);
     return k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]);
   }
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
