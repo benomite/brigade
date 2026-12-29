@@ -386,7 +386,7 @@ test("a card field with no reader in boardOfFacts does not compile, and every fi
   const forgotten: { [K in keyof Required<BoardCard & { newField: number }>]: unknown } = CARD_READERS;
   void forgotten;
   const full: Required<BoardCard> = {
-    ticket: 7, title: "t", url: "u", tries: 2, tokens: 340_000, pr: { number: 8, url: "p" }, forTheChef: true, waitsFor: [3], durationMs: 5, lines: { added: 4, removed: 1 },
+    ticket: 7, title: "t", url: "u", tries: 2, tokens: 340_000, byRole: { cook: 200_000, pass: 100_000, manager: 20_000, supervisor: 10_000, closer: 10_000 }, pr: { number: 8, url: "p" }, forTheChef: true, waitsFor: [3], durationMs: 5, lines: { added: 4, removed: 1 },
     epic: 9, notReleased: true, mergedAt: 11, size: "small", action: "Answer", urgent: true, fact: { text: "f", yellow: true }, facts: [{ text: "a" }, { text: "b", yellow: true }], summary: "s", kind: "need", plan: [{ text: "p", state: "doing" }], untrusted: true,
     priority: 0, waiting: { who: "w", what: "x", followUp: "2026-12-12" }, takeFailed: "why",
   };
