@@ -1,3 +1,4 @@
+import { readTheTokensOfProject, type RunOfCommand } from "./tokens-of-project.ts";
 import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
@@ -200,6 +201,13 @@ const terminals = openTerminals({
   surSortie: (id, data) => tell("sortie", id, data),
   surEtat: (terminal) => tell("etat", terminal),
 });
+
+const runTheTokensCommand: RunOfCommand = (node, args, env) =>
+  new Promise((resolve) =>
+    execFile(node, args, { env, timeout: 60_000, maxBuffer: 1024 * 1024, windowsHide: true }, (error, output, errors) =>
+      resolve({ code: error === null ? 0 : typeof error.code === "number" ? error.code : null, output, errors }),
+    ),
+  );
 
 const cardConversations = openCardConversations({
   claude: engineOfTheStation().engineBinary(), moteur: engineOfTheStation,
@@ -742,6 +750,10 @@ ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(aims.tickets === "gitlab" ? callGitLab : callUnderBudget, readsOfAgents), provider: providerOf(aims.tickets), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
   for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
   return read;
+});
+ipcMain.handle("tokensOfProject", (_, name: unknown) => {
+  const aims = knownOne(name);
+  return aims === undefined ? { sans: `${String(name)} is no longer in the projects file` } : readTheTokensOfProject({ locale: kitchens.cuisineDe(aims)?.locale, project: aims.nom, run: runTheTokensCommand });
 });
 ipcMain.handle("openAgentLink", (_, url: unknown) => opens(typeof url === "string" && linksOfAgents.has(url) ? url : undefined));
 ipcMain.handle("lireUnFichierDuProjet", (_, name: unknown, path: unknown) => readInTheProject(knownOne(name), path));

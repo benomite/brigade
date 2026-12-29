@@ -230,6 +230,7 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "runtime/src/shared/providers.ts",
     // The kitchen's word on a failed take, which a Ready card says (#5611), no import.
     "runtime/src/shared/take-failed.ts",
+    "runtime/src/shared/tokens-by-role.ts",
     // Whose ticket the kitchen takes (#5577), no I/O.
     "runtime/src/shared/trust.ts",
   ]);

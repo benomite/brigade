@@ -51,6 +51,13 @@ export type Ecran = {
 // L'heure de toutes les captures : la vue la lit pour l'âge d'une lecture, les heures affichées.
 export const MAINTENANT = "2026-10-13T10:04:12.000Z";
 
+const JETONS_DE_LA_PERIODE = (roles: Record<string, number>, travail: Record<string, number>) => ({ since: MAINTENANT, roles, total: Object.values(roles).reduce((somme, un) => somme + un, 0), work: travail });
+export const JETONS_FIGES = {
+  timeZone: "Europe/Paris",
+  day: JETONS_DE_LA_PERIODE({ cook: 1_240_000, pass: 310_000, manager: 85_000, supervisor: 40_000, closer: 520_000 }, { merged: 4, sentBack: 1, reworked: 1 }),
+  week: JETONS_DE_LA_PERIODE({ cook: 7_900_000, pass: 2_100_000, manager: 640_000, supervisor: 380_000, closer: 1_700_000 }, { merged: 21, sentBack: 5, reworked: 4 }),
+};
+
 // Le fichier des projets que la vue reçoit, tel que bar.ts le rend.
 export const configuration = (projets: Project[]): Configuration => ({ chemin: "/Users/chef/.config/brigade/app.json", projets });
 

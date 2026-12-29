@@ -1,16 +1,10 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import type { Role as EngineRole } from "../engine/index.ts";
-import { isClosing } from "../shared/index.ts";
+import { isClosing, TOKEN_ROLES } from "../shared/index.ts";
 
-const ROLES = [
-  "cook",
-  "pass",
-  "manager",
-  "supervisor",
-  "closer",
-] as const satisfies readonly EngineRole[];
-type Role = (typeof ROLES)[number];
+const ROLES = TOKEN_ROLES satisfies readonly EngineRole[];
+type Role = (typeof TOKEN_ROLES)[number];
 type TokenRecord = {
   run: string;
   at: number;

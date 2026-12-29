@@ -11,7 +11,7 @@ import { roleMark, WORDS } from "../role-mark/role-mark.js";
 const ROLES = ["cook", "pass", "manager", "supervisor", "closer"];
 
 /** @param {number} tokens */
-export const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : `${Math.max(1, Math.round(tokens / 1000))}k`);
+export const tokensText = (tokens) => (tokens >= 1_000_000 ? `${(tokens / 1_000_000).toFixed(1)}M` : tokens >= 1000 ? `${Math.round(tokens / 1000)}k` : String(tokens));
 
 /** @param {TokensByRole} byRole */
 const spending = (byRole) => ROLES.filter((role) => byRole[role] > 0);

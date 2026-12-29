@@ -70,6 +70,14 @@ A project's tickets as six columns, each ticket a card of three sizes; the main 
 - Screens: `espace-projet`, `espace-projet-ici`, `espace-projet-gitlab`, `espace-projet-cuisine-neuve`, `espace-projet-cuisine-neuve-chef`, `espace-projet-cuisine-neuve-telephone`, `espace-projet-cuisine-refusee`, `espace-projet-epopees`, `espace-projet-epopees-telephone`, `espace-projet-station-arretee`, `espace-projet-second-replie`, `projet-5275-tableau`, `projet-5275-lecture-ratee`, `projet-5275-main-en-cours`, `projet-5275-main-rouge`, `projet-5319-tableau`, `projet-5319-tableau-cobalt`, `projet-5321-tableau`, `projet-5275-couleur-cobalt`, `projet-5275-couleur-mint`, `projet-5275-couleur-olive`, `projet-5275-couleur-peach`, `projet-5275-couleur-raspberry`, `projet-5580-attente`, `projet-5611-prise-ratee`, `projet-5637-epopee-garee`, `projet-blocages`, `projet-choix`, `projet-refuse`, `rail-lecture-perimee`, `rail-pause-rail-garde`, `rail-pause-sans-rail`
 - Tests: `app/test/board/kitchen-board-view.test.ts`, `app/test/board/rail-github.test.ts`, `app/test/rail-paused.test.ts`, `app/test/board/card-take-failed.test.ts`, `app/test/board/tokens-by-role.test.ts`
 
+## Tokens band
+
+The project's tokens of the day and of the week, split by role (cook, pass, manager, supervisor, closer; what no ticket spent stays under its role, so each total is the command's total), with the work they bought: tickets merged, sent back, reworked. It is the output of the runtime's `tokens <project>` command, run by the app on this computer's kitchen; when the command cannot be read the band says so and shows no number.
+
+- Reach: click a project in the left bar; the band is on top of the board.
+- Screens: `projet-jetons`, `projet-jetons-illisibles`
+- Tests: `app/test/vue/tokens/tokens-band.test.ts`, `app/test/tokens-of-project.test.ts`
+
 ## Ticket times
 
 The median and p75 time of a served ticket, and the time since a project was added.

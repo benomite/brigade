@@ -1,0 +1,11 @@
+.tokens-du-projet { display: flex; flex-wrap: wrap; gap: var(--pas-3) var(--pas-5); padding: var(--pas-3) var(--pas-4); font-size: var(--taille-corps); color: var(--text-soft); background: var(--surface-raised); border: 1px solid var(--line-list); border-radius: var(--radius-card); }
+.tokens-periode { display: flex; flex: 1 1 18em; flex-direction: column; gap: var(--pas-2); min-width: 0; }
+.tokens-total { display: flex; align-items: baseline; justify-content: space-between; margin: 0; }
+.tokens-nombre { color: var(--text); }
+.tokens-barre { display: flex; height: 6px; overflow: hidden; background: var(--line-list); border-radius: var(--radius-card); }
+.tokens-part { background: currentColor; }
+.tokens-roles,
+.tokens-travail { display: flex; flex-wrap: wrap; gap: var(--pas-1) var(--pas-3); margin: 0; padding: 0; list-style: none; }
+.tokens-role { display: flex; align-items: center; gap: var(--pas-1); }
+.tokens-role-nombre { color: var(--text); }
+.tokens-travail { color: var(--text-muted); font-size: var(--taille-meta); }
