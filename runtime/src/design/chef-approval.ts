@@ -54,7 +54,7 @@ const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Exc
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
-export type AskingKitchen = ChefKitchen & { refuse: (reason: string) => Promise<void> };
+export type AskingKitchen = ChefKitchen & { refuse: (reason: string, counts: boolean) => Promise<void> };
 export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, answer = ""): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
@@ -80,7 +80,7 @@ export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, hea
   if (state.kind === "approved") return void (await k.merge(issue, pr, head));
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
     const refusal = diagram === null ? null : diagramRefusal(diagram, files);
-    if (refusal !== null) return k.refuse(refusal);
+    if (refusal !== null) return k.refuse(`${REFUSED}${refusal}`, true);
     const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}${diagram === null ? "" : `\n${diagramMarker(diagram)}`}`);
   }
