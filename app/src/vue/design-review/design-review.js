@@ -22,10 +22,12 @@ const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
 const FULL_REVIEW = "Full review";
-const BACK = "Back";
-const SIDES = /** @type {const} */ (["before", "after"]);
-const sideLabel = (/** @type {string} */ side) => side.charAt(0).toUpperCase() + side.slice(1);
+const BACK_TO_THE_DIAGRAM = "Back to the diagram";
+/** @param {"before" | "after" | "both"} which */
+const nameOfSide = (which) => which.charAt(0).toUpperCase() + which.slice(1);
 const MARKS = { added: "+ new", removed: "removed", changed: "changed" };
+const LEGEND = "Thick outline: changed. + new: added by the delivery. Dashed and struck through: removed.";
+const WHY_ANSWERS = "An answer sends the delivery back with that answer, then your comment, as your words. To approve it, use Approve and merge.";
 const MOST = 6;
 const LINES = {
   changed: "The delivery changed while you were looking. Here is the new version.",
@@ -49,11 +51,11 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   let picked = null;
   let at = 0;
   let mode = phone ? "before" : "side";
+  /** @type {"before" | "after" | "both"} */
+  let shownSide = "after";
+  let full = false;
   let zoom = { k: 1, x: 0, y: 0 };
   let sending = false;
-  let full = false;
-  /** @type {"before" | "after"} */
-  let side = "after";
   let asking = false;
   /** @type {{ kind: "changed" | "notSent" | "unknown", reason: string } | null} */
   let notice = null;
@@ -119,6 +121,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const askedHead = el("h2", undefined, "What was asked");
   const asked = el("p", "revue-demande");
   askedHead.hidden = asked.hidden = sketch;
+  const fullText = el("div", "revue-texte-complet");
 
   const list = el("nav", "revue-ecrans");
   list.ariaLabel = "Screens";
@@ -156,7 +159,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   asker.append(askerHead, field, askerKeys);
   const keys = el("div", "revue-gestes");
   keys.append(...(phone ? [ask, approve] : [sendBack, approve]));
-  foot.append(reasons, ...(phone ? [] : [field]), consent, status, howTo, keys);
+  /** @type {any[]} */
+  let answerKeys = [];
+  foot.append(...(phone ? [] : [field]), consent, status, howTo, keys);
 
   const result = el("section", "revue-resultat");
   result.role = "status";
@@ -166,10 +171,14 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   const schema = el("section", "revue-schema");
   schema.ariaLabel = "What the delivery changes";
-  const fullReview = key(FULL_REVIEW, () => ((full = true), draw()), "discret");
-  const backToCard = key(BACK, () => ((full = false), draw()));
+  const fullKey = key(FULL_REVIEW, () => ((full = !full), draw()), "discret");
+  const fullRule = el("div", "revue-texte-lien");
+  fullRule.append(fullKey);
+  fullText.append(askedHead, asked, reasons, body);
 
-  root.append(head, backToCard, title, pr, readError, askedHead, asked, schema, fullReview, body, foot, result);
+  const diagrammed = () => seen.kind === "review" && seen.diagram != null && !("invalid" in seen.diagram);
+
+  root.append(head, title, pr, readError, schema, fullRule, fullText, foot, result);
   if (phone) root.append(asker);
 
   function fill() {
@@ -188,79 +197,65 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
     drawDiagram(seen.diagram);
-    root.dataset.carte = String(onCard());
+    keys.replaceChildren(...(diagrammed() ? (phone ? [ask, approve] : [approve]) : phone ? [ask, approve] : [sendBack, approve]));
     const n = seen.screens.length;
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
+  }
+
+  /**
+   * @param {import("../../../../runtime/src/shared/design/diagram.ts").Side} side
+   * @param {"before" | "after"} which
+   */
+  function drawSide(side, which) {
+    const row = el("div", "revue-schema-rangee");
+    row.dataset.cote = which;
+    side.parts.forEach((part, index) => {
+      const next = side.parts[index + 1];
+      const box = el("div", `revue-boite${part.change === undefined ? "" : ` revue-boite-${part.change}`}`);
+      box.append(el("strong", undefined, part.name));
+      if (part.change !== undefined) box.append(el("span", "revue-boite-marque", MARKS[part.change]));
+      if (part.files.length > 0) box.append(el("small", undefined, part.files.join(", ")));
+      row.append(box);
+      if (next === undefined) return;
+      const forward = side.links.some((link) => link.from === part.id && link.to === next.id);
+      const backward = side.links.some((link) => link.from === next.id && link.to === part.id);
+      row.append(el("span", "revue-fleche", forward ? "→" : backward ? "←" : ""));
+    });
+    const names = new Map(side.parts.map((part) => [part.id, part.name]));
+    const apart = side.links.filter((link) => Math.abs(side.parts.findIndex((part) => part.id === link.from) - side.parts.findIndex((part) => part.id === link.to)) !== 1);
+    const wrap = el("div", "revue-schema-cote");
+    wrap.append(el("h2", undefined, nameOfSide(which)), row);
+    if (apart.length > 0) wrap.append(el("p", "revue-schema-liens", apart.map((link) => `${names.get(link.from)} → ${names.get(link.to)}`).join("\n")));
+    return wrap;
   }
 
   /** @param {Review["diagram"]} diagram */
   function drawDiagram(diagram) {
     schema.replaceChildren();
+    answerKeys = [];
     if (diagram == null || "invalid" in diagram) {
-      schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text above. ${diagram == null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
+      schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text below. ${diagram == null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
       return;
     }
-    if (phone) return drawStacked(diagram);
-    for (const side of /** @type {const} */ (["before", "after"])) {
-      const column = el("div", "revue-schema-cote");
-      column.append(el("h2", undefined, side === "before" ? "Before the change" : "After the change"));
-      const parts = el("ul");
-      for (const part of diagram[side].parts) {
-        const item = partItem(part, part.change ?? "");
-        if (part.files.length > 0) item.append(el("small", undefined, part.files.join(", ")));
-        parts.append(item);
-      }
-      column.append(parts);
-      const names = partNames(diagram[side].parts);
-      if (diagram[side].links.length > 0) column.append(el("p", "revue-schema-liens", diagram[side].links.map((link) => `${names.get(link.from)} → ${names.get(link.to)}`).join("\n")));
-      schema.append(column);
-    }
-    schema.append(questionBlock(diagram.question));
-  }
-
-  /** @param {Exclude<Review["diagram"], null | { invalid: string }>} diagram */
-  function drawStacked(diagram) {
-    const toggle = el("div", "revue-schema-bascule");
-    for (const one of /** @type {const} */ (["before", "after"])) {
-      const choice = key(sideLabel(one), () => ((side = one), drawDiagram(diagram), draw()), one === side ? "recommande" : "secondaire");
-      choice.ariaPressed = String(one === side);
+    const toggle = el("div", "revue-bascule");
+    for (const which of /** @type {("before" | "after" | "both")[]} */ (phone ? ["before", "after"] : ["before", "after", "both"])) {
+      const choice = key(nameOfSide(which), () => ((shownSide = which), drawDiagram(diagram), draw()), which === shownSide ? "recommande" : "secondaire");
+      choice.ariaPressed = String(which === shownSide);
       toggle.append(choice);
     }
-    const stack = el("ol", "revue-schema-pile");
-    const { parts, links } = diagram[side];
-    const names = partNames(parts);
-    parts.forEach((part, index) => {
-      const item = partItem(part, part.change === undefined ? undefined : MARKS[part.change]);
-      const outgoing = links.filter((link) => link.from === part.id).map((link) => names.get(link.to));
-      if (outgoing.length > 0) item.append(el("small", undefined, `→ ${outgoing.join(", ")}`));
-      stack.append(item);
-      if (index < parts.length - 1) stack.append(el("li", "revue-schema-fleche", "↓"));
-    });
-    schema.append(toggle, stack, questionBlock(diagram.question));
+    const sides = /** @type {("before" | "after")[]} */ (shownSide === "both" ? ["before", "after"] : [shownSide]);
+    const drawn = el("div", "revue-schema-cotes");
+    drawn.append(...sides.map((which) => drawSide(diagram[which], which)));
+    const changed = [...new Set(diagram[shownSide === "before" ? "before" : "after"].parts.filter((part) => part.change !== undefined).map((part) => part.name))];
+    schema.append(toggle, drawn, el("p", "revue-legende", LEGEND), el("p", "revue-schema-bilan", changed.length === 0 ? "Nothing is marked as changed on this side." : `Changed: ${changed.join(", ")}. Every other part is unchanged.`));
+    const question = el("div", "revue-schema-question");
+    question.append(el("h2", undefined, diagram.question.text));
+    answerKeys = diagram.question.answers.map((answer, index) => key(answer, () => void submit("send-back", answer), "secondaire"));
+    const gestures = el("div", "revue-gestes");
+    gestures.append(...answerKeys);
+    question.append(gestures, el("p", "revue-pourquoi", WHY_ANSWERS));
+    schema.append(question);
   }
-
-  /**
-   * @param {Exclude<Review["diagram"], null | { invalid: string }>["after"]["parts"][number]} part
-   * @param {string | undefined} mark
-   */
-  function partItem(part, mark) {
-    const item = el("li", `revue-schema-partie${part.change === undefined ? "" : ` revue-schema-${part.change}`}`);
-    item.append(el("strong", undefined, part.name));
-    if (mark !== undefined) item.append(el("span", "revue-schema-marque", mark));
-    return item;
-  }
-
-  /** @param {{ id: string, name: string }[]} parts */
-  const partNames = (parts) => new Map(parts.map((part) => [part.id, part.name]));
-
-  /** @param {{ text: string, answers: string[] }} question */
-  function questionBlock(question) {
-    const block = el("div", "revue-schema-question");
-    block.append(el("h2", undefined, question.text), el("p", undefined, question.answers.join(" / ")));
-    return block;
-  }
-
-  const onCard = () => phone && seen.kind === "review" && seen.diagram != null && !("invalid" in seen.diagram);
 
   /**
    * @param {number} index
@@ -364,13 +359,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   function draw() {
     const bare = seen.kind === "review" && seen.screens.length === 0;
-    const card = onCard();
-    const text = !card || full;
-    askedHead.hidden = asked.hidden = sketch || !text;
-    reasons.hidden = sketch || !text;
-    schema.hidden = card && (full || done !== null);
-    fullReview.hidden = !card || full || done !== null;
-    backToCard.hidden = !card || !full;
     if (pages()[at] === undefined && !bare) return;
     count.textContent = `${at + 1} of ${pages().length}`;
     tools.hidden = phone;
@@ -395,13 +383,17 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const noText = field.value.trim() === "";
     field.disabled = locked();
     sendBack.disabled = locked() || noText;
+    answerKeys.forEach((one) => (one.disabled = locked()));
     approve.disabled = locked() || !(sketch ? panes.some(({ letter, state }) => letter === picked && state === "ready") : ready());
     if (sketch) approve.textContent = picked === null ? CHOOSE_A_SKETCH : `Choose ${picked}`;
     howTo.hidden = !sketch || picked !== null;
     ask.disabled = locked();
     asker.hidden = !asking;
-    body.hidden = done !== null || !text;
-    foot.hidden = done !== null;
+    fullText.hidden = done !== null || (diagrammed() && !full);
+    fullRule.hidden = done !== null || !diagrammed();
+    schema.hidden = done !== null;
+    fullKey.textContent = full ? BACK_TO_THE_DIAGRAM : FULL_REVIEW;
+    body.hidden = foot.hidden = done !== null;
     result.hidden = done === null;
     root.dataset.envoi = String(sending);
     const on = root.getRootNode?.()?.activeElement;
@@ -437,9 +429,12 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     again.focus();
   }
 
-  /** @param {"approve" | "send-back" | "choose" | "others" | DesignAnswer | null} what */
-  async function submit(what) {
-    const text = field.value.trim();
+  /**
+   * @param {"approve" | "send-back" | "choose" | "others" | DesignAnswer | null} what
+   * @param {string} [chosen]
+   */
+  async function submit(what, chosen) {
+    const text = [chosen, field.value.trim()].filter((one) => one !== undefined && one !== "").join(": ");
     if (sending || what === null || (what === "choose" && picked === null) || (what === "others" && text === "")) return;
     const { images } = seen.request;
     /** @type {DesignAnswer} */
