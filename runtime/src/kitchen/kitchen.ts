@@ -1,4 +1,4 @@
-import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED, endpointHosts } from "../shared/index.ts";
+import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED } from "../shared/index.ts";
 import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
@@ -10,7 +10,7 @@ import { SplitStopped, keepEpicBranchesGreen, syncEpicBranches, backToThePass, b
 import { droppedRun } from "./stale-pass.ts"; import { keptAnswers, unlessTemporary } from "./kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseTrifecta, parseVerdict } from "./final-answer.ts";
 import { inert, mergeOrAsk, onChefAnswer, type ChefKitchen, proofAgain as failedProofsAgain, proofMaker, type ProofRun, capturesGate, sketchesDelivery, proofRefusals, changesSettings, saySettingsHold } from "../design/index.ts";
-import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../station/index.ts"; import { maskCredentials, secretsMask } from "../relay/index.ts";
+import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../station/index.ts"; import { maskCredentials, secretsMask } from "../relay/index.ts"; import { endpointHosts } from "../engine/index.ts";
  import { worktreeSweeper, closedTicketPrs, mergedTicketSweep, keptDeliveries, ticketCooks, type TicketSandbox, closeDelivered, unnamedRemovedAgents, reviewRepos, refreshClone, moveAtStart } from "../repositories/index.ts";
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";

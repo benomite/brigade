@@ -25,3 +25,4 @@ export {
   engineSwitch,
   type EngineSwitch,
 } from "./switch.ts";
+export { endpointHosts } from "./endpoint/settings.ts";

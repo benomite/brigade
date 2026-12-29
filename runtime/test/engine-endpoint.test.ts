@@ -12,7 +12,7 @@ import { launcherOf } from "../src/launch/kitchen-launch.ts";
 import { maskCredentials } from "../src/relay/credentials.ts";
 import { allows } from "../src/sandbox/network.ts";
 import { allowlistPublisher, publishedList } from "../src/station/door-log.ts";
-import { endpointHosts } from "../src/shared/index.ts";
+import { endpointHosts } from "../src/engine/endpoint/settings.ts";
 
 const folder = () => mkdtempSync(join(tmpdir(), "endpoint-"));
 const noDeclaration = async () => "";
