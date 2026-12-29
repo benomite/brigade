@@ -4,7 +4,7 @@ export type Ticket = { number: number; title: string; body: string; open: boolea
 export type TicketStore = {
   queue(): Promise<{ issues: Issue[]; prs: PullRequest[]; epicBranches: number[]; viewer?: string }>;
   text(ticket: number): Promise<string>;
-  comments(ticket: number): Promise<Array<{ author: string; body: string; at: number }>>;
+  comments(ticket: number): Promise<Array<{ author: string; body: string }>>;
   state(ticket: number): Promise<"open" | "closed" | undefined>; body(ticket: number): Promise<string>;
   latest(page?: number): Promise<Ticket[]>;
   labels(ticket: number, add: string[], remove?: string[]): Promise<void>;

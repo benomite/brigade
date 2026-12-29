@@ -51,9 +51,9 @@ export async function ticketText(gh: Gh, repo: string, issue: number): Promise<s
   const comments = (await trustedComments(gh, repo, issue)).map((one) => `--- ${one.author} ---\n${one.body}`);
   return [`# #${issue} ${raw.title}`, trusted ? (raw.body ?? "") : "(body withheld: its author is not trusted)", ...(comments.length > 0 ? ["## Comments", ...comments] : [])].join("\n\n");
 }
-export async function trustedComments(gh: Gh, repo: string, issue: number): Promise<Array<{ author: string; body: string; at: number }>> {
-  const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`])) as Array<Array<{ user: { login: string } | null; author_association: string; body: string; created_at?: string }>>;
-  return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body, at: Date.parse(one.created_at ?? "") }));
+export async function trustedComments(gh: Gh, repo: string, issue: number): Promise<Array<{ author: string; body: string }>> {
+  const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/${issue}/comments?per_page=100`])) as Array<Array<{ user: { login: string } | null; author_association: string; body: string }>>;
+  return pages.flat().filter((one) => TRUSTED.has(one.author_association)).map((one) => ({ author: one.user?.login ?? "?", body: one.body }));
 }
 export async function saidSince(gh: Gh, repo: string, since: number): Promise<Array<{ body: string; at: number }>> {
   const pages = JSON.parse(await gh(["api", "--paginate", "--slurp", `repos/${repo}/issues/comments?since=${new Date(since).toISOString()}&per_page=100`])) as Array<Array<{ author_association: string; body: string; created_at: string }>>;

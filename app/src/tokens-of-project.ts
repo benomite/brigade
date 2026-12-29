@@ -5,7 +5,7 @@ import type { ReadTokensOfProject } from "./board/tokens-by-role.ts";
 import { PRINCIPAL } from "./workstation/role.ts";
 import { TOKEN_ROLES, type PeriodOfTokens, type TokenRole } from "../../runtime/src/shared/tokens-by-role.ts";
 
-export type TokensOfProject = { day: PeriodOfTokens; week: PeriodOfTokens } | { sans: string };
+type TokensOfProject = { day: PeriodOfTokens; week: PeriodOfTokens } | { sans: string };
 export type RunOfCommand = (node: string, args: string[], env: Record<string, string | undefined>) => Promise<{ code: number | null; output: string; errors: string }>;
 
 const isCount = (value: unknown): value is number => typeof value === "number" && Number.isInteger(value) && value >= 0;
