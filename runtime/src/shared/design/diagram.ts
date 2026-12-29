@@ -66,6 +66,18 @@ export function parseDiagram(text: string): ReviewDiagram | { invalid: string } 
   return { before: before as Side, after: after as Side, question: question as Question };
 }
 
+export function diagramMismatch(diagram: ReviewDiagram, changed: readonly string[]): string | null {
+  const parts = [...diagram.before.parts, ...diagram.after.parts].filter((part) => part.change !== undefined);
+  const named = new Set(parts.flatMap((part) => part.files));
+  const unchanged = [...new Set(parts.filter((part) => part.files.some((file) => !changed.includes(file))).map((part) => `"${part.name}" (${part.files.filter((file) => !changed.includes(file)).join(", ")})`))];
+  const uncovered = changed.filter((file) => !named.has(file));
+  const problems = [
+    unchanged.length === 0 ? "" : `parts naming a file the delivery does not change: ${unchanged.join("; ")}`,
+    uncovered.length === 0 ? "" : `changed files no changed part covers: ${uncovered.join(", ")}`,
+  ].filter(Boolean);
+  return problems.length === 0 ? null : `the diagram does not match the delivery: ${problems.join("; ")}`;
+}
+
 const PREFIX = "<!-- brigade:review-diagram ";
 const MARKER = /^<!-- brigade:review-diagram ([A-Za-z0-9+/=]*) -->$/;
 const bytesToBase64 = (bytes: Uint8Array) => btoa([...bytes].map((byte) => String.fromCharCode(byte)).join(""));

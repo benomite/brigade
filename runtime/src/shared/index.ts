@@ -41,6 +41,8 @@ export {
 } from "./design/limits.ts";
 export {
   diagramMarker,
+  diagramMismatch,
+  parseDiagram,
   readDiagram,
   type ReviewDiagram,
 } from "./design/diagram.ts";

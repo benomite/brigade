@@ -242,6 +242,35 @@ test("the request to the judge carries the pass's diagram and question, kept as 
   assert.equal(readDiagram(comments[0]?.body as string), null);
 });
 
+test("a diagram that is not the delivery's change is refused like a wrong proof, naming the parts and files; a matching one reaches the judge (#6547)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const head = commit({ "risk/a.ts": "changed", "other/b.rs": "changed" }, "work");
+  const comments: Array<{ body: string }> = [];
+  const moves: string[] = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async (_n: number, add: string[]) => void moves.push(...add), open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
+  const drawn = (...files: string[]) => JSON.stringify({ before: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } });
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, drawn("risk/a.ts", "other/b.rs"));
+  assert.deepEqual(moves, ["parked:chef", "approved"]);
+  assert.equal(standingReview(comments.map((one) => one.body))?.request.kind, "review");
+  comments.length = 0;
+  moves.length = 0;
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, drawn("risk/a.ts", "other/b.rs", "docs/ghost.md"));
+  assert.deepEqual(moves, ["in-pass"]);
+  assert.match(comments[0]?.body as string, /"Reader" \(docs\/ghost\.md\)/);
+  assert.equal(standingReview(comments.map((one) => one.body)), null);
+  comments.length = 0;
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, drawn("risk/a.ts"));
+  assert.match(comments[0]?.body as string, /no changed part covers: other\/b\.rs/);
+  comments.length = 0;
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, "{");
+  assert.match(comments[0]?.body as string, /not valid JSON/);
+});
+
 test("the chef's approval holds after the base is merged in and a tool's file is committed, and is asked again, naming the file, when the delivery's own content changes (#6120, 1, 2)", async () => {
   const { clone, sh, commit, git } = repository({ generatedFiles: ["**/*.uid"] });
   sh(clone, "checkout", "-q", "-b", "work");
