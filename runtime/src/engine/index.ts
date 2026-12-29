@@ -22,8 +22,6 @@ export {
 export {
   engineSettings,
   engineSwitch,
-  allowedEngines,
-  engineWait,
   type AllowedEngines,
   type EngineSwitch,
 } from "./switch.ts";

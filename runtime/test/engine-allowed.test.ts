@@ -4,7 +4,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { claude } from "../src/engine/claude/claude.ts";
-import { allowedEngines, engineWait, type AllowedEngines, type Engine } from "../src/engine/index.ts";
+import type { AllowedEngines, Engine } from "../src/engine/index.ts";
+import { enginesOfProject } from "../src/project-engines/index.ts";
 import { engineSwitch } from "../src/engine/switch.ts";
 import { launcherOf } from "../src/launch/kitchen-launch.ts";
 import { readSettings } from "../src/shared/design/review-file.ts";
@@ -18,6 +19,7 @@ function station(settings: { engine?: string; fallbackEngine?: string }, run: (s
   const dir = mkdtempSync(join(tmpdir(), "engine-allowed-"));
   try { run(engineSwitch({ engines: [A, B, C], settings: () => settings, file: join(dir, "quota.json"), now: () => 1_000 })); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
+const of = (sw: ReturnType<typeof engineSwitch>, declared: AllowedEngines) => enginesOfProject(sw, () => declared, [A, B, C]);
 const id = (choice: ReturnType<ReturnType<typeof engineSwitch>["choose"]>) => ("waitUntil" in choice ? `wait ${choice.waitUntil}` : "blocked" in choice ? `blocked: ${choice.blocked}` : `${choice.engine.id}${choice.fallback ? " (fallback)" : ""}`);
 
 test("a project that allows the station's main engine is cooked on it, and a project with no engines key keeps the station's choice", () => {
@@ -41,24 +43,24 @@ test("a project that forbids the main engine and allows the fallback is cooked o
 test("no allowed engine: the project waits and says why, naming the allowed engines; a third engine the station does not use is never started", () => {
   station({ engine: "A", fallbackEngine: "B" }, (sw) => {
     assert.match(id(sw.choose(["C"])), /^blocked: none of the station's engines \(A, B\) is allowed/);
-    assert.match(engineWait(sw, ["C"]) ?? "", /the project allows C/);
-    assert.equal(engineWait(sw, undefined), null);
-    assert.equal(engineWait(sw, ["A"]), null);
+    assert.match(of(sw, ["C"]).waiting() ?? "", /the project allows C/);
+    assert.equal(of(sw, undefined).waiting(), null);
+    assert.equal(of(sw, ["A"]).waiting(), null);
     sw.observe("B", "out until 5000");
     assert.equal(id(sw.choose(["B"])), "wait 5000");
-    assert.match(engineWait(sw, ["B"]) ?? "", /^no agent of the project starts until 1970-01-01T00:00:05\.000Z: every engine it allows \(B\) is out of quota/);
-    assert.equal(engineWait(sw, ["A"]), null);
+    assert.match(of(sw, ["B"]).waiting() ?? "", /^no agent of the project starts until 1970-01-01T00:00:05\.000Z: every engine it allows \(B\) is out of quota/);
+    assert.equal(of(sw, ["A"]).waiting(), null);
   });
 });
 
 test("an engines value that is not a list of known engine ids stops the project's agents and says what is wrong; it never means any engine", () => {
   const malformed = readSettings('{"engines":"A"}');
   assert.ok(!("unreadable" in malformed) && malformed.enginesProblem?.includes('"engines" must be a list of engine ids'));
-  const unknown = allowedEngines(["A", "Z"], [A, B]) as { problem: string };
+  const unknown = of(undefined as never, ["A", "Z"]).allowed() as { problem: string };
   assert.match(unknown.problem, /"Z", which is not an engine of Brigade \(A, B\)/);
   station({ engine: "A" }, (sw) => {
     assert.match(id(sw.choose(unknown)), /^blocked: .*"Z"/);
-    assert.match(engineWait(sw, unknown) ?? "", /^no agent of the project starts: .*"Z"/);
+    assert.match(of(sw, unknown).waiting() ?? "", /^no agent of the project starts: .*"Z"/);
   });
 });
 
@@ -77,7 +79,7 @@ for (const role of ROLES) {
     const dir = repertoireTemporaire(t);
     station({ engine: "A", fallbackEngine: "B" }, (sw) => {
       let allowed: AllowedEngines = ["B"];
-      const launcher = launcherOf({ project: "demo", env: { HOME: join(dir, "home"), PATH: "/usr/bin:/bin", TMPDIR: dir, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "state") }, binary: "claude", engines: [A, B, C], switch: sw, probes: LINUX, state: join(dir, "state"), clone: join(dir, "state", "clone"), worktrees: join(dir, "state", "wt"), hosts: () => [], portsFile: join(dir, "ports"), portOf: () => 9, allowed: () => allowed });
+      const launcher = launcherOf({ project: "demo", env: { HOME: join(dir, "home"), PATH: "/usr/bin:/bin", TMPDIR: dir, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "state") }, binary: "claude", engines: [A, B, C], switch: enginesOfProject(sw, () => allowed, [A, B, C]).switch, probes: LINUX, state: join(dir, "state"), clone: join(dir, "state", "clone"), worktrees: join(dir, "state", "wt"), hosts: () => [], portsFile: join(dir, "ports"), portOf: () => 9 });
       assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
       const calibration = { model: "sonnet", effort: "low" };
       assert.equal(launcher.launch(role, dir, false, calibration, "input").engine, "B");
