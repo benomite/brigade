@@ -1,4 +1,4 @@
-// The station's engine setting offers only the engines that really run (#5760, #5862): the Claude subscription, the Claude API key (#5859) and Codex.
+// The station's engine setting offers only the engines that really run (#5760, #5862): the Claude subscription, the Claude API key (#5859), Codex and the model endpoint (#6562).
 // The key itself is never a setting: a stray `apiKey` is dropped on the next write.
 import assert from "node:assert/strict";
 import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -13,8 +13,8 @@ const inFolder = (run: (file: string) => void) => {
   try { run(join(root, "station-reglages.json")); } finally { rmSync(root, { recursive: true, force: true }); }
 };
 
-test("the engines offered are the ones that run: the Claude subscription, the Claude API key and Codex", () => {
-  assert.deepEqual([...ENGINES], ["claude-subscription", "claude-api-key", "codex"]);
+test("the engines offered are the ones that run: the Claude subscription, the Claude API key, Codex and the model endpoint", () => {
+  assert.deepEqual([...ENGINES], ["claude-subscription", "claude-api-key", "codex", "endpoint"]);
   inFolder((file) => {
     const read = readSettingsOfTheStation(file, COMPUTED);
     assert.ok(!("refus" in read));
@@ -28,7 +28,7 @@ test("an engine the cooks ignore is refused, naming it, and nothing is written",
   inFolder((file) => {
     for (const engine of ["mistral"]) {
       const refused = writeSettingsOfTheStation(file, { engine });
-      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the agents run on claude-subscription, claude-api-key, codex only` });
+      assert.deepEqual(refused, { refus: "nothing was changed: not an engine that runs", detail: `“${engine}”: the agents run on claude-subscription, claude-api-key, codex, endpoint only` });
     }
     assert.equal(existsSync(file), false);
     assert.ok("fait" in writeSettingsOfTheStation(file, { engine: "claude-subscription" }));
@@ -93,7 +93,7 @@ test("this computer cannot supply Codex's safeguards: the settings mark it, and 
   assert.equal(linux("codex"), null);
   assert.match(old("codex") ?? "", /^engine Codex cannot supply the safeguard "network-filter"/);
   const shown = shownSettings({ engine: "codex" }, "/nowhere", mac) as unknown as { engines: { id: string; lacks?: string }[] };
-  assert.deepEqual(shown.engines.map(({ id, lacks }) => [id, lacks === undefined]), [["claude-subscription", true], ["claude-api-key", true], ["codex", false]]);
+  assert.deepEqual(shown.engines.map(({ id, lacks }) => [id, lacks === undefined]), [["claude-subscription", true], ["claude-api-key", true], ["codex", false], ["endpoint", false]]);
   for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(rejectsWhatLacks(change, mac)?.detail ?? "", /isolation/);
   assert.equal(rejectsWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, mac), null);
   assert.equal(rejectsWhatLacks({ engine: "codex" }, linux), null);

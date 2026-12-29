@@ -113,7 +113,12 @@ test("a problem with the ID is logged once when the kitchen starts, and every pr
   writeFileSync(join(station, "kitchen", "projects"), "one acme/one main\nother acme/other main\n");
   for (const name of ["one", "other"]) {
     mkdirSync(join(station, name, "depot"), { recursive: true });
-    git(join(station, name, "depot"), "init", "-q");
+    const depot = join(station, name, "depot");
+    git(depot, "init", "-q");
+    mkdirSync(join(depot, ".brigade"));
+    writeFileSync(join(depot, ".brigade", "kitchen.json"), "{}\n");
+    git(depot, "add", "-A"); git(depot, "-c", "user.email=t@t", "-c", "user.name=t", "commit", "-qm", "base");
+    git(depot, "update-ref", "refs/remotes/origin/main", "HEAD");
   }
   writeFileSync(fileOf(station), "not json");
   const kitchen = spawn(process.execPath, [MAIN], { env: { ...ENV_GIT, HOME: repertoireTemporaire(t), BRIGADE_STATION_DIR: station, BRIGADE_KITCHEN_TURN_SECONDS: "0.05", BRIGADE_CLAUDE_BIN: FAUX_CLAUDE, BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: station, BRIGADE_STATION_PORTES: join(station, "no-gates"), BRIGADE_GH_BIN: gh.bin }, stdio: ["ignore", "pipe", "pipe"] });

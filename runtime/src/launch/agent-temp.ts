@@ -4,10 +4,9 @@ import { join } from "node:path";
 import { attempt } from "../shared/index.ts";
 
 const ROOT = "brigade-cc";
-const LETTER = { cook: "c", pass: "p", manager: "m", supervisor: "s", second: "n" } as const;
-type Kind = keyof typeof LETTER;
+type Kind = "cook" | "pass" | "manager" | "supervisor" | "second";
 
-const prefixOf = (kind: Kind, cwd: string) => `${LETTER[kind]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;
+const prefixOf = (kind: Kind, cwd: string) => `${kind[0]}${createHash("sha256").update(cwd).digest("hex").slice(0, 7)}`;
 let launches = 0;
 const alive = (pid: number) => { try { process.kill(pid, 0); return true; } catch (error) { return (error as NodeJS.ErrnoException).code === "EPERM"; } };
 

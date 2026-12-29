@@ -160,7 +160,7 @@ export function fakeGitlab(options: { project: string; bare: string; ci: Ci; kit
   }) as unknown as typeof globalThis.fetch;
 
   return {
-    gl: gitlabApi({ GITLAB_TOKEN: "t" }, { fetch }), called, issues, mrs, pipelines,
+    gl: gitlabApi({ GITLAB_TOKEN: "t" }, { fetch }), fetch, called, issues, mrs, pipelines,
     // A ticket the chef opens.
     open: (title: string, description: string, labels: string[]) => { const issue: Issue = { iid: issues.length + 1, title, description, state: "opened", labels, created_at: tick(), updated_at: tick(), author: { id: 1, username: "chef" }, notes: [] }; issues.push(issue); return issue; },
     tip,
