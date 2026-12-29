@@ -270,7 +270,7 @@ export function openKitchen(options: KitchenOptions) {
         }
         await upkeep(async () => {
           if (run.worktree !== null) reviews.close(run.worktree);
-          await recordCost(run, issue?.labels, act, log);
+          await recordCost(run, issue, act, options.state, log);
         }, `${run.name} ended, it could not be cleared up`);
         await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
       }
