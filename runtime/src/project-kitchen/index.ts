@@ -1,1 +1,3 @@
-export { kitchenOfProject } from "./kitchen-of-project.ts";
+export {
+  kitchenOfProject,
+} from "./kitchen-of-project.ts";
