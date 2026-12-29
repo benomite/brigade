@@ -261,7 +261,7 @@ test("a diagram that is not the delivery's change is refused like a wrong proof,
   moves.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, drawn("risk/a.ts", "other/b.rs", "docs/ghost.md"));
   assert.deepEqual(moves, ["in-pass"]);
-  assert.match(comments[0]?.body as string, /"Reader" \(docs\/ghost\.md\)/);
+  assert.match(comments[0]?.body as string, /parts naming a file the delivery does not change: Reader/);
   assert.equal(standingReview(comments.map((one) => one.body)), null);
   comments.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, drawn("risk/a.ts"));
