@@ -1,11 +1,9 @@
-// La fiche du projet, côté process principal (#4240) : `.brigade/fiche-projet.json` lu et écrit dans le dossier du projet,
-// sur de vrais fichiers. Absent, il se lit `null` ; seul ce chemin se lit ou s'écrit ; seul un objet JSON s'y écrit.
 import assert from "node:assert/strict";
 import { mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { writeInTheProject, readInTheProject } from "../../src/vue/card-project/card-project-folder.ts";
+import { writeInTheProject, readInTheProject } from "../src/vue/settings/project-sheet-folder.ts";
 
 function folder() {
   const path = mkdtempSync(join(tmpdir(), "fiche-projet-dossier-"));

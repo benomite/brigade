@@ -1,11 +1,9 @@
-// Le geste d'une carte de TODO (#3132) : une commande longue se lit en entier sur la carte, son bouton « copy » met la
-// commande exacte dans le presse-papiers et dit « copied » ; une carte sans geste n'a pas de bouton.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { cardOfChefOfTodo } from "../src/card-todo.ts";
-import { REPOS, setCardOfTodo } from "../src/vue/components/card-todo/card-todo.js";
-import { COPIED, COPY_FAILED, COPY, actionOfTheQuestion } from "../src/vue/todo-card/action.js";
-import { Fake, repos } from "./helpers/false-vue.ts";
+import { cardOfChefOfTodo } from "../../../src/card-todo.ts";
+import { REPOS, setCardOfTodo } from "../../../src/vue/components/card/todo.js";
+import { COPIED, COPY_FAILED, COPY, actionOfTheQuestion } from "../../../src/vue/components/card/todo-action.js";
+import { Fake, repos } from "../../helpers/false-vue.ts";
 
 const COMMAND = 'gh issue create --repo benomite/brigade --title "Epic 3128: a very long title that no single line of a card could hold without cutting it" --body-file /tmp/corps-de-l-issue-qui-est-aussi-tres-long.md --label chef-todo';
 const doc = { createElement: (balise: string) => new Fake(balise) };

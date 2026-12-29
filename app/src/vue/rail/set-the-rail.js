@@ -7,7 +7,7 @@ import { tellTheRead, setTheRead } from "./read-stale.js";
 import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { setTheStateLine, setTheEpicBand } from "../project/top/top.js";
 import { tidyTheRail } from "../todo/todo.js";
-import { setTheDirectionCard } from "../todo-card/direction-card.js";
+import { setTheDirectionCard } from "../components/card/todo-direction.js";
 import { setTheOthers } from "../todo/others.js";
 import { setTheLooks } from "../todo/look.js";
 import { setTheUnasked } from "../todo/not-asked.js";

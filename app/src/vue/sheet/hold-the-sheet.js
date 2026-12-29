@@ -1,7 +1,7 @@
 // @ts-check
 import { renderSheet, waitsForRow } from "./sheet.js";
 import { renderCardActions } from "./actions.js";
-import { setTheCardOfTodo as setTheCardOfTodoOf } from "../components/card-todo/answer.js";
+import { setTheCardOfTodo as setTheCardOfTodoOf } from "../components/card/todo-answer.js";
 import { shortDuration } from "../kitchen-board/kitchen-board.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
