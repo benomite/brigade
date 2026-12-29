@@ -1,6 +1,6 @@
 import { chmodSync, existsSync, mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { openToOthers } from "../../shared/index.ts";
+import { openToOthers } from "./permissions.ts";
 
 export const CODEX_HOME_VARIABLE = "BRIGADE_CODEX_HOME";
 export const credentialsFile = (folder: string) => join(folder, "auth.json");

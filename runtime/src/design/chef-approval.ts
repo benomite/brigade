@@ -1,5 +1,5 @@
 import { unjudged, type Issue, type PullRequest, type Gestures } from "../kitchen/index.ts";
-import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, diagramMarker, diagramRefusal, type KitchenSettings, LABELS } from "../shared/index.ts";
+import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, diagramMarker, diagramRefusal, type KitchenSettings, LABELS } from "../shared/index.ts";
 import { freeRed, openEpicChild } from "../epics/index.ts";
 import { checkCaptures, type Captures } from "./captures.ts";
 import { proofRef } from "./proof.ts";
@@ -47,23 +47,20 @@ const scope = (k: ChefKitchen, issue: Issue, seen: { kind: string } | null) => {
   return seen?.kind === "unseen" ? [...k.zones, ...screens] : k.zones;
 };
 const bodies = (comments: readonly Said[]) => comments.map((one) => (typeof one === "string" ? one : one.body));
-const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Captures | null> => {
+const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Exclude<Captures, { kind: "bad" }> | null> => {
   if (!k.design) return null;
   const seen = await checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings: k.design });
   return seen.kind === "bad" ? { kind: "unseen", reason: seen.reason } : seen;
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
-export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, diagram: string | null = null): Promise<void> {
+export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, answer = ""): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
-  const wrongDiagram = diagram === null ? null : diagramRefusal(diagram, files);
-  if (seen?.kind === "bad" || wrongDiagram !== null) {
-    k.log(`#${n} has bad captures or a diagram that is not the delivery, so it is not merged: the pass judges it again — ${seen?.kind === "bad" ? seen.reason : wrongDiagram}`);
-    if (wrongDiagram !== null) await k.act.comment(n, `The kitchen: ${inert(wrongDiagram)}`);
-    return k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]);
-  }
+  const diagram = [...answer.matchAll(/```diagram[ \t]*\n([\s\S]*?)\n[ \t]*```/g)].at(-1)?.[1] ?? null;
+  const refusal = diagram === null ? null : diagramRefusal(diagram, files);
+  if (refusal !== null) return void (await k.act.comment(n, `The kitchen: ${inert(refusal)}`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved, LABELS.parkedChef]));
   const shown = seen?.kind === "review", unseen = seen?.kind === "unseen", released = release(k, issue);
   if (!shown && !unseen && risky.length === 0 && !released) return void (await k.merge(issue, pr, head));
   const judges = k.judges ?? { zone: () => "chef", release: "chef", design: () => "chef" };
@@ -112,17 +109,15 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   const seen = await captures(k, issue, head);
   const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue, seen), priorOf(comments, pr.number));
   const again = async () => (k.log(`#${n} is not the change the chef approved: the pass judges it again`), await k.act.labels(n, [LABELS.inPass], [LABELS.approved]), true);
-  const wanted = seen?.kind === "bad" ? reviewWords(comments, pr.number) : undefined;
-  if (seen?.kind === "bad" && wanted === undefined) return again();
-  const state: ReviewState = seen?.kind === "bad" ? { kind: "wait" } : reviewState(comments, { pr: pr.number, images: seen?.kind === "review" ? seen.images : NO_IMAGES, change: change || "none" });
+  const state: ReviewState = reviewState(comments, { pr: pr.number, images: seen?.kind === "review" ? seen.images : NO_IMAGES, change: change || "none" });
   if (state.kind === "ask" || (state.kind === "approved" && state.head !== head)) return again();
-  if (state.kind === "wait" && seen?.kind !== "bad") return (await k.act.labels(n, [LABELS.parkedChef], []), true);
+  if (state.kind === "wait") return (await k.act.labels(n, [LABELS.parkedChef], []), true);
   const approves = state.kind === "approved";
   if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
   const red = approves && pr.checks === "failure";
   if (red && seen?.kind === "review") return again();
   if (red && epic && !text.includes(freeRed(head))) await k.act.comment(n, freeRed(head));
-  const words = state.kind === "send-back" ? state.text : wanted;
+  const words = state.kind === "send-back" ? state.text : undefined;
   if (approves && !red && !pr.conflicting) {
     if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false))) return true;
   } else if (epic && words !== undefined) {

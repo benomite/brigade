@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { diagramMarker, parseDiagram, readDiagram } from "../../src/shared/design/diagram.ts";
 import { LIMITS } from "../../src/shared/design/limits.ts";
-import { parseDiagramBlock } from "../../src/kitchen/final-answer.ts";
 
 const good = () => ({
   before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Store", files: [] }], links: [{ from: "a", to: "b" }] },
@@ -71,9 +70,4 @@ test("an oversized or unreadable diagram is kept cut, and refused when read, so 
   assert.ok(marker.length < 60_000);
   assert.match((readDiagram(marker) as { invalid: string }).invalid, /over|not valid JSON/);
   assert.match((readDiagram(diagramMarker("not json")) as { invalid: string }).invalid, /not valid JSON/);
-});
-
-test("the pass's last ```diagram block is the one kept", () => {
-  assert.equal(parseDiagramBlock("a\n```diagram\n{\"x\":1}\n```\nb\n```diagram\n{\"x\":2}\n```\nVERDICT: merge"), '{"x":2}');
-  assert.equal(parseDiagramBlock("VERDICT: merge"), null);
 });

@@ -26,6 +26,10 @@ while [ "$#" -gt 0 ] && [ "$1" != "--" ]; do
       fi
       shift 2
       ;;
+    --chdir)
+      cd "$2" || exit 1
+      shift
+      ;;
   esac
   shift
 done
