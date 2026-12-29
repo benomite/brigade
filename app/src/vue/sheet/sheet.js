@@ -9,7 +9,7 @@ import { WORDS, nameOfRun } from "../stations/engines.js";
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../../details-github.ts").Details | undefined} Details */
 /** @typedef {import("../../card-conversations.ts").Conversation} Conversation */
-/** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, byRole?: import("../../board/tokens-by-role.ts").TokensByRole, total?: number, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
+/** @typedef {{ projet: string, ticket: number, colonne?: string, titre?: string, fait?: string, lignes: [string, string][], details: Details, bouton: (text: string, gesture: () => void) => any, fermer: any, relire: () => void, gestes: any, pied: any[], conversation?: Conversation, refus?: string, brouillon: string, byRole?: import("../components/tokens-by-role/tokens-by-role.js").TokensByRole, total?: number, surBrouillon: (text: string) => void, envoyer: (text: string) => void }} Model */
 
 /**
  * @param {readonly number[]} tickets

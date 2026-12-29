@@ -3,7 +3,8 @@
 import { created } from "../element/element.js";
 import { roleMark, WORDS } from "../role-mark/role-mark.js";
 
-/** @typedef {import("../../../board/tokens-by-role.ts").TokensByRole} TokensByRole */
+/** @typedef {import("../role-mark/role-mark.js").AgentRole} AgentRole */
+/** @typedef {Record<AgentRole, number>} TokensByRole */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 
 /** @type {readonly (keyof TokensByRole)[]} */
