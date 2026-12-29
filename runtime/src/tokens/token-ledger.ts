@@ -40,18 +40,18 @@ function recordTokens(file: string, record: TokenRecord): void {
   appendFileSync(file, `${JSON.stringify(record)}\n`);
 }
 
-function tokensByRole(
-  records: readonly TokenRecord[],
-  issue: number,
-): Record<Role, number> {
-  const split = Object.fromEntries(ROLES.map((role) => [role, 0])) as Record<
-    Role,
-    number
-  >;
-  for (const record of records)
-    if (record.issue === issue) split[record.role] += record.tokens;
+function tokensByRole(records: readonly TokenRecord[]): Record<Role, number> {
+  const split = Object.fromEntries(ROLES.map((role) => [role, 0])) as Record<Role, number>;
+  for (const record of records) split[record.role] += record.tokens;
   return split;
 }
+
+export function splitTokens(records: readonly TokenRecord[]) {
+  const roles = tokensByRole(records);
+  return { roles, total: Object.values(roles).reduce((sum, tokens) => sum + tokens, 0) };
+}
+
+export const ledgerOf = (station: string, project: string) => readTokenRecords(tokenLedgerFile(join(station, "kitchen", project)));
 
 export type Ticket = { labels: string[]; title?: string; body?: string };
 type Ran = { started: number; name: string; kind: Exclude<Role, "closer">; issue: number | null; dir: string };
@@ -63,9 +63,4 @@ export function recordRunTokens(state: string, run: Ran, ticket: Ticket | undefi
   const role = run.kind === "cook" && ticket !== undefined && isClosing(ticket) ? "closer" : run.kind;
   recordTokens(tokenLedgerFile(state), { run: `${run.started}-${run.name}`, at: Date.now(), role, issue: run.issue, engine: engine.id, tokens });
   return tokens;
-}
-
-export function ticketTokens(station: string, project: string, ticket: number): string {
-  const roles = tokensByRole(readTokenRecords(tokenLedgerFile(join(station, "kitchen", project))), ticket);
-  return JSON.stringify({ ticket, roles, total: Object.values(roles).reduce((sum, tokens) => sum + tokens, 0) });
 }
