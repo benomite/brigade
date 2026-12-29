@@ -115,7 +115,7 @@ export function card(doc, item, { epic, holder, gestures }) {
   }
   if (tags.children.length > 0) made.append(tags);
   if (item.byRole !== undefined) made.append(tokensBar(doc, item.byRole));
-  else if (item.fact !== undefined) {
+  if (item.fact !== undefined) {
     const fact = created(doc, "p", item.fact.text, "board-card-line");
     if (item.fact.yellow === true) {
       fact.dataset.yellow = "";

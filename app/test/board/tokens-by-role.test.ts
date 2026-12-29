@@ -67,6 +67,15 @@ describe("tokens by role drawn", () => {
     assert.ok(made.textContent.includes("280k tokens"));
   });
 
+  it("the card's fact line stays whether or not it has tags or a split", () => {
+    for (const facts of [[], [{ text: "280k tokens" }]]) {
+      for (const byRole of [undefined, split]) {
+        const made = drawCard(doc, card(3, { size: "medium", facts, byRole, fact: { text: "the fact" } }), { gestures }) as unknown as Fake;
+        assert.ok(made.textContent.includes("the fact"));
+      }
+    }
+  });
+
   it("a card with no split has no bar", () => {
     const made = drawCard(doc, card(2, { size: "medium" }), { gestures }) as unknown as Fake;
     assert.equal(made.dessous("div").some((one) => one.className === "tokens-bar"), false);
