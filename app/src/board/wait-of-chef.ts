@@ -4,7 +4,7 @@
 // Answer, board/parked-chef-github.ts) ou au label `human`. Chaque entrée dit sa question puis son geste ; le bloc les range de la plus
 // ancienne à la plus récente et dit « nothing awaits the chef » s'il n'y en a aucune. Une lecture qui échoue n'est jamais « rien
 // n'attend » : elle dit pourquoi.
-import type { Share } from "../vue/cards-assigned/cards-assigned.ts";
+import type { Share } from "../vue/connection-github/cards-assigned.ts";
 import type { CallGitHub } from "../account/board/client.ts";
 import { ticketStore, ticketUrl, type TicketProvider } from "../ticket-store/provider.ts";
 import type { IssueParkedForTheChef, ReadOfBoardOfRepository, LineOfTheFile, BoardRead } from "./read.ts";
@@ -28,7 +28,7 @@ export type WaitOfChef = {
   quoi: "carte";
   ligne: string;
   chef?: CardOfChef;
-  // Les logins de ses assignés sur GitHub, quand elle en a : qui elle attend, à la place du chef (vue/cards-assigned/).
+  // Les logins de ses assignés sur GitHub, quand elle en a : qui elle attend, à la place du chef (vue/connection-github/).
   assignes?: string[];
 };
 // Ce que la lecture rend : les entrées et l'heure de la lecture — ou pourquoi rien ne se lit. `horsLigne` : GitHub n'a
@@ -137,7 +137,7 @@ export function withTheWaitOfChef(readOne: BoardRead, { attentes: waits, illisib
 
 // La lecture du rail, avec ce qui attend le chef lu de GitHub comme le second le lit (main.ts) : l'app ne dit jamais autre
 // chose que lui. Pas lu : une lecture ratée, jamais un TODO vide. `partager` : les cartes qui attendent le compte connecté,
-// et celles qui attendent un autre humain (vue/cards-assigned/).
+// et celles qui attendent un autre humain (vue/connection-github/).
 export async function withWhatAwaitingTheChef(readOne: ReadOfBoardOfRepository, call: CallGitHub, share?: (waits: WaitOfChef[]) => Promise<Share<WaitOfChef>>, provider?: TicketProvider): Promise<ReadOfBoardOfRepository> {
   if (!readOne.lu) return readOne;
   const wait = await readWhatAwaitingTheChef({ depot: readOne.depot, appeler: call, maintenant: () => new Date(readOne.luLe), ...(provider === undefined ? {} : { provider }), ...(readOne.parqueesPourLeChef === undefined ? {} : { parqueesPourLeChef: readOne.parqueesPourLeChef }) });

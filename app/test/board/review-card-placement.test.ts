@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { withWhatAwaitingTheChef } from "../../src/board/wait-of-chef.ts";
 import type { CallGitHub } from "../../src/account/board/client.ts";
 import { readTheBoardOfRepository } from "../../src/board/read.ts";
-import { shareTheCards } from "../../src/vue/cards-assigned/cards-assigned.ts";
+import { shareTheCards } from "../../src/vue/connection-github/cards-assigned.ts";
 
 const REPOSITORY = "acme/kitchen";
 const HEAD = "a".repeat(40);

@@ -12,7 +12,7 @@ All the projects on one page: who is at work, what needs a human, the stations o
 
 - Reach: open the app, or click `Home` in the left bar.
 - Screens: `tous-les-projets`, `tous-les-projets-telephone`, `tous-les-projets-gitlab`, `tous-les-projets-installee`, `projet-5637-accueil`, `stations-du-compte`, `stations-du-compte-vide`, `stations-une-liste`, `stations-version-inconnue`, `accueil-cuisine-arretee`
-- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/home-of-projects.test.ts`
+- Tests: `app/test/home-vue.test.ts`, `app/test/home.test.ts`, `app/test/hold-the-home.test.ts`
 
 ## Left bar
 
@@ -52,7 +52,7 @@ Pick one of the account's repositories with a click; the app prepares it and say
 
 - Reach: `Add a project` in the left bar.
 - Screens: `ajout`, `ajout-claude-non-connecte`, `ajout-gitlab`, `ajout-gitlab-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
-- Tests: `app/test/addition-of-project.test.ts`, `app/test/addition.test.ts`
+- Tests: `app/test/hold-the-addition.test.ts`, `app/test/addition.test.ts`
 
 ## Onboarding of a project
 
@@ -84,7 +84,7 @@ A card opened: its details, its life as a line, the conversation with the second
 
 - Reach: click a card's title on the board.
 - Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`
-- Tests: `app/test/card-open.test.ts`, `app/test/details-github.test.ts`
+- Tests: `app/test/vue/components/card-opened.test.ts`, `app/test/details-github.test.ts`
 
 ## Conversation with the second
 
@@ -92,7 +92,7 @@ Ask the second about a ticket from its sheet: empty, waiting, a thread, an error
 
 - Reach: open a ticket's sheet, then the conversation.
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
-- Tests: `app/test/card-conversation.test.ts`, `app/test/card-conversations.test.ts`
+- Tests: `app/test/vue/sheet/conversations.test.ts`, `app/test/card-conversations.test.ts`
 
 ## Second on the phone
 
@@ -108,7 +108,7 @@ A question or a merge for the chef: choose, write, send; what was sent and where
 
 - Reach: a cream card on Home or in a project's TODO column, then `Answer`.
 - Screens: `espace-projet-sans-question`, `todo-card-direction`, `todo-card-merge`, `todo-card-not-sent`, `todo-card-question`, `todo-card-sent`, `todo-card-task`, `telephone-reponse-envoyee`, `review-todo`, `review-attente-autres`, `review-preuve-build`, `review-preuve-captures`, `review-preuve-reference`, `review-preuve-sample`
-- Tests: `app/test/card-todo.test.ts`, `app/test/vue-todo-card-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`, `app/test/park-without-question.test.ts`, `runtime/test/kitchen/park-without-question.test.ts`
+- Tests: `app/test/vue/components/card-todo.test.ts`, `app/test/vue/components/todo-action.test.ts`, `app/test/question.test.ts`, `app/test/board/direction-card.test.ts`, `app/test/park-without-question.test.ts`, `runtime/test/kitchen/park-without-question.test.ts`
 
 ## To look at
 
@@ -141,7 +141,7 @@ Who cooks a project: this computer, a station, nobody; stop, move, quota, engine
 
 - Reach: a project, then `Stations`.
 - Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
-- Tests: `app/test/stations-tab`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
+- Tests: `app/test/vue/stations`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
 
 ## Move the kitchen
 
@@ -149,7 +149,7 @@ Move where a project is cooked between a station and this computer.
 
 - Reach: a project's space, `move the kitchen`.
 - Screens: `demenager-choix`, `demenager-refuse`, `demenager-sur-ce-mac`, `demenager-sur-ce-pc`
-- Tests: `app/test/move-of-kitchen.test.ts`, `app/test/move-step.test.ts`
+- Tests: `app/test/vue/kitchen/move-of-kitchen.test.ts`, `app/test/vue/kitchen/move-step.test.ts`
 
 ## Agents tab
 
@@ -157,7 +157,7 @@ Every agent of the kitchen (manager, cook, pass, supervisor, closer): what it is
 
 - Reach: a project, then `Agents`.
 - Screens: `onglet-agents`, `onglet-agents-telephone`, `onglet-agents-vide`, `onglet-agents-attente`, `onglet-agents-closer-telephone`, `onglet-agents-raison`, `onglet-agents-sans-station`
-- Tests: `app/test/agents/agents-tab.test.ts`, `app/test/agents/agents-at-work.test.ts`
+- Tests: `app/test/vue/agents/agents-tab.test.ts`, `app/test/vue/agents/agents-at-work.test.ts`
 
 ## Know-how tab
 
@@ -165,7 +165,7 @@ The project's lessons: list, edit in place, remove.
 
 - Reach: a project, then `Know-how`.
 - Screens: `savoir-faire-liste`, `savoir-faire-edition`, `savoir-faire-vide`
-- Tests: `app/test/knowledge-of-projects.test.ts`
+- Tests: `app/test/hold-the-know-how-of-projects.test.ts`
 
 ## Settings tab
 
@@ -197,7 +197,7 @@ The Android app: sign in with a code, Home, answer a card.
 
 - Reach: install and open the Android app.
 - Screens: `telephone-lancement`, `telephone-connexion-code`, `telephone-connexion-refus`, `telephone-connecte`
-- Tests: `app/test/phone-connected.test.ts`, `app/test/phone-forgotten.test.ts`
+- Tests: `app/test/phone-connected.test.ts`, `app/test/vue/connection-github/phone-forgotten.test.ts`
 
 ## Components
 
@@ -205,4 +205,4 @@ Every component of the interface in all its states, on one page.
 
 - Reach: not a user screen; the gallery's page of components.
 - Screens: `components`
-- Tests: `app/test/bricks.test.ts`, `app/test/skin.test.ts`
+- Tests: `app/test/hover.test.ts`, `app/test/action-button.test.ts`, `app/test/skin.test.ts`

@@ -260,7 +260,7 @@ jobs:
           # sur `main`, elle liste les tests lents sans échouer.
           if [ "$EVENEMENT" = pull_request ]; then export BRIGADE_DUREE_MODE=pr BRIGADE_DUREE_BASE=HEAD^1; else export BRIGADE_DUREE_MODE=main; fi
           unset NODE_USE_ENV_PROXY ZONE PART OF EVENEMENT
-          if [ -w /dev/shm ]; then export TMPDIR="$(mktemp -d /dev/shm/brigade-tests.XXXXXX)"; trap 'rm -rf "$TMPDIR"' EXIT; fi
+          if [ -w /dev/shm ]; then export TMPDIR="$(mktemp -d /dev/shm/brigade-tests.XXXXXX)"; trap 'rm -rf "$TMPDIR" 2>/dev/null || true' EXIT; fi
           # Les tests en échec, par leur nom et leur erreur, deviennent une annotation du check : elle se
           # lit par l'API (`gh api repos/<dépôt>/check-runs/<job>/annotations`), sans le journal du job.
           journal="${RUNNER_TEMP:-/tmp}/tests.log"

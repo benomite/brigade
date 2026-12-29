@@ -1,4 +1,3 @@
-/* The welcome (welcome.js): a sheet over the whole app, before anything else, until the newcomer goes on. */
 #bienvenue {
   position: fixed;
   inset: 0;

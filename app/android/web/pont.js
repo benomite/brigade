@@ -10,7 +10,7 @@
 //   - un abonnement (`sur…`) ne reçoit jamais rien ; tout autre geste ne fait rien et ne rend rien.
 // Et la connexion du téléphone à GitHub (le ticket 2500, épique 2498), sans station ni terminal :
 //   - `demarrage` rend aussi `telephone.github`, le compte sous lequel ce téléphone est connecté — aucun sur une
-//     installation neuve : la vue s'ouvre alors sur l'écran de connexion (app/src/vue/connection-github.js) ;
+//     installation neuve : la vue s'ouvre alors sur l'écran de connexion (app/src/vue/connection-github/connection-github.js) ;
 //   - `seConnecterAGitHub` mène le « device flow » de GitHub par le HTTP natif de Capacitor — github.com ne répond pas
 //     à une WebView (CORS) : il demande un code à usage unique, ouvre la page où le taper dans le navigateur du
 //     téléphone (Pont.java, `ouvrir`), et rend le code à la vue. Il attend ensuite que le chef l'ait tapé, au pas que

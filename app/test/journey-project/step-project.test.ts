@@ -1,9 +1,6 @@
-// L'étape « projet » du parcours d'ajout (ticket 2476) : la liste des dépôts du compte et de ses
-// organisations, la recherche, le collage d'`owner/repo` ou d'une URL — d'un dépôt qui n'est pas au
-// chef —, et ce qui n'est pas un dépôt, qui se dit sans rien ajouter.
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { repositoryPastesBy, filter } from "../../src/vue/addition-project/step-project.js";
+import { repositoryPastesBy, filter } from "../../src/vue/add-project/step-project.js";
 import { Fake } from "../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
