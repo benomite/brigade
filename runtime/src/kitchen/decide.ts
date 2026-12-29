@@ -35,6 +35,7 @@ type Context = {
   now: number;
   lastSupervisor: number;
   supervisorEveryMs: number;
+  served?: ReadonlySet<number>;
 };
 
 export type Action =
@@ -65,9 +66,9 @@ export const waitingOn = (issue: Issue, open: ReadonlySet<number>) => issue.depe
 export const free = (issue: Issue, open: ReadonlySet<number>) =>
   issue.trusted && !has(issue, LABELS.taken) && !has(issue, LABELS.inPass) && !isParked(issue) && !has(issue, LABELS.idea) && !has(issue, LABELS.epic) && !has(issue, LABELS.human) && waitingOn(issue, open).length === 0;
 
-export function decide(issues: readonly Issue[], prs: readonly PullRequest[], context: Context): Action[] {
+export function decide(all: readonly Issue[], prs: readonly PullRequest[], context: Context): Action[] {
   const actions: Action[] = [];
-  const open = new Set(issues.map((issue) => issue.number));
+  const open = new Set(all.map((issue) => issue.number)), issues = all.filter((issue) => context.served?.has(issue.number) !== true);
   const cooking = new Set(context.running.cooks);
   const publishing = new Set(context.running.publishing ?? []);
   const reviewing = new Set(context.running.passes), held = new Set(context.running.heldReviews ?? []);
@@ -83,15 +84,15 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
       continue;
     }
     if (pr === undefined) actions.push({ kind: "requeue", issue: issue.number, reason: "it is in pass with no open pull request" });
-    else if (pr.conflicting) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
+    else if (pr.conflicting) actions.push(conflicting(issue));
     else if (pr.checks === "failure") actions.push({ kind: "send-back", issue: issue.number, reason: redReason(pr), counts: true });
     else if (!unjudged(pr) && !held.has(issue.number)) actions.push({ kind: "review", issue: issue.number, pr: pr.number });
   }
 
-  for (const issue of issues.filter((one) => has(one, LABELS.parkedChef) && has(one, LABELS.approved)).sort(byPriorityThenAge)) {
-    if (prOf.get(issue.number)?.conflicting !== true) continue;
-    if (!has(issue, LABELS.epic)) actions.push({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
-    else if (epicBlock(issue, prOf.get(issue.number), issues) !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: epicBlock(issue, prOf.get(issue.number), issues) });
+  for (const issue of issues.filter((one) => has(one, LABELS.parkedChef) && has(one, LABELS.approved) && prOf.get(one.number)?.conflicting === true).sort(byPriorityThenAge)) {
+    const block = epicBlock(issue, prOf.get(issue.number), issues);
+    if (!has(issue, LABELS.epic)) actions.push(conflicting(issue));
+    else if (block !== "") actions.push({ kind: "epic-child", epic: issue.number, reason: block });
   }
 
   for (const issue of issues.filter((one) => has(one, LABELS.epic) && has(one, LABELS.approved) && !isParked(one) && prOf.has(one.number))) actions.push({ kind: "take", issue: issue.number });
@@ -111,5 +112,6 @@ export function decide(issues: readonly Issue[], prs: readonly PullRequest[], co
   return actions;
 }
 
+const conflicting = (issue: Issue): Action => ({ kind: "send-back", issue: issue.number, reason: "its branch conflicts with the base branch", counts: false });
 export const epicBlock = (epic: Issue, pr: PullRequest | undefined, issues: readonly Issue[]): string =>
   issues.some((one) => one.epic === epic.number) ? "" : pr?.conflicting === true ? "its branch conflicts with main" : pr?.checks === "failure" ? redReason(pr) : "";

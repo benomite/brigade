@@ -36,7 +36,7 @@ test("tickets elsewhere: the issue link follows where the tickets are", () => {
 test("a closing reason the kitchen writes on a GitLab project carries a GitLab link", async () => {
   const closed: string[] = [];
   const host = gitlabCodeHost(gl, "o/r");
-  await closeDelivered({ close: async (_n: number, text: string) => void closed.push(text), prBody: host.prBody, link: host.link }, { number: 7, labels: [] } as unknown as Issue, 9, { ticketStore: "github", codeHost: "gitlab" });
+  await closeDelivered({ close: async (_n: number, text: string) => void closed.push(text), prBody: host.prBody, link: host.link, labels: async () => {} }, { number: 7, labels: [] } as unknown as Issue, 9, { ticketStore: "github", codeHost: "gitlab" });
   assert.deepEqual(closed, ["Delivered: merged in https://gitlab.com/o/r/-/merge_requests/9."]);
 });
 
