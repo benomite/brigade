@@ -42,7 +42,7 @@ test("a project that forbids the main engine and allows the fallback is cooked o
 
 test("no allowed engine: the project waits and says why, naming the allowed engines; a third engine the station does not use is never started", () => {
   station({ engine: "A", fallbackEngine: "B" }, (sw) => {
-    assert.match(id(sw.choose(["C"])), /^blocked: none of the station's engines \(A, B\) is allowed/);
+    assert.match(id(sw.choose(["C"])), /^blocked: none of the station's engines is allowed/);
     assert.match(of(sw, ["C"]).waiting() ?? "", /the project allows C/);
     assert.equal(of(sw, undefined).waiting(), null);
     assert.equal(of(sw, ["A"]).waiting(), null);
@@ -55,7 +55,7 @@ test("no allowed engine: the project waits and says why, naming the allowed engi
 
 test("an engines value that is not a list of known engine ids stops the project's agents and says what is wrong; it never means any engine", () => {
   const malformed = readSettings('{"engines":"A"}');
-  assert.ok(!("unreadable" in malformed) && malformed.enginesProblem?.includes('"engines" must be a list of engine ids'));
+  assert.ok(!("unreadable" in malformed) && typeof malformed.engines === "object" && "problem" in malformed.engines && malformed.engines.problem.includes('"engines" must be a list of engine ids'));
   const unknown = of(undefined as never, ["A", "Z"]).allowed() as { problem: string };
   assert.match(unknown.problem, /"Z", which is not an engine of Brigade \(A, B, C\)/);
   station({ engine: "A" }, (sw) => {
@@ -68,7 +68,7 @@ test("Settings shows an engines row: the allowed engines, the default when there
   const rowOf = (text: string) => shownKitchenSettings({ settings: readSettings(text), tools: { tools: [], legacyHosts: [], problems: [] }, closer: { calibration: null, maxRemovedLines: null }, branche: null }).rows.find((one) => one.key === "engines");
   assert.equal(rowOf('{"engines":["claude","codex"]}')?.value, "claude, codex");
   assert.equal(rowOf("{}")?.value, "default: any engine");
-  assert.match(rowOf('{"engines":[1]}')?.problems[0] ?? "", /must be a list of engine ids/);
+  assert.match(rowOf(`{"engines":[1]}`)?.value ?? "", /must be a list of engine ids/);
 });
 
 const LINUX = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null } as const;
@@ -84,7 +84,7 @@ for (const role of ROLES) {
       const calibration = { model: "sonnet", effort: "low" };
       assert.equal(launcher.launch(role, dir, false, calibration, "input").engine, "B");
       allowed = ["C"];
-      assert.throws(() => launcher.launch(role, dir, false, calibration, "input"), /no agent launched: none of the station's engines \(A, B\) is allowed/);
+      assert.throws(() => launcher.launch(role, dir, false, calibration, "input"), /no agent launched: none of the station's engines is allowed/);
       allowed = { problem: "kitchen.json is wrong" };
       assert.throws(() => launcher.launch(role, dir, false, calibration, "input"), /no agent launched: kitchen.json is wrong/);
       allowed = undefined;

@@ -19,7 +19,7 @@ export function watchSettings(git: Git, clone: string, base: string, say: (line:
     async read() {
       const read = await settingsOfBase(git, clone, base);
       current = "unreadable" in read ? null : read;
-      if (!("unreadable" in read)) engines = read.enginesProblem === undefined ? read.engines : { problem: read.enginesProblem };
+      if (!("unreadable" in read)) engines = read.engines;
       const problem = "unreadable" in read ? `${read.unreadable}: nothing merges until it is fixed` : (read.warning ?? "");
       if (problem !== told && problem !== "") say(problem);
       told = problem;
