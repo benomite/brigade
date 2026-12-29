@@ -1,5 +1,5 @@
 import { existsSync, readFileSync } from "node:fs";
-import { writeWhole, LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, GITHUB, type Providers } from "../shared/index.ts";
+import { writeWhole, LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, GITHUB, ruleOf, type Providers } from "../shared/index.ts";
 import { OTHER_HOSTS, countRefusals, keepList } from "./door.ts";
 import { BASE_RULES, projectRules, type HostRule } from "../sandbox/index.ts";
 
@@ -37,7 +37,7 @@ export function publishedList(options: { avertir?: (message: string) => void; pu
         const { hosts, services, engineHosts = [] } = JSON.parse(readFileSync(options.published, "utf8")) as { hosts?: unknown; services?: { ticketStore: string; codeHost: string }; engineHosts?: unknown };
         if (!Array.isArray(hosts) || !hosts.every((host) => typeof host === "string")) throw new Error(`${options.published}: no list of hosts`);
         if (!Array.isArray(engineHosts) || !engineHosts.every((host) => typeof host === "string")) throw new Error(`${options.published}: no list of engine hosts`);
-        return projectRules(hosts, { ...GITHUB, ...services }, engineHosts);
+        return [...projectRules(hosts, { ...GITHUB, ...services }), ...engineHosts.map(ruleOf).flatMap((rule) => (typeof rule === "string" ? [] : [{ ...rule, origine: "engine" }]))];
       }
       return BASE_RULES;
     },
