@@ -66,7 +66,7 @@ export function readSettings(text: string | null): KitchenSettings | { unreadabl
   const warning = file.design !== undefined && file.design !== "auto" && file.design !== "chef" ? `.brigade/kitchen.json: unknown "design" value ${JSON.stringify(file.design)}, counted as "chef"` : undefined;
   const reviews = [...declared, ...reviewsOfOldKeys(file as OldKeys)];
   const engines = file.engines === undefined || isList(file.engines) ? file.engines : { problem: '.brigade/kitchen.json: "engines" must be a list of engine ids: no agent of the project starts until it is fixed' };
-  return { reviews, providers, engines, ...(warning === undefined ? {} : { warning }) };
+  return { reviews, providers, ...(engines === undefined ? {} : { engines }), ...(warning === undefined ? {} : { warning }) };
 }
 
 export type ReviewScreen = { name: string; note: string; before: string | null; after: string | null; sample?: string; build?: string };
