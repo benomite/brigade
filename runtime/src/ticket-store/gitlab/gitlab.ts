@@ -8,7 +8,7 @@ import type { TicketStore } from "../store.ts";
 
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
 type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number; updated_at?: string };
-type Note = { id: number; body: string; system: boolean; created_at?: string; author?: { id: number; username: string } | null };
+type Note = { id: number; body: string; system: boolean; author?: { id: number; username: string } | null };
 const SPLIT = /^(?:The kitchen's manager: split|Split by the manager) into /;
 
 export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async () => ({ prs: [], epicBranches: [] })): TicketStore {
@@ -29,7 +29,7 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
   const notes = async (n: number) => ((await gl.pages({ path: issue(n, "/notes"), query: { sort: "asc", order_by: "created_at" } })) as Note[]).filter((one) => !one.system);
   const trustedComments = async (n: number) => {
     const members = await writers();
-    return (await notes(n)).filter((one) => one.author && members.has(one.author.id)).map((one) => ({ author: one.author?.username ?? "?", body: one.body, at: Date.parse(one.created_at ?? "") }));
+    return (await notes(n)).filter((one) => one.author && members.has(one.author.id)).map((one) => ({ author: one.author?.username ?? "?", body: one.body }));
   };
   const edit = (n: number, body: Record<string, unknown>) => gl.call({ method: "PUT", path: issue(n), body });
   const postNote = async (n: number, body: string) => ((await gl.call({ method: "POST", path: issue(n, "/notes"), body: { body } })) as { id: number }).id;

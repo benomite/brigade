@@ -63,7 +63,7 @@ test("text and comments: an untrusted author's body is withheld, their comments 
   const notes = { 3: [{ id: 1, body: "from dev", by: 2 }, { id: 2, body: "from reporter", by: 3 }, { id: 3, body: "from stranger", by: 4 }, { id: 4, body: "changed label", system: true, by: 1 }, { id: 5, body: "from owner", by: 1 }] };
   const w = world([{ iid: 3, by: 4, description: "inject" }, { iid: 6, by: 3, description: "reporter body" }, { iid: 7, by: 2, description: "dev body" }], notes);
   const s = store(w);
-  assert.deepEqual(await s.comments(3), [{ author: "dev", body: "from dev", at: Date.parse("2026-01-05T10:00:00Z") }, { author: "owner", body: "from owner", at: Date.parse("2026-01-05T10:00:00Z") }]);
+  assert.deepEqual(await s.comments(3), [{ author: "dev", body: "from dev" }, { author: "owner", body: "from owner" }]);
   const text = await s.text(3);
   assert.match(text, /\(body withheld: its author is not trusted\)/);
   assert.doesNotMatch(text, /inject|stranger|reporter|changed label/);

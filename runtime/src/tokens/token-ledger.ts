@@ -63,7 +63,7 @@ export function recordRunTokens(state: string, run: Ran, ticket: Ticket | undefi
 
 type SentBack = { ticket: number; at: number };
 
-export const sentBackFile = (state: string) => join(state, "sent-back.jsonl");
+const sentBackFile = (state: string) => join(state, "sent-back.jsonl");
 
 export const sentBackLedger = {
   record: (state: string, ticket: number): void => appendFileSync(sentBackFile(state), `${JSON.stringify({ ticket, at: Date.now() } satisfies SentBack)}\n`),
