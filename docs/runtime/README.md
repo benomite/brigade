@@ -46,6 +46,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `design/` | The review a human judges and the pass's proof: the chef's approval, the proof tool's run, `.brigade/kitchen.json` on the base |
 | `ticket-store/`, `code-host/` | The two services the kitchen runs on, and the only places that call GitHub or GitLab: their providers are folders of their own (`github/`, `gitlab/`); see [`../seams.md`](../seams.md) |
 | `engine/` | What runs an agent: Claude (its subscription or an API key) and Codex, each in a folder of its own; see [`../seams.md`](../seams.md) |
+| `project-engines/` | The engines a project allows (`.brigade/kitchen.json`), and the reason its agents wait when none can start |
 | `launch/` | How the kitchen launches an agent, a proof tool or a ticket's git in the agents' enclosure (`partition.ts`) |
 | `sandbox/` | The agents' enclosure: what an agent may do and reach, and the hooks that let a cook run its checks |
 | `worktree-setup/` | A cook's start after its project's worktree setup, run in the cook's own enclosure: the tools it installs and the `export` lines it prints, in every command of the cook |
@@ -57,6 +58,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `update/` | The station's update (`main.ts`), and the kitchen saying it is in service |
 | `max-connection/` | The installer's Max connection of the station's account (`connect-cli.ts`) |
 | `account/` | What a station publishes of itself on its account |
+| `stations/` | The stations a project allows (`.brigade/kitchen.json`), and the reason an agent of it does not start on another |
 | `shared/` | What every service uses and the app reads alike: launching with no prompt (`no-prompt.ts`), the kitchen's git, state files, projects, labels, trust, the design review's files |
 
 `runtime/test/services/services.test.ts` fails, naming the file, when a file sits loose at the root, a service has no
