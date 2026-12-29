@@ -1,7 +1,7 @@
 // @ts-check
 
 import { durationInClear } from "../project/delay.js";
-import { tokensText } from "../../../../runtime/src/shared/tokens-text.ts";
+import { tokensText } from "../tokens/tokens-text.ts";
 
 /** @typedef {import("../../details-github.ts").Event} Event */
 /** @typedef {{ createElement(balise: string): any }} Fabrique */

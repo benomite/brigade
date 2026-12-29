@@ -26,7 +26,6 @@ export {
   REFUSED,
   requestBody,
   reviewState,
-  reviewWords,
   SKETCHES_OPENING,
   sketchesState,
   standingReview,
@@ -39,6 +38,12 @@ export {
   pngProblem,
   visible,
 } from "./design/limits.ts";
+export {
+  diagramMarker,
+  diagramRefusal,
+  readDiagram,
+  type ReviewDiagram,
+} from "./design/diagram.ts";
 export {
   coveringReview,
   decided,
@@ -181,3 +186,8 @@ export {
 export {
   programsOf,
 } from "./script-programs.ts";
+export {
+  TOKEN_ROLES,
+  type PeriodOfTokens,
+  type TokenRole,
+} from "./tokens-by-role.ts";

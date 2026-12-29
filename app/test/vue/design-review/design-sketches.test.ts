@@ -48,6 +48,12 @@ describe("the sketches", () => {
     assert.match(view.textContent, /These are sketches\. Nothing is coded until you choose\./);
   });
 
+  test("no diagram gap sits above the sketches", () => {
+    const { view } = mount();
+    const schema = view.dessous("section").find((one) => one.className === "revue-schema") ?? assert.fail("no schema section");
+    assert.equal(schema.hidden, true);
+  });
+
   test("two sketches", () => {
     const { view } = mount({ seen: seenOf([sketch("A"), sketch("B")]) });
     assert.equal(shown(view).length, 2);

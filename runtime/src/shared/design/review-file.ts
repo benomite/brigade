@@ -1,4 +1,4 @@
-import { LIMITS, misleading } from "./limits.ts";
+import { LIMITS, textProblem } from "./limits.ts";
 import { GITHUB, readProviders, type Providers } from "../providers.ts";
 export { LIMITS, pngProblem, visible } from "./limits.ts";
 
@@ -82,11 +82,6 @@ const isBuild = (value: unknown) => /^https:\/\/\S{1,500}$/.test(String(value));
 export const filesOf = (one: ReviewScreen): string[] => [one.before, one.after, one.sample].filter((name): name is string => typeof name === "string");
 const PROOFS = { sample: isAudioName, build: isBuild };
 const isText = (value: unknown): value is string => typeof value === "string" && value.trim() !== "";
-const textProblem = (text: string): string | null => {
-  if (text.length > LIMITS.text) return `a text of ${text.length} characters: at most ${LIMITS.text}`;
-  const hidden = misleading(text);
-  return hidden === null ? null : `a text has the hidden character ${hidden}`;
-};
 const parseJson = (text: string, name: string): Record<string, unknown> | string => {
   try {
     const file: unknown = JSON.parse(text);

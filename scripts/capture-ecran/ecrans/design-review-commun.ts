@@ -58,13 +58,16 @@ export const SCREENS = [
   { name: "Old banner", note: "Removed with the old payment page.", before: BEFORE, after: null },
 ];
 
-export const seen = (screens: DesignSeen extends infer S ? (S extends { kind: "review"; screens: infer L } ? L : never) : never = SCREENS): DesignSeen => ({
+type ReviewSeen = Extract<DesignSeen, { kind: "review" }>;
+
+export const seen = (screens: DesignSeen extends infer S ? (S extends { kind: "review"; screens: infer L } ? L : never) : never = SCREENS, diagram: ReviewSeen["diagram"] = null): DesignSeen => ({
   kind: "review",
   request: { kind: "review", pr: 7, head: "a".repeat(40), images: "b".repeat(64), change: "none" },
   title: "Saved cards",
   asked: "Show the last four digits of a saved card, and keep the form errors under their field.",
   prUrl: "https://github.com/chef/parade/pull/7",
   reasons: "Protected files: app/src/colors.ts",
+  diagram,
   screens,
 });
 
