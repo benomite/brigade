@@ -1,6 +1,6 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Role as EngineRole } from "../engine/engine.ts";
+import type { Role as EngineRole } from "../engine/index.ts";
 import { isClosing } from "../shared/index.ts";
 
 const ROLES = [
