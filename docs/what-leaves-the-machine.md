@@ -1,6 +1,6 @@
 # What leaves the machine
 
-For a project that declares `"engines"` in `.brigade/kitchen.json`, this page says what still goes out of the station while its agents work, and what never does. `shownKitchenSettings` shows the same list in a row named "what leaves the machine" when it is given the calculation; the app does not give it yet.
+For a project that declares `"engines"` in `.brigade/kitchen.json`, this page says what still goes out of the station while its agents work, and what never does. The app shows the same list in the project's Settings, in a row named "what leaves the machine".
 
 ## What goes out
 
@@ -21,6 +21,6 @@ Nothing else goes out. A connection to any other host is refused and logged.
 
 ## Where it is decided
 
-The list is never written by hand. It is built from the declarations and the station's engine settings by `whatLeavesTheMachine` (`runtime/src/what-leaves/what-leaves-the-machine.ts`), from the same rules the relay applies (`runtime/src/sandbox/network.ts`, `runtime/src/station/door-log.ts`). `runtime/test/what-leaves-the-machine.test.ts` compares the list with the relay's, for a remote engine, a local one and tools.
+The list is never written by hand. It is built from the declarations and the station's engine settings by `shownKitchenSettings` (`runtime/src/shared/kitchen-settings-of-project.ts`), from the same rules the relay applies (`runtime/src/shared/host-rules.ts`, `runtime/src/station/door-log.ts`). `runtime/test/what-leaves-the-machine.test.ts` compares the list with the relay's, for a remote engine, a local one and tools.
 
 See [`stations-and-declarations.md`](stations-and-declarations.md) for what a project declares, and [`runtime/isolation-and-network-filter.md`](runtime/isolation-and-network-filter.md) for the filter itself.

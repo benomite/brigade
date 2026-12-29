@@ -1,6 +1,7 @@
 import { proofMissing, readSettings, reviewsOfOldKeys, type KitchenSettings } from "./design/review-file.ts";
 import { CLOSER_FILE, DEFAULT_REMOVED_LINES, readCloserSettings, type CloserOfProject } from "./closer-settings.ts";
 import { GITHUB } from "./providers.ts";
+import { engineRules, projectRules, ruleOf, type Rule } from "./host-rules.ts";
 import { LEGACY_NETWORK_FILE, readLegacyHosts } from "./legacy-network-file.ts";
 import { TOOLS_DECLARATION, readTools, type Tool } from "./tools-declaration.ts";
 
@@ -39,7 +40,18 @@ export async function readTheKitchenSettingsOfProject<P>({ nom: name, projet: pr
 export type ControlOfSetting = { kind: "choice"; options: string[]; current: string } | { kind: "list"; items: string[] };
 export type ShownSettings = { header: string | null; errors: string[]; rows: { name: string; key: string; value: string; does: string; problems: string[]; control?: ControlOfSetting }[] };
 
-export function shownKitchenSettings(read: ReadOfKitchenSettings, leaving?: (read: ReadOfKitchenSettings) => ShownSettings["rows"]): ShownSettings {
+const hostOf = (rule: Rule) => `${rule.sousDomaines ? "*." : ""}${rule.hote}${rule.port === null ? "" : `:${rule.port}`}`;
+const line = (what: string, rules: Rule[], ...origins: string[]) => `${what}: ${rules.filter((rule) => origins.includes(rule.origine)).map(hostOf).join(", ") || "nothing"}`;
+
+function whatLeaves(settings: KitchenSettings, tools: ToolsOfProject, endpointHosts: string[]): ShownSettings["rows"] {
+  if (settings.engines === undefined) return [];
+  const rules = [...projectRules([...tools.tools.flatMap((tool) => tool.hosts), ...tools.legacyHosts], settings.providers ?? GITHUB), ...engineRules(endpointHosts)];
+  const station = endpointHosts.some((host) => typeof ruleOf(host) === "string") ? ["model endpoint: the station itself"] : [];
+  const lines = [line("code host", rules, "github", "gitlab"), line("Claude API", rules, "anthropic"), line("model endpoint", rules, "engine"), ...station, line("project hosts", rules, "project")];
+  return [{ name: "what leaves the machine", key: "what leaves the machine", value: lines.join("\n"), does: "What the relay lets out for this project (docs/what-leaves-the-machine.md).", problems: [] }];
+}
+
+export function shownKitchenSettings(read: ReadOfKitchenSettings, endpointHosts: string[] = []): ShownSettings {
   if ("sans" in read) return { header: null, errors: [read.detail === undefined ? read.sans : `${read.sans} ${read.detail}`], rows: [] };
   const { settings, tools, closer } = read;
   const header = `Read from ${read.branche === null ? "the base branch" : `\`${read.branche}\``} of the repository, as the kitchen applies them.`;
@@ -63,7 +75,7 @@ export function shownKitchenSettings(read: ReadOfKitchenSettings, leaving?: (rea
       ...(lines.length ? lines : ["none"]).map((v, i) => row(`review ${i + 1}`, v, !settings.reviews.length, "A review: the files it covers, the proof it asks for, who judges.", undefined, proofMissing(settings.reviews[i], tools.tools))),
       row("engines", Array.isArray(settings.engines) ? settings.engines.join(", ") : (settings.engines?.problem ?? "any engine"), settings.engines === undefined, "The engines allowed to read the project's code (.brigade/kitchen.json); no agent of the project starts on another one, the station's fallback engine included.", undefined),
       toolsRow,
-      ...(leaving?.(read) ?? []),
+      ...whatLeaves(settings, tools, endpointHosts),
       ...shownCloser,
     ],
   };
