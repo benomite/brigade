@@ -3,6 +3,7 @@
 // (headless) dans le dossier du projet, avec les arguments du second de la carte (second/card/launch.ts). Le
 // `--allowedTools Bash` : en `-p` rien ne peut demander la permission, et le second lit et écrit son issue par `gh` ; le crochet de garde
 // (guard.ts) refuse toujours tout ce qui sort de sa carte. Le crochet de parking lui donne la commande pour parquer. Le numéro de session qu'il rend est gardé ; chaque message suivant relance `claude -p --resume <session>`. Un tour à la fois par carte.
+import { refusalOfEngine } from "./engine/allowed.ts";
 import { CLAUDE, type AppEngine } from "./engine/index.ts";
 export type Line = { de: "chef" | "second" | "note"; texte: string };
 export type Conversation = { messages: Line[]; enCours: boolean; erreur?: string };
@@ -46,6 +47,8 @@ export function openCardConversations(options: { claude: string; moteur?(): AppE
     },
     async envoyer(project: string, card: { depot: string; numero: number; dossier: string; ticketStore?: "github" | "gitlab" }, message: unknown): Promise<Sent> {
       if (typeof message !== "string" || message.trim() === "") return { refus: "nothing was sent: the message is empty" };
+      const refusal = refusalOfEngine(card.dossier, (options.moteur?.() ?? CLAUDE).id);
+      if (refusal !== undefined) return { refus: refusal };
       const unready = card.ticketStore === "gitlab" ? await options.avant?.(card) : undefined;
       if (unready !== undefined) return { refus: unready };
       const k = key(project, card.numero);

@@ -18,7 +18,7 @@ function station(settings: { engine?: string; fallbackEngine?: string }, run: (i
   let clock = 1_000;
   try { const file = join(dir, "quota.json"); run({ sw: engineSwitch({ engines: [A, B], settings: () => settings, file, now: () => clock }), at: (ms) => { clock = ms; }, file }); } finally { rmSync(dir, { recursive: true, force: true }); }
 }
-const id = (choice: ReturnType<ReturnType<typeof engineSwitch>["choose"]>) => ("waitUntil" in choice ? `wait ${choice.waitUntil}` : `${choice.engine.id}${choice.fallback ? " (fallback)" : ""}`);
+const id = (choice: ReturnType<ReturnType<typeof engineSwitch>["choose"]>) => ("waitUntil" in choice ? `wait ${choice.waitUntil}` : "blocked" in choice ? `blocked: ${choice.blocked}` : `${choice.engine.id}${choice.fallback ? " (fallback)" : ""}`);
 
 test("a run that hits A's quota sends the next agents to B; once the quota's end has passed they start on A again", () => {
   station({ engine: "A", fallbackEngine: "B" }, ({ sw, at }) => {

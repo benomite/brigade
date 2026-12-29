@@ -69,3 +69,46 @@ You need a station ([`installation-station.md`](installation-station.md)) and a 
 
 If it stops: the ticket carries a label and a comment that say why (`parked`, a missing `GITLAB_TOKEN`, a pipeline that did not start). The
 station's log says it once per turn.
+
+## Restrict it: this station only, a model by API only
+
+The same project can say who may read its code: which stations cook it and which engines run its agents ([`reglages.md`](reglages.md)). Add two keys to the project's `.brigade/kitchen.json`, next to `ticketStore`, `codeHost` and `reviews`:
+
+```json
+{
+  "stations": { "traits": ["demo-only"] },
+  "engines": ["endpoint"]
+}
+```
+
+- `stations`: only a station whose settings file (`BRIGADE_STATION_SETTINGS`) lists the trait `demo-only` cooks the project; any other station starts no agent of it and reports `station-not-allowed` in its `en-service`.
+- `engines`: only the engine on a model reached by a standard API (`endpoint`, [`seams.md`](seams.md)) runs the project's agents: cook, pass, manager, supervisor, closer. A station whose engines are all other ones, its fallback included, starts none and says why in `enginesWait`.
+
+`runtime/test/kitchen/restricted-demo-project.test.ts` takes this declaration from this page, puts it in the project and runs the real kitchen (`runtime/src/kitchen/main.ts`) on three station folders and a fake model endpoint: the allowed station cooks a ticket to a merged merge request, the model endpoint receiving the cook's and the pass's calls; a station without the trait refuses the project with `station-not-allowed`; a station that carries the trait but whose engine is not `endpoint` takes no ticket and says why.
+
+### Check it on real stations
+
+You need the steps above done once, three stations, and a model API (remote, or served on the station: any OpenAI-compatible `responses` API). Push the two keys to the project's `main`, then give each station its settings file:
+
+| Station | Its settings file | Expected |
+|---|---|---|
+| **allowed** | `{"traits": ["demo-only"], "engine": "endpoint", "endpoint": {"baseUrl": "https://models.example.com/v1", "model": "<name>", "keyFile": "<path of a file holding the key>"}}` | cooks the ticket |
+| **forbidden station** | `{"traits": ["eu"], "engine": "endpoint", "endpoint": {…the same…}}` | refuses the project |
+| **forbidden engine** | `{"traits": ["demo-only"]}` (the station's default engine, a Claude subscription) | waits, takes nothing |
+
+Open the ticket of step 5 above, then, on each station:
+
+1. **The allowed station.** In the app's Settings of the project, the rows read `stations` = `{"traits":["demo-only"]}`, `engines` = `endpoint`, and **what leaves the machine** (`runtime/src/shared/kitchen-settings-of-project.ts`):
+
+   ```
+   code host: *.github.com, *.githubusercontent.com, *.gitlab.com
+   Claude API: *.anthropic.com, *.claude.ai, *.claude.com
+   model endpoint: models.example.com
+   project hosts: nothing
+   ```
+
+   With the model served on the station, the third line is `model endpoint: the station itself` and the station opens no host for it. The ticket is taken, delivered, judged by the pass and merged as in step 6; the model API receives the calls of every agent, and `en-service` shows the project served, with `engine` set to `endpoint`.
+2. **The forbidden station.** The app, signed in on that computer, shows on the project's rail the folded line `This computer's kitchen does not cook this project.`; opened, its reason names the rule, the station and its traits (`"stations" {"traits":["demo-only"]} lists no station but "<id>" with traits ["eu"]`). Its `en-service` holds the project under `refuses`, with the cause `station-not-allowed`. No agent of the project starts there, no ticket is taken, and nothing of the project goes to the model API from that station.
+3. **The forbidden engine.** The station serves the project, takes no ticket, and its `en-service` says under `enginesWait` why (`no agent of the project starts: …; the project allows endpoint`). In the app, a card's conversation and the second do not open on that engine either: the space names what the project allows and the engine the station has. Nothing of the project goes to the Claude API from that station.
+
+What leaves the allowed station is the list of the row above and nothing else: the code host, the Claude API hosts the relay keeps open for every project, the model endpoint, and each tool host the project declares (none here). The project's code reaches the model API only; a secret's value never leaves ([`what-leaves-the-machine.md`](what-leaves-the-machine.md)).

@@ -6,7 +6,7 @@
 // prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
 import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
-import { ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
+import { CODEX_SHOWN, ENDPOINT_SHOWN, ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 import { versionOf } from "./engine/codex.ts";
 import { isOneMac } from "./platform.ts";
 import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
@@ -30,13 +30,13 @@ export function shownSettings<T extends object>(settings: T, root: string, lacks
   const engines = ENGINES_SHOWN.map((one) => ({ ...one, ...(lacks(one.id) === null ? {} : { lacks: lacks(one.id) as string }) }));
   return "refus" in settings ? settings : { ...settings, engines, ...(cooking === undefined ? {} : { cooking }) };
 }
-// Why this computer cannot cook on an engine, in the words of `missingSafeguard`, or null: only Codex can lack one here (its CLI, its
+// Why this computer cannot cook on an engine, in the words of `missingSafeguard`, or null: only the engines run by the Codex CLI (Codex, the model endpoint) can lack one here (its CLI, its
 // platform, a sandbox to enter); the kitchen refuses it at each launch, so the settings neither offer it nor take it. The CLI is probed
 // once a minute at most. `enclosure`: a sandbox can be entered, which off macOS the kitchen's launch tries for real.
 export function lacksOfEngine(binary: string, platform: NodeJS.Platform = process.platform, probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
   let probed: { at: number; version: string | null } | undefined;
   return (id) => {
-    if (id !== "codex") return null;
+    if (id !== CODEX_SHOWN.id && id !== ENDPOINT_SHOWN.id) return null;
     if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), version: isOneMac(platform) ? null : probe(binary) };
     return missingSafeguard({ name: "Codex", safeguards: codexSafeguards({ version: probed.version, platform, enclosure: !isOneMac(platform) }) });
   };

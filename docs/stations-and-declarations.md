@@ -31,6 +31,9 @@ its base branch and changed by a pull request ([`reglages.md`](reglages.md)):
 | **Generated files** a tool writes, left out of the chef's approval | `"generatedFiles"` in `.claude/brigade/projet.json` | [`reglages.md`](reglages.md#claudebrigadeprojetjson) |
 | **Tools** and what each needs (secret, capability) | `.brigade/tools.json` | [`tools.md`](tools.md) |
 | A tool's **need for a screen** | to come (#6346, not merged yet) | to come; until then, [`tools.md`](tools.md#declare-a-tool) says how the pass gives a screen |
+| The **stations** that may cook it | `"stations": {"names": […], "traits": […]}` in `.brigade/kitchen.json`: a station may if its name is listed or it carries every listed trait (its settings file's `"traits"`); any other station refuses the project, `station-not-allowed` in `en-service` | [`reglages.md`](reglages.md#stations-that-may-cook-the-project) |
 | **Code host** (and ticket store) | `"codeHost"` and `"ticketStore"` in `.brigade/kitchen.json` | [`seams.md`](seams.md) |
+
+What still goes out of the station for a project with these rules is in [`what-leaves-the-machine.md`](what-leaves-the-machine.md).
 
 A whole project that declares all of this, with its sources, its tests, its CI and its proof tool, is [the demonstration project](demo-project.md).

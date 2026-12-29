@@ -23,11 +23,16 @@ export function retain(env: Record<string, string | undefined>): void {
   } catch { }
 }
 
-export function withCredential(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>, privateTemp: string, denied: readonly string[]): NodeJS.ProcessEnv {
-  retain(env);
+export function privateHome(privateTemp: string, denied: readonly string[]): string {
   const home = join(privateTemp, "codex-home");
   mkdirSync(join(home, "rules"), { recursive: true, mode: 0o700 });
   writeFileSync(join(home, "rules", "brigade.rules"), rulesFile(denied), { mode: 0o600 });
+  return home;
+}
+
+export function withCredential(base: NodeJS.ProcessEnv, env: Record<string, string | undefined>, privateTemp: string, denied: readonly string[]): NodeJS.ProcessEnv {
+  retain(env);
+  const home = privateHome(privateTemp, denied);
   const value = read(env[CREDENTIAL_FILE]);
   if (value === null) return { ...base, CODEX_HOME: home };
   if (!value.startsWith("{")) return { ...base, CODEX_HOME: home, [KEY_VARIABLE]: value };

@@ -1,6 +1,6 @@
 import { existsSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
-import { spawnSync } from "./no-prompt.ts";
+import { spawnSync } from "../../shared/index.ts";
 
 export type AclRule = { sid: string; autorise: boolean; droits: number; heritageSeul: boolean };
 export type Acl = { compte: string; proprietaire: string; daclNulle: boolean; regles: AclRule[] };

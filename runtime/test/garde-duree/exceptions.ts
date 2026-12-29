@@ -7,6 +7,7 @@
 import type { Exception } from "./regle.ts";
 
 export const EXCEPTIONS: Exception[] = [
+  { file: "test/kitchen/restricted-demo-project.test.ts", test: "a ticket of the declared project is cooked from the rail to a merge on the allowed station and engine; another station refuses the project, and a station whose engine is forbidden waits and says why" },
   { file: "test/ticket-adversarial.test.ts", test: "hooks: every hook the kitchen's steps could trigger runs nowhere outside the sandbox" },
   { file: "test/ticket-adversarial.test.ts", test: "hooks: core.hooksPath at the ticket folder's own hooks, or at one in the clone, runs nothing outside" },
   { file: "test/ticket-adversarial.test.ts", test: "hooks: core.hooksPath at the clone's hooks folder reads the clone's hooks nowhere" },
