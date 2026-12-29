@@ -55,6 +55,7 @@ export function holdTheSheet(env) {
         colonne: board?.colonne ?? cardItem.etape,
         titre: one?.title ?? ("valeur" in fiche.titre ? fiche.titre.valeur : /** @type {{ titre?: string } | undefined} */ (titles().get(key))?.titre),
         fait: one === undefined ? fiche.attendu : (one.action ?? one.fact?.text),
+        ...(one?.byRole === undefined ? {} : { byRole: one.byRole, total: one.tokens }),
         lignes: /** @type {[string, string][]} */ (lines),
         details: detailsOfCards.get(key),
         bouton: (text, gesture) => env.button(text, gesture),

@@ -240,15 +240,15 @@ test("the request to the judge carries the pass's diagram and question, kept as 
   assert.equal(readDiagram(comments[0]?.body as string), null);
 });
 
-test("a diagram that is not the delivery's change is refused like a wrong proof, naming the parts and files; a matching one reaches the judge (#6547)", async () => {
+test("a diagram that is not the delivery's change never counts against the cook's delivery: the review reaches the chef without it, and a matching one reaches the judge (#6547, #6638)", async () => {
   const { clone, sh, commit, git } = repository();
   sh(clone, "checkout", "-q", "-b", "work");
   const head = commit({ "risk/a.ts": "changed", "other/b.rs": "changed" }, "work");
   const comments: Array<{ body: string }> = [];
-  const moves: string[] = [], refusals: string[] = [];
+  const moves: string[] = [], refusals: string[] = [], logs: string[] = [];
   const kitchen: AskingKitchen = {
     act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async (_n: number, add: string[]) => void moves.push(...add), open: async () => 0 },
-    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {}, refuse: async (reason) => void refusals.push(reason),
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: (line: string) => void logs.push(line), refuse: async (reason) => void refusals.push(reason),
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   const drawn = (...files: string[]) => JSON.stringify({ before: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } });
@@ -258,9 +258,9 @@ test("a diagram that is not the delivery's change is refused like a wrong proof,
   comments.length = 0;
   moves.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn("risk/a.ts", "other/b.rs", "docs/ghost.md") + "\n```");
-  assert.deepEqual(moves, []);
-  assert.deepEqual(comments, []);
-  assert.match(refusals.splice(0)[0] as string, /parts naming a file the delivery does not change: Reader/);
+  assert.deepEqual(moves, ["parked:chef", "approved"]);
+  assert.equal(readDiagram(comments[0]?.body as string), null);
+  assert.match(logs.splice(0)[0] as string, /parts naming a file the delivery does not change: Reader/);
   comments.length = 0;
   moves.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n{\n```\nlater:\n```diagram\n" + drawn("risk/a.ts", "other/b.rs") + "\n```\nVERDICT: merge");
@@ -271,10 +271,18 @@ test("a diagram that is not the delivery's change is refused like a wrong proof,
   assert.deepEqual(moves, ["parked:chef", "approved"]);
   comments.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn("risk/a.ts") + "\n```");
-  assert.match(refusals.splice(0)[0] as string, /no changed part covers: other\/b\.rs/);
+  assert.match(logs.splice(0)[0] as string, /no changed part covers: other\/b\.rs/);
   comments.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n{\n```");
-  assert.match(refusals[0] as string, /not valid JSON/);
+  assert.match(logs[0] as string, /not valid JSON/);
+  comments.length = 0;
+  moves.length = 0;
+  const noFiles = JSON.parse(drawn("risk/a.ts", "other/b.rs"));
+  delete noFiles.before.parts[0].files;
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + JSON.stringify(noFiles) + "\n```\nVERDICT: merge");
+  assert.deepEqual(moves, ["parked:chef", "approved"]);
+  assert.equal(readDiagram(comments[0]?.body as string), null);
+  assert.deepEqual(refusals, []);
 });
 
 test("a delivery with no risk zone is merged even when the pass's diagram does not cover its files (#6600)", async () => {

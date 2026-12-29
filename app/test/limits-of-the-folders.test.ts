@@ -30,6 +30,7 @@ const MAIN_READS_THE_VIEW = new Set([
   "vue/lexicon/lexicon.js",
   "vue/projects-served/freshness.ts",
   "vue/stations/quota-read.ts",
+  "vue/components/tokens-by-role/tokens-text.js",
   "vue/wait/wait-github.ts",
 ]);
 const VIEW_READS_THE_MAIN = new Set([

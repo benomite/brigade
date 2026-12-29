@@ -1,6 +1,8 @@
 // Ce que les captures de l'épopée #5275 partagent (ce fichier n'est pas un écran) : « parade » avec son tableau entier — six colonnes,
 // des cartes des trois tailles, une clé de fait chacune —, ses trois groupes d'épopées, et la question du chef. Données fictives.
 import { actionsOfCard } from "../../../app/src/card-actions.ts";
+import { totalOfRoles, type TokensByRole } from "../../../app/src/board/tokens-by-role.ts";
+import { tokensTag } from "../../../app/src/board/card-facts.ts";
 import { holdFacts } from "../../../app/src/facts.ts";
 import type { Facts } from "../../../app/src/facts.ts";
 import type { Terminal } from "../../../app/src/terminals.ts";
@@ -46,21 +48,40 @@ const FAITS: Facts = {
   },
 };
 
-const rendu = (feuille: boolean): Rendu => ({ ...(FIGEES.parade as Rendu), facts: faitsDe(feuille), status: feuille ? (EPOPEES.parade as Rendu).status.replace("  #12  depuis", "  #13  depuis") : (EPOPEES.parade as Rendu).status });
+const SPLITS: Record<number, TokensByRole> = {
+  12: { cook: 310_000, pass: 90_000, manager: 25_000, supervisor: 0, closer: 0 },
+  43: { cook: 180_000, pass: 0, manager: 20_000, supervisor: 0, closer: 0 },
+  30: { cook: 220_000, pass: 60_000, manager: 15_000, supervisor: 5_000, closer: 0 },
+  9: { cook: 140_000, pass: 40_000, manager: 10_000, supervisor: 0, closer: 5_000 },
+};
+const withSplits = (facts: Facts): Facts => ({
+  ...facts,
+  kitchenBoard: {
+    ...FAITS.kitchenBoard!,
+    columns: FAITS.kitchenBoard!.columns.map((column) => ({
+      ...column,
+      cards: column.cards.map((one) => {
+        const byRole = SPLITS[one.ticket];
+        return byRole === undefined ? one : { ...one, byRole, tokens: totalOfRoles(byRole), facts: [...(one.facts ?? []), { text: tokensTag(totalOfRoles(byRole)) }] };
+      }),
+    })),
+  },
+});
+const rendu = (feuille: boolean, jetons = false): Rendu => ({ ...(FIGEES.parade as Rendu), facts: jetons ? withSplits(faitsDe(feuille)) : faitsDe(feuille), status: feuille ? (EPOPEES.parade as Rendu).status.replace("  #12  depuis", "  #13  depuis") : (EPOPEES.parade as Rendu).status });
 export const projets = (couleur: string) => [{ ...BASE[0]!, couleurs: { onglet: couleur, accent: couleur } }, BASE[1]!];
 
-type Options = { dit: string; couleur?: string; replie?: true; main?: "green" | "checking" | "red"; ratee?: true; feuille?: "lue" | "illisible" };
+type Options = { dit: string; couleur?: string; replie?: true; main?: "green" | "checking" | "red"; ratee?: true; feuille?: "lue" | "illisible"; jetons?: true };
 const LIMITE = "GitHub refused to read the board of chef/parade (HTTP 403): API rate limit exceeded for user ID 1.";
 const HISTOIRE = { history: [{ event: "filed", at: "2026-10-09T09:12:00Z" }, { event: "taken", at: "2026-10-10T08:00:00Z" }, { event: "sent back", at: "2026-10-11T14:30:00Z", try: 1 }, { event: "taken", at: "2026-10-12T08:05:00Z" }], asks: "The SIRET field refuses a number that fails the Luhn check, and says why under the field.", refusal: "The error shows above the form, not under the field.", waitsFor: [9] };
 
-export function ecranDe({ dit, couleur = "#f2994a", main = "green", ratee, feuille, replie }: Options): Ecran {
+export function ecranDe({ dit, couleur = "#f2994a", main = "green", ratee, feuille, replie, jetons }: Options): Ecran {
   return {
     dit,
     largeur: 1440,
     hauteur: 900,
     etapes: [{ cliquer: '#projets > button[title^="parade — "]' }, ...(replie === undefined ? [] : [{ cliquer: "#replier-second" }]), ...(feuille === undefined ? [] : [{ cliquer: '[data-ticket="12"] .board-card-title' }])],
     donnees: () => {
-      const RENDU = rendu(feuille !== undefined);
+      const RENDU = rendu(feuille !== undefined, jetons !== undefined);
       const envois = cuisine({ ...FIGEES, parade: RENDU }, main);
       // Une lecture ratée vient après une lecture d'il y a quatre minutes : la vue garde la dernière, atténuée, avec son heure.
       const ancienne = (liste: Envoi[]) => liste.map((envoi) => (envoi.sur === "surFaits" ? { ...envoi, args: [{ ...(envoi.args[0] as object), a: new Date(il_y_a(4 * MIN)).toISOString() }] } : envoi));
