@@ -10,7 +10,8 @@ import { ecrans, gallery } from "../capture.ts";
 
 const run = promisify(execFile);
 const COMMAND = join(import.meta.dirname, "..", "capture.ts");
-const COMPONENTS = join(import.meta.dirname, "..", "..", "..", "app", "src", "vue", "components");
+const APP = join(import.meta.dirname, "..", "..", "..", "app");
+const COMPONENTS = join(APP, "src", "vue", "components");
 
 const NO_BROWSER = (process.platform !== "linux" || process.arch !== "x64") && !process.env.BRIGADE_CAPTURE_CHROME ? "no browser here: BRIGADE_CAPTURE_CHROME=<a Chrome>" : false;
 const folder = () => mkdtempSync(join(tmpdir(), "gallery-test-"));
@@ -79,5 +80,13 @@ describe("the gallery", () => {
     assert.ok(folders.length >= 9);
     const missing = folders.map((entry) => entry.name).filter((name) => !page.includes(`<section data-component="${name}">`));
     assert.deepEqual(missing, [], `components.html shows nothing of: ${missing.join(", ")}`);
+  });
+
+  test("every module the components page imports exists", () => {
+    const page = readFileSync(join(import.meta.dirname, "..", "components.html"), "utf8");
+    const imported = [...page.matchAll(/from "(\/src\/[^"]+)"/g)].map((match) => match[1]);
+    assert.ok(imported.length > 0);
+    const missing = imported.filter((path) => !existsSync(join(APP, path)));
+    assert.deepEqual(missing, [], `components.html imports modules that moved: ${missing.join(", ")}`);
   });
 });

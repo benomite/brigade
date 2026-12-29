@@ -43,7 +43,6 @@
       <section data-component="folded"><h2>folded</h2></section>
       <section data-component="hover"><h2>hover</h2></section>
       <section data-component="kitchen-stopped"><h2>kitchen-stopped</h2></section>
-      <section data-component="levels"><h2>levels</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
       <section data-component="line-error"><h2>line-error</h2></section>
       <section data-component="pill"><h2>pill</h2></section>
@@ -68,7 +67,6 @@
       import { setTheDirectionCard } from "/src/vue/components/card/todo-direction.js";
       import { confirmationOfAction } from "/src/vue/components/confirmation/confirmation.js";
       import { setKitchenStopped } from "/src/vue/components/kitchen-stopped/kitchen-stopped.js";
-      import { LEVELS, levelOf } from "/src/vue/components/levels/levels.js";
       import { lineEmpty } from "/src/vue/components/line-empty/line-empty.js";
       import { lineError } from "/src/vue/components/line-error/line-error.js";
       import { brand, pill, SHAPES, STATES } from "/src/vue/components/pill/pill.js";
@@ -136,7 +134,6 @@
       show("kitchen-stopped", "still trying", setKitchenStopped(document, { why: "" }, none));
       show("kitchen-stopped", "gave up, its cause on hover", setKitchenStopped(document, { why: "this computer's kitchen is stopped — the background station could not be launched" }, none));
 
-      for (const level of new Set(Object.values(LEVELS))) show("levels", level, levelOf(document, Object.keys(LEVELS).find((key) => LEVELS[key] === level)));
       show("line-empty", "plain", lineEmpty(document, "Nothing here yet."));
       show("line-empty", "with a detail", lineEmpty(document, "No ticket is waiting.", { detail: "A ticket shows up when the kitchen needs you." }));
 
