@@ -521,4 +521,44 @@ describe("the card opens on the diagram and the question (#6549)", () => {
     assert.ok(texts(refused).some((text) => /The diagram was refused: the diagram is not valid JSON/.test(text)));
     assert.ok(texts(refused).includes("What was asked"));
   });
+
+  describe("the phone card (#6550)", () => {
+    const phoneSeen = { ...(seenOf() as object), diagram };
+    const hiddenUp = (one: Fake) => !onScreen(one);
+    const find = (view: Fake, text: string) => view.descendants().find((one) => one.textContent === text);
+
+    test("it opens on the After diagram and the question, marked, with the text one tap away", () => {
+      const { view } = mount({ seen: phoneSeen, phone: true });
+      assert.ok(onScreen(find(view, "Diagram") ?? assert.fail("no Diagram part")));
+      assert.ok(onScreen(find(view, "+ new") ?? assert.fail("no + new mark")));
+      assert.ok(onScreen(find(view, "Is it clear?") ?? assert.fail("no question")));
+      assert.ok(hiddenUp(find(view, "Show the saved cards.") ?? assert.fail("no text")));
+      assert.ok(hiddenUp(find(view, "Protected files: app/src/colors.ts") ?? assert.fail("no reasons")));
+    });
+
+    test("Before shows the earlier diagram with its own marks, and the diagram answers are the existing gestures", () => {
+      const { view, log } = mount({ seen: phoneSeen, phone: true });
+      by(view, "Before").click();
+      assert.equal(find(view, "Diagram"), undefined);
+      assert.ok(onScreen(find(view, "changed") ?? assert.fail("no changed mark")));
+      loadAll(view);
+      by(view, "Approve and merge").click();
+      assert.equal(log.sent.length, 1);
+    });
+
+    test("Full review shows the text, Back to the diagram returns to the card", () => {
+      const { view } = mount({ seen: phoneSeen, phone: true });
+      by(view, "Full review").click();
+      assert.ok(onScreen(find(view, "Show the saved cards.") ?? assert.fail("no text")));
+      by(view, "Back to the diagram").click();
+      assert.ok(hiddenUp(find(view, "Show the saved cards.") ?? assert.fail("no text")));
+    });
+
+    test("with no readable diagram the phone shows the text and says why", () => {
+      const { view } = mount({ phone: true });
+      assert.ok(onScreen(find(view, "Show the saved cards.") ?? assert.fail("no text")));
+      assert.ok(texts(view).some((text) => /^No diagram: .*The pass did not give one\./.test(text)));
+      assert.ok(hiddenUp(by(view, "Full review")));
+    });
+  });
 });
