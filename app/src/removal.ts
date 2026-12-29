@@ -13,14 +13,14 @@ export type Removal = {
 export type Opinion = { titre: string; lignes: string[] };
 
 export type ServedHere = { projectsFile: string; kitchenName: string; clone: string; state: string };
-export type ServingStation = { nom: string; machine: string };
+type ServingStation = { nom: string; machine: string };
 export type WhereServed = { here?: ServedHere; elsewhere: ServingStation[]; stationsRead: boolean };
-export type StopHere = () => { depots: string[] } | { refus: string };
+type StopHere = () => { depots: string[] } | { refus: string };
 
 const DELETE_ITS_LINE = (file: string, kitchenName: string) => `open ${file} in a text editor, delete the line that starts with “${kitchenName} ”, and save`;
 const READS_IT_AGAIN = "the station reads that file again on its own and starts no cook for it any more; its clone, state and log stay";
 
-export function projectsFileOn(machine: string): string {
+function projectsFileOn(machine: string): string {
   if (/^Windows/i.test(machine)) return "%USERPROFILE%\\.config\\brigade\\station\\kitchen\\projects";
   if (/^(macOS|Darwin)/i.test(machine)) return "~/.config/brigade/station/kitchen/projects";
   return "/var/lib/brigade/kitchen/projects (or ~/.config/brigade/station/kitchen/projects where Brigade's app runs it)";
