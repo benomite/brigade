@@ -207,13 +207,13 @@ test("la lecture du rail ne joint ni box ni station : du runtime, elle ne charge
     "app/src/board/rail-github.ts",
     "app/src/board/read.ts",
     "app/src/board/todo-github.ts", // the files a parked card asks for, read from its comment (#6012)
+    "app/src/board/tokens-by-role.ts",
     "app/src/board/writing.ts",
     "app/src/code-host/github.ts",
     "app/src/code-host/none.ts", // a GitLab project's board has no merge request to show (#5770)
     "app/src/ticket-store/github.ts",
     "app/src/ticket-store/gitlab.ts", // the GitLab issues, read in the shape the board reads (#5770)
     "app/src/ticket-store/provider.ts",
-    "app/src/vue/tokens/tokens-text.ts",
     // A cook's plan, as the kitchen keeps it in its comment, no import (#4052).
     "runtime/src/shared/cook-plan.ts",
     // La règle des dépendances, la même que la cuisine, sans import (ticket 4837).

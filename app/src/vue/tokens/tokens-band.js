@@ -4,7 +4,7 @@ import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { READING, NOT_REACHED } from "../lexicon/lexicon.js";
 import { source } from "./source.js";
-import { tokensText } from "./tokens-text.ts";
+import { tokensText } from "../components/tokens-by-role/tokens-by-role.js";
 import { AGENT_ROLES, roleMark } from "../components/role-mark/role-mark.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
