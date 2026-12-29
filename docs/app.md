@@ -400,6 +400,13 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
   When the Direction does not say what comes next (no next milestone, or the current one is done), it asks the chef a few
   long-term questions at once (where the project goes, for whom, what comes after), writes each answer into the Direction
   and turns it into proposed tickets.
+- **The proof of concept.** On a new project (an empty or nearly empty repository, the chef gives a brief), the Direction holds
+  a `### Proof of concept` subsection (`End to end: <one sentence>`, then `- [ ] runs end to end`) that the second writes from
+  the brief and shows to the chef. It files first the ticket that makes the thinnest version run end to end, including the
+  `- **Play** :` binding of the project's `CLAUDE.md`. While the box is unchecked it proposes and files only tickets that bring
+  the proof of concept closer, keeps a feature or polish request as an `idea` after saying in one line what it waits for, and
+  does not run the size check. When the chef, having played the build, says it runs end to end, the second checks the box
+  (`- [x]`) in the same turn and the size check applies again. A project without the subsection is unchanged.
 - **The panel** is docked on the right, 360 px wide, folds and resizes, each project keeping its own
   (`app/src/vue/project/panel-second/`). While it only says `the second is opening…`, it is as narrow as its tabs and that line (#6435). Changing page, opening a shell or switching project never closes it.
 - **`+ shell`** opens a persistent shell (`tmux`, or `screen`) on this computer; closing the app detaches from it and the
