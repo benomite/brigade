@@ -137,6 +137,7 @@ Where each part of a turn lives:
 | The agents' prompts, and what the kitchen reads in their answers (`VERDICT:`, `DEPENDS:`, `PARK:`, `DONE:`, `SKETCHES:`, the JSON gestures) | `kitchen/agents.ts`, `kitchen/final-answer.ts` |
 | Each agent run, a folder that outlives the kitchen; its cost on the quota | `kitchen/runs.ts`, `kitchen/run-cost.ts` |
 | An answer applied gesture by gesture, kept across a temporary GitHub error; the manager's retries; a shell lost by an agent | `kitchen/kept-answers.ts`, `kitchen/host-temporary.ts`, `kitchen/manager-retries.ts`, `kitchen/lost-shell.ts` |
+| The manager's proof-of-concept state (`## Direction` › `### Proof of concept` of the product doc, read on the base branch, put after the tickets it judges) and the rule that follows (`agents/kitchen/manager.md`) | `epics/proof-of-concept.ts`, `shared/product-doc.ts` |
 | The cook's plan on its ticket's card | `kitchen/cook-plan.ts`, `shared/cook-plan.ts` |
 | The supervisor's `chef`, `blocked` and `kitchen` gestures | `kitchen/ask-chef.ts`, `ticket-store/github/kitchen-defect.ts` |
 | A cook's take and end through its ticket repository; the clone's fetch of it | `repositories/ticket-cook.ts`, `repositories/ticket-fetch.ts`, `launch/ticket-git.ts` |

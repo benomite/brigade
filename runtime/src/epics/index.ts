@@ -32,3 +32,6 @@ export {
   split,
   SplitStopped,
 } from "./split.ts";
+export {
+  proofOfConceptRead,
+} from "./proof-of-concept.ts";

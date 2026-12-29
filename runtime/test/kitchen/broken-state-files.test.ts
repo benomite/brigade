@@ -6,7 +6,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { listRuns, type Kind, type Run } from "../../src/kitchen/runs.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 import type { Gestures } from "../../src/kitchen/gestures.ts";

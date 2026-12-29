@@ -8,7 +8,7 @@ import { SYNC_EVERY_MS, syncEpicBranches, syncTitle } from "../src/epics/epic-sy
 import type { Issue } from "../src/kitchen/decide.ts";
 import { githubCodeHost } from "../src/code-host/github/github.ts";
 import type { Gh } from "../src/code-host/github/gh.ts";
-import type { Git } from "../src/kitchen/kitchen.ts";
+import type { Git } from "../src/shared/index.ts";
 
 const gitCli: Git = async (cwd, args) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", "-C", cwd, ...args], { stdio: "pipe" }).toString();
 const sh = (cwd: string, ...args: string[]) => execFileSync("git", ["-c", "user.email=s@s", "-c", "user.name=s", ...args], { cwd, stdio: "pipe" }).toString().trim();

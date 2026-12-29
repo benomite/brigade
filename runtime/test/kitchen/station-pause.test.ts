@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { station } from "../../src/supervision/station-pause.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";

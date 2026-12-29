@@ -11,7 +11,7 @@ import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from
 import type { Kind, Run } from "../src/kitchen/runs.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "./support/fake-kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";
-import { gitCli } from "../src/kitchen/kitchen.ts";
+import { gitCli } from "../src/shared/index.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const said = (text: string, parent: string | null = null) => JSON.stringify({ type: "assistant", parent_tool_use_id: parent, message: { content: [{ type: "text", text }] } });

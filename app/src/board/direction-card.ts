@@ -3,15 +3,9 @@
 // `### Next milestones` list) says nothing more. Read from what the board already reads, plus the two files of the code host.
 import type { BoardRead } from "./read.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
+import { productDocPath } from "../../../runtime/src/shared/product-doc.ts";
 
 export type DirectionQuestion = { question: string; derniere: string | null };
-
-// The product doc declared in the bindings of the project's CLAUDE.md: `- **Doc produit** : `<path>``. Null when it names none or an unsafe path.
-const BINDING = /\*\*(?:Doc produit|Product doc)\*\*[^`\n]*`([^`\n]+)`/i;
-export function productDocPath(claudeMd: string): string | null {
-  const path = BINDING.exec(claudeMd)?.[1]?.trim();
-  return path === undefined || path === "" || path.startsWith("/") || path.split("/").includes("..") ? null : path;
-}
 
 const DONE = /^\s*[-*]\s*(?:\[[xX]\]|~~)/;
 const ITEM = /^\s*(?:[-*]|\d+[.)])\s+(\S.*)$/;

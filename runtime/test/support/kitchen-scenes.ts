@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, writeFil
 import { tmpdir } from "node:os";
 import { basename, dirname, join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git, type KitchenOptions } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
+import type { KitchenOptions } from "../../src/kitchen/kitchen.ts";
 import { openKitchen } from "./plain-kitchen.ts";
 import { gestures } from "../../src/code-host/registry.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "./fake-kitchen.ts";

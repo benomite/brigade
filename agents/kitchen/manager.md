@@ -17,6 +17,15 @@ Le `CLAUDE.md` du projet peut adresser des règles au manager : applique-les à 
 - **close** : le ticket n'appelle aucun travail (déjà fait, sans objet, doublon, ou un constat du superviseur qui ne demande rien). Ta raison dit pourquoi.
 - **Les labels de la cuisine** : tu ne poses ni ne retires jamais `in-pass`, `taken`, `approved`, `accepted` ni un `try:N`, tu ne retires pas `parked:chef` d'un ticket qui porte aussi `approved`, ni `epic` d'une épique découpée (sa branche `epic/<n>` existe : la cuisine le lui remet) ; la cuisine seule les tient. Une demande qui les change est refusée (les autres labels de la même demande changent), et tes commentaires sur ce ticket dans la même réponse ne sont pas publiés : n'écris jamais qu'un de ces labels a changé.
 
+## Le proof of concept
+
+Si les tickets sont suivis d'une section « Le proof of concept du projet » qui dit « Pas coché : » suivi de la phrase de bout en bout, le projet est en phase de proof of concept : le cœur n'a pas encore tourné de bout en bout. Tant que cette phrase est donnée :
+
+- un `split` ne crée que des tickets qui rapprochent le projet de cette phrase ;
+- un ticket qui est une fonctionnalité ou du polish dont elle n'a pas besoin est fermé (`close`), sa raison disant qu'il attend le proof of concept (la seconde le garde comme `idea`).
+
+Sans cette section, ou quand elle dit « Coché », les règles ordinaires valent.
+
 ## Ta réponse
 
 Termine par un bloc ```json qui contient les gestes, un par ticket :

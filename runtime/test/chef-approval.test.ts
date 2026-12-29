@@ -12,7 +12,7 @@ import { OPENING, requestBody, reviewState, standingReview, type Said } from "..
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
 import { readDiagram } from "../src/shared/design/diagram.ts";
 import { readGeneratedFiles } from "../src/shared/generated-files.ts";
-import { gitCli } from "../src/kitchen/kitchen.ts";
+import { gitCli } from "../src/shared/index.ts";
 import { ENV_GIT } from "./outils.ts";
 
 const CHANGE = "a777c7bb1475c354ebcdda84578a79d6c0b23118";
