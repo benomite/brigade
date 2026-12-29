@@ -406,6 +406,11 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
   tabs. A control character in what would be written refuses everything (`app/src/request.ts`, `app/src/input.ts`).
 - Reloading the window (Cmd+R) keeps every terminal and their content; quitting stops the seconds and detaches the shells.
 - A folder `claude` does not know yet asks for trust in the terminal itself.
+- **Allowed engines.** A project may list in its `.brigade/kitchen.json` (`"engines": ["claude-subscription", "codex"]`, the ids of the
+  station's settings) the engines allowed to read its code; without the key every engine is allowed. When the station's app engine is
+  not listed, the app launches nothing in that project's folder — not the second, not a card's conversation — and the space says what the
+  project allows and which engine the station has; it never falls back on another engine. A malformed value means no engine is allowed,
+  and the space says what is wrong (`app/src/engine/allowed.ts`).
 
 ## A project's colors
 
