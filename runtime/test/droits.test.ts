@@ -6,7 +6,7 @@ import { spawnSync } from "node:child_process";
 import { chmodSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { aclDefault, readAcl, openToOthers, openedByAcl, windowsRemedy, type Acl, type AclRule } from "../src/shared/permissions.ts";
+import { aclDefault, readAcl, openToOthers, openedByAcl, windowsRemedy, type Acl, type AclRule } from "../src/engine/codex/permissions.ts";
 import { EVERYONE, ecrireSecret, exposer, icacls, REMEDE, USERS } from "./aides/droits.ts";
 import { repertoireTemporaire } from "./outils.ts";
 import { posixOnly, windowsOnly } from "./support/plateforme.ts";

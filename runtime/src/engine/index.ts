@@ -18,9 +18,14 @@ export {
   engineBinary,
   engineOf,
   ENGINES,
+  runsOnCodexCli,
 } from "./engines.ts";
 export {
   engineSettings,
   engineSwitch,
+  type AllowedEngines,
   type EngineSwitch,
 } from "./switch.ts";
+export {
+  writeSecret,
+} from "./codex/permissions.ts";

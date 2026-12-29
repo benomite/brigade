@@ -21,7 +21,7 @@ export type Options = {
   channel: () => Promise<Channel>;
   launch: (kind: "second", cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string, second?: SecondTurn) => Launch;
   finished?: (run: Finished) => void;
-  quotaWait: () => number | null;
+  quotaWait: () => number | string | null;
   turn: SecondTurn;
   deposit?: (dir: string) => Promise<void>;
   queue: () => Promise<string>;

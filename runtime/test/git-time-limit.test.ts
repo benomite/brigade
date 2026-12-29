@@ -133,6 +133,9 @@ test("a project whose git never ends fails its turn at the limit, naming the com
     mkdirSync(join(station, name, "depot"), { recursive: true });
     sh(join(station, name, "depot"), "init", "-q");
   }
+  const other = join(station, "other", "depot");
+  sh(other, "-c", "user.name=t", "-c", "user.email=t@t", "commit", "-q", "--allow-empty", "-m", "base");
+  sh(other, "update-ref", "refs/remotes/origin/main", "HEAD");
   // Every git of the stuck project reads its configuration, which includes a pipe no one writes.
   execFileSync("mkfifo", [join(station, "pipe")]);
   appendFileSync(join(station, "stuck", "depot", ".git", "config"), `[include]\n\tpath = ${join(station, "pipe")}\n`);
