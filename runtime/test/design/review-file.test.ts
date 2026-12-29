@@ -220,6 +220,7 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   assert.equal(watched.settings(), null);
   for (let i = 0; i < 3; i++) await watched.read();
   assert.equal(watched.settings(), null);
+  assert.ok(typeof watched.engines() === "object" && "problem" in watched.engines()!, "no read succeeded: the project's agents wait, on any engine");
   assert.equal(lines.length, 1);
   assert.match(lines[0] as string, /nothing merges until it is fixed/);
   const maybe = repoWith('{"design":"maybe"}').clone;
@@ -227,6 +228,7 @@ test("watchSettings logs a problem once, not at every turn, and again when it ch
   await warned.read();
   await warned.read();
   assert.equal(decided(warned.settings()).design, true);
+  assert.equal(warned.engines(), undefined, "a read succeeded and declares no engines: any engine");
   assert.equal(lines.length, 2);
 });
 

@@ -12,7 +12,7 @@ export async function settingsOfBase(git: Git, clone: string, base: string): Pro
 }
 
 export function watchSettings(git: Git, clone: string, base: string, say: (line: string) => void) {
-  let current: KitchenSettings | null = null, told = "", engines: AllowedEngines;
+  let current: KitchenSettings | null = null, told = "", engines: AllowedEngines = { problem: "`.brigade/kitchen.json` has not been read yet: the project's agents wait until it is" };
   return {
     settings: () => current,
     engines: (): AllowedEngines => engines,
