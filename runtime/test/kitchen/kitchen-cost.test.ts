@@ -101,7 +101,7 @@ test("every finished run is recorded once, by role, ticket and engine; the comma
   assert.equal(records.length, 6);
   assert.deepEqual(records.filter((one) => one.issue === null).map(({ role, engine, tokens }) => ({ role, engine, tokens })), [{ role: "manager", engine: "claude-subscription", tokens: 700 }]);
   assert.equal(records.find((one) => one.issue === 8)?.role, "closer");
-  const printed = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/tokens/tokens.ts"), "demo", "7"], { env: { ...process.env, BRIGADE_STATION_DIR: station }, encoding: "utf8" });
+  const printed = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/kitchen/main.ts"), "tokens", "demo", "7"], { env: { ...process.env, BRIGADE_STATION_DIR: station }, encoding: "utf8" });
   assert.deepEqual(JSON.parse(printed.stdout), { ticket: 7, roles: { cook: 30_000, pass: 5000, manager: 1000, supervisor: 0, closer: 0 }, total: 36_000 });
   assert.deepEqual(labels.filter((label) => label.startsWith("spent:")), ["spent:36k"]);
 });

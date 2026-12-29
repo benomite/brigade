@@ -14,9 +14,11 @@ import { secretsOf, openKitchen, projectTurns } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
 import { stationId, projectLock } from "../lock/index.ts";
 import { stationRule } from "../stations/index.ts";
+import { tokensCommand } from "../token-report/index.ts";
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
+if (process.argv[2] === "tokens") process.exit(await tokensCommand(root, process.argv.slice(3)));
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = engineBinary(process.env);
 const portsFile = process.env.BRIGADE_STATION_PORTES;

@@ -3,7 +3,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { periodTokens } from "../../src/tokens/index.ts";
+import { periodTokens } from "../../src/token-report/period-tokens.ts";
 
 const NOW = new Date(2026, 11, 30, 15, 0);
 const at = (day: number, hour: number) => new Date(2026, 11, day, hour).getTime();

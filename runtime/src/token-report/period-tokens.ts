@@ -1,7 +1,8 @@
-import { join } from "node:path";
 import { cookedIssueOfBranch, type CodeHost } from "../code-host/index.ts";
 import type { TicketStore } from "../ticket-store/index.ts";
-import { readTokenRecords, tokenLedgerFile, tokensByRole, totalOf, type TokenRecord } from "./token-ledger.ts";
+import { ledgerOf, splitTokens } from "../tokens/index.ts";
+
+type TokenRecord = ReturnType<typeof ledgerOf>[number];
 
 type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "comments">;
 type Work = { merged: number[]; sentBack: number[]; reworked: Array<{ ticket: number; at: number }> };
@@ -34,11 +35,9 @@ async function workOf(host: Host, base: string, records: readonly TokenRecord[],
 }
 
 function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
-  const roles = tokensByRole(records.filter((record) => record.at >= since));
   return {
     since: new Date(since).toISOString(),
-    roles,
-    total: totalOf(roles),
+    ...splitTokens(records.filter((record) => record.at >= since)),
     work: {
       merged: work.merged.filter((at) => at >= since).length,
       sentBack: work.sentBack.filter((at) => at >= since).length,
@@ -48,7 +47,7 @@ function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
 }
 
 export async function periodTokens(station: string, project: string, base: string, host: Host, now: Date): Promise<string> {
-  const records = readTokenRecords(tokenLedgerFile(join(station, "kitchen", project)));
+  const records = ledgerOf(station, project);
   const week = weekStart(now), work = await workOf(host, base, records, week);
   return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, dayStart(now)), week: periodOf(records, work, week) });
 }
