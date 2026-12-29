@@ -3,16 +3,18 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { REFUSAL_CODES, readSettings, stationLabels } from "../src/shared/index.ts";
+import { REFUSAL_CODES, readSettings } from "../src/shared/index.ts";
 import { shownKitchenSettings } from "../src/shared/kitchen-settings-of-project.ts";
-import { stationId, stationRefusal } from "../src/lock/index.ts";
+import { stationId } from "../src/lock/index.ts";
+import { stationRefusal } from "../src/account/index.ts";
 
 const root = mkdtempSync(join(tmpdir(), "station-"));
 const settings = join(root, "settings.json");
 writeFileSync(settings, '{"traits":["eu","company"]}');
 process.env.BRIGADE_STATION_SETTINGS = settings;
 const name = stationId(root);
-const refusalOf = (stations: unknown) => stationRefusal((readSettings(JSON.stringify({ stations })) as { stations?: unknown }).stations, root);
+const watching = (settings: ReturnType<typeof readSettings>, unreadable: string | null = null) => ({ settings: () => ("unreadable" in settings ? null : settings), unreadable: () => unreadable });
+const refusalOf = (stations: unknown) => stationRefusal(watching(readSettings(JSON.stringify({ stations }))), root);
 
 test("a project with no stations key is cooked by any station", () => {
   assert.equal(refusalOf(undefined), null);
@@ -51,9 +53,11 @@ test("the refusal has its own code", () => {
 
 test("a station's traits come from its settings file, none when malformed or absent", () => {
   writeFileSync(join(root, "bad.json"), '{"traits":"eu"}');
-  assert.deepEqual(stationLabels(settings), ["eu", "company"]);
-  assert.deepEqual(stationLabels(join(root, "bad.json")), []);
-  assert.deepEqual(stationLabels(join(root, "absent.json")), []);
+  const traitsOf = (file: string) => { process.env.BRIGADE_STATION_SETTINGS = file; return refusalOf({ names: ["nobody"] }); };
+  assert.ok(traitsOf(settings)?.includes('["eu","company"]'));
+  assert.ok(traitsOf(join(root, "bad.json"))?.includes("with traits []"));
+  assert.ok(traitsOf(join(root, "absent.json"))?.includes("with traits []"));
+  process.env.BRIGADE_STATION_SETTINGS = settings;
 });
 
 test("the project's settings show a stations row: the rule, or the default", () => {
@@ -63,6 +67,6 @@ test("the project's settings show a stations row: the rule, or the default", () 
 });
 
 test("a kitchen.json that cannot be read refuses the project, while a readable one without stations allows it", () => {
-  assert.match(stationRefusal(undefined, root, ".brigade/kitchen.json cannot be read from origin/main: bad") ?? "", /cannot be read.*refuses the project/);
-  assert.equal(stationRefusal(undefined, root, null), null);
+  assert.match(stationRefusal(watching(readSettings(null), ".brigade/kitchen.json cannot be read from origin/main: bad"), root) ?? "", /cannot be read.*refuses the project/);
+  assert.equal(stationRefusal(watching(readSettings(null)), root), null);
 });

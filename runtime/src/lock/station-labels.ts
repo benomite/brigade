@@ -1,8 +1,8 @@
-import { readJson } from "./read-json.ts";
+import { readJson } from "../shared/index.ts";
 
 export const isWords = (value: unknown): value is string[] => Array.isArray(value) && value.every((one) => one && typeof one === "string");
 
 export function stationLabels(settingsFile: string): string[] {
-  const traits = readJson<{ traits?: unknown } | null>(settingsFile, null)?.traits;
-  return isWords(traits) ? traits : [];
+  const labels = readJson<{ traits?: unknown } | null>(settingsFile, null)?.traits;
+  return isWords(labels) ? labels : [];
 }

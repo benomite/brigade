@@ -108,10 +108,6 @@ export {
   type KitchenProject,
 } from "./projects.ts";
 export {
-  isWords,
-  stationLabels,
-} from "./station-labels.ts";
-export {
   GITHUB,
   type Providers,
 } from "./providers.ts";

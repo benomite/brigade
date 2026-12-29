@@ -6,12 +6,13 @@ import { projectHosts, baseReader, launcherOf, ticketSandbox, proofRun, screenRu
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
+import { stationRefusal } from "../account/index.ts";
 import { readDoors } from "../station/index.ts";
 import { ghCli, deniedOn } from "../code-host/index.ts";
 import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools/index.ts";
 import { secretsOf, openKitchen, projectTurns } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
-import { stationId, stationRefusal, projectLock } from "../lock/index.ts";
+import { stationId, projectLock } from "../lock/index.ts";
 
 maskConsole();
 const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE_STATION_DIR is not set"), process.exit(2));
@@ -36,8 +37,8 @@ function kitchenOf(project: KitchenProject) {
       await watched.read();
       hosts = await projectHosts(git, project.clone, project.base, watched.settings()?.providers);
       declaration = await readProjectDeclaration(baseReader(git, project.clone, project.base));
+      return stationRefusal(watched, root);
     },
-    stationRefusal: () => stationRefusal(watched.settings()?.stations, root, watched.unreadable()),
     kitchen: openKitchen({
       repo: project.repo,
       ticketsRepo: project.ticketsRepo,
@@ -83,8 +84,7 @@ if (import.meta.main) {
   const serve = projectTurns(log);
   async function turnOf(name: string, served: Served): Promise<void> {
     try {
-      await served.readBase();
-      const refusal = served.stationRefusal();
+      const refusal = await served.readBase();
       if (refusal !== null) { refusals.set(name, refusal); causes.set(name, "station-not-allowed"); return; }
       await served.lock.check();
       await served.kitchen.turn(); failures.delete(name);

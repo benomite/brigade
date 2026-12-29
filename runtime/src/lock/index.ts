@@ -6,5 +6,6 @@ export {
   stationId,
 } from "./station-id.ts";
 export {
-  stationRefusal,
-} from "./stations-rule.ts";
+  isWords,
+  stationLabels,
+} from "./station-labels.ts";
