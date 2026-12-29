@@ -1,16 +1,9 @@
 // @ts-check
-// The design review screen: the chef sees each changed screen before and after, then approves them or sends
-// them back with a comment. The same view shows sketches: the chef chooses one, or asks for others. Full screen
-// over the app; on a phone, one image at a time. It decides nothing by itself:
-// `send` posts the one answer, `retry` reads the request again, `close` leaves with nothing sent.
-// Names, notes, reasons and the request's text are set as text, never as HTML. Built once, then only redrawn by
-// attributes: an element that holds the keyboard is never replaced. This module does not touch `document`: it receives
-// what creates an element, the view gives its own and the tests a fake.
 
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { BADGES, IMAGE_FAILED, kindOfChange, screenChange } from "../components/screen-change/screen-change.js";
-import { CANCEL, READING, RETRY } from "../lexicon.js";
+import { CANCEL, READING, RETRY } from "../lexicon/lexicon.js";
 
 /** @typedef {{ createElement(tag: string): any }} Fabrique */
 /** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "review" }>} Review */
@@ -18,12 +11,12 @@ import { CANCEL, READING, RETRY } from "../lexicon.js";
 /** @typedef {Extract<import("../../design-review/read-review.ts").DesignSeen, { kind: "sketches" }>} Sketches */
 /** @typedef {import("../../design-review/answer-design.ts").DesignSent} DesignSent */
 
-export const APPROVE = "Approve and merge";
+const APPROVE = "Approve and merge";
 export const SEND_BACK = "Send back";
-export const ASK_FOR_A_CHANGE = "Ask for a change";
-export const BACK_TO_THE_PROJECT = "Back to the project";
-export const ASK_FOR_OTHERS = "Ask for other sketches";
-export const CHOOSE_A_SKETCH = "Choose a sketch";
+const ASK_FOR_A_CHANGE = "Ask for a change";
+const BACK_TO_THE_PROJECT = "Back to the project";
+const ASK_FOR_OTHERS = "Ask for other sketches";
+const CHOOSE_A_SKETCH = "Choose a sketch";
 const HOW_TO_CHOOSE = "Click a sketch to choose it.";
 const HOW_TO_CHOOSE_PHONE = "Tap the sketch to choose it.";
 const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
@@ -42,7 +35,7 @@ const screens = (n) => `${n} ${n === 1 ? "screen" : "screens"}`;
 /**
  * @param {Fabrique} doc
  * @param {{ project: { name: string; accent: string; repository?: string }; seen: Review | Sketches; phone: boolean; send: (answer: DesignAnswer) => Promise<DesignSent>; retry: () => void; openPr: () => void; close: () => void }} input
- * @returns {any} the screen; `update(seen)` shows a newer version of the same request and keeps the comment; `failed(reason)` shows a failed new reading beside what is on screen
+ * @returns {any}
  */
 export function designReview(doc, { project, seen: first, phone, send, retry, openPr, close }) {
   let seen = first;
@@ -62,7 +55,6 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   let done = null;
   /** @type {{ index: number, pane: any, state: string, letter: string, pick?: any }[]} */
   let panes = [];
-  // One screen change each (components/screen-change/), all kept in the stage: the redraw only shows the current one.
   /** @type {any[]} */
   let changes = [];
   /** @type {any[]} */
@@ -70,16 +62,23 @@ export function designReview(doc, { project, seen: first, phone, send, retry, op
   /** @type {any[]} */
   let extras = [];
 
-  /** @param {string} tag @param {string} [cls] @param {string} [text] */
+  /**
+   * @param {string} tag
+   * @param {string} [cls]
+   * @param {string} [text]
+   */
   const el = (tag, cls, text) => {
     const made = doc.createElement(tag);
     if (cls !== undefined) made.className = cls;
     if (text !== undefined) made.textContent = text;
     return made;
   };
-  /** @param {string} text @param {() => void} action @param {"recommande" | "secondaire" | "discret"} [sorte] */
+  /**
+   * @param {string} text
+   * @param {() => void} action
+   * @param {"recommande" | "secondaire" | "discret"} [sorte]
+   */
   const key = (text, action, sorte = "secondaire") => button(doc, text, action, { sorte, grand: phone });
-  // The address is built here from the repository and the PR number, never from text of the review.
 /** @param {number} number */
 const prAddress = (number) => (/^[\w.-]+\/[\w.-]+$/.test(project.repository ?? "") && Number.isSafeInteger(number) && number > 0 ? `https://github.com/${project.repository}/pull/${number}` : "");
 const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
@@ -103,7 +102,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   prLink.target = "_blank";
   prLink.rel = "noopener noreferrer";
   prLink.hidden = true;
-  // The click stays in the app: the bridge opens the PR in the browser.
   prLink.addEventListener("click", (/** @type {any} */ event) => {
     event.preventDefault();
     openPr();
@@ -126,7 +124,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const pager = el("div", "revue-pages");
   const count = el("span", "revue-compte");
   pager.append(key("Previous", () => go(at - 1)), count, key("Next", () => go(at + 1)));
-  // What a screen shows besides its images: an audio sample with its player, a build to try.
   const proofs = el("div", "revue-preuves");
   shell.append(stage, proofs, tools, pager);
   const body = el("div", "revue-corps");
@@ -181,10 +178,14 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
 
-  // One pane per sketch, all kept in the stage: on a phone the redraw only shows the current one.
-  /** @param {number} index @param {import("../../design-review/read-review.ts").Picture} picture @param {string} alt @param {any} caption @param {string} letter */
+  /**
+   * @param {number} index
+   * @param {import("../../design-review/read-review.ts").Picture} picture
+   * @param {string} alt
+   * @param {any} caption
+   * @param {string} letter
+   */
   function addPane(index, picture, alt, caption, letter) {
-    // A sketch lies on the stage as a screen change's image does (components/screen-change/), with its caption.
     const pane = el("figure", "revue-volet changement-volet");
     const box = el("div", "changement-image");
     const one = { index, pane, state: "loading", letter, pick: undefined };
@@ -210,7 +211,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       img.src = picture.data;
       box.append(img);
     }
-    // A click on the image chooses its sketch, unless the press became a drag or a pinch (see `dragged`).
     box.addEventListener("click", () => {
       if (dragged || one.state === "failed" || locked()) return;
       picked = /** @type {"A" | "B" | "C"} */ (letter);
@@ -266,7 +266,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
         if (phone) row.dataset.taille = "grand";
         row.append(el("span", undefined, screen.name), el("span", "revue-badge", BADGES[kindOfChange(screen)]));
         row.addEventListener("click", () => go(index));
-        // The tab a screen change gives is the review's own: before, after or both stay chosen from one screen to the next.
         changes.push(screenChange(doc, { screen, phone, retry, changed: (next) => ((mode = next), draw()) }));
         return row;
       });
@@ -280,7 +279,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const locked = () => sending || (notice !== null && notice.kind !== "changed");
 
   function draw() {
-    // A review whose proof is the change alone has no screen: only its text and its answer.
     const bare = seen.kind === "review" && seen.screens.length === 0;
     if (pages()[at] === undefined && !bare) return;
     count.textContent = `${at + 1} of ${pages().length}`;
@@ -314,7 +312,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     body.hidden = foot.hidden = done !== null;
     result.hidden = done === null;
     root.dataset.envoi = String(sending);
-    // A control that took the keyboard and is now hidden or off must not leave it on nothing: the dialog takes it back.
     const on = root.getRootNode?.()?.activeElement;
     if (on !== null && on !== undefined && on !== root && root.contains(on) && !usable(on)) root.focus();
   }
@@ -333,7 +330,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     draw();
   }
 
-  // What the chef sees after sending: the table of spec 8.5, one block each.
   function say() {
     status.replaceChildren();
     if (sending) status.append(el("p", undefined, "Sending your answer…"));
@@ -396,11 +392,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   };
 
   field.addEventListener("input", draw);
-  // Keys: Esc leaves, Tab stays inside, the arrows change screen unless the chef is typing.
   root.addEventListener("keydown", (/** @type {any} */ event) => {
     if (event.key === "Escape") return close();
     if (event.key === "Tab") {
-      // The phone's comment page covers the screen: the keyboard stays on it.
       const all = [...(phone && asking ? asker : root).querySelectorAll("button, textarea, [tabindex='0']")].filter(usable);
       const [first, final] = [all[0], all[all.length - 1]];
       const out = !all.includes(event.target);
@@ -409,11 +403,8 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       (event.shiftKey && !out ? final : first).focus();
     } else if ((event.key === "ArrowRight" || event.key === "ArrowLeft") && !TYPING.includes(event.target?.tagName)) go(at + (event.key === "ArrowRight" ? 1 : -1));
   });
-  // Zoom: the wheel, two fingers, buttons; one pointer moves the image. A pair shares one zoom and one position.
   /** @type {Map<number, { x: number, y: number }>} */
   const pointers = new Map();
-  // The pointer is captured only once the press moves: capturing at once sends the click to the stage and a sketch's
-  // button or image never gets it. A press that moved is a drag, and its click must not choose a sketch.
   const SLOP = 4;
   let dragged = false;
   /** @type {Map<number, { x: number, y: number }>} */
@@ -441,7 +432,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       pointers.delete(event.pointerId);
       starts.delete(event.pointerId);
     });
-  // The same by keyboard: + and - zoom, 0 fits, the arrows move a zoomed image (at 1 they change screen, as everywhere).
   stage.addEventListener("keydown", (/** @type {any} */ event) => {
     /** @type {Record<string, [number, number]>} */
     const steps = { ArrowLeft: [40, 0], ArrowRight: [-40, 0], ArrowUp: [0, 40], ArrowDown: [0, -40] };

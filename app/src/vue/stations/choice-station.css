@@ -1,0 +1,21 @@
+
+.confiance .machines { display: flex; flex-direction: column; gap: var(--pas-2); }
+.confiance .machine {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  align-items: center;
+  gap: var(--pas-1) var(--pas-3);
+  padding: var(--pas-3) var(--pas-4);
+  background: var(--surface-card);
+  border: 1px solid var(--line-control);
+  border-radius: var(--rayon-bouton);
+  cursor: pointer;
+}
+.confiance .machine:hover { border-color: var(--text-muted); }
+.confiance .machine[data-choisie="true"] { border-color: var(--accent); }
+.confiance .machine input { margin: 0; accent-color: var(--accent); }
+.confiance .machine small { grid-column: 2; color: var(--text-muted); overflow-wrap: anywhere; }
+.confiance .machine small.hors-ligne { color: var(--text-soft); }
+@media (max-width: 720px) {
+  .confiance .machine { min-height: 44px; }
+}

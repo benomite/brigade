@@ -1,3 +1,0 @@
-/* Le moteur sur la carte d'une station : la ligne du moteur, discrète. */
-.carte-de-station .moteur-de-la-carte { margin: 0; font-size: var(--taille-corps); color: var(--text-muted); }
-.carte-de-station .moteur-de-la-carte strong { color: var(--text); }

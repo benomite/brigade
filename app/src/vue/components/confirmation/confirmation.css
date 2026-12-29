@@ -1,6 +1,3 @@
-/* La confirmation : en ligne, directement sous le geste qui l'a demandée, sur une surface relevée au trait neutre — ce qu'il
-   fait, son prix, puis le « oui » recommandé et le « non » discret. Rien n'en part sans un clic sur le « oui ». Jetons du
-   design seulement ; le jaune est réservé à l'inhabituel, le rouge à l'erreur et au retrait. */
 .confirmation {
   flex: 1 1 100%;
   grid-column: 1 / -1;
@@ -27,7 +24,6 @@
 .confirmation pre { flex: 1 1 100%; max-height: 96px; margin: 0; overflow: auto; }
 .confirmation .gestes { flex: 1 1 100%; display: flex; flex-flow: row wrap; align-items: baseline; gap: var(--pas-2); margin: 0; padding: 0; }
 .confirmation .gestes span { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
-/* Le téléphone : le corps à 15px ; les boutons sont ceux de components/button, à 44px, chacun sur sa ligne. */
 @media (max-width: 720px) {
   .confirmation { font-size: var(--taille-intertitre); }
   .confirmation > button { flex: 1 1 100%; }

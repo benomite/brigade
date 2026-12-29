@@ -421,7 +421,7 @@ describe("les couleurs dans la vue", () => {
   });
 
   test("la vue ne pose que deux variables — l'accent et la teinte d'un projet — et aucune règle d'état ne les nomme", () => {
-    const source = readFileSync(join(VUE, "vue.js"), "utf8");
+    const source = ["vue.js", "home/hold-the-bar.js"].map((file) => readFileSync(join(VUE, file), "utf8")).join("\n");
     assert.deepEqual([...new Set([...source.matchAll(/(?:setProperty|removeProperty)\("(--[a-z-]+)"/g)].map(([, name]) => name))].sort(), ["--accent", "--teinte"]);
     const css = readFileSync(join(VUE, "vue.css"), "utf8").replace(/\/\*[\s\S]*?\*\//g, "");
     for (const [, head = "", body = ""] of css.matchAll(/([^{}]+)\{([^{}]*)\}/g)) {

@@ -1,0 +1,5 @@
+#rail .fraicheur { padding: var(--pas-2) var(--pas-4) 0; font-size: var(--taille-corps); color: var(--jaune); }
+#rail .fraicheur.perime::before { content: "\25B2\00a0"; }
+@media (max-width: 720px) {
+  #rail .fraicheur { font-size: var(--taille-intertitre); }
+}

@@ -41,7 +41,7 @@ export type BoardEpic = { number: number; title: string; url: string; children: 
 export type EpicLeft = { ticket: number; why: "human" | "depends" | "parked" | "idle"; on?: number };
 export type KitchenBoard = { columns: BoardColumn[]; epics?: BoardEpic[] };
 // An open issue of the board, as the TODO of the chef reads it (wait-of-chef.ts, `parqueesPourLeChef`): `assignes`, the
-// logins of its assignees, who it waits for instead of the chef (vue/cards-assigned/).
+// logins of its assignees, who it waits for instead of the chef (vue/connection-github/).
 export type OpenIssue = { ticket: number; titre: string; url: string; creee: string | null; labels: string[]; assignes?: string[] };
 const COLUMNS: readonly { key: BoardColumnKey; title: string }[] = [
   { key: "backlog", title: "Backlog" },

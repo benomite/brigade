@@ -26,8 +26,6 @@ const startup = (phone: boolean) => () => ({
   ...(phone ? { telephone: { github: { compte: "chef" } } } : {}),
 });
 
-// #21 attend une décision de produit : une carte du chef avec sa question et ses deux choix, telle que son issue la pose
-// sur GitHub (board/todo-github.ts).
 const FACTS = {
   etat: "ouverte",
   lu: "2026-10-21T10:04:11.000Z",
@@ -65,7 +63,6 @@ const touch = async (button: Fake | undefined): Promise<void> => {
   (button ?? assert.fail("no button")).click();
   await repos();
 };
-// The ticket's number on its TODO entry (#6432): a tap opens the question full screen.
 const answerCard = (vue: Played) => buttonsOf(home(vue)).find((button) => button.textContent.startsWith("#21 "));
 const choice = (vue: Played, text: string) => buttonsOf(question(vue)).find((button) => button.textContent.startsWith(text));
 
@@ -167,7 +164,7 @@ describe("the skin, read: targets of 44px, body text of 15px, fields of 16px", (
     assert.match(css, /#tous \{[^}]*font-size: var\(--taille-intertitre\)/);
   });
   test("the card's choices are 15px and its field 16px on a narrow window", () => {
-    const css = narrowPart(read("components/card-todo/card-todo.css"));
+    const css = narrowPart(read("components/card/todo.css"));
     assert.match(css, /choix-carte[^{]*\{[^}]*font-size: var\(--taille-intertitre\)/);
     assert.match(css, /textarea \{[^}]*min-height: 44px;[^}]*font-size: var\(--size-field\)/);
     assert.match(read("tokens.css"), /--size-field: 16px/);

@@ -16,11 +16,12 @@ describe("la barre d'icônes", () => {
 
   test("la case écrit le sigle, sans élargir la barre, et le survol dit le nom en entier", () => {
     const css = readFileSync(new URL("../src/vue/vue.css", import.meta.url), "utf8");
-    const vue = readFileSync(new URL("../src/vue/vue.js", import.meta.url), "utf8");
+    const bar = readFileSync(new URL("../src/vue/home/hold-the-bar.js", import.meta.url), "utf8");
+    const element = readFileSync(new URL("../src/vue/components/element/element.js", import.meta.url), "utf8");
 
     assert.match(css, /#projets \{\s*flex: 0 0 64px;/);
-    assert.match(vue, /label\.textContent = project\.etiquette;/);
-    assert.match(vue, /created\.title = name;/);
+    assert.match(bar, /label\.textContent = project\.etiquette;/);
+    assert.match(element, /made\.title = name;/);
   });
 
   test("chaque projet du fichier garde son nom, et reçoit son sigle — le reste de ce que le fichier dit passe tel quel", () => {

@@ -15,8 +15,8 @@ import { HEADINGS } from "../src/tabs.ts";
 import { EFFORTS, MODELS } from "../src/projects/projects.ts";
 import type { Terminal } from "../src/terminals.ts";
 import { FORKER, READ_ONLY, GET_THE_ACCESS } from "../src/vue/read-only/read-only.js";
-import { CHOOSE } from "../src/vue/stations-tab/state.js";
-import { DISPLACE } from "../src/vue/stations-tab/stations-tab.js";
+import { CHOOSE } from "../src/vue/stations/state.js";
+import { DISPLACE } from "../src/vue/stations/stations-tab.js";
 import { cardOfTicket, type Fake, type Played, playTheVue, openTab, type Answers, repos } from "./helpers/false-vue.ts";
 
 const PARADE = "parade";

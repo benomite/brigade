@@ -1,5 +1,3 @@
-/* La ligne vide : une ligne, à l'encre discrète, coupée d'une ellipse. Ce qui la fait dire pareil partout (encre,
-   corps, italique) est `!important` : la règle d'un écran, plus précise, ne la change pas. */
 [data-ligne="vide"] {
   min-width: 0;
   margin: 0;
@@ -12,6 +10,5 @@
   overflow: hidden;
   text-overflow: ellipsis;
 }
-/* Avec son détail au survol, la ligne met sa phrase en ellipse et laisse le survol déborder. */
 [data-ligne="vide"]:has(> .survol) { display: flex; align-items: center; gap: var(--pas-2); overflow: visible; }
 [data-ligne="vide"] > span:first-child:not(.survol) { min-width: 0; overflow: hidden; text-overflow: ellipsis; }

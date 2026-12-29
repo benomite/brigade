@@ -1,5 +1,3 @@
-/* The project know-how tab (know-how.js): one part per section of the file, its title and its count, then one row per
-   entry: its text, its source ticket, Edit and Remove; under a row, what its last change returned. Only the tokens of docs/design.md. */
 [data-bloc="know-how"] { padding: var(--pas-3) var(--pas-4); color: var(--text); border-bottom: 1px solid var(--line); }
 [data-bloc="know-how"] > h3,
 #rail [data-bloc="know-how"] > h3 { font-size: var(--taille-intertitre); font-weight: 600; color: var(--text); }
@@ -42,7 +40,6 @@
 }
 [data-bloc="know-how"] li.entree-du-savoir > .sous { grid-column: 1 / -1; font-size: var(--taille-corps); color: var(--text-muted); }
 [data-bloc="know-how"] .savoir-vide { color: var(--text-soft); }
-/* A phone: body text at 15px, context lines at 13px, the row in one column, every target at 44px. */
 @media (max-width: 720px) {
   [data-bloc="know-how"] li.entree-du-savoir { grid-template-columns: minmax(0, 1fr); padding: var(--pas-2) 0; font-size: var(--taille-intertitre); }
   [data-bloc="know-how"] li.entree-du-savoir > .ticket { font-size: var(--taille-corps); }
