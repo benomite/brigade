@@ -336,6 +336,8 @@ unknown (or what the server says when it is), and a plain `has not been read yet
 - **The keyboard is never taken**: while it is in a card, no reading redraws the rail under your hands.
 - The app does not park or unpark a ticket, nor change its priority: the second does (`app/src/second/parking.ts`).
 
+The project's **tokens band**, on top of the rail (#6595, `app/src/tokens-of-project.ts`, `app/src/vue/tokens/`): the tokens of the day and of the week split by role (cook, pass, manager, supervisor, closer), each total the one the runtime's `tokens <project>` command prints, and under them the work bought (tickets merged, sent back, reworked). The app adds nothing to the runtime: it runs that command with this computer's `node` and `BRIGADE_STATION_DIR`, and rereads it at most once a minute. A project this computer does not cook, a command that fails or prints what the app does not know gives one line saying the tokens are not readable, and no number.
+
 ### Stations
 
 One line at the top says who cooks the project and whether it works (`Cooked by <station> · online`, a move in progress,
