@@ -169,11 +169,11 @@ The project's lessons: list, edit in place, remove.
 
 ## Settings tab
 
-A project's settings: what the app keeps (label, colors, menu bar) and what the repository shares.
+A project's settings: what the app keeps (label, colors, menu bar) and what the repository shares, and its removal from the app, which can stop serving it on this computer's station too.
 
 - Reach: a project, then `Settings`.
-- Screens: `reglages`, `reglages-cuisine-defauts`, `reglages-cuisine-chef`, `reglages-reviews`
-- Tests: `app/test/tabs-of-project.test.ts`, `app/test/accent.test.ts`
+- Screens: `reglages`, `reglages-cuisine-defauts`, `reglages-cuisine-chef`, `reglages-reviews`, `reglages-retrait-ici`, `reglages-retrait-arrete-ici`, `reglages-retrait-autre-station`
+- Tests: `app/test/tabs-of-project.test.ts`, `app/test/accent.test.ts`, `app/test/removal.test.ts`
 
 ## Shell beside the project
 

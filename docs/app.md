@@ -174,8 +174,11 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   (`The take failed (try 1/3): …`, then `the kitchen tries again by itself`), a ticket parked (`The kitchen stopped on the demo ticket and
   parked it: <why>`, then who it waits for — the supervisor reads parked tickets every 15 minutes —, that it stays in Parked, and
   `or add your own project`), or a question for the chef (what to do: answer it on its card). The card goes on following it.
-- **Remove from the app…** (Settings) asks `Yes, remove "<name>" from the app`, takes the project out of the projects file
-  and touches nothing else (`app/src/removal.ts`).
+- **Remove from the app…** (Settings) asks `Yes, remove "<name>" from the app` and takes the project out of the projects file
+  (`app/src/removal.ts`). When this computer's station serves it, it asks instead `Yes, remove "<name>" and stop serving it
+  here` (its line leaves `<station dir>/kitchen/projects`, `app/src/serve-here.ts`; its clone, state and log stay) or `Yes,
+  remove "<name>" from the app only`. The notice names every other station that still serves it, with the line to delete
+  there (`docs/installer.md`, "Stop serving a project").
 - **A repository you cannot write to** opens read-only: the rail is read, no gesture is offered, and one line gives
   `how to get write access` and `fork it` (`app/src/read-only.ts`).
 

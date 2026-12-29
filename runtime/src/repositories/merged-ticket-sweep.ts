@@ -2,6 +2,7 @@ import { cookedIssueOfBranch } from "../code-host/index.ts";
 import { epicBranch } from "../epics/index.ts";
 import type { Issue, PullRequest, Gestures } from "../kitchen/index.ts";
 import { LABELS } from "../shared/index.ts";
+import { closeAsDelivered, partialDelivery } from "./delivery-closing.ts";
 
 export function mergedTicketSweep({ act, base, log }: { act: Pick<Gestures, "mergedPrs" | "prBody" | "link" | "close" | "labels">; base: string; log: (line: string) => void }) {
   return async function sweep(issues: Issue[], prs: PullRequest[], busy: Set<number> = new Set()) {
@@ -20,10 +21,8 @@ export function mergedTicketSweep({ act, base, log }: { act: Pick<Gestures, "mer
       const delivery = merged.get(issue.number * 2 + (issue.epic === undefined ? 0 : 1))?.number;
       if (delivery === undefined) continue;
       try {
-        if (/^Part of \S+\s*$/m.test(await act.prBody(delivery))) continue;
-        const link = await act.link(delivery);
-        await act.close(issue.number, `Delivered: merged${link === "" ? ` (delivery ${delivery})` : ` in ${link}`}.`, "completed");
-        await act.labels(issue.number, [], [LABELS.inPass, LABELS.approved, LABELS.taken, ...issue.labels.filter((label) => /^try:\d+$/.test(label))]);
+        if (partialDelivery(await act.prBody(delivery))) continue;
+        await closeAsDelivered(act, issue, delivery);
         log(`#${issue.number} closed: its PR #${delivery} is merged`);
       } catch (error) {
         log(`#${issue.number} not closed although its PR #${delivery} is merged — ${(error as Error).message}`);

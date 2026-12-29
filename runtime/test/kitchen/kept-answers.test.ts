@@ -24,8 +24,8 @@ const ANSWERS: Array<[string, Setup, string[]]> = [
   ["a cook's delivery", { labels: ["fire", "taken"], kind: "cook", work: true, result: "Done: the work is committed, and this report is long enough to be one" }, ["pr create", "issue edit 1"]],
   ["the pass's refusal", { labels: ["fire", "in-pass"], kind: "pass", pr: true, back: true, result: "VERDICT: refuse — the tests of the second criterion are missing" }, ["issue comment 1", "issue edit 1"]],
   ["the pass's third refusal parks the ticket", { labels: ["fire", "in-pass", "try:2"], kind: "pass", pr: true, back: true, result: "VERDICT: refuse — the tests of the second criterion are missing" }, ["issue comment 1", "issue edit 1"]],
-  ["the pass's approval", { labels: ["fire", "in-pass"], kind: "pass", pr: true, work: true, result: "fine\nVERDICT: merge" }, ["pr merge 100", "issue edit 1"]],
-  ["the pass's approval of an epic's child", { labels: ["fire", "in-pass"], kind: "pass", pr: true, work: true, epic: true, result: "fine\nVERDICT: merge" }, ["pr merge 100", "issue close 1", "api repos/o/r/issues/1", "issue comment 1", "issue edit 1"]],
+  ["the pass's approval", { labels: ["fire", "in-pass"], kind: "pass", pr: true, work: true, result: "fine\nVERDICT: merge" }, ["pr merge 100", "pr view 100", "issue edit 1"]],
+  ["the pass's approval of an epic's child", { labels: ["fire", "in-pass"], kind: "pass", pr: true, work: true, epic: true, result: "fine\nVERDICT: merge" }, ["pr merge 100", "pr view 100", "issue close 1", "api repos/o/r/issues/1", "issue comment 1", "issue edit 1"]],
   ["the pass's acceptance of a proof", { labels: ["fire", "in-pass"], kind: "pass", result: "the proof holds\nVERDICT: merge" }, ["issue close 1", "api repos/o/r/issues/1", "issue comment 1", "issue edit 1"]],
 ];
 
