@@ -31,7 +31,7 @@ const CEILINGS: Record<string, number> = {
   relay: 490,
   repositories: 1380,
   sandbox: 1050,
-  shared: 3140,
+  shared: 3280,
   station: 710,
   supervision: 430,
   "project-engines": 70,

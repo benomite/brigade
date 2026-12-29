@@ -5,6 +5,7 @@
 import { filesAsked, withoutFilesMarker, type CardOfChef } from "./todo-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { readRequest, type DesignRequest } from "../../../runtime/src/shared/design/review-file.ts";
+import { readDiagram, type ReviewDiagram } from "../../../runtime/src/shared/design/diagram.ts";
 import { OPENING, asksTheChef, standingReview } from "../../../runtime/src/shared/design/decisions.ts";
 export const LABEL_PARKED_CHEF = LABELS.parkedChef;
 export const KIND_PARKED_CHEF = "parked-chef";
@@ -31,14 +32,14 @@ export const isTrusted = ({ body, author_association }: Comment) => typeof body 
 
 // A design request (spec 8.4, 8.6): the one that stands as the kitchen reads it (`standingReview`), among trusted comments. A
 // newer request to the chef replaces it. `id`: the request's comment, which an answer follows; `answer`: the latest valid answer to it.
-export function designWaiting(comments: readonly Comment[]): { request: DesignRequest; reasons: string; id: number; answer: { id: number; body: string } | null } | null {
+export function designWaiting(comments: readonly Comment[]): { request: DesignRequest; reasons: string; diagram: ReviewDiagram | { invalid: string } | null; id: number; answer: { id: number; body: string } | null } | null {
   const trusted = comments.filter(isTrusted);
   const standing = standingReview(trusted.map(({ body }) => body as string));
   const asked = standing === null ? undefined : trusted[standing.at];
   if (standing === null || asked === undefined) return null;
   const said = standing.answer === null ? undefined : trusted[standing.answer.at];
   const reasons = (asked.body as string).split(/\r?\n/).filter((line) => !line.trim().startsWith("<!-- brigade:")).join("\n").trim();
-  return { request: standing.request, reasons, id: typeof asked.id === "number" ? asked.id : 0, answer: said === undefined || typeof said.id !== "number" ? null : { id: said.id, body: said.body as string } };
+  return { request: standing.request, reasons, diagram: readDiagram(asked.body as string), id: typeof asked.id === "number" ? asked.id : 0, answer: said === undefined || typeof said.id !== "number" ? null : { id: said.id, body: said.body as string } };
 }
 
 // When the request the card shows was posted: the last trusted kitchen comment that asks the chef — a question
