@@ -215,6 +215,13 @@ An engine says, in `quotaEnd(stream)`, when the quota its stream ran into is ren
 fallback nothing starts and the launch says why. Each run's `meta.json` names its `engine`; the station's `en-service` file carries
 `engine: { id, fallback, until }` for the app.
 
+**The engines a project allows (#6561).** A project's `.brigade/kitchen.json` may name `"engines": ["<engine id>"]`, ids of `ENGINES`
+(`engine/engines.ts`); without the key any engine may read its code. `choose(allowed)` then picks, among the station's main and fallback engines,
+only the allowed ones, so a project that allows the fallback alone is cooked on it, and the other projects keep the station's choice. Every
+role's launch (`launcherOf`: cook, pass, manager, supervisor; the closer's work is a cook's) goes through that choice and never starts a forbidden
+engine. With no allowed engine, or every allowed one out of quota, or an `engines` value that is not a list of known ids, the project's agents
+wait and the station's `en-service` says why for that project (`enginesWait`), naming the allowed engines.
+
 **The app's side (`app/src/engine/claude.ts`).** The second (the Second tab), the setup session and the card conversations start Claude through
 it: it alone writes `--continue`, `--append-system-prompt-file`, `--settings`, `-p`, `--resume` and `--allowedTools`. The second asks in
 Brigade's words: a **role** (the second's or a card's), whether it **resumes** the folder's thread, its **hooks** (the settings it keeps), and

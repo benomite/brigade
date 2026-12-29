@@ -34,6 +34,7 @@ const CEILINGS: Record<string, number> = {
   shared: 3140,
   station: 710,
   supervision: 430,
+  "project-engines": 70,
   "ticket-store": 80,
   tools: 700,
   update: 990,

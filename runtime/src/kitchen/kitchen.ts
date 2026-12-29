@@ -30,7 +30,7 @@ export type KitchenOptions = {
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string) => Launch;
   finished?: (run: Finished) => void;
   freeMb?: () => number;
-  quotaWait?: () => number | null;
+  quotaWait?: () => number | string | null;
   moveTickets?: boolean;
   places: () => number; passPlaces?: number;
   settings?: () => KitchenSettings | null;
@@ -315,7 +315,7 @@ export function openKitchen(options: KitchenOptions) {
     const actions = decided.filter((action) => {
       if (diskFull && ["take", "review", "manager", "supervisor"].includes(action.kind)) return false;
       const quota = options.quotaWait?.();
-      if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(`no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
+      if (quota != null && ["take", "review", "manager", "supervisor"].includes(action.kind)) { if (!waitedQuota) log(typeof quota === "string" ? quota : `no agent starts until ${new Date(quota).toISOString()}: the engine's quota is used up and no fallback engine is set`); waitedQuota = true; return false; }
       const skipped = waiting && !(action.kind === "review" && repairing.has(action.issue)) && (action.kind === "review" || (action.kind === "take" && state.issues.find((one) => one.number === action.issue)?.labels.includes(LABELS.approved))), n = (action as { issue: number }).issue, id = `${action.kind} ${n}`;
       if (skipped && !waited.has(id)) { waited.add(id); log(`#${n} ${action.kind} skipped: kitchen.json cannot be read`); if (action.kind === "review") void saySettingsHold(commentsOf, act.comment, n).catch(() => undefined); }
       return !skipped;

@@ -3,6 +3,7 @@ import { join } from "node:path";
 import { sleep, type RefusalCode, gitCli, footingGuard, projectsFile, readProjects, worktreesOf, type KitchenProject } from "../shared/index.ts"; import { station, failedReturnTeller } from "../supervision/index.ts";
 import { machineProbes, startTurn, BASE_RULES, throughTheDoor, readProjectDeclaration, type HostRule } from "../sandbox/index.ts";
 import { projectHosts, baseReader, launcherOf, ticketSandbox, proofRun, screenRun } from "../launch/index.ts";
+import { enginesOfProject } from "../project-engines/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
@@ -27,10 +28,12 @@ function kitchenOf(project: KitchenProject) {
   const portOf = () => (portsFile ? (readDoors(portsFile).projets[project.name] ?? null) : null);
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, screen: screenRun(project.clone), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
+  const engineOf = enginesOfProject(engines, watched.engines, ENGINES);
   let hosts: HostRule[] = BASE_RULES, declaration: string | null = null;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, allowed: engineOf.allowed, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
   return {
+    engineWaiting: engineOf.waiting,
     lock: projectLock({ git, clone: project.clone, id: () => stationId(root), log: log(project.name) }),
     readBase: async () => {
       await watched.read();
@@ -58,7 +61,7 @@ function kitchenOf(project: KitchenProject) {
       log: log(project.name),
       launch: footing.guarded(launcher.launch),
       finished: launcher.finished,
-      quotaWait: () => { const chosen = engines.choose(); return "waitUntil" in chosen ? chosen.waitUntil : null; },
+      quotaWait: engineOf.quotaWait,
       moveTickets: true,
     }),
   };
@@ -74,7 +77,7 @@ if (import.meta.main) {
   const causes = new Map<string, RefusalCode>();
   const failures = new Map<string, { message: string; turns: number }>();
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
-  announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state() }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
+  announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state(), enginesWait: sorted((served) => served.engineWaiting()) }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   let names: string[] = [];
   const stationGh = ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });

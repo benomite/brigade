@@ -27,7 +27,7 @@ describe("the kitchen's settings under Settings", () => {
   });
 
   test("a project that sets them shows its values, the design mode and its screens, and the hosts it opens", async () => {
-    const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"]}', ".brigade/tools.json": '{"tools":[{"name":"godot","command":"tools/godot.sh","hosts":["registry.npmjs.org"],"secret":"GODOT_TOKEN","capability":"export"},{"name":"lint","command":"tools/lint.sh","hosts":["lint.example.org"]}]}', ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
+    const seen = await read({ ".brigade/kitchen.json": '{"risk":["ci/"],"release":"chef","design":"chef","screens":["app/src/vue/"],"engines":["claude"]}', ".brigade/tools.json": '{"tools":[{"name":"godot","command":"tools/godot.sh","hosts":["registry.npmjs.org"],"secret":"GODOT_TOKEN","capability":"export"},{"name":"lint","command":"tools/lint.sh","hosts":["lint.example.org"]}]}', ".claude/brigade/projet.json": '{"closer":{"calibration":{"model":"opus","effort":"high"},"maxRemovedLines":300}}' });
     const shown = text(seen);
     assert.match(shown, /ci\/ → none → the chef/);
     assert.match(shown, /every file → none → the chef/);
