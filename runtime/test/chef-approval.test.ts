@@ -10,6 +10,7 @@ import { test } from "node:test";
 import { answerOf, changeOf, inert, mergeOrAsk, onChefAnswer, type ChefKitchen } from "../src/design/chef-approval.ts";
 import { OPENING, requestBody, reviewState, reviewWords, standingReview, type Said } from "../src/shared/design/decisions.ts";
 import { NO_IMAGES, requestMarker as marker } from "../src/shared/design/review-file.ts";
+import { readDiagram } from "../src/shared/design/diagram.ts";
 import { readGeneratedFiles } from "../src/shared/generated-files.ts";
 import { gitCli } from "../src/kitchen/kitchen.ts";
 import { ENV_GIT } from "./outils.ts";
@@ -220,6 +221,25 @@ test("a request with no fingerprint, posted before #4878, never approves: the ch
   comments.push({ body: "merge" });
   await mergeOrAsk(kitchen, issue, 100, head);
   assert.deepEqual(merged, [head]);
+});
+
+test("the request to the judge carries the pass's diagram and question, kept as a marker the app reads; none when the pass wrote none (#6546)", async () => {
+  const { clone, sh, commit, git } = repository();
+  sh(clone, "checkout", "-q", "-b", "work");
+  const head = commit({ "risk/a.ts": "changed" }, "work");
+  const comments: Array<{ body: string }> = [];
+  const kitchen: ChefKitchen = {
+    act: { comment: async (_n: number, body: string, tail = "") => (comments.push({ body: `${body}${tail}` }), ""), labels: async () => {}, open: async () => 0 },
+    git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {},
+  };
+  const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
+  const diagram = { before: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } };
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, JSON.stringify(diagram));
+  assert.deepEqual(readDiagram(comments[0]?.body as string), diagram);
+  assert.equal(standingReview(comments.map((one) => one.body))?.request.kind, "review");
+  comments.length = 0;
+  await mergeOrAsk(kitchen, issue, 100, head);
+  assert.equal(readDiagram(comments[0]?.body as string), null);
 });
 
 test("the chef's approval holds after the base is merged in and a tool's file is committed, and is asked again, naming the file, when the delivery's own content changes (#6120, 1, 2)", async () => {

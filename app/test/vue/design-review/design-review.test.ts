@@ -30,7 +30,7 @@ const screens = () => [
   { name: "Old banner", note: "Removed.", before: { data: PNG }, after: null },
 ];
 const seenOf = (list: object[] = screens()) =>
-  ({ kind: "review", request: { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" }, title: "Saved cards", asked: "Show the saved cards.", prUrl: "https://github.com/acme/parade/pull/7", reasons: "Protected files: app/src/colors.ts", screens: list }) as never;
+  ({ kind: "review", request: { kind: "review", pr: 7, head: HEAD, images: IMAGES, change: "none" }, title: "Saved cards", asked: "Show the saved cards.", prUrl: "https://github.com/acme/parade/pull/7", reasons: "Protected files: app/src/colors.ts", diagram: null, screens: list }) as never;
 
 function mount(over: { repository?: string; seen?: unknown; phone?: boolean; send?: (answer: unknown) => Promise<unknown> } = {}) {
   const log = { sent: [] as unknown[], retries: 0, closes: 0, opened: 0 };
@@ -467,5 +467,22 @@ describe("the proof next to its reference", () => {
     await new Promise((done) => setImmediate(done));
     assert.deepEqual(log.sent, [{ decision: "approve", pr: 7, images: IMAGES, change: "none", text: "" }]);
     assert.equal(view.dessous("h2").some((one) => one.textContent === "Change approved"), true);
+  });
+});
+
+describe("the diagram and the question (#6546)", () => {
+  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }], links: [{ from: "a", to: "b" }] }, question: { text: "Is it clear?", answers: ["Yes", "No"] } };
+  const texts = (view: Fake) => view.descendants().map((one) => one.textContent);
+
+  test("the parts, their marks and files, the links, the question and its answers are drawn as text", () => {
+    const { view } = mount({ seen: { ...(seenOf() as object), diagram } });
+    const all = texts(view);
+    for (const text of ["Before", "After", "Reader", "Diagram", "added", "src/diagram.ts", "Reader → Diagram", "Is it clear?", "Yes / No"]) assert.ok(all.includes(text), text);
+  });
+
+  test("no diagram, or one that was refused, falls back to the text and says why", () => {
+    assert.ok(texts(mount().view).some((text) => /^No diagram: .*The pass did not give one\./.test(text)));
+    const refused = mount({ seen: { ...(seenOf() as object), diagram: { invalid: "the diagram is not valid JSON" } } }).view;
+    assert.ok(texts(refused).some((text) => /The diagram was refused: the diagram is not valid JSON/.test(text)));
   });
 });

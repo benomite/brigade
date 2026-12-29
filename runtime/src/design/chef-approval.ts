@@ -1,5 +1,5 @@
 import { unjudged, type Issue, type PullRequest, type Gestures } from "../kitchen/index.ts";
-import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, type KitchenSettings, LABELS } from "../shared/index.ts";
+import { type Git, answerOf, LOOK_OPENING, lookMarker, standingReview, TRIFECTA_UNSAID, CHEF_CHANGE, CHEF_WHY, REFUSED, requestBody, reviewState, reviewWords, type ReviewState, type Said, GENERATED_FILE, generatedOn, decided, NO_IMAGES, requestMarker, diagramMarker, type KitchenSettings, LABELS } from "../shared/index.ts";
 import { freeRed, openEpicChild } from "../epics/index.ts";
 import { checkCaptures, type Captures } from "./captures.ts";
 import { proofRef } from "./proof.ts";
@@ -54,7 +54,7 @@ const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Cap
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
-export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID): Promise<void> {
+export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, diagram: string | null = null): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
@@ -82,7 +82,7 @@ export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head:
   if (state.kind === "approved") return void (await k.merge(issue, pr, head));
   if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
     const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
-    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}`);
+    await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}${diagram === null ? "" : `\n${diagramMarker(diagram)}`}`);
   }
   return k.act.labels(n, [LABELS.parkedChef, LABELS.approved], [LABELS.inPass]);
 }
