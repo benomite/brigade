@@ -23,7 +23,8 @@ const SKETCHES_ARE = "These are sketches. Nothing is coded until you choose.";
 const RECOMMENDED = "Recommended";
 const FULL_REVIEW = "Full review";
 const BACK_TO_THE_DIAGRAM = "Back to the diagram";
-const SIDES = /** @type {const} */ ({ before: "Before", after: "After", both: "Both" });
+/** @param {"before" | "after" | "both"} which */
+const nameOfSide = (which) => which.charAt(0).toUpperCase() + which.slice(1);
 const MARKS = { added: "+ new", removed: "removed", changed: "changed" };
 const LEGEND = "Thick outline: changed. + new: added by the delivery. Dashed and struck through: removed.";
 const WHY_FIRST = "The first answer approves the delivery; each other answer sends it back with that answer as your words.";
@@ -223,7 +224,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const names = new Map(side.parts.map((part) => [part.id, part.name]));
     const apart = side.links.filter((link) => Math.abs(side.parts.findIndex((part) => part.id === link.from) - side.parts.findIndex((part) => part.id === link.to)) !== 1);
     const wrap = el("div", "revue-schema-cote");
-    wrap.append(el("h2", undefined, SIDES[which]), row);
+    wrap.append(el("h2", undefined, nameOfSide(which)), row);
     if (apart.length > 0) wrap.append(el("p", "revue-schema-liens", apart.map((link) => `${names.get(link.from)} → ${names.get(link.to)}`).join("\n")));
     return wrap;
   }
@@ -238,7 +239,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     }
     const toggle = el("div", "revue-bascule");
     for (const which of /** @type {("before" | "after" | "both")[]} */ (phone ? ["before", "after"] : ["before", "after", "both"])) {
-      const choice = key(SIDES[which], () => ((shownSide = which), drawDiagram(diagram), draw()), which === shownSide ? "recommande" : "secondaire");
+      const choice = key(nameOfSide(which), () => ((shownSide = which), drawDiagram(diagram), draw()), which === shownSide ? "recommande" : "secondaire");
       choice.ariaPressed = String(which === shownSide);
       toggle.append(choice);
     }
@@ -430,7 +431,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
 
   /**
    * @param {"approve" | "send-back" | "choose" | "others" | DesignAnswer | null} what
-   * @param {string} [chosen] the question's answer the chef pressed, sent as the words of a send-back
+   * @param {string} [chosen]
    */
   async function submit(what, chosen) {
     const text = [chosen, field.value.trim()].filter((one) => one !== undefined && one !== "").join(": ");
