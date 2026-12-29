@@ -4,6 +4,7 @@ import { chmodSync, existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileS
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test } from "node:test";
+import { WITHOUT_POSIX } from "./helpers/posix.ts";
 import { playerInFile, stepOfBinding } from "../src/play.ts";
 
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
@@ -22,7 +23,7 @@ function projectWith(bindings: string[], files: Record<string, string> = {}) {
   return { root, dossier, player, project: { nom: "p", dossier, base: "main" }, worktree: join(root, "repo-wt", "play") };
 }
 
-describe("launching the current build from the Play binding", () => {
+describe("launching the current build from the Play binding", { skip: WITHOUT_POSIX }, () => {
   test("a declared command runs in a fresh worktree of the base branch's head, after its setup, and the commit is kept", async () => {
     const { dossier, player, project, worktree } = projectWith(["- **Setup worktree** : `setup.sh <n> <WT>`", "- **Play** : `play.sh now`"], {
       "setup.sh": 'echo "$2" > setup-ran',

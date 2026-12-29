@@ -85,3 +85,7 @@
   #feuille h4,
   #feuille .numero { font-size: var(--taille-intertitre); }
 }
+.tokens-list { display: flex; flex-direction: column; gap: var(--pas-1); margin: 0; padding: 0; list-style: none; }
+.tokens-list li { display: flex; align-items: center; gap: var(--pas-2); }
+.tokens-list .tokens-count { margin-left: auto; }
+.tokens-list .tokens-total { font-weight: 600; }

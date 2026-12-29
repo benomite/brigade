@@ -98,7 +98,7 @@ test("on opening a project, the row is not scrolled to the column of a large car
   const document = { createElement: (tag: string) => Object.assign(new Fake(tag), { scrollLeft: 0, scrollTop: 0 }), activeElement: null };
   const held = new Map<string, unknown>([["p", { tableau: { rail: { colonnes: [] }, kitchenBoard: odd }, a: 0 }]]);
   const env = {
-    document, rail, tabOf: () => "rail", RAIL: "rail", heldOnes: held, outsideLines: new Map(), stale: new Map(), waitsOfRail: new Map(),
+    document, rail, tokensBand: { lire: () => undefined, element: new Fake("section") }, tabOf: () => "rail", RAIL: "rail", heldOnes: held, outsideLines: new Map(), stale: new Map(), waitsOfRail: new Map(),
     alertOfKitchen: Object.assign(new Fake("div"), { hidden: true }), block: (tag: string, text: string) => Object.assign(new Fake(tag), { textContent: text }), button: () => new Fake("button"),
     itselfLit: () => true, markRead: () => undefined, closeCard: () => undefined, openOne: () => undefined, phoneSeen: () => undefined, setCooking: () => undefined,
     renderCardOfOthers: () => new Fake("li"), readOnlyOf: () => undefined, unfoldsOf: () => new Set(), foldsOfTodo: new Map(), followBoardCard: () => undefined, freshness: () => [], signStale: () => [],
