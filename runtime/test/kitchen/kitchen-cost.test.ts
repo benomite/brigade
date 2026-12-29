@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { engine } from "../../src/engine/index.ts";
 import { recordCost, spentLabel, tokensOfLabel } from "../../src/kitchen/run-cost.ts";
-import { readTokenRecords, tokenLedgerFile } from "../../src/kitchen/token-ledger.ts";
+import { readTokenRecords, tokenLedgerFile } from "../../src/tokens/token-ledger.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { gitCli } from "../../src/kitchen/kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
@@ -15,7 +15,7 @@ import { ENV_GIT } from "../outils.ts";
 import type { Finished, Kind } from "../../src/kitchen/runs.ts";
 
 const ticket = (labels: string[]) => ({ number: 7, title: "t", body: "", open: true, created: "", labels, trusted: true });
-const ledger = join(mkdtempSync(join(tmpdir(), "ledger-")), "tokens.jsonl");
+const ledger = mkdtempSync(join(tmpdir(), "ledger-"));
 const turn = (usage: object) => JSON.stringify({ type: "result", result: "x", usage });
 
 test("a stream's tokens are the input, output and cache writes of each turn, never the cache reads, and a broken line counts for nothing", () => {
@@ -85,7 +85,7 @@ test("every finished run is recorded once, by role, ticket and engine; the comma
     writeFileSync(join(dir, "stream.jsonl"), `${turn({ output_tokens: tokens })}\n`);
     const run = { kind, issue, started, name: issue === null ? kind : `${kind}-${issue}`, dir, engine: "claude-subscription" } as Finished;
     const found = issue === null ? undefined : { ...ticket(issue === 7 ? labels : []), number: issue, title };
-    await recordCost(run, found, act, file, () => {});
+    await recordCost(run, found, act, state, () => {});
     return run;
   };
   await finish("cook", 7, 1, 10_000);
@@ -99,7 +99,7 @@ test("every finished run is recorded once, by role, ticket and engine; the comma
   assert.equal(records.length, 6);
   assert.deepEqual(records.filter((one) => one.issue === null).map(({ role, engine, tokens }) => ({ role, engine, tokens })), [{ role: "manager", engine: "claude-subscription", tokens: 700 }]);
   assert.equal(records.find((one) => one.issue === 8)?.role, "closer");
-  const printed = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/kitchen/tokens.ts"), "demo", "7"], { env: { ...process.env, BRIGADE_STATION_DIR: station }, encoding: "utf8" });
+  const printed = spawnSync(process.execPath, [join(import.meta.dirname, "../../src/tokens/tokens.ts"), "demo", "7"], { env: { ...process.env, BRIGADE_STATION_DIR: station }, encoding: "utf8" });
   assert.deepEqual(JSON.parse(printed.stdout), { ticket: 7, roles: { cook: 30_000, pass: 5000, manager: 1000, supervisor: 0, closer: 0 }, total: 36_000 });
   assert.deepEqual(labels.filter((label) => label.startsWith("spent:")), ["spent:36k"]);
 });

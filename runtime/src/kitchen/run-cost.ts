@@ -1,7 +1,5 @@
-import { existsSync, readFileSync } from "node:fs";
 import { engineOfRun, type Finished } from "./runs.ts";
-import { isClosing } from "../shared/index.ts";
-import { recordTokens, type Role } from "./token-ledger.ts";
+import { recordRunTokens, type Ticket } from "../tokens/index.ts";
 const SPENT = /^spent:(\d+(?:\.\d)?)([km])$/;
 
 export function spentLabel(tokens: number): string {
@@ -23,16 +21,11 @@ async function writeEngine(run: Finished, labels: readonly string[], act: Act): 
   await act.labels(run.issue as number, [next], old);
 }
 
-type Costed = { labels: string[]; title?: string; body?: string };
 type Act = { labels: (issue: number, add: string[], remove?: string[]) => Promise<unknown> };
-const roleOf = (run: Finished, ticket: Costed | undefined): Role => (run.kind === "cook" && ticket !== undefined && isClosing(ticket) ? "closer" : run.kind);
-export async function recordCost(run: Finished, ticket: Costed | undefined, act: Act, ledger: string, log: (line: string) => void): Promise<void> {
-  const labels = ticket?.labels;
+export async function recordCost(run: Finished, ticket: Ticket | undefined, act: Act, state: string, log: (line: string) => void): Promise<void> {
   try {
-    const stream = `${run.dir}/stream.jsonl`;
-    const engine = engineOfRun(run.engine);
-    const spent = existsSync(stream) ? engine.readQuota(readFileSync(stream, "utf8")) : 0;
-    recordTokens(ledger, { run: `${run.started}-${run.name}`, at: Date.now(), role: roleOf(run, ticket), issue: run.issue, engine: engine.id, tokens: spent });
+    const spent = recordRunTokens(state, run, ticket, engineOfRun(run.engine));
+    const labels = ticket?.labels;
     if (run.issue === null || labels === undefined) return;
     if (run.kind === "cook" && run.engine !== undefined) await writeEngine(run, labels, act);
     if (spent === 0) return;
