@@ -84,9 +84,9 @@ if (import.meta.main) {
   const serve = projectTurns(log);
   async function turnOf(name: string, served: Served): Promise<void> {
     try {
+      await served.lock.check();
       const refusal = await served.readBase();
       if (refusal !== null) { refusals.set(name, refusal); causes.set(name, "station-not-allowed"); return; }
-      await served.lock.check();
       await served.kitchen.turn(); failures.delete(name);
     } catch (error) {
       const message = (error as Error).message, turns = (failures.get(name)?.message === message ? failures.get(name)!.turns : 0) + 1;
