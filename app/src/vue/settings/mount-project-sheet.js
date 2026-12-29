@@ -2,7 +2,7 @@
 
 import { openProjectSheet } from "./project-sheet.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 
 /**
  * @param {Fabrique} doc

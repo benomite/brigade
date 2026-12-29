@@ -1,7 +1,7 @@
 // @ts-check
-import { hover } from "../bricks.js";
+import { hover } from "../components/hover/hover.js";
 import { setTheRepositoryHeldOfProject } from "../install-project/repository-held.js";
-import { CANCEL, READ_OF } from "../lexicon.js";
+import { CANCEL, READ_OF } from "../lexicon/lexicon.js";
 import { inMovement, holdTheMove } from "./move-of-kitchen.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */

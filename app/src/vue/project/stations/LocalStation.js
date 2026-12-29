@@ -1,13 +1,14 @@
 // @ts-check
 
-import { block, hover } from "../../bricks.js";
+import { created } from "../../components/element/element.js";
+import { hover } from "../../components/hover/hover.js";
 import { lineError } from "../../components/line-error/line-error.js";
 import { rowOfSetting, saysOfSetting } from "../../components/setting/setting.js";
 import { nameOf, WORDS } from "../../stations/engines.js";
-import { levelOf } from "../../components/levels/levels.js";
-import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon.js";
+import { levelOf } from "../../levels/levels.js";
+import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon/lexicon.js";
 
-/** @typedef {import("../../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../../projects/projects.ts").FoldersOfTheStation} Folders */
 /** @typedef {Pick<import("../../../stations/stations.ts").StationVue, "id" | "nom" | "max">} Station */
 /** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../stations/engines.js").EngineShown[] }} EnginesOffered */
@@ -36,11 +37,11 @@ function row(doc, { nom: name, cle: key, niveau: level, valeur: value, controle:
  * @param {StateOfTheStationLocale} etat
  */
 function folders(doc, { projet: project, dossiers: readOnes }) {
-  if (readOnes === undefined) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [block(doc, "span", READING)] })];
+  if (readOnes === undefined) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [created(doc, "span", READING)] })];
   if ("refus" in readOnes) return [row(doc, { nom: "folders", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [lineError(doc, NOT_REACHED("folders"), [readOnes.refus, readOnes.detail ?? ""].filter(Boolean).join(", "))] })];
   return [
-    row(doc, { nom: "clone folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [block(doc, "span", readOnes.clone, "mono"), hover(doc, CLONE(project))] }),
-    row(doc, { nom: "worktrees folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [block(doc, "span", readOnes.worktrees, "mono"), hover(doc, WORKTREES(project))] }),
+    row(doc, { nom: "clone folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [created(doc, "span", readOnes.clone, "mono"), hover(doc, CLONE(project))] }),
+    row(doc, { nom: "worktrees folder", cle: "dossier", niveau: levelOf(doc, "dossier"), valeur: [created(doc, "span", readOnes.worktrees, "mono"), hover(doc, WORKTREES(project))] }),
   ];
 }
 
@@ -51,7 +52,7 @@ function folders(doc, { projet: project, dossiers: readOnes }) {
 function connection(doc, station) {
   const max = station?.max ?? null;
   const seenOne = max === null ? { dit: station === undefined ? READING : CONNECTION_KILLS, survol: CONNECTION_KILLS_HOVER } : CONNECTION[max];
-  const value = block(doc, "span", seenOne.dit);
+  const value = created(doc, "span", seenOne.dit);
   if (max !== null) value.dataset.etat = max;
   return row(doc, { nom: "Claude connection", cle: "claude", niveau: levelOf(doc, "claude"), valeur: [value, ...(station === undefined ? [] : [hover(doc, seenOne.survol)])], controle: [] });
 }
@@ -78,7 +79,7 @@ function engines(doc, { moteurs: offered, moteurDit: said }, { moteur: change = 
     return field;
   };
   const row2 = (/** @type {string} */ nom, /** @type {string} */ shown, /** @type {any} */ control, /** @type {any[]} */ dessous = []) =>
-    row(doc, { nom, cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: [block(doc, "span", shown)], controle: [control], dessous });
+    row(doc, { nom, cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: [created(doc, "span", shown)], controle: [control], dessous });
   const others = [{ value: "", text: WORDS.aucun }, ...offered.offerts.filter((one) => one.id !== offered.choix && (one.lacks === undefined || one.id === offered.secours)).map((one) => ({ value: one.id, text: one.name }))];
   return [
     row2("engine", nameOf(offered.offerts, offered.choix), select("engine", all, offered.choix, (value) => change({ engine: value }))),

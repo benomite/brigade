@@ -16,6 +16,9 @@
     <link rel="stylesheet" href="/src/vue/components/switch/switch.css" />
     <link rel="stylesheet" href="/src/vue/components/setting/setting.css" />
     <link rel="stylesheet" href="/src/vue/components/screen-change/screen-change.css" />
+    <link rel="stylesheet" href="/src/vue/components/hover/hover.css" />
+    <link rel="stylesheet" href="/src/vue/components/action-button/action-button.css" />
+    <link rel="stylesheet" href="/src/vue/components/folded/folded.css" />
     <link rel="stylesheet" href="/src/vue/vue.css" />
     <style>
       body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
@@ -32,9 +35,13 @@
   <body>
     <h1>Components</h1>
     <div id="components">
+      <section data-component="action-button"><h2>action-button</h2></section>
       <section data-component="button"><h2>button</h2></section>
       <section data-component="card"><h2>card</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
+      <section data-component="element"><h2>element</h2></section>
+      <section data-component="folded"><h2>folded</h2></section>
+      <section data-component="hover"><h2>hover</h2></section>
       <section data-component="kitchen-stopped"><h2>kitchen-stopped</h2></section>
       <section data-component="levels"><h2>levels</h2></section>
       <section data-component="line-empty"><h2>line-empty</h2></section>
@@ -42,10 +49,16 @@
       <section data-component="pill"><h2>pill</h2></section>
       <section data-component="role-mark"><h2>role-mark</h2></section>
       <section data-component="screen-change"><h2>screen-change</h2></section>
+      <section data-component="sentence"><h2>sentence</h2></section>
       <section data-component="setting"><h2>setting</h2></section>
       <section data-component="switch"><h2>switch</h2></section>
     </div>
     <script type="module">
+      import { buttonAction } from "/src/vue/components/action-button/action-button.js";
+      import { created } from "/src/vue/components/element/element.js";
+      import { folded } from "/src/vue/components/folded/folded.js";
+      import { hover } from "/src/vue/components/hover/hover.js";
+      import { sentence } from "/src/vue/components/sentence/sentence.js";
       import { button, KINDS } from "/src/vue/components/button/button.js";
       import { card } from "/src/vue/components/card/card.js";
       import { heldCardOf } from "/src/vue/components/card/held.js";
@@ -78,6 +91,33 @@
         created.append(...items);
         return created;
       };
+
+      show("action-button", "plain", buttonAction(document, "Answer", none));
+      show("action-button", "recommended", buttonAction(document, "Launch", none, { recommande: true }));
+      show("action-button", "danger", buttonAction(document, "Stop", none, { sorte: "danger" }));
+      show("action-button", "with a price, on hover", buttonAction(document, "Launch", none, { recommande: true, prix: "about 3 dollars" }));
+      show("action-button", "zero price, no hover", buttonAction(document, "Launch", none, { prix: 0 }));
+
+      show("element", "tag only", created(document, "p"));
+      show("element", "with text", created(document, "p", "Some text"));
+      show("element", "with text and class", created(document, "p", "Some mono text", "mono"));
+
+      const inRail = (element) => {
+        const rail = document.createElement("div");
+        rail.id = "rail";
+        rail.append(element);
+        return rail;
+      };
+      show("folded", "closed", inRail(folded(document, { titre: "History", resume: "3 entries" }, [created(document, "p", "The first entry.")])));
+      show("folded", "open", inRail(folded(document, { titre: "History", resume: "3 entries", ouvert: true }, [created(document, "p", "The first entry.")])));
+
+      const opened = hover(document, "What this setting does");
+      opened.dispatchEvent(new Event("mouseenter"));
+      show("hover", "closed", hover(document, "What this setting does"));
+      show("hover", "open", opened);
+
+      show("sentence", "plain", sentence(document, "p", "The kitchen is cooking."));
+      show("sentence", "with code", sentence(document, "p", "Add the label `fire` to the ticket."));
 
       for (const kind of KINDS) {
         show("button", kind, button(document, "Answer", none, { sorte: kind }), button(document, "Large", none, { sorte: kind, grand: true }), button(document, "Cut short", none, { sorte: kind, coupe: true }));

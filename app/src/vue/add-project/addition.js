@@ -1,15 +1,17 @@
-// @ts-check L'écran « Add a project » : il ne fait que choisir le dépôt. La liste des dépôts du compte GitHub de cet ordinateur — les siens et ceux de ses organisations, les plus récemment poussés d'abord (`depotsDuChef`, projects/github.ts) —, un champ qui la filtre, et de quoi coller le lien ou le `owner/name` d'un dépôt public qui n'est pas à lui. Un clic sur l'un l'ouvre — sa copie reprise ou clonée par le runtime, le projet ajouté à la colonne de gauche (first-launch.ts) —, et la vue passe à sa page. Ni dossier, ni branche : celle d'intégration est la branche par défaut que GitHub donne du dépôt. Ce module ne touche pas `document` : il reçoit de quoi créer un élément (bricks.js), et rend des éléments.
+// @ts-check
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { ADD_ONE_PROJECT, READ_OF, NOT_REACHED, RETRY } from "../lexicon.js";
+import { ADD_ONE_PROJECT, READ_OF, NOT_REACHED, RETRY } from "../lexicon/lexicon.js";
 import { setTheAccount, ITSELF_CONNECT } from "./account.js";
 import { actions, buttonOfThePage, connectionSaid } from "./connection.js";
 import { filter } from "./step-project.js";
 import { setTheAccountOfGitLab, SIGN_IN_GITLAB, SIGNING_IN_GITLAB } from "./gitlab.js";
 import { NAMES_OF_PROVIDERS, otherOf } from "./services.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../first-launch.ts").Opening} Opened */
 /** @typedef {import("../../first-launch.ts").Progress} Progress */
 /** @typedef {import("./services.js").Provider} Provider */

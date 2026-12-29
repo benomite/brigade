@@ -1,8 +1,4 @@
 /**
- * Les flèches et ⌫ modifiées : xterm les envoie en `CSI 1;<mod>` ou en `DEL` nu, que le shell et
- * `claude` écrivent au lieu d'agir. Elles partent comme les lignes de commande les lisent : mot
- * (`ESC b`/`ESC f`), début et fin de ligne (`^A`/`^E`), effacement d'un mot (`ESC DEL`) ou jusqu'au
- * début de ligne (`^U`). Shift seul n'a pas de sélection à étendre : la flèche part nue.
  * @param {{ key: string; shiftKey: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }} touche
  * @returns {string | undefined} ce qui est écrit, ou rien quand la touche reste à xterm
  */
@@ -23,7 +19,6 @@ export function displace({ key, shiftKey, altKey = false, ctrlKey = false, metaK
 }
 
 /**
- * Les lignes que la molette fait défiler : un trackpad les dit en pixels, une souris en lignes, ou en pages.
  * @param {{ deltaY: number; deltaMode: number }} wheel
  * @param {{ cellHeight: number; rows: number }} terminal
  * @returns {number} positif vers le bas, comme `deltaY`
@@ -34,10 +29,6 @@ export function linesOfWheel({ deltaY, deltaMode }, { cellHeight, rows }) {
 }
 
 /**
- * Copier et coller dans un terminal, hors d'un Mac. Sur un Mac, Cmd+C et Cmd+V passent par le menu
- * Édition, et Ctrl+C reste au shell. Ailleurs, Ctrl est la touche des deux : comme le Terminal de
- * Windows, Ctrl+Shift+C copie, Ctrl+C copie quand du texte est sélectionné — sans sélection, il
- * interrompt —, et Ctrl+V comme Ctrl+Shift+V collent.
  * @param {{ key: string; shiftKey: boolean; altKey?: boolean; ctrlKey?: boolean; metaKey?: boolean }} touche
  * @param {{ mac: boolean; selection: boolean }} contexte
  * @returns {"copier" | "coller" | undefined} le geste, ou rien quand la touche reste à xterm

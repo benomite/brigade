@@ -1,5 +1,5 @@
 // @ts-check
-import { block } from "../bricks.js";
+import { created } from "../components/element/element.js";
 import { questionsOfCards } from "./questions-of-cards.js";
 import { card as cardOfTheBoard } from "../components/card/card.js";
 import { FIELD_OF_CARD } from "../components/card/todo.js";
@@ -33,7 +33,7 @@ export function holdTheCardsResolved(env) {
     const before = [...cardItem.children].find(({ className }) => className === "resolue-entre-temps");
     if (said === undefined) return before?.remove();
     if (before !== undefined) return void (before.textContent = said);
-    const line = block(document, "p", said, "resolue-entre-temps");
+    const line = created(document, "p", said, "resolue-entre-temps");
     const sentence = [...cardItem.children].find(({ className }) => className === "phrase");
     if (sentence === undefined) cardItem.append(line);
     else sentence.after(line);
@@ -64,8 +64,8 @@ export function holdTheCardsResolved(env) {
       cardItem.dataset.form = "kept";
       cardItem.ariaLabel = `your answer to #${ticket}, kept after its card left TODO`;
       const asked = questionsOfDrafts.get(key);
-      if (asked != null) cardItem.append(block(document, "p", asked, "question-carte"));
-      const sentence = block(document, "div", "", "phrase");
+      if (asked != null) cardItem.append(created(document, "p", asked, "question-carte"));
+      const sentence = created(document, "div", "", "phrase");
       const input = Object.assign(document.createElement("textarea"), { value: text, rows: 2, ariaLabel: `your text for #${ticket}` });
       input.dataset.cle = key;
       input.dataset.champ = FIELD_OF_CARD;

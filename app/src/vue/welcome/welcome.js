@@ -1,9 +1,9 @@
 // @ts-check
 import { button } from "../components/button/button.js";
-import { THIS_COMPUTER } from "../lexicon.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 import { connectionSaid } from "../add-project/connection.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../bridge.d.ts").Prerequisites} Prerequisites */
 /** @typedef {import("../bridge.d.ts").StateOfPrerequisite} StateOfPrerequisite */
 /** @typedef {import("../../account/connection-github.ts").StartOfConnection} StartOfConnection */

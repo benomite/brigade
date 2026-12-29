@@ -1,11 +1,12 @@
 // @ts-check
 
-import { buttonAction, created } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { THIS_COMPUTER, RECORDING } from "../lexicon.js";
+import { THIS_COMPUTER, RECORDING } from "../lexicon/lexicon.js";
 import { OUTSIDE_LINE_SINCE } from "./choice-station.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../stations/stations.ts").StationVue} StationVue */
 /** @typedef {{ cle: string, nom: string, horsLigne: boolean, recommande: boolean, hote?: string, absente?: string }} Choice */
 

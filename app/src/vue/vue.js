@@ -15,7 +15,7 @@ import { openCardOf } from "./components/card/opened.js";
 import { conversationsOfCards } from "./sheet/conversations.js";
 import { readActions } from "./sheet/actions.js";
 import { heldCardOf } from "./components/card/held.js";
-import { keepTheKeyboard } from "./keep-the-keyboard.js";
+import { keepTheKeyboard } from "./keyboard/keep-the-keyboard.js";
 import { holdTheDesignReview } from "./design-review/open-design.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card/todo-answer.js";
@@ -41,17 +41,17 @@ import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
 import { hourShort } from "./rail/age-of-rail.js";
 import { holdTheKitchen } from "./kitchen/hold-the-kitchen.js";
 import { holdTheKnowledgeOfProjects } from "./know-how/hold-the-know-how-of-projects.js";
-import { findAgainTheTerminals } from "./terminals-found-again.js";
+import { findAgainTheTerminals } from "./terminal/terminals-found-again.js";
 import { forgetThePhone } from "./connection-github/phone-forgotten.js";
 import { holdTheOpening } from "./project/hold-the-opening.js";
 import { holdTheAddition } from "./add-project/hold-the-addition.js";
 import { holdTheOpeningOfProject } from "./project/hold-the-opening-of-project.js";
 import { holdTheHome, colorOfTheHome } from "./home/hold-the-home.js";
 import { holdTheDemo } from "./demo/demo.js";
-import { tabMemory } from "./tab-memory.js";
+import { tabMemory } from "./tab-memory/tab-memory.js";
 import { reasonOfTheFailure } from "./rail/reason-of-failure.js";
-import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
-import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT } from "./lexicon.js";
+import { displace, linesOfWheel, pressedPapers } from "./terminal/terminal-keys.js";
+import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT } from "./lexicon/lexicon.js";
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
@@ -376,9 +376,9 @@ function show() {
         ]),
   );
   /**
- * @param {string} title
- * @param {number | undefined} id
- */
+   * @param {string} title
+   * @param {number | undefined} id
+   */
   const terminal = (title, id) => tab(title, () => showARight(id), current !== undefined && (id === undefined ? right === undefined || right.terminal.genre === "second" : id === right?.terminal.id));
   tabsTerminals.replaceChildren(
     ...(current === undefined

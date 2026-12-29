@@ -1,6 +1,6 @@
 // @ts-check
 import { HERE, choiceOfStation } from "../stations/choice.js";
-import { THIS_COMPUTER } from "../lexicon.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 import { isListed } from "../projects-served/hold-the-projects-served-here.js";
 import { addTheStation, holdTheRequestsOfStation, setTheRequestOfStation } from "./install-project.js";
 

@@ -6,7 +6,7 @@ import { setAddition } from "./projects/ProjectsBlock.js";
 import { setTheLooks } from "../todo/look.js";
 import { lineOfReading, nameOf, notRead, readingOf, setTheHead } from "./home.js";
 import { setTheTodo, whatAwaitingYou } from "../kitchen/kitchen.js";
-import { NOT_STILL } from "../lexicon.js";
+import { NOT_STILL } from "../lexicon/lexicon.js";
 import { STOPPED_ROW, kitchenStopped, setKitchenStopped, stoppedHere } from "../components/kitchen-stopped/kitchen-stopped.js";
 import { chipsOf, servicesOf, usesGitLab } from "../add-project/services.js";
 

@@ -1,11 +1,8 @@
 // @ts-check
-// « To look at (N) » next to the TODO, outside the columns: what the pass merged on its proof, which the chef looks at afterwards
-// (board/look-github.ts). A card blocks nothing and is counted nowhere: the ticket and the merged delivery as links, the screens before
-// and after (components/screen-change/, as the design review shows them), `Dismiss` (one gesture) and a remark field that files a new ticket. Text is set as text, never as HTML. This module does
-// not touch `document`: it receives what creates an element; the screens are read once per card and kept.
+import { created } from "../components/element/element.js";
 import { button } from "../components/button/button.js";
 import { screenChange } from "../components/screen-change/screen-change.js";
-import { RETRY } from "../lexicon.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../../../../runtime/src/shared/to-look-at.ts").ToLookAt} ToLookAt */
 /** @typedef {import("../../../../runtime/src/shared/to-look-at.ts").LookSent} LookSent */
@@ -22,25 +19,21 @@ const UNCERTAIN = "GitHub did not confirm it. It may have been sent: sending it 
 /** @type {Map<string, Promise<Seen>>} */
 const screensKept = new Map();
 
-/** @param {any} doc @param {string} tag @param {Record<string, unknown>} props @param {string} [text] */
-const made = (doc, tag, props, text) => Object.assign(doc.createElement(tag), props, text === undefined ? {} : { textContent: text });
-
 /** @param {any} doc @param {string} address @param {string} text */
 function link(doc, address, text) {
-  const one = made(doc, "a", { className: "a-regarder-lien" }, text);
+  const one = created(doc, "a", text, "a-regarder-lien");
   if (URL.parse(address)?.protocol === "https:") Object.assign(one, { href: address, target: "_blank", rel: "noopener noreferrer" });
   return one;
 }
 
 /** @param {any} doc @param {ToLookAt} card @param {Seen} seen @param {boolean} phone */
 function screensOf(doc, card, seen, phone) {
-  const gallery = made(doc, "div", { className: "a-regarder-images" });
+  const gallery = created(doc, "div", undefined, "a-regarder-images");
   const screens = "refused" in seen || seen.kind !== "review" ? [] : seen.screens;
   for (const screen of screens) gallery.append(screenChange(doc, { screen, phone }));
-  // The screens could not be read from the repository: the images the kitchen's comment shows are links, and the reason is said.
   if (screens.length === 0) {
-    if ("refused" in seen) gallery.append(made(doc, "p", { className: "a-regarder-image-illisible" }, `The screens were not read: ${seen.refused}`));
-    else gallery.append(made(doc, "p", { className: "a-regarder-explication" }, card.said));
+    if ("refused" in seen) gallery.append(created(doc, "p", `The screens were not read: ${seen.refused}`, "a-regarder-image-illisible"));
+    else gallery.append(created(doc, "p", card.said, "a-regarder-explication"));
     for (const { label, url } of card.images) gallery.append(link(doc, url, label === "" ? "image" : label));
   }
   return gallery;
@@ -56,27 +49,27 @@ function screensOf(doc, card, seen, phone) {
  */
 export function setTheLooks(doc, { cartes: cards, projet: project, lire: read, ecarter: dismiss, remarquer: remark, brouillons: drafts, deplie: unfolded = false, deplier: unfold, telephone: phone = false }) {
   if (cards.length === 0) return undefined;
-  const section = made(doc, "details", { className: "replie a-regarder" });
+  const section = created(doc, "details", undefined, "replie a-regarder");
   if (unfolded) section.open = true;
   section.addEventListener("toggle", () => unfold?.(section.open === true));
-  section.append(made(doc, "summary", { className: "" }, summaryOf(cards.length)), made(doc, "p", { className: "a-regarder-explication" }, EXPLAIN));
-  const list = made(doc, "ol", { className: "" });
+  section.append(created(doc, "summary", summaryOf(cards.length)), created(doc, "p", EXPLAIN, "a-regarder-explication"));
+  const list = created(doc, "ol");
   for (const card of cards) {
     const key = `${project}#${card.ticket}`;
-    const item = made(doc, "li", { className: "carte-a-regarder" });
+    const item = created(doc, "li", undefined, "carte-a-regarder");
     item.dataset.ticket = String(card.ticket);
-    const head = made(doc, "p", { className: "a-regarder-entete" });
-    head.append(link(doc, card.url, `#${card.ticket}`), " ", made(doc, "span", { className: "a-regarder-titre" }, card.titre), " — ", link(doc, card.prUrl, `PR #${card.pr}`), " merged");
-    const screens = made(doc, "div", { className: "" });
+    const head = created(doc, "p", undefined, "a-regarder-entete");
+    head.append(link(doc, card.url, `#${card.ticket}`), " ", created(doc, "span", card.titre, "a-regarder-titre"), " — ", link(doc, card.prUrl, `PR #${card.pr}`), " merged");
+    const screens = created(doc, "div");
     const kept = `${key}@${card.hash}`;
     const reading = screensKept.get(kept) ?? screensKept.set(kept, read(card.ticket).catch((error) => ({ refused: error instanceof Error ? error.message : String(error) }))).get(kept);
     void reading?.then((seen) => {
       if ("refused" in seen) screensKept.delete(kept);
       screens.replaceChildren(screensOf(doc, card, seen, phone));
     });
-    const state = made(doc, "p", { className: "a-regarder-etat" });
+    const state = created(doc, "p", undefined, "a-regarder-etat");
     state.setAttribute("role", "status");
-    const field = Object.assign(made(doc, "textarea", { className: "a-regarder-remarque" }), { value: drafts.get(key) ?? "", rows: 3, placeholder: "A remark files a new ticket" });
+    const field = Object.assign(created(doc, "textarea", undefined, "a-regarder-remarque"), { value: drafts.get(key) ?? "", rows: 3, placeholder: "A remark files a new ticket" });
     field.setAttribute("aria-label", `Remark on #${card.ticket}`);
     field.addEventListener("input", () => void drafts.set(key, field.value));
     const sendRemark = button(doc, SEND_REMARK, undefined);

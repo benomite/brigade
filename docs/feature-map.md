@@ -197,4 +197,4 @@ Every component of the interface in all its states, on one page.
 
 - Reach: not a user screen; the gallery's page of components.
 - Screens: `components`
-- Tests: `app/test/bricks.test.ts`, `app/test/skin.test.ts`
+- Tests: `app/test/hover.test.ts`, `app/test/action-button.test.ts`, `app/test/skin.test.ts`

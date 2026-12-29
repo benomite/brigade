@@ -1,9 +1,11 @@
 // @ts-check
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { lineError } from "../components/line-error/line-error.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../projects/request.ts").AccessBlocked} Access */
 /** @typedef {import("../../projects/request.ts").FailureOfWorktree} Failure */
 /** @typedef {import("../../projects/request.ts").Refusal} Refusal */

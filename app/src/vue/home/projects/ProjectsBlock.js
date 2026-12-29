@@ -1,9 +1,6 @@
 // @ts-check
-// Le bloc des projets de l'accueil : son titre avec « Add a project » à sa droite, et dessous une ligne par projet,
-// posée par `poserAccueil`.
-// Il ne touche pas `document` : la vue lui donne une fabrique (bricks.js) et le contenu à poser.
 
-/** @typedef {import("../../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../../components/element/element.js").Fabrique} Fabrique */
 
 export const TITLE = "Projects";
 
@@ -24,7 +21,6 @@ export function setBlockOfProjects(doc, content) {
   return root;
 }
 
-// Le bouton d'ajout, à droite du titre ; aucun, la place reste vide (un téléphone n'ajoute pas de projet).
 /** @param {any} root @param {any} [button] */
 export function setAddition(root, button) {
   root.children[0].children[1].replaceChildren(...(button === undefined ? [] : [button]));

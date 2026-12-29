@@ -1,5 +1,6 @@
 // @ts-check
-import { block, folded } from "../bricks.js";
+import { created } from "../components/element/element.js";
+import { folded } from "../components/folded/folded.js";
 import { lineError } from "../components/line-error/line-error.js";
 
 export const AT_PHONE = "GitHub was reached, and did not give this project's queue as the app expects. This phone tries again every 30 s.";
@@ -10,7 +11,7 @@ export const AT_PHONE = "GitHub was reached, and did not give this project's que
  */
 export function olderKitchen(document, older) {
   const fold = document.createElement("details");
-  fold.append(block(document, "summary", older.line), block(document, "p", older.detail));
+  fold.append(created(document, "summary", older.line), created(document, "p", older.detail));
   return fold;
 }
 
@@ -19,7 +20,7 @@ export function olderKitchen(document, older) {
  * @param {{ line: string, detail: string }} refusal
  */
 export function refusedKitchen(document, refusal) {
-  return folded(document, { titre: refusal.line, resume: "" }, [block(document, "p", refusal.detail)]);
+  return folded(document, { titre: refusal.line, resume: "" }, [created(document, "p", refusal.detail)]);
 }
 
 /**

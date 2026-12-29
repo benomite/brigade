@@ -1,9 +1,9 @@
 // @ts-check
 
 import { button } from "../components/button/button.js";
-import { created } from "../bricks.js";
+import { created } from "../components/element/element.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../projects/request.ts").AccessBlocked} Access */
 /** @typedef {import("../../projects/request.ts").Refusal} Refusal */
 /** @typedef {import("../../projects/request.ts").FailureOfClone} Clone */

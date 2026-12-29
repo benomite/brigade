@@ -1,6 +1,6 @@
 // @ts-check
 import { hourShort } from "./age-of-rail.js";
-import { THIS_COMPUTER } from "../lexicon.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 
 /**
  * @param {{ createElement(tag: string): any }} doc

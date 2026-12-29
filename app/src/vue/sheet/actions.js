@@ -1,8 +1,8 @@
 // @ts-check
 
 import { lineError } from "../components/line-error/line-error.js";
-import { buttonAction } from "../bricks.js";
-import { READ_OF, NOT_REACHED } from "../lexicon.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { READ_OF, NOT_REACHED } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 /** @typedef {import("../../facts.ts").Card} Card */

@@ -3,7 +3,7 @@ import { seenOfTheCard } from "../components/card/todo.js";
 import { button } from "../components/button/button.js";
 import { nameOf } from "./home.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ projet: string, ticket: number, todo: import("../../card-todo.ts").CardOfTodo }} Card */
 
 export const BACK = "Back to Home";

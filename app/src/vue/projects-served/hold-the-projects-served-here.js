@@ -1,5 +1,5 @@
 // @ts-check
-import { NOT_REACHED, THIS_COMPUTER } from "../lexicon.js";
+import { NOT_REACHED, THIS_COMPUTER } from "../lexicon/lexicon.js";
 import { holdTheProjectsServed, setTheProjectsServed } from "./projects-served.js";
 
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */

@@ -1,12 +1,7 @@
 // @ts-check
-// The kanban of a project on the new kitchen: the six columns the main process reads from the GitHub labels alone
-// (board/kitchen-board.ts) — Backlog, Ready, Cooking, Pass, Parked, Served —, drawn in place of the plan of the kitchen
-// (kitchen/kitchen.js). The columns have no color; a card is components/card, placed in the order the main process gives.
-// No station: the kitchen writes none. This module does not touch `document`: it receives what creates an element — the
-// view gives its own, the tests a fake.
 
 import { card, holderOption } from "../components/card/card.js";
-import { block } from "../bricks.js";
+import { created } from "../components/element/element.js";
 
 /** @typedef {import("../../board/kitchen-board.ts").KitchenBoard} KitchenBoard */
 /** @typedef {import("../../board/kitchen-board.ts").BoardCard} BoardCard */
@@ -14,8 +9,6 @@ import { block } from "../bricks.js";
 /** @typedef {{ createElement(balise: string): any }} Fabrique */
 /** @typedef {import("../components/card/card.js").CardGestures} BoardGestures */
 
-// Every view of a project draws these six columns, in this order and under these names, whatever the board it receives
-// says: a column missing from it is drawn empty, a title it gives is not read. The same list as COLUMNS in board/kitchen-board.ts.
 /** @type {readonly { key: import("../../board/kitchen-board.ts").BoardColumnKey, title: string }[]} */
 const BOARD_COLUMNS = [
   { key: "backlog", title: "Backlog" },
@@ -67,16 +60,15 @@ export function kitchenBoardGrid(doc, board, gestures) {
       column.dataset.colonne = title;
       if (key === "served") column.dataset.defile = "";
       const head = doc.createElement("h4");
-      head.append(block(doc, "span", title), block(doc, "span", String(cards.length)));
+      head.append(created(doc, "span", title), created(doc, "span", String(cards.length)));
       column.append(head);
-      if (cards.length === 0) column.append(block(doc, "p", EMPTY[key] ?? "no ticket"));
+      if (cards.length === 0) column.append(created(doc, "p", EMPTY[key] ?? "no ticket"));
       else {
-        // Served has one subheading: what merged on an epic's branch and is not released yet.
         const held = cards.filter(({ notReleased }) => notReleased === true);
         const list = doc.createElement("ol");
         list.append(...cards.filter((one) => !held.includes(one)).map((one) => place(one, key)));
         if (held.length > 0) {
-          const subheading = block(doc, "li", `Not released yet · ${held.length}`);
+          const subheading = created(doc, "li", `Not released yet · ${held.length}`);
           subheading.className = "board-subheading";
           list.append(subheading, ...held.map((one) => place(one, key)));
         }

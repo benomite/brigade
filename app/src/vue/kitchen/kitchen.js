@@ -1,11 +1,11 @@
 // @ts-check
 
-import { recommendationOf } from "../bricks.js";
+import { recommendationOf } from "../recommendation/recommendation.js";
 import { answerSaid, seenOfTheCard } from "../components/card/todo.js";
 import { button } from "../components/button/button.js";
 import { parkedTodo } from "../parked/parked-todo.js";
 import { CHEF, chefRecords } from "../parked/records.js";
-import { OPEN_DESIGN } from "../lexicon.js";
+import { OPEN_DESIGN } from "../lexicon/lexicon.js";
 import { isRed } from "../todo/todo.js";
 
 /** @typedef {import("../../facts.ts").Card} Card */

@@ -2,11 +2,11 @@ import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
-import { LEVELS, LEVELS_SAID, levelOf } from "../../../../src/vue/components/levels/levels.js";
-import { Fake } from "../../../helpers/false-vue.ts";
+import { LEVELS, LEVELS_SAID, levelOf } from "../../../src/vue/levels/levels.js";
+import { Fake } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
-const VUE = join(import.meta.dirname, "../../../../src/vue");
+const VUE = join(import.meta.dirname, "../../../src/vue");
 
 function requests(): Map<string, string[]> {
   const rendered = new Map<string, string[]>();

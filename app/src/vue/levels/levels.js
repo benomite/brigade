@@ -1,11 +1,11 @@
 // @ts-check
 
-import { LEVELS_SAID, levelSetting } from "../../stations/SettingLevel.js";
+import { LEVELS_SAID, levelSetting } from "../stations/SettingLevel.js";
 
 export { LEVELS_SAID };
 
-/** @typedef {import("../../bricks.js").Fabrique} Fabrique */
-/** @typedef {import("../../stations/SettingLevel.js").Level} Level */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
+/** @typedef {import("../stations/SettingLevel.js").Level} Level */
 
 /** @type {Readonly<Record<string, Level>>} */
 export const LEVELS = {

@@ -2,7 +2,7 @@
 
 import { durationInClear } from "../project/delay.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /**
  * @typedef {{ kind: "rate-limit", resetAt: number | string } | { kind: "other" } | null} Refusal
  * @typedef {{ reading: unknown, readAt: number | string | null, stale: boolean, refusal: Refusal }} StateOfRead

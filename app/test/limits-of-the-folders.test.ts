@@ -27,7 +27,7 @@ const MAIN_READS_THE_VIEW = new Set([
   "vue/settings/project-sheet-folder.ts",
   "vue/connection-github/cards-assigned.ts",
   "vue/know-how/know-how-github.ts",
-  "vue/lexicon.js",
+  "vue/lexicon/lexicon.js",
   "vue/projects-served/freshness.ts",
   "vue/stations/quota-read.ts",
   "vue/wait/input.ts",
@@ -113,7 +113,7 @@ describe("les dossiers ont des limites (#5509)", () => {
     assert.equal(problemOf("runtime/src/kitchen/decide.ts", "runtime/src/shared/labels.ts"), null);
     assert.equal(problemOf("runtime/src/shared/design/decisions.ts", "runtime/src/shared/design/review-file.ts"), null);
     assert.equal(problemOf("app/src/vue/vue.js", "app/src/facts.ts"), null);
-    assert.equal(problemOf("app/src/main.ts", "app/src/vue/lexicon.js"), null);
+    assert.equal(problemOf("app/src/main.ts", "app/src/vue/lexicon/lexicon.js"), null);
   });
 
   test("the imports of a source are read, the runtime loads included", () => {

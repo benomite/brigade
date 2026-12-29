@@ -1,11 +1,8 @@
 // @ts-check
-// The shared list's first preparation (shared-list/migration.ts), grouped (docs/captures/5361/direction.md): the projects that
-// are ready, then, in a yellow group, the ones this computer cannot read, each with its 404. A small tag says where each
-// came from. Confirming creates the gist and moves no project to another station; cancelling writes nothing.
-import { buttonAction } from "../bricks.js";
-import { THIS_COMPUTER } from "../lexicon.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../shared-list/migration.ts").Plan} Plan */
 
 /** @type {Record<string, string>} */

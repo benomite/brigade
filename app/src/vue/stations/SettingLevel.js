@@ -1,10 +1,10 @@
 // @ts-check
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {"project" | "machine" | "you"} Level */
 
 /** @type {Readonly<Record<Level, { libelle: string, survol: string }>>} */
-import { THIS_COMPUTER } from "../lexicon.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 export const LEVELS_SAID = {
   project: { libelle: "project", survol: "kept in the project's repository: shared with everyone who clones it, and changed by a pull request" },
   machine: { libelle: THIS_COMPUTER, survol: `kept on ${THIS_COMPUTER}'s station: private, never written to the repository` },

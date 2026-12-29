@@ -1,6 +1,7 @@
 // @ts-check
 
-import { created, folded } from "../bricks.js";
+import { created } from "../components/element/element.js";
+import { folded } from "../components/folded/folded.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 
 /** @typedef {{ createElement(balise: string): any }} Fabrique */

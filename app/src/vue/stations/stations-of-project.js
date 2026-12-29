@@ -4,7 +4,7 @@ import { localStationReader } from "../project/stations/LocalRead.js";
 import { holdGuardHere } from "../rail/guard-here.js";
 import { actionOfStop, haltStation, WITHOUT_ACTION } from "../project/stations/StopStation.js";
 import { DONE_SAYS } from "../project/stations/AddStation.js";
-import { NOT_REACHED, THIS_COMPUTER } from "../lexicon.js";
+import { NOT_REACHED, THIS_COMPUTER } from "../lexicon/lexicon.js";
 import { choiceOfDisplacement, choiceOfStation, HERE } from "./choice.js";
 import { BRING_BACK } from "./choice-station.js";
 import { displacementTracking, isOneComputer, topOf, servingOf, MAY_STILL_COOK, ONE_MINUTE_MS } from "./state.js";

@@ -1,8 +1,8 @@
 // @ts-check
 
-import { RETRY } from "../lexicon.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ ready: boolean, missingBindings?: readonly string[] | boolean, missingLabels?: readonly string[] | boolean }} StateOfRepository */
 
 export const READY = (/** @type {string} */ repository) => `${repository} is set up for brigade.`;

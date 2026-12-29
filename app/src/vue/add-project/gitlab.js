@@ -1,12 +1,14 @@
 // @ts-check
 
-import { buttonAction, created, sentence } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { sentence } from "../components/sentence/sentence.js";
 import { buttonOfThePage, actions } from "./connection.js";
 import { holdTheReadingOfAccount } from "./account.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon.js";
+import { READ_OF, RETRY, THIS_COMPUTER } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-gitlab.ts").AccountGitLab} AccountGitLab */
 /** @typedef {{ enRoute: true } | import("../../account/connection-gitlab.ts").StartOfGitLab} ConnectionOfGitLab */
 /**

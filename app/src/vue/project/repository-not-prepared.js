@@ -1,11 +1,12 @@
 // @ts-check
 
-import { buttonAction, hover } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { hover } from "../components/hover/hover.js";
+import { created } from "../components/element/element.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { RETRY } from "../lexicon.js";
-import { created } from "../bricks.js";
+import { RETRY } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ ready: boolean, missingBindings: string[], missingLabels: string[] }} Preparation */
 
 /** @typedef {"page" | "todo"} Place */

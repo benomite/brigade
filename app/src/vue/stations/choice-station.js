@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../stations/stations.ts").StationVue} StationVue */
 
 export const RECOMMENDED = "recommended";

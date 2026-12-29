@@ -1,5 +1,5 @@
 // @ts-check
-import { block } from "../bricks.js";
+import { created } from "../components/element/element.js";
 import { card as cardOfTheBoard } from "../components/card/card.js";
 import { pill as pillOfTheFamily } from "../components/pill/pill.js";
 import { detailsOfCard } from "../components/card/todo.js";
@@ -65,7 +65,7 @@ export function holdTheCardsOfOthers(env) {
       made.dataset.parque = "";
       made.append(lineParked(document, cardItem.parque));
     }
-    if (cardItem.signal !== undefined) made.append(block(document, "p", cardItem.signal, "signal"));
+    if (cardItem.signal !== undefined) made.append(created(document, "p", cardItem.signal, "signal"));
     if (expected && cardItem.chef !== undefined) {
       made.dataset.form = "read";
       made.append(detailsOfCard(document, cardItem.chef.texte));

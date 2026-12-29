@@ -1,12 +1,12 @@
 // @ts-check
 
-import { buttonAction } from "../../bricks.js";
-import { ADD_ONE_PROJECT } from "../../lexicon.js";
+import { buttonAction } from "../../components/action-button/action-button.js";
+import { ADD_ONE_PROJECT } from "../../lexicon/lexicon.js";
 import { nameOf } from "../home.js";
 
 export const RAIL_BLOCKED = /^\d+ tickets? no manager takes, for /;
 
-/** @typedef {import("../../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {"cooking" | "waiting" | "parked" | "held" | "stuck" | "paused" | "idle" | "breaker" | "stopped"} StateOfProject */
 /** @typedef {{ nom: string, etat: StateOfProject, stations: string[], maintenant: string, attend?: number, survol?: string, pasLues?: boolean, nonLu?: string, servis?: number, couleur?: string, puces?: import("../../add-project/services.js").Chip[] }} ProjectOfBlock */
 /** @typedef {{ ouvrir(name: string): void, ajouter(): void, pastille?(said: string, your: string): any }} ActionsOfBlock */

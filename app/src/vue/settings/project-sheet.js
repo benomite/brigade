@@ -1,11 +1,12 @@
 // @ts-check
 
-import { created, hover } from "../bricks.js";
+import { created } from "../components/element/element.js";
+import { hover } from "../components/hover/hover.js";
 import { button } from "../components/button/button.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { RECORDING, NOT_REACHED } from "../lexicon.js";
+import { RECORDING, NOT_REACHED } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ lire(path: string): Promise<string | null>, ecrire(path: string, text: string): Promise<unknown> }} Files */
 /** @typedef {Record<string, unknown>} Card */
 /** @typedef {{ lecture: "absente" } | { lecture: "illisible", detail: string } | { lecture: "lue", fiche: Card }} Reading */

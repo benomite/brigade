@@ -1,11 +1,12 @@
 // @ts-check
 
-import { buttonAction, hover } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { hover } from "../components/hover/hover.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { connectionSaid } from "../add-project/connection.js";
-import { NOT_STILL } from "../lexicon.js";
+import { NOT_STILL } from "../lexicon/lexicon.js";
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../account/connection-github.ts").StartOfConnection} StartOfConnection */
 /** @typedef {import("../../account/connection-github.ts").EndOfConnection} EndOfConnection */
 /** @typedef {{ seConnecterAGitHub?(): Promise<StartOfConnection>, surConnexionGitHub?(receive: (end: EndOfConnection) => void): void, ouvrirLaPage?(url: string): Promise<boolean> }} BridgeOfConnection */

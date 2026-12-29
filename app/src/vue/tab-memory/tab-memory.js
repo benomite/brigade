@@ -1,5 +1,4 @@
 // @ts-check
-// L'onglet que chaque projet montre sous ses pages : le dernier ouvert, retenu dans le stockage de la vue.
 const KEY_OF_TABS = "brigade.onglets-des-projets";
 
 /**
@@ -16,7 +15,6 @@ export function tabMemory(storage, ids) {
       const read = JSON.parse(storage?.getItem(KEY_OF_TABS) ?? "{}");
       for (const [name, id] of Object.entries(read ?? {})) if (ids.includes(/** @type {string} */ (id))) held.set(name, /** @type {string} */ (id));
     } catch {
-      // Illisible : chaque projet s'ouvre sur son onglet par défaut, et le prochain choix le réécrit.
     }
     return held;
   };
@@ -29,7 +27,6 @@ export function tabMemory(storage, ids) {
       try {
         storage?.setItem(KEY_OF_TABS, JSON.stringify(Object.fromEntries(retained())));
       } catch {
-        // Sans stockage, l'onglet se retient le temps de la session.
       }
     },
   };

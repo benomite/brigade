@@ -1,5 +1,5 @@
 // @ts-check
-import { block } from "../bricks.js";
+import { created } from "../components/element/element.js";
 import { staleSentence } from "./age-of-rail.js";
 import { tellTheRead, setTheRead } from "./read-stale.js";
 
@@ -24,7 +24,7 @@ export function holdTheStaleRail(env) {
   /** @param {number | string} readOne */
   function freshness(readOne) {
     const stale = staleSentence(readOne, Date.now());
-    return stale === undefined ? [] : [block(env.document, "p", stale, "fraicheur")];
+    return stale === undefined ? [] : [created(env.document, "p", stale, "fraicheur")];
   }
 
   /**

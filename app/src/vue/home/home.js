@@ -1,6 +1,7 @@
 // @ts-check
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+import { created } from "../components/element/element.js";
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ kind: "waiting" } | { kind: "failed" } | { kind: "fresh" | "stale", at: number | null, cooks: number, served?: number, parked?: number }} Reading */
 /** @typedef {{ nom: string, couleur?: string, lecture: Reading, attend: number }} ProjectOfHome */
 
@@ -33,14 +34,11 @@ export function notRead(reading) {
   return reading.kind === "stale" ? (reading.at === null ? "This project could not be read." : `Not read since ${hourOf(reading.at)}: its state may have changed`) : undefined;
 }
 
-/** @param {Fabrique} doc @param {string} tag @param {string} className @param {string} text */
-const made = (doc, tag, className, text) => Object.assign(doc.createElement(tag), { className, textContent: text });
-
 /** @param {Fabrique} doc @param {string} name @param {string | undefined} color */
 export function nameOf(doc, name, color) {
-  const root = made(doc, "span", "nom-de-projet", "");
+  const root = created(doc, "span", "", "nom-de-projet");
   if (color !== undefined) {
-    const square = Object.assign(made(doc, "span", "carre-de-projet", ""), { ariaHidden: "true" });
+    const square = Object.assign(created(doc, "span", "", "carre-de-projet"), { ariaHidden: "true" });
     square.style.setProperty("--teinte", color);
     root.append(square);
   }
@@ -56,10 +54,10 @@ export function setTheHead(doc, { projets: projects }) {
   const needs = counted.reduce((sum, { attend }) => sum + attend, 0);
   const parked = counted.reduce((sum, { lecture: reading }) => sum + (reading.kind === "fresh" ? (reading.parked ?? 0) : 0), 0);
   const head = [
-    made(doc, "h1", "phrase-de-l-accueil", cooks === 0 ? "No cook at work" : `${plural(cooks, "cook")} at work on ${plural(cooking, "project")}`),
-    made(doc, "p", "humain-de-l-accueil", needs > 0 ? `${plural(needs, "ticket")} need${needs === 1 ? "s" : ""} a human` : parked > 0 ? `${plural(parked, "ticket")} parked: the kitchen stopped on ${parked === 1 ? "it" : "them"}` : NOTHING_WAITS),
+    created(doc, "h1", cooks === 0 ? "No cook at work" : `${plural(cooks, "cook")} at work on ${plural(cooking, "project")}`, "phrase-de-l-accueil"),
+    created(doc, "p", needs > 0 ? `${plural(needs, "ticket")} need${needs === 1 ? "s" : ""} a human` : parked > 0 ? `${plural(parked, "ticket")} parked: the kitchen stopped on ${parked === 1 ? "it" : "them"}` : NOTHING_WAITS, "humain-de-l-accueil"),
   ];
   const unread = projects.filter(({ lecture: reading }) => reading.kind === "stale" || reading.kind === "failed").length;
-  if (unread > 0) head.push(made(doc, "p", "non-lus-de-l-accueil", `▲ ${plural(unread, "project")} could not be read and ${unread === 1 ? "is" : "are"} not counted.`));
+  if (unread > 0) head.push(created(doc, "p", `▲ ${plural(unread, "project")} could not be read and ${unread === 1 ? "is" : "are"} not counted.`, "non-lus-de-l-accueil"));
   return head;
 }

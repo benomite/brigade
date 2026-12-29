@@ -1,6 +1,6 @@
 // @ts-check
 import { lineReadOnly } from "../read-only/read-only.js";
-import { NOT_REACHED } from "../lexicon.js";
+import { NOT_REACHED } from "../lexicon/lexicon.js";
 import { setOpinionOfTodo } from "../todo/opinion-todo.js";
 import { afterTheRead, UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./repository-not-prepared.js";
 

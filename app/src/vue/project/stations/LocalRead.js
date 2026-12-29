@@ -1,22 +1,15 @@
 // @ts-check
-// La lecture de la station de cet ordinateur, pour l'onglet Stations (LocalStation.js) : ses dossiers et son moteur, lus à
-// l'ouverture de l'onglet puis toutes les trente secondes ; ses lignes restent posées tant que ce qu'elles montrent ne
-// change pas — le chef peut être en train d'écrire combien de cooks à la fois : une relecture ne le lui ôte pas.
-// Ce module ne touche ni `document` ni le pont : la vue lui donne ce qu'elle a lu, le pont et de quoi redessiner.
 
 import { nameOf } from "../../stations/engines.js";
-import { RECORDING } from "../../lexicon.js";
+import { RECORDING } from "../../lexicon/lexicon.js";
 import { connectionAtTheStation, linesOfTheStationLocale } from "./LocalStation.js";
 
 const REVIEW_MS = 30_000;
 /** @typedef {Omit<import("./LocalStation.js").StateOfTheStationLocale, "poste" | "projet" | "station"> & { projet: string, a: number, moteurs?: import("./LocalStation.js").EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, moteur?: { name: string, fallback: boolean, until: number | null, lacks?: string, fallbackLacks?: string } }} Read */
 /** @typedef {{ nom: string }} Named */
 /**
- * `pont` : le pont de l'app ; `poste` : le nom que l'écran donne à cet ordinateur ; `telephone` : l'app est celle d'un
- * téléphone ; `stations` : les stations du compte, `locale` : l'identifiant de celle de cet ordinateur (nul : aucune,
- * indéfini : pas lu) ; `redessiner` : redessine l'onglet quand une lecture arrive pour le projet affiché.
  * @typedef {{
- *   doc: import("../../bricks.js").Fabrique,
+ *   doc: import("../../components/element/element.js").Fabrique,
  *   pont: any,
  *   poste: () => { nom: string },
  *   telephone: () => boolean,
@@ -33,8 +26,6 @@ export function localStationReader(deps) {
   /** @type {any[] | undefined} */
   let linesSet;
   let linesPose = "";
-  // La station de cet ordinateur, telle que GitHub la publie : nulle sur un appareil qui n'en a pas — un téléphone, un poste
-  // de travail —, indéfinie tant qu'elle n'est pas lue.
   const station = () => {
     if (deps.telephone()) return null;
     const locale = deps.locale();
@@ -56,14 +47,11 @@ export function localStationReader(deps) {
       (rendered) => (readOne.dossiers = rendered),
       (error) => (readOne.dossiers = { refus: "its folders could not be read", detail: says(error) }),
     ).then(() => rest(readOne));
-    // Le moteur choisi, son secours et celui qui cuit maintenant (ce que la cuisine annonce) : illisibles, la carte n'en dit rien.
     void Promise.resolve(deps.pont.lireReglagesDeLaStation?.()).then(
       (readOnes) => {
         if (readOnes === undefined || "refus" in readOnes) return;
         const { engines = [], cooking } = /** @type {Partial<import("../../../settings-of-the-station.ts").SettingsShown>} */ (readOnes);
         readOne.moteurs = { choix: readOnes.engine, secours: readOnes.fallbackEngine, offerts: engines };
-        // The engine that cooks (the one the kitchen announces, else the chosen one) lacking safeguards here cooks nothing: the card says why.
-        // A fallback that lacks them is only unusable: the main engine still cooks, and the card says that instead.
         const cookingId = cooking?.id ?? readOnes.engine;
         const lacksOf = (/** @type {string | undefined} */ id) => engines.find((one) => one.id === id && one.lacks !== undefined)?.lacks;
         const lacks = lacksOf(cookingId);
@@ -73,7 +61,6 @@ export function localStationReader(deps) {
       () => undefined,
     ).then(() => rest(readOne));
   }
-  // Changer le moteur ou son secours : écrit dans les réglages, relu ensuite ; un refus se lit sous la rangée.
   /** @param {{ engine?: string, fallbackEngine?: string | null }} change */
   function changeEngine(change) {
     const name = read.projet;
@@ -107,8 +94,9 @@ export function localStationReader(deps) {
     linesSet = linesOfTheStationLocale(deps.doc, state, { moteur: changeEngine });
     return linesSet;
   }
-  /** « Details » d'une station : ses lectures, chacune avec son contrôle ; celles de cet ordinateur, ou sa connexion à Claude pour une autre.
-   * @param {Named} project @param {{ id: string, ici: boolean }} servingOne */
+  /**
+   * @param {Named} project @param {{ id: string, ici: boolean }} servingOne 
+   */
   function details(project, servingOne) {
     const readEntry = deps.stations().find(({ id }) => id === servingOne.id);
     return servingOne.ici ? lines(project) : readEntry === undefined ? [] : [connectionAtTheStation(deps.doc, readEntry)];
@@ -116,7 +104,7 @@ export function localStationReader(deps) {
   return {
     station,
     details,
-    /** Le moteur que cet ordinateur a choisi, pour ce projet. @param {string} project */
+    /** @param {string} project */
     engineOf: (project) => (read.projet === project ? read.moteur : undefined),
   };
 }

@@ -6,7 +6,7 @@ import { answerOnGithub } from "../../../src/board-actions/answer-github.ts";
 import { cardOfChefOfTodo, type Answer, type AnswerFile } from "../../../src/card-todo.ts";
 import { GITHUB_FILE_LIMIT } from "../../../src/code-host/github.ts";
 import { REPOS, setCardOfTodo, ADD_THIS_FILE, REMOVE_FILE } from "../../../src/vue/components/card/todo.js";
-import { ADD_FILES } from "../../../src/vue/lexicon.js";
+import { ADD_FILES } from "../../../src/vue/lexicon/lexicon.js";
 import { FILE_LIMIT } from "../../../src/vue/components/card/todo-files.js";
 import { Fake, repos } from "../../helpers/false-vue.ts";
 

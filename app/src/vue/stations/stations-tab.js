@@ -1,11 +1,14 @@
-// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (bricks.js), ce qu'elle a lu et les gestes.
+// @ts-check L'onglet Stations d'un projet : qui le cuit et est-ce que ça marche (la ligne du haut, état de state.js `hautDe`), une carte par station qui sert le projet, et le choix de station (choice.js) — qui le cuit, où déménager, ou « Add a station ». Ce module ne touche ni `document` ni le pont : la vue lui donne une fabrique (components/element/element.js), ce qu'elle a lu et les gestes.
 
-import { buttonAction, created, folded, hover } from "../bricks.js";
+import { buttonAction } from "../components/action-button/action-button.js";
+import { created } from "../components/element/element.js";
+import { folded } from "../components/folded/folded.js";
+import { hover } from "../components/hover/hover.js";
 import { confirmationOfAction } from "../components/confirmation/confirmation.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { brand } from "../components/pill/pill.js";
-import { CANCEL, THIS_COMPUTER, RECORDING, READ_OF, YES } from "../lexicon.js";
+import { CANCEL, THIS_COMPUTER, RECORDING, READ_OF, YES } from "../lexicon/lexicon.js";
 import { setTheQuota } from "./stations-quota.js";
 import { setTheChoice } from "./choice.js";
 import { BLOCKED, CHOOSE, COOK_HERE, sentenceOfTop, TO_HERE } from "./state.js";

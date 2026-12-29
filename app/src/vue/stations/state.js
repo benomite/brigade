@@ -1,7 +1,7 @@
-// @ts-check L'onglet Stations d'un projet : qui le cuit, est-ce que ça marche, comment le changer. Ce module tient ce que l'onglet dit, sans rien poser : la vue lui donne ce qu'elle a lu, il rend un état. - Les stations qui servent le projet : celles que sa cuisson nomme (cooking.ts), sauf celle qui le refuse, dont la   carte dit pourquoi, et celles qui le disent dans leur document sur GitHub (`StationVue.projets`). Une station qui ne   le sert pas n'est nommée que comme l'origine d'un déménagement en cours. Celle de cet ordinateur le sert quand sa   liste de projets servis porte son dépôt, quoi que dise sa ligne de cuisson. - La ligne du haut, dans exactement un de cinq états : `cuit`, `deplacement`, `eteint`, `hors-ligne`, `personne`.   Seul `cuit` est vert. - Le déménagement suivi : celui que les stations publient (`demenagementDe`), sinon celui que le chef vient de   demander d'ici, tant que la station visée ne le sert pas. Pas fini au bout d'une minute, il dit ce qui le bloque.
+// @ts-check
 
 import { durationInClear } from "../project/delay.js";
-import { THIS_COMPUTER } from "../lexicon.js";
+import { THIS_COMPUTER } from "../lexicon/lexicon.js";
 
 /** @typedef {import("../../stations/stations.ts").StationVue} StationVue */
 /** @typedef {import("../../projects/projects.ts").MoveInProgress} MoveInProgress */

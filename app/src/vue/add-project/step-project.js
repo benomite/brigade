@@ -1,6 +1,6 @@
 // @ts-check
 
-/** @typedef {import("../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {{ depot: string, base: string }} Repository */
 /** @typedef {{ depot: string, base: string } | { refus: string }} Resolved */
 

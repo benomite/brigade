@@ -1,14 +1,17 @@
 // @ts-check
 
-import { buttonAction, priceSays, recommendationOf, hover } from "../../bricks.js";
+import { buttonAction, priceSays } from "../action-button/action-button.js";
+import { recommendationOf } from "../../recommendation/recommendation.js";
+import { created } from "../element/element.js";
+import { hover } from "../hover/hover.js";
 import { button as buttonOfTheFamily } from "../button/button.js";
 import { card as cardOfTheBoard } from "./card.js";
-import { OPEN_DESIGN, RETRY, ADD_FILES } from "../../lexicon.js";
+import { OPEN_DESIGN, RETRY, ADD_FILES } from "../../lexicon/lexicon.js";
 import { givenFor, problemsOfFiles, sizeSaid } from "./todo-files.js";
 import { rowOfSecond } from "./todo-ask-at-second.js";
 import { blockOfAction, actionOfTheQuestion } from "./todo-action.js";
 
-/** @typedef {import("../../bricks.js").Fabrique} Fabrique */
+/** @typedef {import("../element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../../card-todo.ts").CardOfTodo} CardOfTodo */
 /** @typedef {import("../../../card-todo.ts").Answer} Answer */
 /** @typedef {import("../../../card-todo.ts").Rendered} Rendered */
@@ -87,15 +90,6 @@ export function detailsOfCard(doc, text) {
   for (const paragraph of text.split(/\n{2,}/)) fold.append(created(doc, "p", paragraph));
   return fold;
 }
-
-/** @param {Fabrique} doc @param {string} tag @param {string} [text] @param {string} [className] */
-function created(doc, tag, text, className) {
-  const made = doc.createElement(tag);
-  if (text !== undefined) made.textContent = text;
-  if (className !== undefined) made.className = className;
-  return made;
-}
-
 
 /** @param {Fabrique} doc @param {readonly { chemin: string, quoi: string }[]} asked @param {import("../../../card-todo.ts").AnswerFile[]} attached @param {{ joindre?: (files: import("../../../card-todo.ts").AnswerFile[]) => void, retirer?: (rank: number) => void }} actions */
 function setFiles(doc, asked, attached, actions) {
