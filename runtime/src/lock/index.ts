@@ -5,4 +5,6 @@ export {
 export {
   stationId,
 } from "./station-id.ts";
-export { stationRefusal } from "./stations-rule.ts";
+export {
+  stationRefusal,
+} from "./stations-rule.ts";
