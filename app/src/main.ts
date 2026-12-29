@@ -111,6 +111,7 @@ import { openTurns } from "./input.ts";
 import { holdRemovals, type WhereServed } from "./removal.ts";
 import { FOLDER as FOLDER_OF_SETUP, setTheSetup } from "./setup/setup.ts";
 import { memoriesInFile } from "./memories.ts";
+import { playerInFile } from "./play.ts";
 import { githubOfStations } from "./account/stations/github.ts";
 import { holdStations, type SeenOfStations } from "./stations/stations.ts";
 import { versionsInFile } from "./stations/versions.ts";
@@ -498,6 +499,12 @@ ipcMain.handle("retirerDeLApp", async (_, name: unknown, stopHere: unknown) => {
   const where = whereServed(aims, repository);
   const refusal = await sharedProjects.remove(repository);
   return refusal === undefined ? removals.retirerDeLApp(aims, where, stopHere === true ? () => stopServingHere(rootOfTheStation, repository) : undefined) : { refus: `Not removed — ${refusal}` };
+});
+const player = playerInFile({ file: join(dirname(pathConfiguration()), "played.json"), git: process.env.BRIGADE_GIT_BIN || "git" });
+ipcMain.handle("jouer", async (_, name: unknown) => {
+  const known = project(name);
+  const base = known.base ?? (await readClone(process.env.BRIGADE_GIT_BIN || "git", known.dossier)).base;
+  return base === null || base === undefined ? { launched: false, reason: "the project declares no integration branch" } : player.launch({ nom: known.nom, dossier: known.dossier, base });
 });
 ipcMain.handle("espace", (_, name: unknown) => terminals.espace(project(name)));
 ipcMain.handle("terminauxOuverts", () => terminals.ouverts());
