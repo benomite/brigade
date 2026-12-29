@@ -11,6 +11,7 @@ import type { CodeHost } from "../code-host/host.ts";
 import { ticketOfThePR } from "./rail-github.ts";
 import { LABELS } from "../../../runtime/src/shared/labels.ts";
 import { withFacts } from "./card-facts.ts";
+import { parseTokensByRole, TOKEN_ROLES, type TokensByRole } from "./tokens-by-role.ts";
 import { waitsFor } from "../../../runtime/src/shared/dependencies.ts";
 import { PLAN_HEAD, planIn, type PlanStep } from "../../../runtime/src/shared/cook-plan.ts";
 import { isTrusted } from "./parked-chef-github.ts";
@@ -21,7 +22,7 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; takeFailed?: string; priority?: number; waiting?: Waiting; untrusted?: true };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; byRole?: TokensByRole; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; takeFailed?: string; priority?: number; waiting?: Waiting; untrusted?: true };
 // `takeFailed`: why the last take of a Ready card failed, in the kitchen's words. `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its `prio:N`,
 // which then says only where it goes when it comes back. What a Backlog card is, from its labels: an idea kept for later (`idea`), a
 // bug (`bug`, `fix`), a product need (`product`, `feature`), an information ticket (`information`, `info`). Any other Backlog card is
@@ -358,6 +359,7 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   tries: (v) => (typeof v === "number" ? v : undefined),
   pr: (v) => (v === null ? null : link(v)),
   tokens: (v) => (typeof v === "number" ? v : undefined),
+  byRole: (v) => (typeof v === "object" && v !== null && TOKEN_ROLES.every((role) => typeof (v as Record<string, unknown>)[role] === "number") ? parseTokensByRole(JSON.stringify({ roles: v })) : undefined),
   forTheChef: (v) => (v === true ? true : undefined),
   untrusted: (v) => (v === true ? true : undefined),
   waitsFor: (v) => (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "number") ? (v as number[]) : undefined),
