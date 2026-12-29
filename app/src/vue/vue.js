@@ -5,7 +5,7 @@ import { holdBanner, waitForQuiet } from "./update/banner.js";
 import { holdMigration } from "./migration/migration.js";
 import { holdWelcome } from "./welcome/welcome.js";
 import { holdConnectionOfPhone } from "./connection-github/connection-github.js";
-import { setTheProjectsServed, holdTheProjectsServed } from "./projects-served/projects-served.js";
+import { holdTheProjectsServedHere, isListed } from "./projects-served/hold-the-projects-served-here.js";
 import { holdTheSheet } from "./sheet/hold-the-sheet.js";
 import { holdTheSettings } from "./settings/settings.js";
 import { button as buttonOfTheFamily } from "./components/button/button.js";
@@ -19,8 +19,11 @@ import { keepTheKeyboard } from "./keep-the-keyboard.js";
 import { holdTheDesignReview } from "./design-review/open-design.js";
 import { cardsAwaiting, setTheQuestion } from "./home/question.js";
 import { stateOfTheCard as stateOfTheCardOf, setTheCardOfTodo as setTheCardOfTodoOf, answerAtTheCard as answerAtTheCardOf } from "./components/card-todo/answer.js";
-import { afterTheRead as afterTheReadOfRepository, UNKNOWN as REPOSITORY_UNKNOWN, sentenceOfRefusal, setOpinionOfRepository } from "./page-project/repository-not-prepare.js";
-import { setOpinionOfTodo } from "./todo/opinion-todo.js";
+import { holdTheRepositoryOpinion } from "./project/hold-the-repository-opinion.js";
+import { holdTheRestOfKnowHow } from "./know-how/hold-the-rest-of-know-how.js";
+import { holdTheRequestOfStationHere } from "./install-project/hold-the-request-of-station.js";
+import { holdTheTidyOfTheBar } from "./home/tidy-the-bar.js";
+import { logoOfBrigade } from "./home/logo-of-brigade.js";
 import { LIST_OF_CHEF } from "./todo/todo.js";
 import { narrowScreen } from "./project/narrow/narrow.js";
 import { setCooking as setCookingOf } from "./rail/set-cooking.js";
@@ -31,28 +34,24 @@ import { holdTheStaleRail } from "./rail/hold-the-stale-rail.js";
 import { holdTheCardsResolved } from "./rail/hold-the-cards-resolved.js";
 import { holdTheCardsOfOthers } from "./rail/hold-the-cards-of-others.js";
 import { holdTheStationsTab } from "./stations/stations-of-project.js";
-import { choiceOfStation, HERE } from "./stations/choice.js";
-import { setTheRequestOfStation, holdTheRequestsOfStation, addTheStation } from "./installation-project/installation-project.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
 import { setBlockOfProjects } from "./home/projects/ProjectsBlock.js";
-import { lineReadOnly } from "./read-only/read-only.js";
 import { hourShort } from "./rail/age-of-rail.js";
 import { holdTheKitchen } from "./kitchen/hold-the-kitchen.js";
-import { holdTheKnowledgeOfProjects } from "./knowledge-of-projects.js";
+import { holdTheKnowledgeOfProjects } from "./know-how/hold-the-know-how-of-projects.js";
 import { findAgainTheTerminals } from "./terminals-found-again.js";
-import { markRepository } from "./mark-of-drop.js";
 import { forgetThePhone } from "./connection-github/phone-forgotten.js";
-import { holdTheOpening } from "./opening-of-project.js";
-import { holdTheAddition } from "./addition-of-project.js";
-import { holdTheOpeningOfProject } from "./open-project.js";
-import { holdTheHome, colorOfTheHome } from "./home-of-projects.js";
+import { holdTheOpening } from "./project/hold-the-opening.js";
+import { holdTheAddition } from "./add-project/hold-the-addition.js";
+import { holdTheOpeningOfProject } from "./project/hold-the-opening-of-project.js";
+import { holdTheHome, colorOfTheHome } from "./home/hold-the-home.js";
 import { holdTheDemo } from "./demo/demo.js";
 import { tabMemory } from "./tab-memory.js";
 import { reasonOfTheFailure } from "./rail/reason-of-failure.js";
 import { displace, linesOfWheel, pressedPapers } from "./terminal-keys.js";
-import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT, NOT_REACHED } from "./lexicon.js";
+import { THIS_COMPUTER, CANCEL, ADD_ONE_PROJECT } from "./lexicon.js";
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
 /** @typedef {import("../bar.ts").Shown} Configuration */
 /** @typedef {Configuration["projets"][number]} Project */
@@ -115,8 +114,6 @@ function storageOfTheVue() {
     return undefined;
   }
 }
-const sectionOfTheRequest = element("installation-projet");
-const requestsOfStation = holdTheRequestsOfStation({ rendre: (name) => void (current?.nom === name && setTheRequestOfStationHere()) });
 const thread = element("fil");
 const banner = element("bandeau");
 const headOfSecond = element("tete-du-second");
@@ -135,58 +132,49 @@ window.addEventListener?.("resize", () => panelOfSecond.reborner());
 const message = element("message");
 const state = element("etat");
 const settings = holdTheSettings(document, { pont: brigade, projet: () => current, configuration: () => configuration, palette: () => PALETTE, poste: () => WORKSTATION, telephone: () => phone, avis: setOpinion });
-const projectsServed = element("projets-servis");
-const servedOnes = holdTheProjectsServed({
+const projectsServedHere = holdTheProjectsServedHere(document, {
   pont: brigade,
-  rendre: () => {
-    setTheProjectsServedHere();
-    restTheTabStations();
-  },
+  section: element("projets-servis"),
+  projects: () => configuration.projets,
+  workstationName: () => WORKSTATION.nom,
+  repositoryOf: (project) => repositoryOf(project),
+  afterSet: () => requestOfStationHere.set(),
+  rest: () => restTheTabStations(),
 });
-function setTheProjectsServedHere() {
-  const state = servedOnes.etat;
-  projectsServed.hidden = state === undefined;
-  projectsServed.replaceChildren(...(state === undefined ? [] : [setTheProjectsServed(document, { etat: state, projets: configuration.projets, ici: WORKSTATION.nom })]));
-  setTheRequestOfStationHere();
-}
+const { servedOnes, repositoriesServedHere, isServedByThisComputer, serveTheRepository } = projectsServedHere;
+const requestOfStationHere = holdTheRequestOfStationHere(document, {
+  section: element("installation-projet"),
+  current: () => current,
+  readOnlyOf: (project) => readOnlyOf(project),
+  repositoryOf: (project) => repositoryOf(project),
+  projectSeen: (project) => projectSeen(project),
+  stationsViews: () => stationsViews,
+  workstationName: () => WORKSTATION.nom,
+  repositoriesServedHere,
+  serveTheRepository,
+});
+const { requestsOfStation } = requestOfStationHere;
+const repositoryOpinion = holdTheRepositoryOpinion(document, {
+  pont: brigade,
+  band,
+  current: () => current,
+  itselfLit: (project) => itselfLit(project),
+  readOnlyOf: (project) => readOnlyOf(project),
+  requestsOfStation,
+  setRail: (project) => setRail(project),
+});
+const { repositories, setTheBand, opinionOfRepository, readTheRepository } = repositoryOpinion;
+const restTheKnowHowOf = holdTheRestOfKnowHow({ current: () => current, active: () => active(), tabOf: (project) => tabOf(project), setRail: (project) => setRail(project) });
 /** @param {Project} project */
 const projectSeen = (project) => projectsSeen?.projets.find(({ nom: name }) => name === project.nom);
 /** @param {Project} project */
 const repositoryOf = (project) => project.depot ?? projectSeen(project)?.depot ?? "";
 /** @param {unknown} error */
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
-function depotsServedHere() {
-  const reading = servedOnes.etat?.lecture;
-  return reading !== undefined && "depots" in reading ? reading.depots : undefined;
-}
-/**
- * @param {Project} project
- * @returns {boolean | undefined}
- */
-function servedByThisComputer(project) {
-  const repository = repositoryOf(project);
-  const served = depotsServedHere();
-  if (repository === "" || served === undefined) return undefined;
-  return lists(served, repository);
-}
-/**
- * @param {readonly string[]} served
- * @param {string} repository
- */
-const lists = (served, repository) => served.some((one) => one.toLowerCase() === repository.toLowerCase());
 const additionOfStation = holdTheAdditionOfStation({
-  servirIci: (repository) => serveHereTheRepository(repository),
+  servirIci: (repository) => serveTheRepository(repository),
   rendre: () => restTheTabStations(),
 });
-/**
- * @param {string} repository
- * @returns {Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed>}
- */
-async function serveHereTheRepository(repository) {
-  const rendered = (await brigade.servirUnProjet?.(repository, true)) ?? { refus: NOT_REACHED(`${THIS_COMPUTER}'s station`) };
-  void servedOnes.lire();
-  return rendered;
-}
 function restTheTabStations() {
   if (current !== undefined && tabOf(current) === STATIONS) setRail(current);
 }
@@ -245,14 +233,6 @@ let notWritten = "";
 let notWrittenSecond = "";
 /** @type {number | undefined} */
 let aFocus;
-/** @param {Project} project */
-function setTheBand(project) {
-  const opinion = opinionOfRepository(project, "page");
-  const repository = readOnlyOf(project);
-  const only = repository === undefined ? [] : [lineReadOnly(document, repository, (page) => void brigade.ouvrirLectureSeule?.(project.nom, page))];
-  band.hidden = opinion === undefined && only.length === 0;
-  band.replaceChildren(...only, ...(opinion === undefined ? [] : [opinion]));
-}
 /** @type {import("../home.ts").Home | undefined} */
 let homeSeen;
 /** @type {import("./bridge.d.ts").Phone | undefined} */
@@ -294,8 +274,6 @@ function markRead(project) {
   if (inRead.has(project.nom) && itselfLit(project)) rail.dataset.lecture = "";
   else delete rail.dataset.lecture;
 }
-/** @type {Map<string, import("./page-project/repository-not-prepare.js").State>} */
-const repositories = new Map();
 /** @type {Map<string, HTMLElement>} */
 const pills = new Map();
 /** @type {Map<string, { envoi: true } | { parti: string } | { refus: string }>} */
@@ -319,7 +297,7 @@ let projectsSeen;
 const displacementsRequests = new Map();
 const kitchen = holdTheKitchen({
   document, brigade, stationsOfProject, current: () => current, projectSeen, stationsViews: () => stationsViews, projectsSeen: () => projectsSeen, workstation: () => WORKSTATION,
-  servedByThisComputer, narrow, tabOf, tabRail: RAIL, tabStations: STATIONS, itselfLit, restTheTabStations, displacementsRequests, button, block, messageOf,
+  servedByThisComputer: isServedByThisComputer, narrow, tabOf, tabRail: RAIL, tabStations: STATIONS, itselfLit, restTheTabStations, displacementsRequests, button, block, messageOf,
 });
 const { kitchenOf, orCooked, displacementOf, refusalOfMove, theMove, relocate, openTheChoiceOfMachine, setStationsOfProject } = kitchen;
 /** @param {string} name */
@@ -487,22 +465,6 @@ function clickable(text, gesture) {
   created.textContent = text;
   created.addEventListener("click", gesture);
   return created;
-}
-function logoOfBrigade() {
-  const ns = "http://www.w3.org/2000/svg";
-  const svg = document.createElementNS(ns, "svg");
-  svg.setAttribute("viewBox", "2 18 60 28");
-  svg.setAttribute("aria-hidden", "true");
-  for (const [balise, attributs] of /** @type {[string, Record<string, string>][]} */ ([
-    ["rect", { x: "2.5", y: "22", width: "14", height: "20", rx: "7", opacity: ".4" }],
-    ["rect", { x: "19.5", y: "22", width: "14", height: "20", rx: "7", opacity: ".7" }],
-    ["path", { d: "M43.5 22h4a14 10 0 0 1 0 20h-4a7 7 0 0 1-7-7v-6a7 7 0 0 1 7-7z" }],
-  ])) {
-    const shape = document.createElementNS(ns, balise);
-    for (const [name, value] of Object.entries(attributs)) shape.setAttribute(name, value);
-    svg.append(shape);
-  }
-  return svg;
 }
 /**
  * @param {string} text
@@ -749,8 +711,8 @@ const stationsTab = holdTheStationsTab({
   heldOnes,
   projectSeen,
   serverOf,
-  servedByThisComputer,
-  depotsServedHere,
+  servedByThisComputer: isServedByThisComputer,
+  depotsServedHere: repositoriesServedHere,
   repositoryOf,
   counterOf,
   tableauOf,
@@ -775,14 +737,7 @@ const stationsTab = holdTheStationsTab({
   moveSaysFor: () => kitchen.moveSaysFor,
   displacementsRequests,
 });
-/** @param {Project} project */
-function setRail(project) {
-  if (keepTheCardInMain(project)) return;
-  if ((railOf.poseOf() !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railOf.poseOf()])) unfoldsOfTop.delete(name);
-  setTheRail(project);
-  restTheLabelOfStation(project);
-}
-const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHow(/** @type {Project} */ (project), keep) });
+const knowledgeOfProject = holdTheKnowledgeOfProjects(document, { pont: brigade, reposer: (project, keep) => restTheKnowHowOf.rest(/** @type {Project} */ (project), keep) });
 const openDesign = holdTheDesignReview({
   document,
   brigade,
@@ -799,6 +754,13 @@ const openDesign = holdTheDesignReview({
     show();
   },
 });
+/** @param {Project} project */
+function setRail(project) {
+  if (keepTheCardInMain(project)) return;
+  if ((railOf.poseOf() !== project.nom) || tabOf(project) !== RAIL) for (const name of new Set([project.nom, railOf.poseOf()])) unfoldsOfTop.delete(name);
+  setTheRail(project);
+  restTheLabelOfStation(project);
+}
 const { freshness, signStale, waitsOfRail } = holdTheStaleRail({ document, rail, current: () => current, heldOnes, panelAFicher, setRail, every: (poll, ms) => setInterval(poll, ms) });
 const { keepTheCardInMain, setTheCardsResolved } = holdTheCardsResolved({ document, rail, heldCard, tableauOf, draftsOfCards, questionsOfDrafts, current: () => current, setRail, openIssue, button });
 const railOf = holdTheRail({
@@ -812,7 +774,7 @@ const railOf = holdTheRail({
   followCard: (/** @type {import("../facts.ts").Card[]} */ cards, /** @type {Map<import("../facts.ts").Card, HTMLElement>} */ setEntries) => sheet.follow(cards, setEntries),
   followBoardCard: (/** @type {HTMLElement} */ grid) => sheet.followBoard(grid),
   phoneSeen: () => phoneSeen,
-  gestureOfKnowHow: () => gestureOfKnowHow,
+  gestureOfKnowHow: restTheKnowHowOf.isGesture,
   actionsOfTodo: () => ACTIONS_OF_TODO,
   askDirection,
   requestOfDirection: (/** @type {Project} */ project) => requestsOfDirection.get(project.nom),
@@ -875,60 +837,6 @@ function closeTheQuestion() {
 const ACTIONS_OF_TODO = {
   repondre: (project, ticket, answer) => void answerAtTheCard(project, ticket, /** @type {import("../card-todo.ts").Answer} */ (answer)),
 };
-/**
- * @param {Project} project
- * @param {"page" | "todo"} place
- */
-function opinionOfRepository(project, place) {
-  if (!itselfLit(project) || project.depot === undefined || readOnlyOf(project) !== undefined) return undefined;
-  const state = repositories.get(project.nom);
-  if (state === undefined) {
-    repositories.set(project.nom, REPOSITORY_UNKNOWN);
-    void readTheRepository(project);
-    return undefined;
-  }
-  const prepare = () => void prepareTheRepository(project);
-  return place === "page" ? setOpinionOfRepository(document, "page", state, prepare) : setOpinionOfTodo(document, state, prepare);
-}
-/**
- * @param {Project} project
- * @param {import("./page-project/repository-not-prepare.js").State} state
- */
-function setTheRepository(project, state) {
-  repositories.set(project.nom, state);
-  requestsOfStation.preparation(project.nom, state.etape);
-  if (current?.nom !== project.nom) return;
-  setTheBand(project);
-  setRail(project);
-}
-/**
- * @param {Project} project
- * @returns {Promise<string | undefined>}
- */
-async function readTheRepository(project) {
-  const read = /** @type {any} */ (brigade).checkRepoSetup;
-  if (typeof read !== "function" || project.depot === undefined) return NOT_REACHED("the setup check");
-  try {
-    setTheRepository(project, afterTheReadOfRepository(await read(project.depot)));
-    return undefined;
-  } catch (error) {
-    repositories.delete(project.nom);
-    return sentenceOfRefusal(error);
-  }
-}
-/** @param {Project} project */
-async function prepareTheRepository(project) {
-  const state = repositories.get(project.nom);
-  const prepare = /** @type {any} */ (brigade).runRepoSetup;
-  if (state === undefined || (state.etape !== "manque" && state.etape !== "refus") || typeof prepare !== "function" || project.depot === undefined) return;
-  const { verif: check } = state;
-  setTheRepository(project, { etape: "en-route", verif: check });
-  try {
-    setTheRepository(project, afterTheReadOfRepository(await prepare(project.depot)));
-  } catch (error) {
-    setTheRepository(project, { etape: "refus", verif: check, dit: sentenceOfRefusal(error) });
-  }
-}
 /**
  * @param {string} name
  * @param {number} ticket
@@ -1008,13 +916,13 @@ const { setHome } = holdTheHome(document, {
 function additionOfStationOf(project) {
   const repository = repositoryOf(project);
   if (narrow() || repository === "" || readOnlyOf(project) !== undefined) return {};
-  const servedHere = depotsServedHere();
+  const servedHere = repositoriesServedHere();
   return {
     ajout: {
       donnees: {
         projet: project.nom,
         ici: WORKSTATION.nom,
-        iciOffert: servedHere !== undefined && !lists(servedHere, repository),
+        iciOffert: servedHere !== undefined && !isListed(servedHere, repository),
       },
       etat: additionOfStation.etatDe(project.nom),
       gestes: {
@@ -1028,20 +936,6 @@ function additionOfStationOf(project) {
     },
   };
 }
-/**
- * @param {Project} project
- * @param {boolean} [keep]
- */
-function restTheKnowHow(project, keep = false) {
-  if (current?.nom !== project.nom || active() !== undefined || tabOf(project) !== KNOW_HOW) return;
-  gestureOfKnowHow = !keep;
-  try {
-    setRail(project);
-  } finally {
-    gestureOfKnowHow = false;
-  }
-}
-let gestureOfKnowHow = false;
 function draw() {
   band.hidden = true;
   rail.hidden = true;
@@ -1089,7 +983,7 @@ function mark() {
   tint();
   principal.hidden = !refuses && current === undefined;
   columnSecond.hidden = current === undefined;
-  setTheRequestOfStationHere();
+  requestOfStationHere.set();
 }
 function openAll() {
   current = undefined;
@@ -1109,59 +1003,6 @@ const theOpening = holdTheOpening({
   projectOf,
   open: (project) => open(project),
 });
-/**
- * @param {Project} project
- * @param {string} repository
- * @param {readonly string[]} servedHere
- */
-function servedByOneStation(project, repository, servedHere) {
-  const said = projectSeen(project)?.cuitSur;
-  return (
-    lists(servedHere, repository) ||
-    (stationsViews?.stations ?? []).some(({ projets: projects }) => projects.includes(project.nom)) ||
-    (said !== undefined && said !== null) ||
-    project.ici === true
-  );
-}
-function setTheRequestOfStationHere() {
-  const project = current;
-  const close = () => {
-    sectionOfTheRequest.hidden = true;
-    sectionOfTheRequest.replaceChildren();
-  };
-  if (project === undefined || readOnlyOf(project) !== undefined) return close();
-  const name = project.nom;
-  const repository = project.depot ?? projectSeen(project)?.depot;
-  const state = requestsOfStation.de(name);
-  if (state === undefined || repository === undefined) return close();
-  const servedHere = depotsServedHere();
-  if (state.etape === "a-juger") {
-    if (servedHere === undefined || stationsViews === undefined) return close();
-    const served = servedByOneStation(project, repository, servedHere);
-    return requestsOfStation.juger(name, served);
-  }
-  const choice = choiceOfStation({
-    ici: servedHere !== undefined,
-    hote: WORKSTATION.nom === THIS_COMPUTER ? "" : WORKSTATION.nom,
-  });
-  sectionOfTheRequest.replaceChildren(
-    setTheRequestOfStation(
-      document,
-      { depot: repository, etat: state, choix: choice },
-      {
-        choisir: async (oneOf) => {
-          if (requestsOfStation.de(name)?.etape === "enCours") return;
-          requestsOfStation.choisir(name, oneOf.cle);
-          const rendered = await addTheStation(oneOf.nom, () => (oneOf.cle === HERE ? serveHereTheRepository(repository) : Promise.resolve({ refus: `${oneOf.nom} is no longer one of your stations` })));
-          requestsOfStation.choisi(name, rendered, { nom: oneOf.nom, ici: oneOf.cle === HERE, absente: oneOf.horsLigne });
-        },
-        ecarter: () => requestsOfStation.ecarter(name),
-        fermer: () => requestsOfStation.fermer(name),
-      },
-    ),
-  );
-  sectionOfTheRequest.hidden = false;
-}
 const theAddition = holdTheAddition(document, {
   pont: brigade,
   screen: addition,
@@ -1279,7 +1120,7 @@ void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => un
 waitForQuiet(bannerOfVersion, brigade.finDuSilence?.());
 brigade.surStations((seenOne) => {
   stationsViews = seenOne;
-  setTheRequestOfStationHere();
+  requestOfStationHere.set();
   setStationsOfProject();
   if (current !== undefined) setCooking(current);
   restTheTabStations();
@@ -1306,73 +1147,7 @@ new ResizeObserver(() => {
   if (!thread.hidden) showsARight()?.ajuste.fit();
 }).observe(thread);
 
-const SLIDES = "application/x-brigade-projet";
-/** @type {{ nom: string, rang: number | undefined } | undefined} */
-let slides;
-/** @param {DragEvent} event */
-const slidesHere = (event) => slides !== undefined && event.dataTransfer?.types.includes(SLIDES) === true;
-
-/**
- * @param {HTMLElement} entry
- * @param {Project} project
- */
-function renderTidyable(entry, project) {
-  entry.draggable = true;
-  entry.addEventListener("dragstart", (event) => {
-    slides = { nom: project.nom, rang: undefined };
-    event.dataTransfer?.setData(SLIDES, project.nom);
-    if (event.dataTransfer) event.dataTransfer.effectAllowed = "move";
-    entry.classList.toggle("glissee", true);
-  });
-  entry.addEventListener("dragover", (event) => {
-    if (slides === undefined || !slidesHere(event)) return;
-    const of = configuration.projets.findIndex(({ nom: name }) => name === slides?.nom);
-    const to = configuration.projets.indexOf(project);
-    slides.rang = of === to ? undefined : to;
-    markRepository(bar, slides.rang === undefined ? undefined : entry, of > to ? "avant" : "apres");
-  });
-  entry.addEventListener("drop", (event) => {
-    if (!slidesHere(event) || slides?.nom !== project.nom || slides.rang !== undefined) return;
-    event.preventDefault();
-    event.stopPropagation();
-    finishSlides();
-    void open(project);
-  });
-  entry.addEventListener("dragend", finishSlides);
-}
-
-function finishSlides() {
-  slides = undefined;
-  markRepository(bar, undefined, "avant");
-  for (const entry of bar.children) entry.classList.toggle("glissee", false);
-}
-
-bar.addEventListener("dragover", (event) => {
-  if (!slidesHere(event) || event.dataTransfer === null) return;
-  event.preventDefault();
-  event.dataTransfer.dropEffect = "move";
-});
-bar.addEventListener("drop", (event) => {
-  if (slides === undefined || !slidesHere(event)) return;
-  event.preventDefault();
-  const { nom: name, rang: rank } = slides;
-  finishSlides();
-  if (rank !== undefined) void tidy(name, rank);
-});
-bar.addEventListener("dragleave", (event) => {
-  if (slides === undefined || bar.contains(/** @type {Node | null} */ (event.relatedTarget))) return;
-  slides.rang = undefined;
-  markRepository(bar, undefined, "avant");
-});
-
-/**
- * @param {string} name
- * @param {number} rank
- */
-async function tidy(name, rank) {
-  const refusal = await brigade.ranger(name, rank);
-  if (refusal !== undefined) setOpinion({ titre: `“${name}” was not moved in the bar`, lignes: [refusal] });
-}
+const renderTidyable = holdTheTidyOfTheBar({ bar, pont: brigade, projects: () => configuration.projets, open: (project) => open(project), setOpinion });
 
 function display() {
   review.hidden = configuration.nonRelu === undefined;
@@ -1507,6 +1282,6 @@ brigade.surConfiguration((receivedOne, gone) => {
     for (const [project, shell] of aRight) if (shell === id) aRight.delete(project);
   }
   configuration = receivedOne;
-  if (servedOnes.etat !== undefined) setTheProjectsServedHere();
+  if (servedOnes.etat !== undefined) projectsServedHere.set();
   display();
 });

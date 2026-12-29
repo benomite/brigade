@@ -2,7 +2,7 @@
 
 import { buttonAction, hover } from "../bricks.js";
 import { lineError } from "../components/line-error/line-error.js";
-import { connectionSaid } from "../addition-project/connection.js";
+import { connectionSaid } from "../add-project/connection.js";
 import { NOT_STILL } from "../lexicon.js";
 
 /** @typedef {import("../bricks.js").Fabrique} Fabrique */
