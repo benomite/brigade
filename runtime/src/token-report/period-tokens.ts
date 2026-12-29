@@ -7,12 +7,10 @@ type TokenRecord = ReturnType<typeof ledgerOf>[number];
 
 type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "comments" | "queue">;
 type Work = { merged: Array<{ ticket: number; at: number }>; sentBack: number[]; reworked: Array<{ ticket: number; at: number }> };
-const SENT_BACK = /^Sent back to a cook/;
 const MONDAY_FIRST = 6;
 const DAYS_IN_WEEK = 7;
 
-const dayStart = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
-const weekStart = (now: Date) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - ((now.getDay() + MONDAY_FIRST) % DAYS_IN_WEEK)).getTime();
+const midnight = (now: Date, daysBack: number) => new Date(now.getFullYear(), now.getMonth(), now.getDate() - daysBack).getTime();
 
 function reworkedRuns(records: readonly TokenRecord[]): Work["reworked"] {
   const taken = new Set<number>();
@@ -33,7 +31,7 @@ async function workOf(host: Host, base: string, records: readonly TokenRecord[],
   });
   const tickets = new Set([...merged.map((one) => one.ticket), ...records.filter((record) => record.at >= since && record.issue !== null).map((record) => record.issue as number)]);
   const sentBack: number[] = [];
-  for (const ticket of tickets) for (const comment of await host.comments(ticket)) if (SENT_BACK.test(comment.body) && comment.at >= since) sentBack.push(comment.at);
+  for (const ticket of tickets) for (const comment of await host.comments(ticket)) if (/^Sent back to a cook/.test(comment.body) && comment.at >= since) sentBack.push(comment.at);
   return { merged, sentBack, reworked: reworkedRuns(records) };
 }
 
@@ -52,6 +50,6 @@ function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
 
 export async function periodTokens(station: string, project: string, base: string, host: Host, now: Date): Promise<string> {
   const records = ledgerOf(station, project);
-  const week = weekStart(now), work = await workOf(host, base, records, week);
-  return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, dayStart(now)), week: periodOf(records, work, week) });
+  const week = midnight(now, (now.getDay() + MONDAY_FIRST) % DAYS_IN_WEEK), work = await workOf(host, base, records, week);
+  return JSON.stringify({ timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, day: periodOf(records, work, midnight(now, 0)), week: periodOf(records, work, week) });
 }
