@@ -1,4 +1,3 @@
-// The tokens band when the command cannot be read (ticket 6595): the band says so and shows no number.
 import type { Ecran } from "./commun.ts";
 import { donnees, OUVRIR } from "./projet-jetons-commun.ts";
 

@@ -1,4 +1,3 @@
-// The tokens band of « parade » (ticket 6595): the day and the week by role, with the work they bought.
 import type { Ecran } from "./commun.ts";
 import { donnees, OUVRIR } from "./projet-jetons-commun.ts";
 

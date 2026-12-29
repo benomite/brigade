@@ -1,4 +1,3 @@
-// The tokens band of « parade » (ticket 6595): the project page with what the bridge answers to `tokensOfProject`.
 import { configuration, cuisine, demarrage, type Donnees, MAINTENANT } from "./commun.ts";
 import { PROJETS, RENDUS } from "./cuisine-figee.ts";
 
