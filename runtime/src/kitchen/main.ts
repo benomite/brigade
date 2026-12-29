@@ -90,6 +90,7 @@ if (import.meta.main) {
     try {
       await served.lock.check(); const why = await served.readBase();
       if (why !== null) return void [refusals.set(name, why.text), causes.set(name, why.code)];
+      refusals.delete(name); causes.delete(name);
       await served.kitchen.turn(); failures.delete(name);
     } catch (error) {
       const message = (error as Error).message, turns = (failures.get(name)?.message === message ? failures.get(name)!.turns : 0) + 1;
@@ -107,11 +108,11 @@ if (import.meta.main) {
     startTurn(claudeBin);
     for (const project of projects) {
       let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
-      causes.delete(project.name);
       if ("refused" in served) {
+        causes.delete(project.name);
         if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused); refusals.set(project.name, served.refused);
         const cause = (served as { cause?: RefusalCode }).cause; if (cause !== undefined) causes.set(project.name, cause);
-      } else { refusals.delete(project.name); kitchens.set(project.name, served); }
+      } else kitchens.set(project.name, served);
     }
     serve(projects.flatMap((project) => { const served = kitchens.get(project.name); return served === undefined ? [] : [{ name: project.name, turn: () => turnOf(project.name, served) }]; }));
   }
