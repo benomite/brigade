@@ -27,7 +27,7 @@ const BACK_TO_THE_DIAGRAM = "Back to the diagram";
 const nameOfSide = (which) => which.charAt(0).toUpperCase() + which.slice(1);
 const MARKS = { added: "+ new", removed: "removed", changed: "changed" };
 const LEGEND = "Thick outline: changed. + new: added by the delivery. Dashed and struck through: removed.";
-const WHY_FIRST = "The first answer approves the delivery; each other answer sends it back with that answer as your words.";
+const WHY_ANSWERS = "An answer sends the delivery back with that answer, then your comment, as your words. To approve it, use Approve and merge.";
 const MOST = 6;
 const LINES = {
   changed: "The delivery changed while you were looking. Here is the new version.",
@@ -197,7 +197,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
     drawDiagram(seen.diagram);
-    keys.replaceChildren(...(diagrammed() ? (phone ? [ask] : []) : phone ? [ask, approve] : [sendBack, approve]));
+    keys.replaceChildren(...(diagrammed() ? (phone ? [ask, approve] : [approve]) : phone ? [ask, approve] : [sendBack, approve]));
     const n = seen.screens.length;
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
@@ -250,10 +250,10 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     schema.append(toggle, drawn, el("p", "revue-legende", LEGEND), el("p", "revue-schema-bilan", changed.length === 0 ? "Nothing is marked as changed on this side." : `Changed: ${changed.join(", ")}. Every other part is unchanged.`));
     const question = el("div", "revue-schema-question");
     question.append(el("h2", undefined, diagram.question.text));
-    answerKeys = diagram.question.answers.map((answer, index) => key(answer, () => void (index === 0 ? submit("approve") : submit("send-back", answer)), index === 0 ? "recommande" : "secondaire"));
+    answerKeys = diagram.question.answers.map((answer, index) => key(answer, () => void submit("send-back", answer), "secondaire"));
     const gestures = el("div", "revue-gestes");
     gestures.append(...answerKeys);
-    question.append(gestures, el("p", "revue-pourquoi", WHY_FIRST));
+    question.append(gestures, el("p", "revue-pourquoi", WHY_ANSWERS));
     schema.append(question);
   }
 
@@ -383,7 +383,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const noText = field.value.trim() === "";
     field.disabled = locked();
     sendBack.disabled = locked() || noText;
-    answerKeys.forEach((one, index) => (one.disabled = locked() || (index === 0 && !ready())));
+    answerKeys.forEach((one) => (one.disabled = locked()));
     approve.disabled = locked() || !(sketch ? panes.some(({ letter, state }) => letter === picked && state === "ready") : ready());
     if (sketch) approve.textContent = picked === null ? CHOOSE_A_SKETCH : `Choose ${picked}`;
     howTo.hidden = !sketch || picked !== null;

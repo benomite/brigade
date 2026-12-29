@@ -500,18 +500,18 @@ describe("the card opens on the diagram and the question (#6549)", () => {
     assert.ok(!texts(view).includes("What was asked"));
   });
 
-  test("the first answer approves once the images are loaded; another sends the review back with that answer as the words", async () => {
+  test("Approve and merge approves once the images are loaded; an answer sends the review back with that answer as the words", async () => {
     const { view, log } = diagrammed();
-    assert.equal(by(view, "Yes").disabled, true);
+    assert.equal(by(view, "Approve and merge").disabled, true);
     loadAll(view);
-    by(view, "Yes").click();
+    by(view, "Approve and merge").click();
     await new Promise((done) => setImmediate(done));
     assert.deepEqual(log.sent, [{ decision: "approve", pr: 7, images: IMAGES, change: "none", text: "" }]);
     const other = diagrammed();
     type(other.view, "later");
-    by(other.view, "Not now").click();
+    by(other.view, "Yes").click();
     await new Promise((done) => setImmediate(done));
-    assert.deepEqual(other.log.sent, [{ decision: "send-back", pr: 7, images: IMAGES, change: "none", text: "Not now: later" }]);
+    assert.deepEqual(other.log.sent, [{ decision: "send-back", pr: 7, images: IMAGES, change: "none", text: "Yes: later" }]);
   });
 
   test("no diagram, or one that was refused, shows the text and says why", () => {
