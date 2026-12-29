@@ -41,6 +41,7 @@ function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
   return {
     since: new Date(since).toISOString(),
     ...splitTokens(records.filter((record) => record.at >= since)),
+    noTicket: splitTokens(records.filter((record) => record.at >= since && record.issue === null)).roles,
     work: {
       merged: new Set(work.merged.filter((one) => one.at >= since).map((one) => one.ticket)).size,
       sentBack: work.sentBack.filter((at) => at >= since).length,

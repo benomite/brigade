@@ -46,6 +46,8 @@ test("the day and the week split tokens by role, runs with no ticket included, a
   assert.equal(read.day.total, 1230);
   assert.deepEqual(read.week.roles, { cook: 1000, pass: 200, manager: 30, supervisor: 4, closer: 5000 });
   assert.equal(read.week.total, 6234);
+  assert.deepEqual(read.day.noTicket, { cook: 0, pass: 0, manager: 30, supervisor: 0, closer: 0 });
+  assert.deepEqual(read.week.noTicket, { cook: 0, pass: 0, manager: 30, supervisor: 4, closer: 0 });
   assert.equal(typeof read.timeZone, "string");
   assert.equal(read.day.since, new Date(2026, 11, 30).toISOString());
   assert.equal(read.week.since, new Date(2026, 11, 28).toISOString());
