@@ -7,6 +7,9 @@ export {
   isClosing,
 } from "./closing.ts";
 export {
+  TOKEN_ROLES,
+} from "./tokens-by-role.ts";
+export {
   planComment,
   planIn,
 } from "./cook-plan.ts";
@@ -41,8 +44,6 @@ export {
 export {
   diagramMarker,
   diagramRefusal,
-  readDiagram,
-  type ReviewDiagram,
 } from "./design/diagram.ts";
 export {
   coveringReview,
@@ -186,3 +187,6 @@ export {
 export {
   programsOf,
 } from "./script-programs.ts";
+export {
+  productDocPath,
+} from "./product-doc.ts";

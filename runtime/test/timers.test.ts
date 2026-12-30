@@ -39,6 +39,7 @@ const REVIEWED: Record<string, [number, string]> = {
   "app/src/vue/demo/demo.js": [1, `${WATCH}; the demo ticket on GitHub (its cook, its pull request) sends no event to the app`],
   "app/src/workstation/station.ts": [3, `${GUARD}; debounce`],
   "app/src/stations/stations.ts": [1, WATCH],
+  "app/src/play.ts": [1, "a launched build that keeps running sends no event: surviving the grace period is what counts as launched"],
   "runtime/src/repositories/ticket-quiet.ts": [1, "the quiet delay of a ticket is a wait by definition"],
   "runtime/src/update/in-service.ts": [1, "announces progress while an update runs"],
   "runtime/src/max-connection/connect-cli.ts": [1, GUARD],

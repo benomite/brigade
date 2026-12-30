@@ -1,9 +1,9 @@
 // The kitchen with no CI and a failed push: a delivery kept and published again (split from kitchen-design-review.test.ts, #6302).
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
@@ -222,6 +222,7 @@ test("a push only a cook can fix goes to a cook with the reason; coming back wit
   assert.equal(sentBack.length, 2, k.ticket.comments.join("\n"));
   assert.match(sentBack[0] ?? "", /\(attempt 1\/3\): git push: .*secret\.txt may not be pushed[\s\S]*pre-receive hook declined/);
   assert.match(sentBack[1] ?? "", /\(attempt 2\/3\)/);
+  assert.equal(readFileSync(join(k.root, "state", "sent-back.jsonl"), "utf8").trim().split("\n").length, sentBack.length);
   assert.equal(k.cooks(), 3);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   assert.equal(k.cooks(), 3);

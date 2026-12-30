@@ -26,7 +26,7 @@ import { AT_PHONE, olderKitchen, refusedKitchen, obtainedInOneLine } from "./lin
 
 /** @param {any} env */
 export function holdTheRail(env) {
-  const { draftsOfLooks, document, rail, tabOf, agentsOfProject, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL } = env;
+  const { draftsOfLooks, document, rail, tabOf, agentsOfProject, tokensBand, knowledgeOfProject, outsideLines, stale, heldOnes, waitsOfRail, markRead, closeCard, block, button, itselfLit, sayOfNoRail, alertOfKitchen, panelAFicher, setCooking, setTabStations, renderCardOfOthers, openIssue, openPr, openDesign, openCard, cardOnTheRail, readOnlyOf, unfoldsOf, foldsOfTodo, othersUnfolded, opinionOfRepository, setTheCardsResolved, followCard, followBoardCard, readTheFacts, signStale, freshness, narrow, brigade, STATION_STOPPED, RAIL } = env;
   /** @type {Map<string, string>} */
   const columnsChosen = new Map();
   let railPoseOf = "";
@@ -162,7 +162,8 @@ export function holdTheRail(env) {
     const age = held.publieLe === undefined ? undefined : ageOfRail(held.publieLe, held.a);
     if (age !== undefined) for (const carrier of [status[0], grid]) if (carrier !== undefined && !carrier.title) carrier.title = age;
     const lineOfPause = held.pause === undefined ? [] : [setThePause(document, held.pause)];
-    set(...lineOfPause, ...status, ...(top === undefined ? [...(todo === undefined ? [] : [todo]), ...afterTodo] : []), ...headOfProject, ...(hiddenOnes === undefined ? [] : [hiddenOnes.line]), grid, ...underTheColumns);
+    tokensBand.lire(project.nom);
+    set(...lineOfPause, ...status, tokensBand.element, ...(top === undefined ? [...(todo === undefined ? [] : [todo]), ...afterTodo] : []), ...headOfProject, ...(hiddenOnes === undefined ? [] : [hiddenOnes.line]), grid, ...underTheColumns);
     renderTheKeyboard(resumption);
     followBoardCard(grid);
     placeTheRow(project, grid, sameRail ? scrolls : undefined);

@@ -7,7 +7,7 @@
 // à l'octet près : l'heure, le fuseau, la langue, la taille et les polices sont arrêtés.
 import { closeSync, constants, existsSync, fstatSync, mkdirSync, openSync, readdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
 import { basename, dirname, extname, join, resolve, sep } from "node:path";
-import type { Donnees, Ecran, Etape } from "./ecrans/commun.ts";
+import { JETONS_FIGES, type Donnees, type Ecran, type Etape } from "./ecrans/commun.ts";
 import { sortieDans } from "./sortie.ts";
 import { type Evenement, lancer, navigateur, type Pilote } from "./navigateur.ts";
 
@@ -90,7 +90,8 @@ export type Session = {
 };
 
 async function ouvrir(ecran: Ecran, taille: { largeur: number; hauteur: number }, pilote: Pilote, densite: number): Promise<Session> {
-  const donnees: Donnees = ecran.donnees();
+  const figees: Donnees = ecran.donnees();
+  const donnees: Donnees = { ...figees, reponses: { tokensOfProject: JETONS_FIGES, ...figees.reponses } };
   const pont = readFileSync(join(ICI, "pont.js"), "utf8");
   const accrocs: Accrocs = { refusees: [], absentes: [], exceptions: [] };
   const { targetId } = await pilote.envoyer("Target.createTarget", { url: "about:blank" });

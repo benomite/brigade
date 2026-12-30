@@ -23,7 +23,7 @@ function world(issues: Array<Partial<Issue> & { iid: number; by?: number }>, not
     m = /\/issues\/(\d+)\/notes$/.exec(path);
     if (m) {
       if (method === "POST") { (notes[Number(m[1])] ??= []).push({ id: nextNote, body: b.body!, by: 1 }); return { id: nextNote++ }; }
-      return (notes[Number(m[1])] ?? []).map((one) => ({ id: one.id, body: one.body, system: one.system ?? false, author: { id: one.by, username: USERS[one.by] } }));
+      return (notes[Number(m[1])] ?? []).map((one) => ({ id: one.id, body: one.body, system: one.system ?? false, author: { id: one.by, username: USERS[one.by] }, created_at: "2026-01-05T10:00:00Z" }));
     }
     m = /\/issues\/(\d+)$/.exec(path);
     if (m) {

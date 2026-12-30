@@ -1,4 +1,4 @@
-import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, gitCli, timedOut, type Git, REFUSED, endpointHosts } from "../shared/index.ts";
+import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, timedOut, type Git, REFUSED, endpointHosts } from "../shared/index.ts";
 import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
 import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
@@ -6,7 +6,7 @@ import { answeredBlock, parkForSupervisor } from "./ask-chef.ts";
 import { branchOf, gestures, type Gh } from "../code-host/index.ts";
 import { mainFacts } from "./gestures.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/index.ts";
-import { SplitStopped, keepEpicBranchesGreen, syncEpicBranches, backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody, applyManagerEnd, replayStoppedSplit } from "../epics/index.ts"; import { isTemporary, temporaryErrors } from "./host-temporary.ts"; import { takeFailures, takeStuck, stationSteady, diskGuard, isDiskFull, diskWatch, stationDisk, type DiskProbe, failingSteps } from "../supervision/index.ts";
+import { SplitStopped, proofOfConceptRead, keepEpicBranchesGreen, syncEpicBranches, backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody, applyManagerEnd, replayStoppedSplit } from "../epics/index.ts"; import { isTemporary, temporaryErrors } from "./host-temporary.ts"; import { takeFailures, takeStuck, stationSteady, diskGuard, isDiskFull, diskWatch, stationDisk, type DiskProbe, failingSteps } from "../supervision/index.ts";
 import { droppedRun } from "./stale-pass.ts"; import { keptAnswers, unlessTemporary } from "./kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseTrifecta, parseVerdict } from "./final-answer.ts";
 import { inert, mergeOrAsk, onChefAnswer, type ChefKitchen, proofAgain as failedProofsAgain, proofMaker, type ProofRun, capturesGate, sketchesDelivery, proofRefusals, changesSettings, saySettingsHold } from "../design/index.ts";
@@ -15,12 +15,11 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../station/index.ts"; imp
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";
 import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles, ciLogsOf } from "../ci/index.ts";
-import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
+import { sentBackLedger } from "../tokens/index.ts"; import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
  import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
 
-export { gitCli, type Git };
 export type KitchenOptions = {
   repo: string; ticketsRepo?: string; base: string; clone: string; worktrees: string; state: string;
   gh: Gh; git: Git; disk?: DiskProbe;
@@ -64,7 +63,7 @@ export function openKitchen(options: KitchenOptions) {
       await parkForSupervisor(act, issue.number, `refused ${tries} times. Last reason: ${reason}${details}`);
       return log(`#${issue.number} parked for the supervisor after ${tries} tries — ${reason}`);
     }
-    const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : [];
+    const waiting = issue.labels.includes(LABELS.approved) ? [LABELS.parkedChef, LABELS.approved] : []; sentBackLedger.record(options.state, issue.number);
     await act.comment(issue.number, `Sent back to a cook${counts ? ` (try ${tries}/${TRIES_MAX})` : ""}: ${reason}${inPlace ? IN_PLACE : ""}${details}`);
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
@@ -217,6 +216,7 @@ export function openKitchen(options: KitchenOptions) {
       }
       case "manager": {
         const tickets = await Promise.all(action.issues.map((n) => act.text(n)));
+        tickets.push(...await proofOfConceptRead(git, options.clone, base));
         startRun(runs, { kind: "manager", issue: null, pr: null, worktree: null, given: action.issues }, options.launch("manager", options.clone, false, JUDGE, text.manager({ tickets })));
         return log(`manager called on ${action.issues.map((n) => `#${n}`).join(", ")}`);
       }
@@ -270,7 +270,7 @@ export function openKitchen(options: KitchenOptions) {
         }
         await upkeep(async () => {
           if (run.worktree !== null) reviews.close(run.worktree);
-          await recordCost(run, issue?.labels, act, log);
+          await recordCost(run, issue, act, options.state, log);
         }, `${run.name} ended, it could not be cleared up`);
         await upkeep(async () => forget(run), `${run.name} ended, it could not be put away`);
       }

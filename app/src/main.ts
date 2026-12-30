@@ -1,3 +1,4 @@
+import { readTheTokensByTicket, readTheTokensOfProject, runTheTokensCommand } from "./tokens-of-project.ts";
 import { passFirstRun } from "./second/first-run.ts";
 import { appendFile } from "node:fs/promises";
 import { homedir, hostname, userInfo } from "node:os";
@@ -40,6 +41,7 @@ import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
 import { providerOf } from "./ticket-store/provider.ts";
 import { withTheDirectionQuestion, messageToSecond } from "./board/direction-card.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
+import { withTokensByRole } from "./board/tokens-by-role.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
 import { shareOfCardsAssigned, holdTheLogin } from "./vue/connection-github/cards-assigned.ts";
 import { tokenOfGh } from "./account/board/token-gh.ts";
@@ -111,6 +113,7 @@ import { openTurns } from "./input.ts";
 import { holdRemovals, type WhereServed } from "./removal.ts";
 import { FOLDER as FOLDER_OF_SETUP, setTheSetup } from "./setup/setup.ts";
 import { memoriesInFile } from "./memories.ts";
+import { playerInFile } from "./play.ts";
 import { githubOfStations } from "./account/stations/github.ts";
 import { holdStations, type SeenOfStations } from "./stations/stations.ts";
 import { versionsInFile } from "./stations/versions.ts";
@@ -235,7 +238,9 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
   const repository = await repositoryOfProject(project);
   nameOfHostByRepository.set(repository, codeHostOfFolder(project.dossier));
   const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
-  const withQuota = withTheQuota(readOne.lu ? await withTheDirectionQuestion(readOne, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => readOne) : readOne, quota);
+  const kitchenHere = kitchens.cuisineDe(project);
+  const split = readOne.lu && kitchenHere !== undefined ? await withTokensByRole(readOne, readTheTokensByTicket({ locale: kitchenHere.locale, project: project.nom, run: runTheTokensCommand })) : readOne;
+  const withQuota = withTheQuota(split.lu ? await withTheDirectionQuestion(split, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => split) : split, quota);
   return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
 };
 const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
@@ -499,6 +504,12 @@ ipcMain.handle("retirerDeLApp", async (_, name: unknown, stopHere: unknown) => {
   const refusal = await sharedProjects.remove(repository);
   return refusal === undefined ? removals.retirerDeLApp(aims, where, stopHere === true ? () => stopServingHere(rootOfTheStation, repository) : undefined) : { refus: `Not removed — ${refusal}` };
 });
+const player = playerInFile({ file: join(dirname(pathConfiguration()), "played.json"), git: process.env.BRIGADE_GIT_BIN || "git" });
+ipcMain.handle("jouer", async (_, name: unknown) => {
+  const known = project(name);
+  const base = known.base ?? (await readClone(process.env.BRIGADE_GIT_BIN || "git", known.dossier)).base;
+  return base === null || base === undefined ? { launched: false, reason: "the project declares no integration branch" } : player.launch({ nom: known.nom, dossier: known.dossier, base });
+});
 ipcMain.handle("espace", (_, name: unknown) => terminals.espace(project(name)));
 ipcMain.handle("terminauxOuverts", () => terminals.ouverts());
 ipcMain.handle("machines", (_, name: unknown) => {
@@ -738,6 +749,10 @@ ipcMain.handle("agentsAtWork", async (_, name: unknown) => {
   const read = await readTheAgents({ station: hostname(), cooksHere: kitchens.cuisineDe(aims) !== undefined, board: () => boards.lire(aims), repository: await repositoryOfProject(aims), call: readConditional(aims.tickets === "gitlab" ? callGitLab : callUnderBudget, readsOfAgents), provider: providerOf(aims.tickets), now: Date.now, closerSaid: () => closerSaid(rootOfTheStation, aims.nom) });
   for (const { now, actions } of read.agents) for (const { url } of [...now, ...actions]) if (URL.parse(url)?.protocol === "https:") linksOfAgents.add(url);
   return read;
+});
+ipcMain.handle("tokensOfProject", (_, name: unknown) => {
+  const aims = knownOne(name);
+  return aims === undefined ? { sans: `${String(name)} is no longer in the projects file` } : readTheTokensOfProject({ locale: kitchens.cuisineDe(aims)?.locale, project: aims.nom, run: runTheTokensCommand });
 });
 ipcMain.handle("openAgentLink", (_, url: unknown) => opens(typeof url === "string" && linksOfAgents.has(url) ? url : undefined));
 ipcMain.handle("lireUnFichierDuProjet", (_, name: unknown, path: unknown) => readInTheProject(knownOne(name), path));
