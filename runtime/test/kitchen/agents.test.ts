@@ -503,6 +503,12 @@ test("no agent removes `epic` from a split epic; the supervisor's prompt says it
   assert.match(prompt, /ni `epic` d'une épique découpée/);
 });
 
+test("the supervisor reads that an in-pass epic with a green PR waits for its open children (#6311)", () => {
+  const issues: Issue[] = [{ number: 6652, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, { number: 6700, title: "Child", labels: ["parked"], trusted: true, dependsOn: [], epic: 6652 }];
+  const text = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], prs: [{ number: 6681, issue: 6652, checks: "success", failing: [], conflicting: false }] });
+  assert.match(text, /#6652 \[epic, in-pass\] Epic — aucune passe ne tourne pour lui : son epic attend ses tickets enfants encore ouverts ; sa PR #6681 : CI success, sans conflit\n/);
+});
+
 test("the supervisor reads which `in-pass` tickets no pass runs for, with their PR's CI, and is told they are not under review (#5423, 3)", () => {
   const issues: Issue[] = [{ number: 5361, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, { number: 7, title: "Judged", labels: ["in-pass"], trusted: true, dependsOn: [] }];
   const running = [{ kind: "pass", issue: 7, pr: 8, worktree: null, name: "pass-7", dir: "/nowhere", started: 0 }] as unknown as Parameters<ReturnType<typeof prompts>["supervisor"]>[0]["running"];
@@ -629,4 +635,27 @@ test("the contract of a proof tool is one file, told as it is to every cook (in 
   }
   for (const word of ["--gallery .brigade-proof", "BRIGADE_WORKTREE", "no-display.txt", "<screen>.png", "no `review.json`", ".brigade/tools.json", "\"command\""]) assert.ok(contract.includes(word), word);
   assert.match(readFileSync(join(PROMPTS, "../../docs/tools.md"), "utf8"), /agents\/kitchen\/proof-tool\.md/);
+});
+
+test("the manager's prompt carries the proof-of-concept state read on the base branch's product doc, and none when there is no subsection (#6627)", async () => {
+  const { proofOfConceptRead } = await import("../../src/epics/proof-of-concept.ts");
+  const doc = (box: string) => `## Direction\n\n### Proof of concept\n\nEnd to end: a player lands a hit\n\n- [${box}] runs end to end\n`;
+  const git = (files: Record<string, string>) => async (_clone: string, args: string[]) => {
+    const found = files[args[1]!.replace("origin/main:", "")];
+    if (found === undefined) throw new Error("missing");
+    return found;
+  };
+  const claude = "- **Product doc**: `docs/product.md`";
+  const text = prompts();
+  const prompt = async (files: Record<string, string>) => text.manager({ tickets: ["#1 t", ...(await proofOfConceptRead(git(files), "clone", "main"))] });
+  const unchecked = await prompt({ "CLAUDE.md": claude, "docs/product.md": doc(" ") });
+  assert.match(unchecked, /Le proof of concept du projet\n\nPas coché : a player lands a hit/);
+  assert.match(await prompt({ "CLAUDE.md": claude, "docs/product.md": doc("x") }), /Le proof of concept du projet\n\nCoché/);
+  const today = text.manager({ tickets: ["#1 t"] });
+  assert.equal(await prompt({ "CLAUDE.md": claude, "docs/product.md": "## Direction\n\n### Next milestones\n1. A\n" }), today);
+  assert.equal(await prompt({ "CLAUDE.md": "no binding" }), today);
+  assert.equal(await prompt({}), today);
+  const rules = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
+  assert.match(rules, /ne crée que des tickets qui rapprochent/);
+  assert.match(rules, /attend le proof of concept/);
 });

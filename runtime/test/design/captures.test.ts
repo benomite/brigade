@@ -8,7 +8,7 @@ import { test } from "node:test";
 import { capturesGate, checkCaptures, checkChosen, checkSketches, proofRefusals, sketchesDelivery } from "../../src/design/captures.ts";
 import { SKETCHES_OPENING } from "../../src/shared/design/decisions.ts";
 import { answerBody, requestMarker, reviewHash, type KitchenSettings } from "../../src/shared/design/review-file.ts";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import { GitTimeout } from "../../src/shared/worktree-git.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";
 

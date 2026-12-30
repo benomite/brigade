@@ -1,5 +1,5 @@
 import { triesOf, TRIES_MAX, type Issue, type Gestures } from "../kitchen/index.ts";
-import { takeFailedText, gitLimits, Undecided, LABELS } from "../shared/index.ts";
+import { gitLimits, Undecided, LABELS } from "../shared/index.ts";
 import { station } from "./station-pause.ts";
 
 export const plainError = (message: string): string => {
@@ -17,7 +17,7 @@ export function takeFailures({ act, mask, log }: { act: Gestures; mask: (raw: st
       await act.labels(n, [LABELS.parked], [LABELS.taken]);
       return log(`#${n} parked for the supervisor after ${tries} failed takes — ${reason}`);
     }
-    await act.comment(n, takeFailedText(tries, TRIES_MAX, reason));
+    await act.comment(n, `The take failed (try ${tries}/${TRIES_MAX}): ${reason}`);
     await act.labels(n, [`try:${tries}`], [LABELS.taken, ...issue.labels.filter((label) => /^try:\d+$/.test(label))]);
     log(`#${n} take failed (try ${tries}/${TRIES_MAX}) — ${reason}`);
   };

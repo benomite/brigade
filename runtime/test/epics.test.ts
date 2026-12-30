@@ -6,7 +6,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { baseOf, closeFinishedEpics, countEpicTry, epicBranch, epicChildOfAction, openFinishedEpics } from "../src/epics/epics.ts";
 import { gestures } from "../src/code-host/registry.ts"; import { type Gh } from "../src/code-host/github/gh.ts";
-import type { Git } from "../src/kitchen/kitchen.ts";
+import type { Git } from "../src/shared/index.ts";
 
 const ticket = { number: 1, title: "t", labels: [], trusted: true, dependsOn: [] };
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, sh, turnsUntil, type FakeIssue, type FakePr } from "../support/fake-kitchen.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
@@ -65,7 +65,7 @@ test("a red epic PR opens one fix child whose body holds the head and the failed
   const body = children[0]?.body ?? "";
   assert.match(body, /^Epic: #\d+\n\n.*the CI is red/);
   assert.match(body, /head [^\n]*:/);
-  assert.match(body, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests\n\n````\n[^]*\n````$/);
+  assert.match(body, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests[^\n]*\n\n````\n[^]*\n````$/);
 });
 
 test("on an epic, a chef's answer that asks for a change opens exactly one child with the chef's exact words, even after a restart (#4878, 3)", async () => {

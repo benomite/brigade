@@ -40,6 +40,7 @@ import { clientGitHub, byFetch } from "./account/board/client.ts";
 import { clientGitLab, tokenOfGlab } from "./account/board/client-gitlab.ts";
 import { providerOf } from "./ticket-store/provider.ts";
 import { withTheDirectionQuestion, messageToSecond } from "./board/direction-card.ts";
+import { withThePlayCard, titlesMergedSince, messageOfPlayAnswer } from "./board/play-card.ts";
 import { withWhatAwaitingTheChef } from "./board/wait-of-chef.ts";
 import { withTokensByRole } from "./board/tokens-by-role.ts";
 import { readConditional, type MemoryOfReads } from "./board/rail-github.ts";
@@ -113,6 +114,7 @@ import { openTurns } from "./input.ts";
 import { holdRemovals, type WhereServed } from "./removal.ts";
 import { FOLDER as FOLDER_OF_SETUP, setTheSetup } from "./setup/setup.ts";
 import { memoriesInFile } from "./memories.ts";
+import { playerInFile } from "./play.ts";
 import { githubOfStations } from "./account/stations/github.ts";
 import { holdStations, type SeenOfStations } from "./stations/stations.ts";
 import { versionsInFile } from "./stations/versions.ts";
@@ -239,8 +241,30 @@ const readTheBoard = async (project: Project): Promise<ReadOfBoardOfRepository> 
   const [readOne, quota, green, images] = await Promise.all([readTheBoardUnderBudget(project, repository), quotaOfAccount.lire(), greenOfMain.lire(repository, project.nom === nameOfOpen, project.base), imagesOfReviews(repository, project.nom === nameOfOpen, providerOf(project.tickets))]);
   const kitchenHere = kitchens.cuisineDe(project);
   const split = readOne.lu && kitchenHere !== undefined ? await withTokensByRole(readOne, readTheTokensByTicket({ locale: kitchenHere.locale, project: project.nom, run: runTheTokensCommand })) : readOne;
-  const withQuota = withTheQuota(split.lu ? await withTheDirectionQuestion(split, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => split) : split, quota);
+  const withQuestion = split.lu ? await withTheDirectionQuestion(split, { secondOuvert: terminals.secondOuvert(project.nom), lire: (path) => hostOfProject(project, repository).file(path, project.base ?? null) }).catch(() => split) : split;
+  const withQuota = withTheQuota(withQuestion.lu ? await withThePlayCardOf(project, repository, withQuestion).catch(() => withQuestion) : withQuestion, quota);
   return withQuota.lu ? { ...withQuota, ...(green === undefined ? {} : { mainVerte: green }), ...(images ? { imagesDesRevues: images } : {}) } : withQuota;
+};
+const titlesMerged = new Map<string, string[]>();
+const withThePlayCardOf = async (project: Project, repository: string, readOne: ReadOfBoardOfRepository) => {
+  const base = project.base ?? (await readClone(process.env.BRIGADE_GIT_BIN || "git", project.dossier)).base;
+  if (base === null || base === undefined || readOne.lu === false) return readOne;
+  const host = hostOfProject(project, repository);
+  return withThePlayCard(readOne, {
+    base,
+    lire: (path) => host.file(path, base),
+    head: () => host.branchHead(base),
+    lastLaunched: () => player.lastLaunched(project.nom),
+    mergedSince: async (last, head) => {
+      const key = `${repository}|${base}|${last}|${head}`;
+      const known = titlesMerged.get(key);
+      if (known !== undefined) return known;
+      const since = await player.committedAt(project.dossier, last);
+      const titles = since === null ? [] : titlesMergedSince(await host.closedPulls(since), base, since);
+      titlesMerged.set(key, titles);
+      return titles;
+    },
+  });
 };
 const nameOfHostByRepository = new Map<string, ReturnType<typeof codeHostOfFolder>>();
 const readOfGreen = readConditional(callUnderBudget, new Map());
@@ -503,6 +527,12 @@ ipcMain.handle("retirerDeLApp", async (_, name: unknown, stopHere: unknown) => {
   const refusal = await sharedProjects.remove(repository);
   return refusal === undefined ? removals.retirerDeLApp(aims, where, stopHere === true ? () => stopServingHere(rootOfTheStation, repository) : undefined) : { refus: `Not removed — ${refusal}` };
 });
+const player = playerInFile({ file: join(dirname(pathConfiguration()), "played.json"), git: process.env.BRIGADE_GIT_BIN || "git" });
+ipcMain.handle("jouer", async (_, name: unknown) => {
+  const known = project(name);
+  const base = known.base ?? (await readClone(process.env.BRIGADE_GIT_BIN || "git", known.dossier)).base;
+  return base === null || base === undefined ? { launched: false, reason: "the project declares no integration branch" } : player.launch({ nom: known.nom, dossier: known.dossier, base });
+});
 ipcMain.handle("espace", (_, name: unknown) => terminals.espace(project(name)));
 ipcMain.handle("terminauxOuverts", () => terminals.ouverts());
 ipcMain.handle("machines", (_, name: unknown) => {
@@ -547,6 +577,12 @@ ipcMain.handle("passerLaDirectionAuSecond", (_, name: unknown, question: unknown
   if (aims === undefined) return { refus: gone(name).refus };
   if (typeof question !== "string" || question.trim() === "") return { refus: "nothing was written: the card has no question" };
   return terminals.inscrire(aims, messageToSecond(question), noteOfTheHandover);
+});
+ipcMain.handle("passerLaReponseDeJeuAuSecond", (_, name: unknown, commit: unknown, answer: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined) return { refus: gone(name).refus };
+  if (typeof commit !== "string" || typeof answer !== "string" || answer.trim() === "") return { refus: "nothing was written: the card has no answer" };
+  return terminals.inscrire(aims, messageOfPlayAnswer(commit, answer), noteOfTheHandover);
 });
 ipcMain.handle("lireTitre", (_, name: unknown, ticket: unknown) => {
   const aims = knownOne(name);

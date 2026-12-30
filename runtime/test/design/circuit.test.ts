@@ -13,7 +13,7 @@ import { readDesign, type DesignSeen } from "../../../app/src/design-review/read
 import type { CallGitHub } from "../../../app/src/account/board/client.ts";
 // A PNG signature and IHDR header of a 1x1 image: what the limits read.
 const HEADER = Buffer.from("89504e470d0a1a0a0000000d4948445200000001000000010000", "hex");
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { proofTools } from "../support/kitchen-scenes.ts";
 import { readRequest, type DesignAnswer } from "../../src/shared/design/review-file.ts";

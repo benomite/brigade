@@ -20,6 +20,7 @@ contribute and the release notes — go back to the [repository root](../README.
   and merge.
 - [The time of each step of the newcomer path](newcomer-times.md) — the file the app writes, and how to read the total from first opening to merged pull request.
 - [The stranger trial](stranger-trial.md) — the protocol to play the install on a fresh virtual machine, as someone who knows nothing of Brigade, and where the report goes.
+- [The new project trial](new-project-trial.md) — one replayable trial: the time and the tokens from a one-paragraph brief to a proof of concept running end to end.
 - [Tutorial: install brigade on a Mac](tutoriels/installer-sur-mac.md) — from a Mac with nothing on
   it to the app installed and the station of your Mac running.
 - [Try it](../README.md#try-it) — the short version, in the repository's README.

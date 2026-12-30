@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { coveredTool, NO_DISPLAY, proofMaker, proofRef, PROOF_DIR, type ProofRun } from "../../src/design/proof.ts";
 import { coveringReview, decided, parseReview, reviewsOfOldKeys, type KitchenSettings } from "../../src/shared/design/review-file.ts";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import type { Tool } from "../../src/shared/tools-declaration.ts";
 import { dependsOn } from "../../src/shared/dependencies.ts";
 import { requestBody } from "../../src/shared/design/decisions.ts";

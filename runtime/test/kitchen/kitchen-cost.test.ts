@@ -9,7 +9,7 @@ import { engine } from "../../src/engine/index.ts";
 import { recordCost, spentLabel, tokensOfLabel } from "../../src/kitchen/run-cost.ts";
 import { readTokenRecords, tokenLedgerFile } from "../../src/tokens/token-ledger.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";
 import type { Finished, Kind } from "../../src/kitchen/runs.ts";

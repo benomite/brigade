@@ -4,9 +4,9 @@ import type { TicketStore } from "../ticket-store/index.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { readJson, writeState } from "../shared/index.ts";
-import { ledgerOf, sentBackLedger, splitTokens } from "../tokens/index.ts";
+import { sentBackLedger, tokenSplits } from "../tokens/index.ts";
 
-type TokenRecord = ReturnType<typeof ledgerOf>[number];
+type TokenRecord = ReturnType<typeof tokenSplits.records>[number];
 
 type Host = Pick<CodeHost, "mergedPrs"> & Pick<TicketStore, "queue">;
 type Dated = { ticket: number; at: number };
@@ -40,8 +40,8 @@ async function mergedPrsOf(dir: string, host: Host, base: string, now: number) {
 function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
   return {
     since: new Date(since).toISOString(),
-    ...splitTokens(records.filter((record) => record.at >= since)),
-    noTicket: splitTokens(records.filter((record) => record.at >= since && record.issue === null)).roles,
+    ...tokenSplits.of(records.filter((record) => record.at >= since)),
+    noTicket: tokenSplits.of(records.filter((record) => record.at >= since && record.issue === null)).roles,
     work: {
       merged: new Set(work.merged.filter((one) => one.at >= since).map((one) => one.ticket)).size,
       sentBack: work.sentBack.filter((at) => at >= since).length,
@@ -51,7 +51,7 @@ function periodOf(records: readonly TokenRecord[], work: Work, since: number) {
 }
 
 export async function periodTokens(station: string, project: string, base: string, host: Host, now: Date): Promise<string> {
-  const records = ledgerOf(station, project);
+  const records = tokenSplits.records(station, project);
   const prs = await mergedPrsOf(join(station, "kitchen", project), host, base, now.getTime());
   const merged = prs.flatMap((pr) => {
     const ticket = cookedIssueOfBranch(pr.branch);

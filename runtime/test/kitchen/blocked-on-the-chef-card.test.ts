@@ -9,7 +9,7 @@ import { readWhatAwaitingTheChef } from "../../../app/src/board/wait-of-chef.ts"
 import { answerOnGithub, commentOfAnswer } from "../../../app/src/board-actions/answer-github.ts";
 import type { CallGitHub } from "../../../app/src/account/board/client.ts";
 import { shapeOfChef } from "../../../app/src/board/todo-github.ts";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { answeredBlock } from "../../src/kitchen/ask-chef.ts";
