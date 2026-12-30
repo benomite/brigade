@@ -5,7 +5,7 @@ import { readFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { test } from "node:test";
-import { DEFAULT_PORT, inheritedFdOf } from "../../src/terminal/publication.ts";
+import { DEFAULT_PORT, portOf } from "../../src/terminal/publication.ts";
 
 const UNITS = join(import.meta.dirname, "../../paquet/systemd");
 const valuesOf = (unit: string, key: string) => [...readFileSync(join(UNITS, unit), "utf8").matchAll(new RegExp(`^${key}=(.*)$`, "gm"))].map((m) => m[1]);
@@ -22,19 +22,18 @@ test("the terminal port is let in by a socket unit outside the filter, while the
 });
 
 test("the station takes the socket systemd passes to it, only when it is meant for this process", () => {
-  assert.equal(inheritedFdOf({ LISTEN_PID: "10", LISTEN_FDS: "1" }, 10), 3);
-  assert.equal(inheritedFdOf({ LISTEN_PID: "11", LISTEN_FDS: "1" }, 10), undefined);
-  assert.equal(inheritedFdOf({ LISTEN_PID: "10", LISTEN_FDS: "0" }, 10), undefined);
-  assert.equal(inheritedFdOf({}, 10), undefined);
+  assert.deepEqual(portOf({ LISTEN_PID: "10", LISTEN_FDS: "1" }, 10), { fd: 3 });
+  assert.equal(portOf({ LISTEN_PID: "11", LISTEN_FDS: "1" }, 10), DEFAULT_PORT);
+  assert.equal(portOf({ LISTEN_PID: "10", LISTEN_FDS: "0" }, 10), DEFAULT_PORT);
+  assert.equal(portOf({}, 10), DEFAULT_PORT);
 });
 
 const SERVER_ON_THE_PASSED_SOCKET = `
-import { inheritedFdOf } from "./src/terminal/publication.ts";
+import { portOf } from "./src/terminal/publication.ts";
 import { terminalServer } from "./src/terminal/server.ts";
 const server = terminalServer({
   certificate: { key: "", cert: "" },
-  port: 1,
-  inheritedFd: inheritedFdOf({ LISTEN_PID: String(process.pid), LISTEN_FDS: "1" }),
+  port: portOf({ LISTEN_PID: String(process.pid), LISTEN_FDS: "1" }),
   served: () => [],
   stationAccount: async () => 1,
   accountOfToken: async () => null,

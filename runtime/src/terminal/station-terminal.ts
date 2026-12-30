@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { certificateOf } from "./certificate.ts";
-import { addressesOf, inheritedFdOf, portOf, terminalDocument, TERMINAL_FILE } from "./publication.ts";
+import { addressesOf, portOf, terminalDocument, TERMINAL_FILE } from "./publication.ts";
 import { nodePty } from "./pty.ts";
 import { terminalServer } from "./server.ts";
 
@@ -27,7 +27,6 @@ export function serveTerminal(options: StationTerminalOptions) {
         const server = terminalServer({
           certificate,
           port: portOf(options.env),
-          inheritedFd: inheritedFdOf(options.env),
           served: options.served,
           stationAccount: options.stationAccount,
           accountOfToken: options.accountOfToken,
