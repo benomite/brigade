@@ -128,6 +128,8 @@ const answers: DesignAnswer[] = [
   { decision: "choose", choice: "B", images: HASH, text: "" },
   { decision: "choose", choice: "C", images: HASH, text: "This one." },
   { decision: "others", images: HASH, text: "Try something calmer." },
+  { decision: "drop", pr: 12, images: HASH, change: "deadbeef", text: "We keep the old card." },
+  { decision: "drop", pr: 12, images: NO_IMAGES, change: "deadbeef", text: "Not this way." },
 ];
 
 test("each marker survives a round trip, with the exact format of the spec", () => {
@@ -139,11 +141,12 @@ test("each marker survives a round trip, with the exact format of the spec", () 
   assert.equal(answerBody(answers[2] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer pr=12 images=${HASH} change=deadbeef decision=send-back -->`);
   assert.equal(answerBody(answers[3] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer images=${HASH} decision=choose choice=B -->`);
   assert.equal(answerBody(answers[5] as DesignAnswer).split("\n")[0], `<!-- brigade:design-answer images=${HASH} decision=others -->`);
+  assert.equal(answerBody(answers[7] as DesignAnswer).split("\n")[0], "<!-- brigade:design-answer pr=12 images=none change=deadbeef decision=drop -->");
   for (const request of requests) assert.deepEqual(readRequest(`The kitchen says things.\n\n${requestMarker(request)}`), request.kind === "review" ? { ...request, judge: request.judge ?? "chef" } : request);
   for (const answer of answers) assert.deepEqual(readAnswer(answerBody(answer)), answer);
 });
 
-test("readAnswer refuses a marker that is not first, unknown or incomplete, quoted or in a code block; send-back and others need text", () => {
+test("readAnswer refuses a marker that is not first, unknown or incomplete, quoted or in a code block; send-back, drop and others need text", () => {
   const marker = (answerBody(answers[1] as DesignAnswer).split("\n")[0]) as string;
   assert.equal(readAnswer(`Hello\n${marker}\nNice.`), null);
   assert.equal(readAnswer(` ${marker}\nNice.`), null);
@@ -157,6 +160,7 @@ test("readAnswer refuses a marker that is not first, unknown or incomplete, quot
   assert.equal(readAnswer(`<!-- brigade:design-answer images=${HASH} decision=choose -->\n`), null);
   assert.equal(readAnswer(marker.replace("approve", "send-back")), null);
   assert.equal(readAnswer(`${marker.replace("approve", "send-back")}\n  \n`), null);
+  assert.equal(readAnswer(`${marker.replace("approve", "drop")}\n  \n`), null);
   assert.equal(readAnswer(`<!-- brigade:design-answer images=${HASH} decision=others -->`), null);
   assert.ok(readAnswer(`${marker}\nNice.`));
   assert.ok(readAnswer(marker));

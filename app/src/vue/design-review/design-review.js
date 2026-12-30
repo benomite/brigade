@@ -12,8 +12,9 @@ import { CANCEL, READING, RETRY } from "../lexicon/lexicon.js";
 /** @typedef {import("../../design-review/answer-design.ts").DesignSent} DesignSent */
 
 const APPROVE = "Approve and merge";
-export const SEND_BACK = "Send back";
-const ASK_FOR_A_CHANGE = "Ask for a change";
+const REFUSE = "Refuse";
+const WHY_REFUSED = "Why? In your own words: they are written on the ticket, for the kitchen and the second.";
+const OUTCOMES = "Rework it: a cook gets your words and delivers again. Drop it: the pull request is closed unmerged, and its ticket closed with your words.";
 const BACK_TO_THE_PROJECT = "Back to the project";
 const ASK_FOR_OTHERS = "Ask for other sketches";
 const CHOOSE_A_SKETCH = "Choose a sketch";
@@ -146,25 +147,27 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const reasons = el("p", "revue-raisons");
   const field = el("textarea", "revue-champ");
   field.rows = phone ? 6 : 3;
-  field.ariaLabel = "Your comment for the kitchen";
-  field.placeholder = sketch ? "A comment for the kitchen. Needed to ask for other sketches." : "What should change? Needed to send back.";
+  field.ariaLabel = sketch ? "Your comment for the kitchen" : "Your reason";
+  field.placeholder = sketch ? "A comment for the kitchen. Needed to ask for other sketches." : WHY_REFUSED;
   const consent = el("p", "revue-accord");
   const status = el("div", "revue-etat");
   const howTo = el("p", "revue-comment-choisir", phone ? HOW_TO_CHOOSE_PHONE : HOW_TO_CHOOSE);
-  const sendBack = sketch ? key(ASK_FOR_OTHERS, () => void submit("others")) : key(SEND_BACK, () => void submit("send-back"));
+  const sendBack = sketch ? key(ASK_FOR_OTHERS, () => void submit("others")) : key("Rework it", () => void submit("send-back"));
+  const drop = key("Drop it", () => void submit("drop"));
   const approve = sketch ? key(CHOOSE_A_SKETCH, () => void submit("choose"), "recommande") : key(APPROVE, () => void submit("approve"), "recommande");
-  const ask = key(sketch ? "Add a comment" : ASK_FOR_A_CHANGE, () => ((asking = true), draw(), field.focus()));
+  const ask = key(sketch ? "Add a comment" : REFUSE, () => ((asking = true), draw(), field.focus()));
   const foot = el("footer", "revue-pied");
   const asker = el("div", "revue-demande-plein");
-  const askerHead = el("h2", undefined, sketch ? "Your comment" : ASK_FOR_A_CHANGE);
+  const askerHead = el("h2", undefined, sketch ? "Your comment" : REFUSE);
   const askerKeys = el("div", "revue-gestes");
-  askerKeys.append(sendBack, key(sketch ? "Done" : CANCEL, () => ((asking = false), draw()), "discret"));
-  asker.append(askerHead, field, askerKeys);
+  askerKeys.append(...(sketch ? [sendBack] : [sendBack, drop]), key(sketch ? "Done" : CANCEL, () => ((asking = false), draw()), "discret"));
+  asker.append(askerHead, field, ...(sketch ? [] : [el("p", "revue-pourquoi", OUTCOMES)]), askerKeys);
+  const inPanel = phone || !sketch;
   const keys = el("div", "revue-gestes");
-  keys.append(...(phone ? [ask, approve] : [sendBack, approve]));
+  keys.append(...(inPanel ? [ask, approve] : [sendBack, approve]));
   /** @type {any[]} */
   let answerKeys = [];
-  foot.append(...(phone ? [] : [field]), consent, status, howTo, keys);
+  foot.append(...(inPanel ? [] : [field]), consent, status, howTo, keys, ...(phone || sketch ? [] : [asker]));
 
   const result = el("section", "revue-resultat");
   result.role = "status";
@@ -188,7 +191,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     if (seen.kind === "sketches") {
       title.textContent = seen.question;
       pr.textContent = SKETCHES_ARE;
-      reasons.hidden = consent.hidden = true;
+      reasons.hidden = true;
       return;
     }
     title.textContent = seen.title;
@@ -200,7 +203,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     asked.textContent = seen.asked;
     reasons.textContent = seen.reasons;
     drawDiagram(seen.diagram);
-    keys.replaceChildren(...(diagrammed() ? (phone ? [ask, approve] : [approve]) : phone ? [ask, approve] : [sendBack, approve]));
     const n = seen.screens.length;
     consent.textContent = `This approves ${n === 0 ? "the change" : n === 1 ? "the screen" : `the ${n} screens`}. If it changes before the merge, you will see it again.`;
   }
@@ -387,13 +389,15 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     for (const [name, value] of [["zoom", String(zoom.k)], ["pan-x", `${zoom.x}px`], ["pan-y", `${zoom.y}px`]]) stage.style.setProperty(`--${name}`, String(value));
     const noText = field.value.trim() === "";
     field.disabled = locked();
-    sendBack.disabled = locked() || noText;
+    sendBack.disabled = drop.disabled = locked() || noText;
     answerKeys.forEach((one) => (one.disabled = locked()));
     approve.disabled = locked() || !(sketch ? panes.some(({ letter, state }) => letter === picked && state === "ready") : ready());
     if (sketch) approve.textContent = picked === null ? CHOOSE_A_SKETCH : `Choose ${picked}`;
     howTo.hidden = !sketch || picked !== null;
     ask.disabled = locked();
     asker.hidden = !asking;
+    keys.hidden = asking;
+    consent.hidden = asking || sketch;
     fullText.hidden = done !== null || (diagrammed() && !full);
     fullRule.hidden = done !== null || !diagrammed();
     schema.hidden = done !== null || sketch;
@@ -429,13 +433,13 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const again = key(notice.kind === "unknown" ? "Check and try again" : RETRY, () => void submit(last), "recommande");
     status.append(again);
     if (notice.kind === "notSent") {
-      status.append(key("Change my answer", () => ((notice = null), (asking = phone && (last?.decision === "send-back" || last?.decision === "others")), say(), draw()), "discret"));
+      status.append(key("Change my answer", () => ((notice = null), (asking = inPanel && last?.decision !== "approve" && last?.decision !== "choose"), say(), draw()), "discret"));
     }
     again.focus();
   }
 
   /**
-   * @param {"approve" | "send-back" | "choose" | "others" | DesignAnswer | null} what
+   * @param {"approve" | "send-back" | "drop" | "choose" | "others" | DesignAnswer | null} what
    * @param {string} [chosen]
    */
   async function submit(what, chosen) {
@@ -446,7 +450,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const answer =
       typeof what === "object" ? what
       : seen.kind === "sketches" ? (what === "others" ? { decision: "others", images, text } : { decision: "choose", choice: /** @type {"A" | "B" | "C"} */ (picked), images, text })
-      : { decision: /** @type {"approve" | "send-back"} */ (what), pr: seen.request.pr, images, change: seen.request.change, text };
+      : { decision: /** @type {"approve" | "send-back" | "drop"} */ (what), pr: seen.request.pr, images, change: seen.request.change, text };
     last = answer;
     sending = true;
     notice = null;
@@ -467,6 +471,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
         answer.decision === "choose" ? [`You chose ${answer.choice}`, "The kitchen builds it. You will see the finished screens before they are merged."]
         : answer.decision === "others" ? ["New sketches requested", "A cook gets your comment and draws new sketches. Nothing is coded."]
         : answer.decision === "approve" ? [pages().length === 0 ? "Change approved" : `${screens(pages().length)} approved`, `The kitchen merges ${seen.kind === "review" ? seen.title : ""} once its tests are green.`]
+        : answer.decision === "drop" ? ["Dropped", "The kitchen closes the pull request unmerged, and its ticket with your words."]
         : ["Sent back to the kitchen", "A cook gets your comment. The new screens will come back to you."];
     } else if ("changed" in sent) {
       notice = { kind: "changed", reason: "" };

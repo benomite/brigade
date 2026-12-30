@@ -20,6 +20,8 @@ test("each decision posts exactly its body, then removes the label, and nothing 
   const answers: [DesignAnswer, typeof review | typeof sketches][] = [
     [approve, review],
     [{ decision: "send-back", pr: 12, images: IMAGES, change: "none", text: "Bigger title." }, review],
+    [{ decision: "drop", pr: 12, images: IMAGES, change: "none", text: "We keep the old card." }, review],
+    [{ decision: "drop", pr: 12, images: "none", change: "none", text: "Not this way." }, { ...review, images: "none" }],
     [{ decision: "choose", choice: "B", images: IMAGES, text: "" }, sketches],
     [{ decision: "others", images: IMAGES, text: "Something calmer." }, sketches],
   ];
@@ -46,9 +48,10 @@ test("a request that changed gives `changed` and writes nothing", async () => {
   assert.deepEqual(replaced.writes(), []);
 });
 
-test("a send-back with no words, or a broken marker, is not sent", async () => {
+test("a send-back or a drop with no words, or a broken marker, is not sent", async () => {
   const w = waiting();
   assert.ok("notSent" in (await run(w, { ...approve, decision: "send-back", text: "  " })));
+  assert.ok("notSent" in (await run(w, { ...approve, decision: "drop", text: "  " })));
   assert.ok("notSent" in (await run(w, { ...approve, images: `${IMAGES} -->\n<!-- x` })));
   assert.deepEqual(w.writes(), []);
 });

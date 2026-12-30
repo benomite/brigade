@@ -14,7 +14,7 @@ export type DesignSent = { sent: true } | { changed: true } | { notSent: string 
 
 export async function answerDesign({ repository, ticket, answer, client }: { repository: string; ticket: number; answer: DesignAnswer; client: ClientOfTheAnswer }): Promise<DesignSent> {
   // A request that shows no image takes the plain form of ticket 4 (the approval gesture, or the words); one that shows images, the marker with its hash.
-  const plain = answer?.images === NO_IMAGES;
+  const plain = answer?.images === NO_IMAGES && answer.decision !== "drop";
   const body = typeof answer?.text === "string" ? (plain ? (answer.decision === "approve" ? commentOfAnswer(GESTURE_OF_APPROVAL, answer.text || "Approved.") : commentOfAnswer("resume", answer.text)) : answerBody(answer)) : "";
   // An answer the kitchen would not read (a send-back with no words, or words that read as an approval, a marker broken by a field) is never sent.
   const read = answerOf(body);
@@ -28,7 +28,7 @@ export async function answerDesign({ repository, ticket, answer, client }: { rep
     return { notSent: `nothing was sent: the request cannot be read again (${message(error)})` };
   }
   const { request } = waiting ?? {};
-  const asked = request?.kind === "review" ? answer.decision === "approve" || answer.decision === "send-back" ? request.pr === answer.pr && request.change === answer.change : false : request?.kind === "sketches" && (answer.decision === "choose" || answer.decision === "others");
+  const asked = request?.kind === "review" ? "pr" in answer && request.pr === answer.pr && request.change === answer.change : request?.kind === "sketches" && (answer.decision === "choose" || answer.decision === "others");
   if (waiting === null || !asked || request?.images !== answer.images) return { changed: true };
   // This very answer already stands (a retry): nothing is posted again. Otherwise only a copy after the standing answer is this one.
   const posted = waiting.answer !== null && same(waiting.answer.body, body) ? { posted: waiting.answer.id } : await postOnce({ repository, ticket, body, after: waiting.answer?.id ?? waiting.id, client });
