@@ -1,4 +1,3 @@
-// Refuse on the phone (#6653): the reason fills the screen, then Rework it or Drop it.
 import { donnees, seen } from "./design-review-commun.ts";
 import type { Ecran } from "./commun.ts";
 import { REFUSER } from "./design-review-refuse.ts";

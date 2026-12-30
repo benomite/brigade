@@ -1,4 +1,3 @@
-// Refuse, beside Approve and merge (#6653): one reason in the chef's words, then Rework it or Drop it.
 import { donnees, seen } from "./design-review-commun.ts";
 import type { Ecran } from "./commun.ts";
 import { OUVRIR } from "./design-review.ts";
