@@ -14,6 +14,8 @@ import { ANDROID, dependancesDeLaVue, demarrageDuPont, majeureDuJdk, NATIF, plat
 import { APP, Arret, IDENTIFIANT, NOM, type Executer } from "../../packaging/construire.ts";
 import { CACHE_OF_COMPILATION } from "../helpers/cache-of-compilation.ts";
 import { PACKAGES } from "../helpers/posix.ts";
+import { Fake, FakeStorage, FakeXterm, repos } from "../helpers/false-vue.ts";
+import { holdThePhoneSecond } from "../../src/vue/phone-second/phone-second.js";
 import { reviewHash } from "../../../runtime/src/shared/design/review-file.ts";
 import { HEAD, TICKET, png, requestComment, world } from "../design-review/fake-design.ts";
 
@@ -392,52 +394,105 @@ test("ce que posent la construction et `cap sync` n'est pas une source : git l'i
   }
 });
 
-test("le terminal d'une station : ouvrir passe la cible au natif sans le jeton, envoyer ne laisse passer qu'une trame du téléphone, et ce qui arrive revient à la vue", async () => {
-  const { pont: bridge, appels: calls, ecouteurs: listeners, json } = await bridgeOfPhone(({ plugin }) => (plugin === "Terminal" ? { id: 7 } : {}));
-  const target = { addresses: ["192.168.1.20", "fd00::1"], port: 7443, fingerprint: `sha256:${"ab".repeat(32)}`, project: "brigade" };
-  assert.deepEqual(await json(bridge.terminalOuvrir!(target) as Promise<unknown>), { id: 7 });
-  assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "ouvrir", options: target });
+const TARGET = { addresses: ["192.168.1.20", "fd00::1"], port: 7443, fingerprint: `sha256:${"ab".repeat(32)}`, project: "brigade" };
+const settle = () => new Promise((done) => setTimeout(done, 0));
+
+test("le terminal d'une station : joindre passe la cible au natif sans le jeton et rend la connexion quand le natif l'ouvre, envoyer ne laisse passer qu'une trame du téléphone, et ce qui arrive revient à la vue", async () => {
+  const { pont: bridge, appels: calls, ecouteurs: listeners, json } = await bridgeOfPhone(({ plugin, methode }) => (plugin === "Terminal" && methode === "ouvrir" ? { id: 7 } : {}));
+  const joined = json(bridge.joindreLeTerminal!(TARGET) as Promise<unknown>);
+  await settle();
+  assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "ouvrir", options: TARGET });
+  listeners.get("ouverte")!({ id: 7, address: "192.168.1.20" });
+  assert.deepEqual(await joined, { connexion: 7 });
   assert.doesNotMatch(JSON.stringify(calls), /gho_|Bearer|Coffre/);
-  assert.equal(await bridge.terminalEnvoyer!(7, { type: "input", data: "ls\n" }), undefined);
+  bridge.envoyerAuTerminal!(7, { type: "input", data: "ls\n" });
   assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "envoyer", options: { id: 7, texte: '{"type":"input","data":"ls\\n"}' } });
-  await bridge.terminalEnvoyer!(7, { type: "resize", cols: 80, rows: 24 });
+  bridge.envoyerAuTerminal!(7, { type: "resize", cols: 80, rows: 24 });
   assert.equal(calls.at(-1)!.options.texte, '{"type":"resize","cols":80,"rows":24}');
   const before = calls.length;
-  assert.match(String(((await bridge.terminalEnvoyer!(7, { type: "output", data: "x" })) as { refus: string }).refus), /input or a resize/);
+  bridge.envoyerAuTerminal!(7, { type: "output", data: "x" });
   assert.equal(calls.length, before);
   const heard: unknown[] = [];
-  void bridge.surTerminalTrame!((id: unknown, frame: unknown) => heard.push(["frame", id, frame]));
-  void bridge.surTerminalFermeture!((id: unknown, code: unknown) => heard.push(["close", id, code]));
-  void bridge.surTerminalEchec!((id: unknown, cause: unknown) => heard.push(["failure", id, cause]));
+  void bridge.surTrameDuTerminal!((id: unknown, frame: unknown) => heard.push(["frame", id, frame]));
+  void bridge.surFinDuTerminal!((id: unknown, failure: unknown) => heard.push(["end", id, failure]));
   listeners.get("trame")!({ id: 7, data: '{"type":"output","data":"hi"}' });
   listeners.get("trame")!({ id: 7, data: '{"type":"exit","code":0}' });
   listeners.get("trame")!({ id: 7, data: "not json" });
   listeners.get("trame")!({ id: 7, data: '{"type":"input","data":"x"}' });
   listeners.get("fermeture")!({ id: 7, code: 1000 });
-  for (const cause of ["no-address", "fingerprint", "credential", "not-served"]) listeners.get("echec")!({ id: 7, cause });
+  listeners.get("echec")!({ id: 7, cause: "credential" });
   assert.deepEqual(JSON.parse(JSON.stringify(heard)), [
     ["frame", 7, { type: "output", data: "hi" }],
     ["frame", 7, { type: "exit", code: 0 }],
-    ["close", 7, 1000],
-    ["failure", 7, "no-address"],
-    ["failure", 7, "fingerprint"],
-    ["failure", 7, "credential"],
-    ["failure", 7, "not-served"],
+    ["end", 7, null],
+    ["end", 7, "credential-refused"],
   ]);
-  await bridge.terminalFermer!(7);
+  bridge.fermerLeTerminal!(7);
   assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "fermer", options: { id: 7 } });
 });
 
-test("le terminal d'une station : un natif qui refuse d'ouvrir revient à la vue en une phrase, et les méthodes sont dans bridge.d.ts, absentes du desktop", async () => {
+test("le terminal d'une station : chaque cause d'échec du natif arrive à la vue en son nom, et un natif qui refuse d'ouvrir ne joint aucune adresse", async () => {
+  const causes = { "no-address": "unreachable", fingerprint: "wrong-fingerprint", credential: "credential-refused", "not-served": "project-not-served" };
+  for (const [cause, failure] of Object.entries(causes)) {
+    const { pont: bridge, ecouteurs: listeners, json } = await bridgeOfPhone(({ plugin, methode }) => (plugin === "Terminal" && methode === "ouvrir" ? { id: 3 } : {}));
+    const joined = json(bridge.joindreLeTerminal!(TARGET) as Promise<unknown>);
+    await settle();
+    listeners.get("echec")!({ id: 3, cause });
+    assert.deepEqual(await joined, { echec: failure });
+  }
   const { pont: bridge, json } = await bridgeOfPhone(() => {
     throw new Error("a terminal needs the station's fingerprint");
   });
-  assert.deepEqual(await json(bridge.terminalOuvrir!({ addresses: [], port: 1, fingerprint: "x", project: "p" }) as Promise<unknown>), { refus: "a terminal needs the station's fingerprint" });
+  assert.deepEqual(await json(bridge.joindreLeTerminal!({ ...TARGET, fingerprint: "x" }) as Promise<unknown>), { echec: "unreachable" });
   const declared = readFileSync(join(APP, "src", "vue", "bridge.d.ts"), "utf8");
   const preload = readFileSync(join(APP, "src", "preload.cjs"), "utf8");
-  for (const name of ["terminalOuvrir", "terminalEnvoyer", "terminalFermer", "surTerminalTrame", "surTerminalFermeture", "surTerminalEchec"]) {
+  for (const name of ["joindreLeTerminal", "envoyerAuTerminal", "fermerLeTerminal", "surTrameDuTerminal", "surFinDuTerminal"]) {
     assert.match(declared, new RegExp(`\\b${name}\\?\\(`));
     assert.doesNotMatch(preload, new RegExp(`\\b${name}\\b`));
   }
   assert.match(readFileSync(join(NATIF, "app", "src", "main", "java", ...IDENTIFIANT.split("."), "MainActivity.java"), "utf8"), /registerPlugin\(Terminal\.class\)/);
+});
+
+test("le terminal d'une station : le Second du téléphone, joué sur le vrai pont, s'ouvre, montre la sortie, envoie la frappe et dit chaque cause d'échec", async () => {
+  Object.assign(globalThis, { ResizeObserver: class { observe(): void {} } });
+  const xterms: FakeXterm[] = [];
+  class Xterm extends FakeXterm {
+    constructor(options: FakeXterm["options"]) {
+      super(options);
+      xterms.push(this);
+    }
+  }
+  const station = { id: "g1", nom: "box", machine: "Debian 12", etat: "en-ligne", ligne: "", dit: "online", version: "1.0.0", projets: ["brigade"], max: null, terminal: { port: 7443, addresses: ["box.local"], fingerprint: TARGET.fingerprint } };
+  const play = async (settleAs: (listeners: Map<string, (data: unknown) => void>) => void) => {
+    const phone = await bridgeOfPhone(({ plugin, methode }) => (plugin === "Terminal" && methode === "ouvrir" ? { id: 5 } : {}));
+    const section = new Fake("section");
+    const held = holdThePhoneSecond({
+      document: { createElement: (tag: string) => new Fake(tag) } as never,
+      brigade: phone.pont as never,
+      section: section as never,
+      Xterm: Xterm as never,
+      FitAddon: class { fit(): void {} } as never,
+      token: () => "",
+      storage: new FakeStorage(),
+      stationsSeen: () => ({ a: "2026-10-13T10:04:12.000Z", stations: [station as never] }),
+    });
+    held.enter("brigade");
+    await settle();
+    settleAs(phone.ecouteurs);
+    await repos();
+    return { phone, section };
+  };
+  const { phone, section } = await play((listeners) => listeners.get("ouverte")!({ id: 5, address: "box.local" }));
+  assert.deepEqual(phone.appels.at(-1), { plugin: "Terminal", methode: "envoyer", options: { id: 5, texte: '{"type":"resize","cols":80,"rows":24}' } });
+  phone.ecouteurs.get("trame")!({ id: 5, data: '{"type":"output","data":"second\\r\\n"}' });
+  assert.deepEqual((xterms.at(-1) as FakeXterm).ecrits, ["second\r\n"]);
+  (xterms.at(-1) as FakeXterm).taper("ls\r");
+  assert.deepEqual(phone.appels.at(-1), { plugin: "Terminal", methode: "envoyer", options: { id: 5, texte: '{"type":"input","data":"ls\\r"}' } });
+  const sentences = { fingerprint: /does not show the fingerprint/, credential: /refused this phone's credential/, "not-served": /no longer serves/ };
+  for (const [cause, sentence] of Object.entries(sentences)) {
+    const failed = await play((listeners) => listeners.get("echec")!({ id: 5, cause }));
+    assert.match(failed.section.textContent, sentence, cause);
+  }
+  const silent = await play((listeners) => listeners.get("echec")!({ id: 5, cause: "no-address" }));
+  assert.match(silent.section.textContent, /cannot reach/);
 });

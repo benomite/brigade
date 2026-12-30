@@ -14,10 +14,6 @@ import type { AccountGitLab, StartOfGitLab, EndOfGitLab } from "../account/conne
 import type { AccountGitHub, StartOfConnection, EndOfConnection } from "../account/connection-github.ts";
 import type { Opening, Progress } from "../first-launch.ts";
 import type { Conversation, Sent } from "../card-conversations.ts";
-export type TerminalTarget = { addresses: string[]; port: number; fingerprint: string; project: string };
-export type FrameOfPhone = { type: "input"; data: string } | { type: "resize"; cols: number; rows: number };
-export type FrameOfStation = { type: "output"; data: string } | { type: "exit"; code: number };
-export type CauseOfFailure = "no-address" | "fingerprint" | "credential" | "not-served";
 export type Bridge = {
   demarrage(): Promise<{ poste?: { nom: string; mac: boolean }; configuration: Shown; palette: typeof PALETTE; exemple: string; rubriques: readonly Heading[]; calibrage: { modeles: typeof MODELS; efforts: typeof EFFORTS }; stations?: SeenOfStations; projetsDesStations?: SeenOfProjects; accueil?: Home; miseAJour?: StateOfUpdate; telephone?: Phone }>;
   colorer(project: string, role: Role, color: string): Promise<string | undefined>;
@@ -53,12 +49,6 @@ export type Bridge = {
   avisDeFondVu?(): Promise<void>;
   surAvisDeFond?(receive: (notice: { title: string; body: string }) => void): void;
   finDuSilence?(): Promise<number | null>;
-  terminalOuvrir?(target: TerminalTarget): Promise<{ id: number } | { refus: string }>;
-  terminalEnvoyer?(id: number, frame: FrameOfPhone): Promise<{ refus: string } | undefined>;
-  terminalFermer?(id: number): Promise<void>;
-  surTerminalTrame?(receive: (id: number, frame: FrameOfStation) => void): void;
-  surTerminalFermeture?(receive: (id: number, code: number) => void): void;
-  surTerminalEchec?(receive: (id: number, cause: CauseOfFailure) => void): void;
   surTelephone?(receive: (phone: Phone) => void): void;
   surOuvrirCarte?(receive: (project: string, ticket: number) => void): void;
   oublierLeTelephone?(): Promise<void>;

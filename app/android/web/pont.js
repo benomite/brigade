@@ -85,7 +85,11 @@ function natif(plugin, methode, options) {
 const trameDuTelephone = (trame) => typeof trame === "object" && trame !== null && (("type" in trame && trame.type === "input" && "data" in trame && typeof trame.data === "string") || ("type" in trame && trame.type === "resize" && "cols" in trame && "rows" in trame && Number.isInteger(trame.cols) && Number.isInteger(trame.rows)));
 /** @param {unknown} trame */
 const trameDeLaStation = (trame) => typeof trame === "object" && trame !== null && (("type" in trame && trame.type === "output" && "data" in trame && typeof trame.data === "string") || ("type" in trame && trame.type === "exit" && "code" in trame && Number.isInteger(trame.code)));
-const CAUSES_DU_TERMINAL = ["no-address", "fingerprint", "credential", "not-served"];
+const ECHEC_DU_TERMINAL = { "no-address": "unreachable", fingerprint: "wrong-fingerprint", credential: "credential-refused", "not-served": "project-not-served" };
+/** @type {Map<number, (reponse: { connexion: number } | { echec: string }) => void>} */
+const jonctions = new Map();
+/** @param {unknown} cause */
+const echecDuTerminal = (cause) => (typeof cause === "string" && Object.hasOwn(ECHEC_DU_TERMINAL, cause) ? /** @type {Record<string, string>} */ (ECHEC_DU_TERMINAL)[cause] : "unreachable");
 // Les abonnements de la vue, par leur nom : ce que la lecture sur GitHub, ou la connexion, leur dit.
 /** @type {Map<string, ((...args: any[]) => void)[]>} */
 const abonnes = new Map();
@@ -346,12 +350,18 @@ function ecouterLeTerminal() {
   ecouteDuTerminal ??= (async () => {
     const terminal = /** @type {any} */ (window).Capacitor?.registerPlugin?.("Terminal");
     if (typeof terminal?.addListener !== "function") throw new Error("the app's native bridge is missing");
+    await terminal.addListener("ouverte", (/** @type {{ id: number }} */ { id }) => jonctions.get(id)?.({ connexion: id }));
     await terminal.addListener("trame", (/** @type {{ id: number, data: string }} */ { id, data }) => {
       const trame = corpsLu(data);
-      if (trameDeLaStation(trame)) dire("surTerminalTrame", id, trame);
+      if (trameDeLaStation(trame)) dire("surTrameDuTerminal", id, trame);
     });
-    await terminal.addListener("fermeture", (/** @type {{ id: number, code: number }} */ { id, code }) => dire("surTerminalFermeture", id, code));
-    await terminal.addListener("echec", (/** @type {{ id: number, cause: string }} */ { id, cause }) => dire("surTerminalEchec", id, CAUSES_DU_TERMINAL.includes(cause) ? cause : "no-address"));
+    await terminal.addListener("fermeture", (/** @type {{ id: number }} */ { id }) => dire("surFinDuTerminal", id));
+    await terminal.addListener("echec", (/** @type {{ id: number, cause: string }} */ { id, cause }) => {
+      const echec = echecDuTerminal(cause);
+      const jonction = jonctions.get(id);
+      if (jonction === undefined) dire("surFinDuTerminal", id, echec);
+      else jonction({ echec });
+    });
   })();
   ecouteDuTerminal.catch(() => (ecouteDuTerminal = undefined));
   return ecouteDuTerminal;
@@ -412,25 +422,21 @@ const connus = {
       return false;
     }
   },
-  terminalOuvrir: async (/** @type {{ addresses: unknown, port: unknown, fingerprint: unknown, project: unknown }} */ cible) => {
+  joindreLeTerminal: async (/** @type {{ addresses: unknown, port: unknown, fingerprint: unknown, project: unknown }} */ cible) => {
     try {
       await ecouterLeTerminal();
-      return await natif("Terminal", "ouvrir", { addresses: cible.addresses, port: cible.port, fingerprint: cible.fingerprint, project: cible.project });
-    } catch (erreur) {
-      return { refus: ditDe(erreur) };
+      const { id } = /** @type {{ id: number }} */ (await natif("Terminal", "ouvrir", { addresses: cible.addresses, port: cible.port, fingerprint: cible.fingerprint, project: cible.project }));
+      return await new Promise((resoudre) => jonctions.set(id, (reponse) => (jonctions.delete(id), resoudre(reponse))));
+    } catch {
+      return { echec: "unreachable" };
     }
   },
-  terminalEnvoyer: async (/** @type {number} */ id, /** @type {unknown} */ trame) => {
-    if (!trameDuTelephone(trame)) return { refus: "only an input or a resize frame goes to a station" };
-    try {
-      await natif("Terminal", "envoyer", { id, texte: JSON.stringify(trame) });
-      return undefined;
-    } catch (erreur) {
-      return { refus: ditDe(erreur) };
-    }
+  envoyerAuTerminal: (/** @type {number} */ connexion, /** @type {unknown} */ trame) => {
+    if (trameDuTelephone(trame)) void natif("Terminal", "envoyer", { id: connexion, texte: JSON.stringify(trame) }).catch(() => undefined);
   },
-  terminalFermer: async (/** @type {number} */ id) => {
-    await natif("Terminal", "fermer", { id }).catch(() => undefined);
+  fermerLeTerminal: (/** @type {number} */ connexion) => {
+    jonctions.delete(connexion);
+    void natif("Terminal", "fermer", { id: connexion }).catch(() => undefined);
   },
   // La connexion à GitHub oubliée — le jeton du coffre, le compte et ses projets. La vue revient à l'écran de
   // connexion à GitHub.

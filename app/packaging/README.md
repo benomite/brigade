@@ -373,15 +373,15 @@ le remplace, injecté par `Pont.java` au début de chaque document de l'app, ava
   avec le jeton du coffre, par le même HTTP natif. Aucune station n'est jointe pour un geste.
 - Aucun appairage ne se tire : ni code, ni lecteur de QR, ni lien `brigade://pair`, ni http en clair — le téléphone ne parle
   qu'à GitHub, en https.
-- `terminalOuvrir`, `terminalEnvoyer` et `terminalFermer` ouvrent le terminal d'une station (#6671) : `Terminal.java`
+- `joindreLeTerminal`, `envoyerAuTerminal` et `fermerLeTerminal` ouvrent le terminal d'une station (#6671) : `Terminal.java`
   ouvre un WebSocket `wss://<adresse>:<port>/second/<projet>` en TLS, que `Empreinte.java` épingle à
   l'empreinte du certificat que la station publie dans son gist (`terminal.json`) — un certificat qui n'est pas
-  celui-là est refusé. `terminalOuvrir({addresses, port, fingerprint, project})` essaie chaque adresse dans l'ordre,
+  celui-là est refusé. `joindreLeTerminal({addresses, port, fingerprint, project})` rend `{connexion}` ou `{echec}`, et essaie chaque adresse dans l'ordre,
   trois secondes chacune, avec `Authorization: Bearer <le jeton du coffre>` : le natif lit le jeton dans le coffre
   (`Coffre.java`), il ne passe ni par la vue ni par `pont.js`, et n'est écrit nulle part de nouveau. Les trames
-  sont du JSON (`input`, `resize` du téléphone ; `output`, `exit` de la station). La vue reçoit `surTerminalTrame`,
-  `surTerminalFermeture` et `surTerminalEchec`, dont la cause est `no-address`, `fingerprint`, `credential` (401) ou
-  `not-served` (404). Ces méthodes sont déclarées, optionnelles, dans `app/src/vue/bridge.d.ts` ; `preload.cjs` ne
+  sont du JSON (`input`, `resize` du téléphone ; `output`, `exit` de la station). La vue reçoit `surTrameDuTerminal` et
+  `surFinDuTerminal`, dont l'échec est `unreachable`, `wrong-fingerprint`, `credential-refused` (401) ou
+  `project-not-served` (404). Ces méthodes sont déclarées, optionnelles, dans `app/src/vue/bridge.d.ts` ; `preload.cjs` ne
   les pose pas, et le desktop garde son terminal local.
 - `ajouter` refuse, en disant que ce téléphone ne lit encore aucun projet.
 - Un abonnement (`sur…`) ne reçoit rien ; tout autre geste ne fait rien et ne rend rien.
