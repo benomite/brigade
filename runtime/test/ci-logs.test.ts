@@ -8,6 +8,8 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { boundedLog, ciLogFiles, ciLogsOf, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci/ci-logs.ts";
+import { redAgainstBase } from "../src/ci/red-against-base.ts";
+import type { Gestures, Issue, PullRequest } from "../src/kitchen/index.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
 import { gestures } from "../src/code-host/registry.ts";
 import { gitlabApi } from "../src/code-host/gitlab/api.ts";
@@ -34,10 +36,10 @@ test("GitHub, a Godot project tested by GUT: the failing test, deep in the log, 
   assert.equal(file, join(ciLogsDir(wt), "1-gates.log"));
   assert.ok(said.includes(`\`${file}\` — le job gates`), said);
   const text = readFileSync(file as string, "utf8");
-  assert.match(text, /^steps: Set up job success; Run GUT failure\n== Set up job ==\n/);
+  assert.match(text, /\nsteps: Set up job success; Run GUT failure\n== Set up job ==\n/);
   assert.match(text, /\n== Run GUT ==\n/);
   assert.match(text, /\* test_shield_blocks\n.*\[Failed\]:  \[1\] expected 3 to equal 5\n/);
-  assert.equal(text.split("\n").length, 1 + 2 + 300 + 5003 + 1, "every line is kept");
+  assert.equal(text.split("\n").length, 3 + 2 + 300 + 5003 + 1, "every line is kept");
 });
 
 // A C library on GitLab, tested by CTest: its failing test is in the middle of the trace.
@@ -179,5 +181,41 @@ test("a failed job's own failure annotations come before the tail of its log, in
   assert.doesNotMatch(said, /a hint/);
   const wt = worktree();
   await ciLogFiles(act, (raw) => raw)(wt, { number: 7, checks: "failure" });
-  assert.match(readFileSync(ciLogPaths(wt)[0] as string, "utf8"), /^steps: Run failure\nfailure annotations:\ntests zone \(1\/2\): test_shield_blocks: expected 3 to equal 5\n== Run ==\n/);
+  assert.match(readFileSync(ciLogPaths(wt)[0] as string, "utf8"), /^conclusion: failure\nrun: https:\/\/github.com\/o\/r\/actions\/runs\/1\/job\/21\nsteps: Run failure\nfailure annotations:\ntests zone \(1\/2\): test_shield_blocks: expected 3 to equal 5\n== Run ==\n/);
+});
+
+// #6694's 'terminal (macos)': timed out, its only annotation says it was cancelled, no log (#6696).
+const timedOutGh = (conclusion: string) => async (args: string[]) => {
+  const path = args.join(" ");
+  if (path.includes("/pulls/6695")) return JSON.stringify({ head: { sha: "5283cc8" } });
+  if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: [{ name: "terminal (macos)", conclusion, html_url: "https://github.com/o/r/actions/runs/9/job/88" }] });
+  if (path.includes("actions/jobs/88")) return JSON.stringify({ steps: [{ name: "Set up job", conclusion: "success" }, { name: "Run tests", conclusion: "cancelled" }] });
+  if (args[0] === "run") throw new Error("log not found");
+  if (path.includes("check-runs/88/annotations")) return JSON.stringify([{ annotation_level: "failure", message: "The operation was canceled." }]);
+  throw new Error(`unexpected ${path}`);
+};
+
+for (const conclusion of ["timed_out", "cancelled"]) {
+  test(`a ${conclusion} job without a log is named with its conclusion, its steps and its run (#6696)`, async () => {
+    const [job] = await gestures(timedOutGh(conclusion), "o/r").failedLogs(6695);
+    assert.equal(job?.name, "terminal (macos)");
+    assert.equal(job?.conclusion, conclusion);
+    assert.equal(job?.unlogged, true);
+    const said = await ciLogsOf(gestures(timedOutGh(conclusion), "o/r"), (raw) => raw)(6695);
+    assert.match(said, new RegExp(`- terminal \\(macos\\) \\(${conclusion}\\) https://github.com/o/r/actions/runs/9/job/88 — Set up job success; Run tests cancelled`));
+    assert.doesNotMatch(said, /No failed job could be named/);
+    const wt = worktree();
+    await ciLogFiles(gestures(timedOutGh(conclusion), "o/r"), (raw) => raw)(wt, { number: 6695, checks: "failure" });
+    assert.match(readFileSync(ciLogPaths(wt)[0] as string, "utf8"), new RegExp(`^conclusion: ${conclusion}\nrun: https://github.com/o/r/actions/runs/9/job/88\nsteps: Set up job success; Run tests cancelled\n`));
+  });
+}
+
+test("a job that also fails without a log on the base branch waits for the base and is not delivered-again-parked (#6696)", async () => {
+  const comments: string[] = [];
+  const unlogged = async () => [{ name: "terminal (macos)", conclusion: "timed_out", unlogged: true as const, log: "(no log)" }];
+  const state = mkdtempSync(join(tmpdir(), "base-"));
+  const again = redAgainstBase({ act: { failedLogs: unlogged, comment: async (_n: number, text: string) => { comments.push(text); } } as unknown as Gestures, state, base: "main", now: () => 0, baseFor: () => "main", mergeIn: async () => {}, log: () => {} });
+  const issue = { number: 6694, labels: [], title: "t" } as unknown as Issue;
+  assert.equal(await again(issue, { number: 6695, issue: 6694, checks: "failure", failing: [], conflicting: false } as unknown as PullRequest), null);
+  assert.match(comments[0] ?? "", /also fails on main: terminal \(macos\)/);
 });
