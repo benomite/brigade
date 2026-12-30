@@ -1,5 +1,3 @@
-// The phone's Second tab (#6672): the second runs on a station of the project, the phone shows its terminal. The module is played
-// against a fake bridge (helpers/fake-terminal-bridge.ts), then the whole view on a phone.
 import assert from "node:assert/strict";
 import { beforeEach, describe, test } from "node:test";
 import { forTheBar } from "../../../src/bar.ts";

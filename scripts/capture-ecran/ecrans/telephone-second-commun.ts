@@ -1,5 +1,3 @@
-// The Second tab of « parade » on a phone (#6672): the second runs on a station of the project, and the phone shows its terminal
-// through the bridge. The `telephone-second-*` screens start from it; each differs by what the bridge answers.
 import type { SeenOfStations } from "../../../app/src/stations/stations.ts";
 import { configuration, cuisine, demarrage, type Donnees, type Envoi, type Etape, MAINTENANT } from "./commun.ts";
 import { PROJETS, RENDUS } from "./cuisine-epopees.ts";

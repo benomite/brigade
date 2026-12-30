@@ -1,4 +1,3 @@
-// The phone's Second tab connected to « box »: the second's terminal under the station it runs on.
 import type { Ecran } from "./commun.ts";
 import { DIMENSIONS, donnees, FRAME_DE_SORTIE, OUVRIR, REJOINT } from "./telephone-second-commun.ts";
 

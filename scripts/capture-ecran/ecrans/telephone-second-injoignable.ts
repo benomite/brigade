@@ -1,4 +1,3 @@
-// The phone's Second tab when no address of the station answers: which station, what was tried.
 import type { Ecran } from "./commun.ts";
 import { DIMENSIONS, donnees, OUVRIR } from "./telephone-second-commun.ts";
 

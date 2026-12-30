@@ -1,4 +1,3 @@
-// The phone's Second tab while it connects: « Connecting to box… ».
 import type { Ecran } from "./commun.ts";
 import { DIMENSIONS, donnees, OUVRIR } from "./telephone-second-commun.ts";
 
