@@ -167,7 +167,7 @@ actions and issues (#5200). The request names the commit the pass judged and a f
 kitchen merges that commit only, with the CI read for it, and asks again only when a covered file changed. No agent
 gesture adds or removes `approved`, nor lifts the `parked:chef` of an approved ticket.
 
-The pass also ends its answer with a ```` ```diagram ```` block: a before/after diagram of the delivery (parts and links, each changed part marked and naming its files) and the one question its human judge answers, with its answers (read by `mergeOrAsk` in `design/chef-approval.ts`, format in `shared/design/diagram.ts`). `mergeOrAsk` keeps it in the review request comment; the review page, [reglages.md](../reglages.md), tells the rest.
+The pass also ends its answer with a ```` ```diagram ```` block: a before/after diagram of the delivery (at most six parts, the same on both sides, named for the judge and never by a file, and links; each changed part marked and naming its files) and the one question its human judge answers, in one plain sentence, with the pass's recommended answer and why first, then the others (read by `mergeOrAsk` in `design/chef-approval.ts`, format in `shared/design/diagram.ts`). `mergeOrAsk` keeps it in the review request comment; the review page, [reglages.md](../reglages.md), tells the rest.
 
 Every criterion has its test, but the cook breaks the code on purpose, and says so in its short report, only for code
 that decides a merge, an approval or security, or that could lose work or data; elsewhere, only when its ticket asks (#5040). A proof missing from the
