@@ -25,7 +25,8 @@ test("askTool inside the real cloison gets the kitchen's answer", { skip: !usabl
   mkdirSync(join(dir, "tmp"), { recursive: true });
   const ask = join(process.cwd(), "src/tools/ask.ts");
   const run = enclosure.wrap(process.execPath, [ask, "voice", "hello"], worktree, true);
-  const kitchen = setInterval(() => void servePending(worktree, async () => ({ ok: true, exit: 0, output: "spoken", files: [] })), 20);
+  const served = new Set<string>();
+  const kitchen = setInterval(() => void servePending(worktree, async () => ({ ok: true, exit: 0, output: "spoken", files: [] }), served), 20);
   t.after(() => clearInterval(kitchen));
   // Asynchronous: the kitchen's timer must run while the cook waits.
   const done = await new Promise<{ out: string; code: number | null }>((resolve) => {
