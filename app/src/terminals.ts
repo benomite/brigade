@@ -6,7 +6,7 @@ import { destroy as destroySession, scroll as scrollSession, nameOfSession, atta
 import { hooksOfTurns, SAYS, PROOF, settingsFile, followInput, type Input, type Turns } from "./input.ts";
 import { hooksOfSecond } from "./second/hooks-of-second.ts";
 import { settingsOfSecond, type Hooks } from "./second/launch.ts";
-import type { ToolMissing } from "./second/tools-missing.ts";
+import type { ToolMissing } from "./second/tool-missing.ts";
 import { refusalOfEngine } from "./engine/allowed.ts";
 import { CLAUDE, type AppEngine } from "./engine/index.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";

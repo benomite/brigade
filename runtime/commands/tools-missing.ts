@@ -1,7 +1,6 @@
-import { checkThePrerequisites, type OptionsOfPrerequisites } from "../prerequisites.ts";
-import type { StateOfPrerequisite } from "../vue/bridge.d.ts";
-
-export type ToolMissing = { tool: string; reason: string; install: string; link: string };
+import { checkThePrerequisites, type OptionsOfPrerequisites } from "../../app/src/prerequisites.ts";
+import type { StateOfPrerequisite } from "../../app/src/vue/bridge.d.ts";
+import type { ToolMissing } from "../../app/src/second/tool-missing.ts";
 
 const LOGIN_COMMAND = { "github-sign-in": "gh auth login", "claude-login": "claude auth login" } as const;
 

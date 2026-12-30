@@ -4,7 +4,7 @@ import { refusalOfEngine } from "../../app/src/engine/allowed.ts";
 import { hooksOfSecond } from "../../app/src/second/hooks-of-second.ts";
 import { passFirstRun } from "../../app/src/second/first-run.ts";
 import { settingsOfSecond } from "../../app/src/second/launch.ts";
-import { sentenceOfMissing, toolsMissingOf } from "../../app/src/second/tools-missing.ts";
+import { sentenceOfMissing, toolsMissingOf } from "./tools-missing.ts";
 import { claudeEnvironment } from "../src/engine/claude/token.ts";
 import { spawn } from "../src/shared/no-prompt.ts";
 import { projectsOfTheKitchen } from "../src/shared/projects.ts";
