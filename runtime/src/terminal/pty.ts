@@ -14,25 +14,18 @@ export type PtySize = { cols: number; rows: number };
 export type OpenPty = (command: string, args: string[], options: PtySize & { env: NodeJS.ProcessEnv }) => Pty;
 
 type NodePty = {
-  spawn: (command: string, args: string[], options: { name: string; cols: number; rows: number; env: NodeJS.ProcessEnv }) => {
+  spawn: (command: string, args: string[], options: { name: string; cols: number; rows: number; env: NodeJS.ProcessEnv }) => Omit<Pty, "onData" | "onExit"> & {
     onData: (listener: (data: string) => void) => unknown;
     onExit: (listener: (event: { exitCode: number }) => void) => unknown;
-    write: (data: string) => void;
-    resize: (cols: number, rows: number) => void;
-    kill: () => void;
   };
 };
 
-const NODE_PTY_FROM_RUNTIME = join("..", "..", "..", "app", "node_modules", "node-pty");
-
-function makeSpawnHelperExecutable(nodePtyDir: string): void {
-  const helper = join(nodePtyDir, "prebuilds", `${process.platform}-${process.arch}`, "spawn-helper");
-  if (existsSync(helper)) chmodSync(helper, 0o755);
-}
+const NODE_PTY_DIR = join(import.meta.dirname, "..", "..", "..", "app", "node_modules", "node-pty");
 
 export function nodePty(): OpenPty {
-  makeSpawnHelperExecutable(join(import.meta.dirname, NODE_PTY_FROM_RUNTIME));
-  const loaded = createRequire(import.meta.url)(join(import.meta.dirname, NODE_PTY_FROM_RUNTIME)) as NodePty;
+  const spawnHelper = join(NODE_PTY_DIR, "prebuilds", `${process.platform}-${process.arch}`, "spawn-helper");
+  if (existsSync(spawnHelper)) chmodSync(spawnHelper, 0o755);
+  const loaded = createRequire(import.meta.url)(NODE_PTY_DIR) as NodePty;
   return (command, args, options) => {
     const terminal = loaded.spawn(command, args, { name: "xterm-256color", cols: options.cols, rows: options.rows, env: options.env });
     return {
