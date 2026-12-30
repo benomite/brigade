@@ -9,6 +9,7 @@ type Step = { program: string; args: string[] };
 type Parsed = { step: Step } | { refused: string } | null;
 
 const bindingPattern = (label: string) => new RegExp(`\\*\\*${label}\\*\\*[^\`\\n]*\`([^\`\\n]+)\``, "i");
+const PLAY_WORKTREE_PATTERN = "<n>-<slug>";
 const GRACE_OF_A_FAST_EXIT_MS = 2000;
 
 export function stepOfBinding(claudeMd: string, label: string): Parsed {
@@ -21,8 +22,9 @@ export function stepOfBinding(claudeMd: string, label: string): Parsed {
 
 export function worktreeOfBinding(claudeMd: string, repository: string): string | null {
   const text = bindingPattern("Worktrees").exec(claudeMd)?.[1];
-  const path = text?.replace("<parent of the repo>", dirname(repository)).replace("<n>-<slug>", "play");
-  return path === undefined || path.includes("<") || !isAbsolute(path) ? null : path;
+  if (text === undefined || !text.trim().endsWith(`/${PLAY_WORKTREE_PATTERN}`)) return null;
+  const path = text.trim().replace("<parent of the repo>", dirname(repository)).replace(PLAY_WORKTREE_PATTERN, "play");
+  return path.includes("<") || !isAbsolute(path) ? null : path;
 }
 
 const run = (program: string, args: string[], cwd: string) =>
