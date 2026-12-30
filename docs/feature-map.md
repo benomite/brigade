@@ -199,6 +199,14 @@ The Android app: sign in with a code, Home, answer a card.
 - Screens: `telephone-lancement`, `telephone-connexion-code`, `telephone-connexion-refus`, `telephone-connecte`
 - Tests: `app/test/phone-connected.test.ts`, `app/test/vue/connection-github/phone-forgotten.test.ts`
 
+## Phone's Second tab
+
+A project's Second tab on the phone: the second runs on a station of the project that publishes a terminal (`terminal.json` in its gist), and the phone shows it in xterm. It says which station it is on and lets the chef switch; it says connecting, no station publishes a terminal, no address answers, credential refused, wrong fingerprint, the second ended (with a button to reopen it). Leaving the tab and coming back reopens the connection.
+
+- Reach: on the Android app, open a project, then its `Second` tab (last of the project's tabs).
+- Screens: `telephone-second-ouvert`, `telephone-second-connexion`, `telephone-second-injoignable`, `telephone-second-termine`
+- Tests: `app/test/vue/phone-second/phone-second.test.ts`, `app/test/stations/stations.test.ts`
+
 ## Components
 
 Every component of the interface in all its states, on one page.

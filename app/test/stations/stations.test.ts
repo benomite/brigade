@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSy
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { fingerprint, FILE_PAIRING, FILE_STATION, readDocument, type DocumentStation } from "../../src/stations/document.ts";
+import { fingerprint, FILE_PAIRING, FILE_STATION, FILE_TERMINAL, readDocument, readTerminal, type DocumentStation } from "../../src/stations/document.ts";
 import { githubOfStations } from "../../src/account/stations/github.ts";
 import { versionsInFile } from "../../src/stations/versions.ts";
 import { ghOfDirectory } from "../helpers/gh-of-directory.ts";
@@ -202,6 +202,19 @@ describe("les stations lues sur un GitHub de test", { concurrency: 7 }, () => {
     for (const odd of [{ id: "codex", fallback: "yes", until: null }, { id: "", fallback: false, until: null }, { id: "codex", fallback: false, until: "soon" }]) {
       assert.equal((readDocument(JSON.stringify(published({ moteur: odd } as never))) as DocumentStation).moteur, undefined);
     }
+  });
+
+  test("the terminal a station publishes in its gist is read as port, addresses and fingerprint; a malformed one is not read", { skip: WITHOUT_POSIX }, async (t) => {
+    const terminal = { port: 7443, addresses: ["192.168.1.20", "box.local"], fingerprint: "ab12" };
+    const github = oneGitHub(t);
+    github.station("box1", published());
+    assert.ok("appairee" in (await ofStations(t, github).stations.appairer(CODE)));
+    assert.equal((await ofStations(t, github).stations.relire()).stations[0]?.terminal, undefined);
+    const before = github.gist("box1").files;
+    writeFileSync(join(github.repertoire, "box1.gist.json"), JSON.stringify({ id: "box1", description: "brigade — station", public: false, updated_at: new Date().toISOString() + Math.random(), files: { ...before, [FILE_TERMINAL]: { filename: FILE_TERMINAL, content: JSON.stringify(terminal) } } }));
+    assert.deepEqual((await ofStations(t, github).stations.relire()).stations[0]?.terminal, terminal);
+    for (const odd of [{ ...terminal, port: 0 }, { ...terminal, addresses: [] }, { ...terminal, fingerprint: "" }, { ...terminal, port: "7443" }]) assert.equal(readTerminal(JSON.stringify(odd)), null);
+    assert.equal(readTerminal("not json"), null);
   });
 
   test("GitHub qui limite les appels du compte : la lecture le dit, avec l'heure où il les rend, lue sans en dépenser un", { skip: WITHOUT_POSIX }, async (t) => {
