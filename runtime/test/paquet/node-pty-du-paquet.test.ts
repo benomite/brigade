@@ -78,7 +78,7 @@ const terminal = pty.spawn("/bin/sh", ["-c", "echo from-the-package"], { name: "
 let output = "";
 terminal.onData((data) => { output += data; });
 terminal.onExit(() => { process.stdout.write(output); });`;
-    const run = spawnSync(process.execPath, ["--input-type=commonjs", "-e", script], { encoding: "utf8", timeout: 20_000 });
+    const run = spawnSync(process.execPath, ["--input-type=commonjs", "-e", script], { encoding: "utf8", timeout: 2_000 });
     assert.deepEqual([run.status, run.stderr], [0, ""]);
     assert.match(run.stdout, /from-the-package/);
   });
