@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { execFileSync } from "node:child_process";
 import { test } from "node:test";
 import { tokensCommand } from "../../src/token-report/index.ts";
+import { ENV_GIT } from "../outils.ts";
 
 const run = (name: string, role: string, issue: number | null, at: number, tokens: number) => JSON.stringify({ run: name, at, role, issue, engine: "claude", tokens });
 
@@ -26,7 +27,7 @@ const kitchenWithClone = (box: string[]) => {
   mkdirSync(join(root, "kitchen", "shop"), { recursive: true });
   mkdirSync(clone);
   writeFileSync(join(root, "kitchen", "projects"), `shop owner/shop main CLONE=${clone}\n`);
-  const git = (at: string, ...args: string[]) => execFileSync("git", ["-C", clone, ...args], { env: { ...process.env, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at, GIT_CONFIG_GLOBAL: "/dev/null" } });
+  const git = (at: string, ...args: string[]) => execFileSync("git", ["-C", clone, ...args], { env: { ...ENV_GIT, GIT_AUTHOR_DATE: at, GIT_COMMITTER_DATE: at } });
   git("2026-01-01T00:00:00Z", "init", "-q", "-b", "main");
   git("2026-01-01T00:00:00Z", "config", "user.email", "a@b.c");
   git("2026-01-01T00:00:00Z", "config", "user.name", "a");
