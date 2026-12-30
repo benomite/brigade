@@ -1,8 +1,0 @@
-{
-  "question": "Which card lets you play the current build in one click and answer?",
-  "sketches": [
-    { "letter": "A", "name": "One cream card: play, then answer below", "image": "a.png", "reason": "Everything in one large cream card, like any TODO card: what changed since you last played in one sentence, one dark Play the build button, the answer field right under it. A failed launch keeps the card, swaps the button for Try again and says why in one red line. Simplest, nothing hidden.", "recommended": true },
-    { "letter": "B", "name": "Two steps: play first, answer after", "image": "b.png", "reason": "Before playing the card only offers a large Play button and the change line; after playing it turns into a question with answer buttons (Keep going recommended, Change something, Something is broken) and an optional field. Guides the chef through the milestone, but adds a state and hides the field until they have played.", "recommended": false },
-    { "letter": "C", "name": "Outlined question at the top of the project", "image": "c.png", "reason": "Not cream: the outlined question that sits at the top of a project, with the Play button in the project color, the changes as a short list and a one-line answer field with Send. Quieter, shows more of what changed, but plays down that a human must act.", "recommended": false }
-  ]
-}
