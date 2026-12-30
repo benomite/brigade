@@ -253,11 +253,11 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const changed = [...new Set(diagram[shownSide === "before" ? "before" : "after"].parts.filter((part) => part.change !== undefined).map((part) => part.name))];
     schema.append(toggle, drawn, el("p", "revue-legende", LEGEND), el("p", "revue-schema-bilan", changed.length === 0 ? "Nothing is marked as changed on this side." : `Changed: ${changed.join(", ")}. Every other part is unchanged.`));
     const question = el("div", "revue-schema-question");
-    const { text, recommended, why, others } = diagram.question;
-    answerKeys = [recommended, ...others].map((answer, index) => key(answer, () => void submit("send-back", answer), index === 0 ? "recommande" : "secondaire"));
+    const { text, why, answers } = diagram.question;
+    answerKeys = answers.map((answer, index) => key(answer, () => void submit("send-back", answer), index === 0 ? "recommande" : "secondaire"));
     const gestures = el("div", "revue-gestes");
     gestures.append(...answerKeys);
-    question.append(el("h2", undefined, text), el("p", undefined, `${RECOMMENDED}: ${recommended} — ${why}`), gestures, el("p", "revue-pourquoi", WHY_ANSWERS));
+    question.append(el("h2", undefined, text), el("p", undefined, `${RECOMMENDED}: ${answers[0]} — ${why}`), gestures, el("p", "revue-pourquoi", WHY_ANSWERS));
     schema.append(question);
   }
 

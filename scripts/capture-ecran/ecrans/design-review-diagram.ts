@@ -25,7 +25,7 @@ export const DIAGRAM = {
       { from: "diagram", to: "store" },
     ],
   },
-  question: { text: "Is the saved card read through the new diagram?", recommended: "Yes, as drawn", why: "The old cache kept cards the store already holds.", others: ["No, keep the old cache"] },
+  question: { text: "Is the saved card read through the new diagram?", why: "The old cache kept cards the store already holds.", answers: ["Yes, as drawn", "No, keep the old cache"] },
 };
 
 export const ecran: Ecran = {

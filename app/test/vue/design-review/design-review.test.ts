@@ -471,7 +471,7 @@ describe("the proof next to its reference", () => {
 });
 
 describe("the card opens on the diagram and the question (#6549)", () => {
-  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "c", name: "Old cache", files: ["src/cache.ts"], change: "removed" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "c" }] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "b" }, { from: "a", to: "d" }] }, question: { text: "Is it clear?", recommended: "Yes", why: "The reader draws what it saves.", others: ["Not now"] } };
+  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "c", name: "Old cache", files: ["src/cache.ts"], change: "removed" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "c" }] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "b" }, { from: "a", to: "d" }] }, question: { text: "Is it clear?", why: "The reader draws what it saves.", answers: ["Yes", "Not now"] } };
   const texts = (view: Fake) => view.descendants().filter(onScreen).map((one) => one.textContent);
   const diagrammed = (phone = false) => mount({ seen: { ...(seenOf() as object), diagram }, phone });
 

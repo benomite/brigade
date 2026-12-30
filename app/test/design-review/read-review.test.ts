@@ -180,7 +180,7 @@ test("the reference is the one of the review that covers the files the pull requ
   assert.deepEqual(seen.screens[0]?.reference, { data: `data:image/png;base64,${png(2).toString("base64")}` });
 });
 
-const DIAGRAM = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, question: { text: "Is it clear?", recommended: "Yes", why: "It reads what was saved.", others: ["No"] } };
+const DIAGRAM = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }], links: [] }, question: { text: "Is it clear?", why: "It reads what was saved.", answers: ["Yes", "No"] } };
 const withDiagram = (text: string) => {
   const asked = requestComment(5, request(HASH_ECRAN));
   return { ...asked, body: `${asked.body}\n${diagramMarker(text)}` };
@@ -195,8 +195,8 @@ const readWith = async (text: string | null) => {
 test("the card reads the diagram and the question kept with the request; none kept, or one that is refused, falls back to the text with its reason (#6546)", async () => {
   assert.deepEqual((await readWith(JSON.stringify(DIAGRAM))).diagram, DIAGRAM);
   assert.equal((await readWith(null)).diagram, null);
-  const seen = await readWith(JSON.stringify({ ...DIAGRAM, question: { ...DIAGRAM.question, others: [] } }));
-  assert.ok(seen.diagram !== null && "invalid" in seen.diagram && /from 1 to 5 other answers/.test(seen.diagram.invalid));
+  const seen = await readWith(JSON.stringify({ ...DIAGRAM, question: { ...DIAGRAM.question, answers: ["Yes"] } }));
+  assert.ok(seen.diagram !== null && "invalid" in seen.diagram && /from 2 to 6 different answers/.test(seen.diagram.invalid));
   assert.doesNotMatch(seen.reasons, /review-diagram/);
   assert.match(seen.reasons, /^Parked for the chef/);
 });

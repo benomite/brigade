@@ -6,7 +6,7 @@ import { LIMITS } from "../../src/shared/design/limits.ts";
 const good = () => ({
   before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Store", files: ["src/store.ts"], change: "removed" }], links: [{ from: "a", to: "b" }] },
   after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "c", name: "Diagram", files: ["src/diagram.ts"], change: "added" }], links: [{ from: "a", to: "c" }] },
-  question: { text: "Is the card clear?", recommended: "Yes", why: "The reader now draws the diagram it saves.", others: ["No"] },
+  question: { text: "Is the card clear?", why: "The reader now draws the diagram it saves.", answers: ["Yes", "No"] },
 });
 const delivered = ["src/read.ts", "src/store.ts", "src/diagram.ts"];
 const refused = (mutate: (one: any) => void, why: RegExp) => {
@@ -30,22 +30,27 @@ test("a part marked added, removed or changed names the files of the delivery; a
 });
 
 test("links join known parts; ids are unique", () => {
-  refused((one) => one.after.links.push({ from: "a", to: "zz" }), /joins a part that is not in "after"/);
+  refused((one) => one.after.links.push({ from: "a", to: "zz" }), /after link 2 must join, by "from" and "to", two parts of "after"/);
   refused((one) => (one.after.parts[1].id = "a"), /used twice/);
 });
 
-test("the question is one plain sentence, then the pass's recommended answer with one line of why, then from 1 to 5 other answers (#6651)", () => {
-  refused((one) => (one.question.others = []), /from 1 to 5 other answers/);
-  refused((one) => (one.question.others = ["Yes"]), /differ/);
-  refused((one) => (one.question.text = " "), /"question"/);
-  refused((one) => (one.question.text = "Is the card clear? Or should the reader keep its store?"), /one plain sentence/);
-  refused((one) => (one.question.text = "Is the card clear\nnow?"), /one plain sentence/);
-  refused((one) => (one.question.text = "Is `read.ts` clear?"), /one plain sentence/);
-  refused((one) => (one.question.text = `${"x".repeat(LIMITS.line)}?`), /one plain sentence/);
-  refused((one) => delete one.question.recommended, /"recommended"/);
-  refused((one) => (one.question.recommended = "y".repeat(LIMITS.answer + 1)), /"recommended"/);
-  refused((one) => (one.question.why = "One line.\nTwo lines."), /"why"/);
-  refused((one) => (one.question.others = ["No, because the store keeps every card the reader has ever saved"]), /other answers/);
+test("the question is one plain sentence, its why one line, and its 2 to 6 short different answers start with the pass's recommended one (#6651)", () => {
+  const question = /"question" must be \{"text": one plain sentence, "why": one line, "answers": the pass's recommended answer first, then the others\}, from 2 to 6 different answers of at most 60 characters/;
+  refused((one) => (one.question.answers = ["Yes"]), question);
+  refused((one) => (one.question.answers = ["Yes", "Yes"]), question);
+  refused((one) => (one.question.answers = ["a", "b", "c", "d", "e", "f", "g"]), question);
+  refused((one) => (one.question.answers = ["Yes", "No, because the store keeps every card the reader has ever saved"]), question);
+  refused((one) => (one.question.answers = ["Yes", "No,\nnot now"]), question);
+  refused((one) => (one.question.text = " "), question);
+  refused((one) => (one.question.text = "Is the card clear? Or should the reader keep its store?"), question);
+  refused((one) => (one.question.text = "Is the card clear\nnow?"), question);
+  refused((one) => (one.question.text = "Is `read.ts` clear?"), question);
+  refused((one) => (one.question.text = `${"x".repeat(LIMITS.line)}?`), question);
+  refused((one) => delete one.question.why, question);
+  refused((one) => (one.question.why = "One line.\nTwo lines."), question);
+  refused((one) => (one.question.why = "y".repeat(LIMITS.line + 1)), question);
+  const read = parseDiagram(JSON.stringify(good()));
+  assert.deepEqual("invalid" in read ? read : read.question.answers[0], "Yes");
 });
 
 test("before and after show the same parts, so only what was added, removed or changed differs, never the size of the delivery (#6651)", () => {
@@ -70,7 +75,11 @@ test("a diagram has at most six parts, before and after together (#6651)", () =>
   assert.equal(LIMITS.parts, 6);
   assert.ok(!("invalid" in parseDiagram(JSON.stringify(six))));
   refused((one) => [1, 2, 3, 4].forEach((i) => [one.before.parts, one.after.parts].forEach((parts) => parts.push(box(i)))), /7 parts in the diagram, before and after together: at most 6/);
-  refused((one) => (one.after.parts = Array.from({ length: LIMITS.parts + 1 }, (_, i) => box(i))), /parts in "after"/);
+  refused((one) => {
+    one.before.parts = Array.from({ length: LIMITS.parts + 1 }, (_, i) => box(i));
+    one.after.parts = Array.from({ length: LIMITS.parts + 1 }, (_, i) => box(i));
+    one.before.links = one.after.links = [];
+  }, /7 parts in the diagram/);
 });
 
 test("a part named by a file is refused, whatever the project or language: the files live in \"files\", behind the full text (#6651)", () => {
@@ -89,7 +98,7 @@ test("a diagram outside the limits, with a hidden character, or unreadable is re
   refused((one) => (one.before.links = Array.from({ length: LIMITS.links + 1 }, () => ({ from: "a", to: "b" }))), /links in "before"/);
   refused((one) => (one.before.parts[0].name = "a‮b"), /name/);
   refused((one) => (one.question.text = "x".repeat(LIMITS.text + 1)), /question/);
-  refused((one) => (one.question.why = "a‮b"), /"why"/);
+  refused((one) => (one.question.why = "a‮b"), /"question"/);
   assert.match((parseDiagram("{") as { invalid: string }).invalid, /not valid JSON/);
   assert.match((parseDiagram("[]") as { invalid: string }).invalid, /not a JSON object/);
   assert.match((parseDiagram(JSON.stringify({ ...good(), pad: "x".repeat(LIMITS.diagramBytes) })) as { invalid: string }).invalid, /over/);

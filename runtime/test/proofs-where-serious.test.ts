@@ -72,10 +72,10 @@ test("the pass's diagram of a named trifecta leg shows the agent, its data, its 
 
 test("the pass draws at most six parts, the same before and after, named for the chef and never by a file, and one plain question with its recommended answer and why first (#6651)", () => {
   const pass = read("agents/kitchen/pass.md").replace(/\s+/g, " ");
-  assert.match(pass, /"question": \{"text", "recommended", "why", "others"\}/);
+  assert.match(pass, /"question": \{"text", "why", "answers"\}/);
   assert.match(pass, /Six parties au plus en tout, les mêmes avant et après : seule une partie `removed` \(avant\) ou `added` \(après\) diffère/);
   assert.match(pass, /se nomme par son rôle pour le chef \(qui, quelles données, quelle sortie\), jamais par un fichier/);
-  assert.match(pass, /Une question d'une phrase simple ; `recommended` est ta réponse, `why` sa raison en une ligne, `others` les autres/);
+  assert.match(pass, /Une question d'une phrase simple ; `answers` donne ta réponse recommandée en premier, `why` sa raison en une ligne/);
   assert.match(pass, /La cuisine écarte, sans refuser la livraison, un schéma dont une partie porte un nom de fichier/);
   assert.doesNotMatch(pass, /20 fichiers au plus/);
 });
