@@ -10,7 +10,17 @@ function splitsByTicket(station: string, project: string): Record<number, Return
   return Object.fromEntries([...tickets].map((ticket) => [ticket, splitTokens(records.filter(({ issue }) => issue === ticket))]));
 }
 
+function totalOfProject(station: string, project: string) {
+  const records = ledgerOf(station, project);
+  const firstRunAt = records.length === 0 ? null : new Date(Math.min(...records.map(({ at }) => at))).toISOString();
+  return { ...splitTokens(records), firstRunAt };
+}
+
 export async function tokensCommand(station: string, [project, flag]: string[]): Promise<number> {
+  if (project !== undefined && flag === "--total") {
+    process.stdout.write(`${JSON.stringify(totalOfProject(station, project))}\n`);
+    return 0;
+  }
   if (project !== undefined && flag === "--by-ticket") {
     process.stdout.write(`${JSON.stringify(splitsByTicket(station, project))}\n`);
     return 0;
