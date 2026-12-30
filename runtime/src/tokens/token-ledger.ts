@@ -49,6 +49,18 @@ export function splitTokens(records: readonly TokenRecord[]) {
 
 export const ledgerOf = (station: string, project: string) => readTokenRecords(tokenLedgerFile(join(station, "kitchen", project)));
 
+export function splitsByTicket(station: string, project: string): Record<number, ReturnType<typeof splitTokens>> {
+  const records = ledgerOf(station, project);
+  const tickets = new Set(records.flatMap(({ issue }) => (issue === null ? [] : [issue])));
+  return Object.fromEntries([...tickets].map((ticket) => [ticket, splitTokens(records.filter(({ issue }) => issue === ticket))]));
+}
+
+export function totalOfProject(station: string, project: string) {
+  const records = ledgerOf(station, project);
+  const firstRunAt = records.length === 0 ? null : new Date(Math.min(...records.map(({ at }) => at))).toISOString();
+  return { ...splitTokens(records), firstRunAt };
+}
+
 export type Ticket = { labels: string[]; title?: string; body?: string };
 type Ran = { started: number; name: string; kind: Exclude<Role, "closer">; issue: number | null; dir: string };
 type Engine = { id: string; readQuota: (stream: string) => number };
