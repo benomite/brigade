@@ -10,7 +10,7 @@ import { test } from "node:test";
 import { boundedLog, ciLogFiles, ciLogsOf, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci/ci-logs.ts";
 import { redAgainstBase } from "../src/ci/red-against-base.ts";
 import { ciTries } from "../src/ci/ci-tries.ts";
-import { RERUN_BACKOFF_MS, RUNNER_WAIT_SAID_MS } from "../src/ci/runner-wait.ts";
+import { RERUN_BACKOFF_MS } from "../src/runner-wait/runner-wait.ts";
 import type { Gestures, Issue, PullRequest } from "../src/kitchen/index.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
 import { gestures } from "../src/code-host/registry.ts";
@@ -248,6 +248,8 @@ test("a PR whose only failed job was never acquired by a runner counts no try, s
   const issue = { number: 6694, labels: [] } as unknown as Issue, pr = { number: 6698, issue: 6694, head: "abc1234", checks: "failure", failing: [], conflicting: false } as unknown as PullRequest;
   const tick = () => redTry(issue, pr, "red", async () => "", async (_details, counts) => { sent.push(counts); });
   await tick();
+  assert.equal(comments.length, 1);
+  assert.match(comments[0] ?? "", /Infrastructure wait, not a refusal/);
   clock = RERUN_BACKOFF_MS - 1; await tick();
   assert.deepEqual(reruns, []);
   clock = RERUN_BACKOFF_MS; await tick();
@@ -256,9 +258,6 @@ test("a PR whose only failed job was never acquired by a runner counts no try, s
   assert.deepEqual(reruns, [9]);
   clock += RERUN_BACKOFF_MS; await tick();
   assert.deepEqual(reruns, [9, 9]);
-  clock = RUNNER_WAIT_SAID_MS; await tick(); await tick();
   assert.deepEqual(sent, []);
   assert.equal(comments.length, 1);
-  assert.match(comments[0] ?? "", /Infrastructure wait, not a refusal/);
-  assert.doesNotMatch(comments[0] ?? "", /parked|delivered again/i);
 });

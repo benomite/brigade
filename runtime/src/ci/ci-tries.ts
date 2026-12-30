@@ -1,5 +1,5 @@
 import { readState, writeState } from "../shared/index.ts";
-import { runnerWait } from "./runner-wait.ts";
+import { runnerWait } from "../runner-wait/index.ts";
 import { type Issue, type PullRequest, type Gestures, parkForSupervisor } from "../kitchen/index.ts";
 
 type Counted = { head: string; jobs?: number[] };
