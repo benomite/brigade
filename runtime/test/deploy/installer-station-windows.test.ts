@@ -40,6 +40,11 @@ function zipper(source: string, zip: string) {
   assert.equal(rendu.code, 0, rendu.sortie);
 }
 
+function zipperLaStation(source: string, zip: string) {
+  const rendu = pwsh(`Set-Location ${cite(source)}; Compress-Archive -Path runtime, app -DestinationPath ${cite(zip)}`);
+  assert.equal(rendu.code, 0, rendu.sortie);
+}
+
 // Ce que les releases, nodejs.org et claude.ai servent : l'archive du runtime d'une version, un
 // node win-x64 avec ses empreintes, et l'installeur officiel de `claude`, qui pose sa doublure.
 function serveur(t: TestContext, version: string, { empreinteFausse = false } = {}): string {
@@ -48,6 +53,8 @@ function serveur(t: TestContext, version: string, { empreinteFausse = false } = 
   mkdirSync(join(construire, "runtime/src/kitchen"), { recursive: true });
   writeFileSync(join(construire, "runtime/package.json"), `{\n  "name": "brigade-runtime",\n  "version": "${version}",\n  "type": "module"\n}\n`);
   // La station : elle dit ce qu'elle voit, puis tourne — ou s'arrête sur le code qu'on lui donne.
+  mkdirSync(join(construire, "app/src/second"), { recursive: true });
+  writeFileSync(join(construire, "app/src/second/role.md"), "the second\n");
   writeFileSync(
     join(construire, "runtime/src/kitchen/main.ts"),
     [
@@ -62,7 +69,7 @@ function serveur(t: TestContext, version: string, { empreinteFausse = false } = 
   // Le node posé : il dit sa version, et pour le reste c'est celui de ces tests.
   writeFileSync(join(construire, "node", nomNode, "node.exe"), `#!/bin/sh\n[ "$1" = -v ] && { echo ${VERSION_NODE}; exit 0; }\nexec "${process.execPath}" "$@"\n`);
   chmodSync(join(construire, "node", nomNode, "node.exe"), 0o755);
-  zipper(join(construire, "runtime"), join(servi, "brigade-station-windows.zip"));
+  zipperLaStation(construire, join(servi, "brigade-station-windows.zip"));
   zipper(join(construire, "node", nomNode), join(servi, `${nomNode}.zip`));
   const empreinte = empreinteFausse ? "0".repeat(64) : createHash("sha256").update(readFileSync(join(servi, `${nomNode}.zip`))).digest("hex");
   writeFileSync(join(servi, "SHASUMS256.txt"), `${"1".repeat(64)}  node-${VERSION_NODE}-win-arm64.zip\n${empreinte}  ${nomNode}.zip\n${"2".repeat(64)}  ${nomNode}.7z\n`);
@@ -202,6 +209,7 @@ describe("sous Windows", { skip: saut }, () => {
       ["https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt", `https://nodejs.org/dist/latest-v26.x/node-${VERSION_NODE}-win-x64.zip`, "https://github.com/acme/brigade/releases/download/station/brigade-station-windows.zip"],
     );
     assert.ok(existsSync(join(pc.base, "runtime/src/kitchen/main.ts")));
+    assert.ok(existsSync(join(pc.base, "app/src/second/role.md")), "the station's second reads its role from the app's folder, beside the runtime");
     assert.ok(existsSync(join(pc.base, "node/node.exe")));
     assert.deepEqual(
       appels.filter((a) => a.startsWith("gh") || a.startsWith("claude")),
@@ -434,13 +442,15 @@ describe("la même station que sur un Mac", { skip: saut }, () => {
     mkdirSync(join(construire, "runtime/src/kitchen"), { recursive: true });
     writeFileSync(join(construire, "runtime/package.json"), `{\n  "name": "brigade-runtime",\n  "version": "${version}",\n  "type": "module"\n}\n`);
     writeFileSync(join(construire, "runtime/src/kitchen/main.ts"), "// la station\n");
+    mkdirSync(join(construire, "app/src/second"), { recursive: true });
+    writeFileSync(join(construire, "app/src/second/role.md"), "the second\n");
     const nomNode = `node-${VERSION_NODE}-darwin-arm64`;
     mkdirSync(join(construire, nomNode, "bin"), { recursive: true });
     // Le node posé : il dit sa version, et ce que la station verrait.
     writeFileSync(join(construire, nomNode, "bin/node"), `#!/bin/sh\n[ "$1" = -v ] && { echo ${VERSION_NODE}; exit 0; }\necho "station $* dans $(pwd) — BRIGADE_STATION_DIR=$BRIGADE_STATION_DIR"\n`);
     chmodSync(join(construire, nomNode, "bin/node"), 0o755);
     const tar = (archive: string, ...quoi: string[]) => assert.equal(spawnSync("tar", ["-czf", join(servi, archive), "-C", construire, ...quoi]).status, 0);
-    tar("brigade-station-mac.tar.gz", "runtime");
+    tar("brigade-station-mac.tar.gz", "runtime", "app");
     tar(`${nomNode}.tar.gz`, nomNode);
     writeFileSync(join(servi, "SHASUMS256.txt"), `${createHash("sha256").update(readFileSync(join(servi, `${nomNode}.tar.gz`))).digest("hex")}  ${nomNode}.tar.gz\n`);
     return servi;

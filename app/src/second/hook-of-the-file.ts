@@ -9,6 +9,7 @@ export const EVENT = "SessionStart";
 export const MATCHER = "startup|resume|compact";
 // Le délai de `claude` pour le crochet, en secondes : celui de la lecture, trente secondes, et de la marge.
 const DELAY_OF_HOOK_S = 45;
+export const SCRIPT_OF_THE_FILE = join(import.meta.dirname, "file.ts");
 
 // Le projet tel que la file se lit : son nom, et son dépôt GitHub quand le fichier des projets le donne — sinon
 // celui de l'`origin` du dossier de la session ; `base`, sa branche d'intégration, quand il la donne.
@@ -22,5 +23,5 @@ export const sessionStartHook = (words: string[], separator: string | undefined,
 
 // Le crochet des réglages du second : `node file.ts <nom> <depot> <gh>`.
 export function hooksOfTheFile(options: { node: string; gh: string; cible: Target; script?: string; separateur?: string }): Hooks {
-  return sessionStartHook([options.node, options.script ?? join(import.meta.dirname, "file.ts"), options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
+  return sessionStartHook([options.node, options.script ?? SCRIPT_OF_THE_FILE, options.cible.nom, options.cible.depot ?? "", options.gh], options.separateur, DELAY_OF_HOOK_S);
 }

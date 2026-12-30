@@ -35,6 +35,7 @@ Le paquet pèse une trentaine de mégaoctets : le binaire `node` en fait l'essen
 | Chemin | Quoi |
 |---|---|
 | `/usr/lib/brigade-station/runtime/` | `src/`, `commands/` (les commandes qu'on lance à la main sur la station : `proof-replay.ts` rejoue la preuve d'une revue, [`docs/runtime/README.md`](../../docs/runtime/README.md) « Replaying a proof on the station »), `agents/kitchen/second-judge.md` (la consigne du second juge, celle de ce commit — les archives macOS et Windows la portent aussi) et `package.json` du runtime — ni tests ni dépendances de dev |
+| `/usr/lib/brigade-station/app/` | ce que `commands/second.ts` charge de `app/src/` — le second d'un projet, le même que l'onglet Second de l'app (`docs/runtime/README.md`) : les modules qu'il importe, les scripts de ses crochets, `second/role.md`, et un `package.json` qui les fait modules ES. Les archives macOS et Windows le portent à côté de `runtime/` (`archives.ts`) |
 | `/usr/lib/brigade-station/node/bin/node` | le `node` de la station : celui de la machine n'y est pour rien |
 | `/usr/lib/systemd/system/brigade-station.service` | la station : la cuisine, un seul process, tous les projets de `/var/lib/brigade/kitchen/projects` |
 | `/usr/lib/systemd/system/brigade-station-porte.service` | ses portes : la sortie réseau de la station et de chaque projet, un process pour toutes |

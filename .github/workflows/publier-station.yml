@@ -1,5 +1,5 @@
 # Publie la station : à chaque merge sur la branche d'intégration qui change ce que le paquet porte
-# (le runtime livré, `runtime/paquet/` et les prompts `agents/kitchen/`), une release `station-<version>` avec
+# (le runtime livré, les fichiers de l'app qu'il charge — `app/src/` —, `runtime/paquet/` et les prompts `agents/kitchen/`), une release `station-<version>` avec
 # `installer-station.sh` (runtime/deploy/, la commande d'installation sous Linux et macOS),
 # `installer-station.ps1` (runtime/deploy/windows/, celle de Windows),
 # `brigade-station_amd64.deb` et sa copie `brigade-station-linux-amd64.deb`,
@@ -9,7 +9,7 @@
 # Aucune release de la station n'est « latest » : c'est l'app, pour que le lien de téléchargement du
 # README et du site (`releases/latest`) mène à elle. La station a son adresse stable, la release
 # de tag `station`, dont les fichiers sont remplacés à chaque publication.
-# Un merge qui ne touche que l'app, la doc ou le plugin V1 ne publie rien.
+# Un merge qui ne touche que la doc ou le plugin V1 ne publie rien.
 # `workflow_dispatch` publie le commit choisi, à la main.
 name: publier-station
 
@@ -22,6 +22,7 @@ on:
       - "runtime/package.json"
       - "runtime/deploy/**"
       - "runtime/paquet/**"
+      - "app/src/**"
       - "agents/kitchen/**"
       - ".github/workflows/publier-station.yml"
       - "scripts/app-release/paquets.ts"
@@ -69,9 +70,7 @@ jobs:
           # Le runtime du paquet, tel quel (son package.json porte la version) : ce que
           # installer-station.sh pose sur un Mac, à côté du node qu'il y télécharge.
           dpkg-deb -x "$deb" "$RUNNER_TEMP/deb"
-          tar -C "$RUNNER_TEMP/deb/usr/lib/brigade-station" -czf "$RUNNER_TEMP/brigade-station-mac.tar.gz" runtime
-          # Le même runtime, zippé : ce que runtime/deploy/windows/installer-station.ps1 pose sur un PC.
-          (cd "$RUNNER_TEMP/deb/usr/lib/brigade-station" && zip -qr "$RUNNER_TEMP/brigade-station-windows.zip" runtime)
+          node runtime/paquet/archives.ts "$RUNNER_TEMP/deb/usr/lib/brigade-station" "$RUNNER_TEMP"
           node scripts/app-release/paquets.ts notes --produit station --version "$version" --commit "$GITHUB_SHA" > "$RUNNER_TEMP/notes.md"
           cat "$RUNNER_TEMP/notes.md" >> "$GITHUB_STEP_SUMMARY"
           sed "s#@DEPOT@#$GITHUB_REPOSITORY#" runtime/deploy/installer-station.sh >"$RUNNER_TEMP/installer-station.sh"

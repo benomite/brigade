@@ -228,6 +228,34 @@ sides drew, 1 when one did not or no review of the delivery names a declared too
 kitchen's proofs, never in their queue: on a loaded box both take longer. It is no part of the kitchen (nothing in `runtime/src` runs
 it), so it lives in `runtime/commands/`, which the station package carries beside `src/`.
 
+## Running a project's second on the station
+
+A station runs the second of a project it serves (#6669), the same one as the computer's Second tab: the role `app/src/second/role.md`,
+the hooks that give it the project's queue, the parking command, the kitchen's gestures and the blockage question
+(`app/src/second/hooks-of-second.ts`), and the engine the station's settings name (`app/src/engine/`), Claude or Codex. One command, in
+the terminal of the station:
+
+```bash
+/usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/second.ts <project>
+```
+
+Run it as the station's account (`brigade` on a Linux station, the account that logged the station in on macOS and Windows) and with the service's environment: `BRIGADE_STATION_DIR` (the command refuses to start without it and says so), `BRIGADE_STATION_SETTINGS` and the engine's token file (`/etc/brigade/jeton.env`, `/etc/brigade/codex.env` on Codex), so that it finds the station's engine and `gh` logins. On a Linux station, one line that does it, with the service's values:
+
+```bash
+sudo -u brigade -H bash -c 'set -a; . /etc/brigade/jeton.env; BRIGADE_STATION_DIR=/var/lib/brigade BRIGADE_STATION_SETTINGS=/var/lib/brigade/station-reglages.json exec /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/second.ts "$0"' <project>
+```
+
+`<project>` is the project's name in `/var/lib/brigade/kitchen/projects`. The second starts in the project's checkout on the station, with
+the station's `gh` and engine login, and takes the checkout's last thread back as the computer's tab does (a new session when the engine
+refuses to resume). The command exits with the engine's own code, 2 when it was called wrong or the station does not serve the project (it
+names it), and 1 when the project's `engines` do not allow the station's engine, or when a tool the second needs is missing or not logged in
+(`git`, `gh`, the engine): it names each one with how to get it, in the words of the computer's prerequisites. The blockage hook reads a
+view of the project that only the app writes; on a station that view is not there, and the hook says so in the second's context instead of
+staying silent. The station package carries the app modules the command loads, and `app/src/second/role.md`, beside `runtime/`: the
+`.deb` under `/usr/lib/brigade-station/app/`, the macOS archive and the Windows zip as `app/` beside `runtime/`
+(`runtime/paquet/archives.ts`), which `installer-station.sh` and `installer-station.ps1` put in place with the runtime. It is no part of
+the kitchen, so it lives in `runtime/commands/`.
+
 ## Where it runs
 
 | Station | What starts the kitchen |

@@ -37,6 +37,8 @@ import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, r
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { SCRIPTS_OF_THE_HOOKS } from "../../app/src/second/hooks-of-second.ts";
+import { ROLE_OF_SECOND } from "../../app/src/second/launch.ts";
 
 const REFUS = 2;
 const ECHEC = 1;
@@ -166,7 +168,14 @@ try {
   };
   parcourir(join(RUNTIME, "src"));
   parcourir(join(RUNTIME, "commands"));
+  for (const script of SCRIPTS_OF_THE_HOOKS) {
+    horsDuRuntime.add(script);
+    suivre(script);
+  }
   for (const chemin of horsDuRuntime) poser(chemin, dans(INSTALLATION.slice(1), relative(RACINE, chemin)), 0o644);
+  poser(ROLE_OF_SECOND, dans(INSTALLATION.slice(1), relative(RACINE, ROLE_OF_SECOND)), 0o644);
+  writeFileSync(dans(INSTALLATION.slice(1), "app", "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  chmodSync(dans(INSTALLATION.slice(1), "app", "package.json"), 0o644);
   // The prompts of the new kitchen (`runtime/src/kitchen/`), next to it the same way. The
   // second judge's brief is one of them (`agents/kitchen/second-judge.md`): read from the
   // running runtime's version, never from the judged delivery; the macOS and Windows
