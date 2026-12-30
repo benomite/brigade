@@ -397,3 +397,16 @@ test("a red CI sent back for the third time is still parked for the supervisor, 
   assert.doesNotMatch(k.ticket.comments.join("\n"), /fixed in place/);
   assert.deepEqual(k.launched, []);
 });
+
+test("a lone red job that never wrote a log, on a green base, goes back to a cook with no try counted, and delivered again is never parked as unchanged (#6696)", async () => {
+  const k = redKitchen([], []);
+  await k.kitchen.turn();
+  assert.deepEqual(k.tried(), []);
+  assert.equal(k.sentBack().length, 1);
+  assert.doesNotMatch(k.sentBack()[0] as string, /\(try \d/);
+  k.ticket.labels = ["in-pass"];
+  await k.restart().turn();
+  assert.deepEqual(k.tried(), []);
+  assert.equal(k.sentBack().length, 2);
+  assert.doesNotMatch(k.ticket.comments.join("\n"), /delivered again unchanged/);
+});
