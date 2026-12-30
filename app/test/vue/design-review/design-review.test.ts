@@ -73,7 +73,7 @@ describe("approve and refuse", () => {
   });
 
   test("Rework it and Drop it are off for spaces and work with a failed image", () => {
-    for (const [gesture, decision] of [["Rework it", "send-back"], ["Drop it", "drop"]]) {
+    for (const [gesture, decision] of [["Rework it", "send-back"], ["Drop it", "drop"]] as const) {
       const { view, log } = mount({ seen: seenOf([{ name: "A", note: "n", before: { error: "HTTP 500" }, after: { data: PNG } }]) });
       by(view, "Refuse").click();
       assert.equal(by(view, gesture).disabled, true);
