@@ -2,14 +2,16 @@ import { donnees, seen } from "./design-review-commun.ts";
 import { OUVRIR } from "./design-review.ts";
 import type { Ecran } from "./commun.ts";
 
+const PARTS = [
+  { id: "agent", name: "Agent", files: [] },
+  { id: "data", name: "Project data", files: [] },
+  { id: "text", name: "Ticket text", files: [] },
+  { id: "out", name: "Network", files: ["runtime/src/gate.ts"], change: "changed" as const },
+];
+
 const SECURITY = {
   before: {
-    parts: [
-      { id: "agent", name: "Agent", files: [] },
-      { id: "data", name: "Project data", files: [] },
-      { id: "text", name: "Ticket text", files: [] },
-      { id: "out", name: "Network", files: ["runtime/src/gate.ts"], change: "changed" as const },
-    ],
+    parts: PARTS,
     links: [
       { from: "text", to: "agent" },
       { from: "agent", to: "data" },
@@ -17,12 +19,7 @@ const SECURITY = {
     ],
   },
   after: {
-    parts: [
-      { id: "agent", name: "Agent", files: [] },
-      { id: "data", name: "Project data", files: [] },
-      { id: "text", name: "Ticket text", files: [] },
-      { id: "out", name: "Network", files: ["runtime/src/gate.ts"], change: "changed" as const },
-    ],
+    parts: PARTS,
     links: [
       { from: "text", to: "agent" },
       { from: "agent", to: "data" },

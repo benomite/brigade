@@ -41,7 +41,6 @@ const fieldOf = (root: Fake) => root.dessous("input")[0] ?? assert.fail("no fiel
 const readOne = (block: Fake) => sections(block).map((part) => [part.dataset.section, part.dessous("h4")[0]?.textContent, entries(part).map((li) => li.children.slice(0, 2).map((pose) => pose.textContent))]);
 
 const IN_PROGRESS = "opening the pull request…";
-// The block as Settings draws it: held by `tenirLeSavoir`, the reading done; `changer` answers each change sent.
 async function hold(reading: ReadOfKnowledge | undefined, change: (c: ChangeOfKnowledge) => Promise<RenderedOfKnowledge | undefined> = async () => undefined) {
   const sent: ChangeOfKnowledge[] = [];
   const openEntries: string[] = [];
