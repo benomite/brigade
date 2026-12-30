@@ -5,14 +5,17 @@
 A **station** is the machine that makes the cooks work (see [`glossary.md`](glossary.md)). Brigade's stations are:
 
 - **macOS**, on Apple silicon (the station runs under your account, with `launchd`);
-- **Linux with systemd** (Debian 12 or newer, or a derivative such as Ubuntu; `amd64` or `arm64`).
+- **Linux with systemd** (Debian 12 or newer, or a derivative such as Ubuntu; `amd64` or `arm64`);
+- **Windows**, on a PC (`x64`), installed by `installer-station.ps1` (it runs under your account, started at logon; no sandbox is available there, so its kitchen launches no cook, and it serves the second).
 
-This is an **assumed limit**: Brigade is built, tested and run on these two, and it does not try to hold elsewhere. It is not a limit of
-the projects: any project, in any language, can be cooked by a station of these two kinds.
+Whatever the station, it can run a project's second for the projects it serves: the same role, queue context, hooks and engine as the computer's Second tab, so the second works with the chef's computer off ([`runtime/README.md`](runtime/README.md#running-a-projects-second-on-the-station)).
+
+This is an **assumed limit**: Brigade is built, tested and run on these three, and it does not try to hold elsewhere. It is not a limit of
+the projects: any project, in any language, can be cooked by a station of these three kinds.
 
 **Not supported as a station:**
 
-- Windows, and any other operating system;
+- any other operating system;
 - Intel Macs;
 - Linux without systemd (Alpine with OpenRC, for example), and a container or a WSL where systemd does not run as the init;
 - a disk on `nfs` or `cifs` for `/var/lib` (the project lock depends on it).

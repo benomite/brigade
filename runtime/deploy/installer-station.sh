@@ -334,10 +334,13 @@ mac() {
   mkdir "$travail/neuf"
   tar -xzf "$travail/runtime.tar.gz" -C "$travail/neuf" || refuser "l'archive de la station ne s'ouvre pas ($source)"
   [ -f "$travail/neuf/runtime/src/kitchen/main.ts" ] || refuser "l'archive ne porte pas la cuisine de la station ($source)"
+  [ -f "$travail/neuf/app/src/second/role.md" ] || refuser "l'archive ne porte pas le second de la station ($source)"
   version="$(version_de "$travail/neuf/runtime/package.json")"
   if [ ! -d "$BASE/runtime" ] || [ "$version" != "$(version_de "$BASE/runtime/package.json")" ]; then
     [ ! -d "$BASE/runtime" ] || mv "$BASE/runtime" "$travail/ancien"
     mv "$travail/neuf/runtime" "$BASE/runtime"
+    [ ! -d "$BASE/app" ] || mv "$BASE/app" "$travail/ancien-app"
+    mv "$travail/neuf/app" "$BASE/app"
     change=oui
   fi
 

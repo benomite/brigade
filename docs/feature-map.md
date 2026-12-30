@@ -96,11 +96,11 @@ A card opened: its details, its life as a line, its tokens by role (each role wi
 
 ## Conversation with the second
 
-Ask the second about a ticket from its sheet: empty, waiting, a thread, an error.
+Ask the second about a ticket from its sheet: empty, waiting, a thread, an error. The project's second also runs on a station that serves the project (#6669), with the computer's role, queue context, hooks and engine, so it works with the computer off.
 
 - Reach: open a ticket's sheet, then the conversation.
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
-- Tests: `app/test/vue/sheet/conversations.test.ts`, `app/test/card-conversations.test.ts`
+- Tests: `app/test/vue/sheet/conversations.test.ts`, `app/test/card-conversations.test.ts`, `runtime/test/commands/second.test.ts`, `runtime/test/paquet/second-de-la-station.test.ts`
 
 ## TODO card
 

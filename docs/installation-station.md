@@ -6,7 +6,9 @@ project is not an installation, it is a line in a station's configuration, and i
 later, from the app.
 
 On a Mac, the same command installs the station under your account, so that it runs even when the
-app is closed: see "On a Mac", at the end. Windows is not a station.
+app is closed: see "On a Mac", at the end. A Windows PC is a station too, installed by `installer-station.ps1` (see [`runtime/README.md`](runtime/README.md)).
+
+Once the station is installed and logged in, it runs a project's second for the projects it serves, with the same role as the computer's Second tab, even with the computer off: `/usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/second.ts <project>` ([`runtime/README.md`](runtime/README.md#running-a-projects-second-on-the-station)).
 
 **You can get help.** Paste this guide into an assistant (Claude, for example) and
 ask it to walk you through step by step: everything it needs to know is here, and there is only

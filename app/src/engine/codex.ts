@@ -9,7 +9,7 @@ import { TRUSTED_TEXT_ONLY } from "../../../runtime/src/shared/engine/codex-trus
 import { assertSafeguards as assertSafeguardsOf, CODEX_SAFEGUARDS } from "../../../runtime/src/shared/engine-safeguards.ts";
 const assertSafeguards = (): void => assertSafeguardsOf("Codex", CODEX_SAFEGUARDS);
 export const engineBinary = (env: NodeJS.ProcessEnv = process.env): string => env.BRIGADE_CODEX_BIN || "codex";
-export const launchOfSecond = (folder: string, args: readonly string[]) => (assertSafeguards(), { command: engineBinary(), args: [...args], verbatim: false, folder, env: {} });
+export const launchOfSecond = (folder: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env) => (assertSafeguards(), { command: engineBinary(env), args: [...args], verbatim: false, folder, env: {} });
 // The output of `<binary> --version`, or null when it does not answer: what tells whether this computer's Codex is recent enough to supply the safeguards.
 export const versionOf = (binary: string): string | null => {
   try { return execFileSync(binary, ["--version"], { encoding: "utf8", timeout: 10_000, stdio: ["ignore", "pipe", "ignore"] }).trim(); } catch { return null; }
