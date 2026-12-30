@@ -125,7 +125,7 @@ test("a failed job whose log can't be read is reported from its check-run annota
     if (path.includes("check-runs/12/annotations")) return JSON.stringify([{ message: 'The strategy configuration was canceled because "tests" failed' }]);
     throw new Error(`unexpected ${path}`);
   };
-  assert.deepEqual(await gestures(gh, "o/r").failedLogs(7), [{ name: "tests", log: "test/garde.ts:96: guard failed" }]);
+  assert.deepEqual(await gestures(gh, "o/r").failedLogs(7), [{ name: "tests", conclusion: "failure", url: "https://github.com/o/r/actions/runs/1/job/11", log: "test/garde.ts:96: guard failed" }]);
 });
 
 test("a red `gates` job alone is read: its steps and its whole log reach the cook (#6284, #6330)", async () => {

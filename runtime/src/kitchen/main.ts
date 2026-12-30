@@ -15,6 +15,7 @@ import { secretsOf, openKitchen, projectTurns } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
 import { stationId, projectLock } from "../lock/index.ts";
 import { stationRule } from "../stations/index.ts";
+import { projectTurn } from "../project-turn/index.ts";
 import { tokensCommand } from "../token-report/index.ts";
 
 maskConsole();
@@ -82,24 +83,13 @@ if (import.meta.main) {
   const kitchens = new Map<string, Served>();
   const refusals = new Map<string, string>();
   const causes = new Map<string, RefusalCode>();
-  const failures = new Map<string, { message: string; turns: number }>();
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
   announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state(), enginesWait: sorted((served) => served.engineWaiting()) }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   let names: string[] = [];
   const stationGh = newGh(); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, documents: terminalPublication(root, stationGh, () => names), say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const serve = projectTurns(log);
-  async function turnOf(name: string, served: Served): Promise<void> {
-    try {
-      await served.lock.check(); const why = await served.readBase();
-      if (why !== null) return void [refusals.set(name, why.text), causes.set(name, why.code)];
-      await served.kitchen.turn(); failures.delete(name);
-    } catch (error) {
-      const message = (error as Error).message, turns = (failures.get(name)?.message === message ? failures.get(name)!.turns : 0) + 1;
-      log(name)(`turn failed — ${message}`); failures.set(name, { message, turns });
-      if (turns >= 2) refusals.set(name, `turn failed ${turns} times in a row — ${message}`);
-    }
-  }
+  const turnOf = projectTurn({ refusals, causes, log });
   for (;; await sleep(TURN_MS)) {
     if (!(await station.round(TURN_MS))) continue;
     let projects: KitchenProject[] = [];

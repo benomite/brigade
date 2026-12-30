@@ -5,7 +5,6 @@ import { test } from "node:test";
 import { boardOfFacts, readKitchenBoard, type BoardCard, type KitchenBoard } from "../../src/board/kitchen-board.ts";
 import type { AnswerGitHub, CallGitHub } from "../../src/account/board/client.ts";
 import { card } from "../../src/vue/components/card/card.js";
-import { takeFailedText } from "../../../runtime/src/shared/take-failed.ts";
 import { Fake } from "../helpers/false-vue.ts";
 
 const REPOSITORY = "chef/neuve";
@@ -22,10 +21,10 @@ test("a Ready card whose take failed says so and why, as its key fact, and cross
     if (path.startsWith(`/repos/${REPOSITORY}/issues?state=open`)) return ok([issue(1, ["fire", "try:1"]), issue(2, ["fire", "try:1"]), issue(3, ["fire", "try:1"]), issue(4, ["fire", "taken"])]);
     if (/\/pulls\?state=/.test(path)) return ok([]);
     const timeline: Record<string, unknown[]> = {
-      1: [{ event: "labeled", label: { name: "fire" }, created_at: "2026-12-10T10:00:00Z" }, said(takeFailedText(1, 3, WHY))],
-      2: [said(takeFailedText(1, 3, WHY)), said("Sent back to a cook (try 1/3): the CI is red: tests")],
-      3: [said(takeFailedText(1, 3, WHY), "NONE")],
-      4: [said(takeFailedText(1, 3, WHY))],
+      1: [{ event: "labeled", label: { name: "fire" }, created_at: "2026-12-10T10:00:00Z" }, said(`The take failed (try 1/3): ${WHY}`)],
+      2: [said(`The take failed (try 1/3): ${WHY}`), said("Sent back to a cook (try 1/3): the CI is red: tests")],
+      3: [said(`The take failed (try 1/3): ${WHY}`, "NONE")],
+      4: [said(`The take failed (try 1/3): ${WHY}`)],
     };
     const n = /\/issues\/(\d+)\/timeline/.exec(path)?.[1];
     if (n !== undefined) return ok(timeline[n] ?? []);

@@ -10,7 +10,6 @@ type State = { issues: Issue[]; prs: PullRequest[]; viewer?: string };
 type Context = { file: string; act: Pick<Gestures, "open" | "close">; now: () => number; log: (line: string) => void };
 
 export function noCiWatch({ file, act, now, log }: Context) {
-  const told = new Set<string>();
   return async function warnNoCi({ issues, prs, viewer }: State) {
     const memory = readState<Memory>(file, { heads: {}, checks: null }, log);
     const at = now(), heads: Memory["heads"] = {};
@@ -28,13 +27,7 @@ export function noCiWatch({ file, act, now, log }: Context) {
     }
     const late = prs.filter((pr) => pr.checks === "none" && !pr.conflicting && at - (heads[pr.number] as { at: number }).at > NO_CI_GRACE_MS);
     if (late.length === 0) return;
-    if (checks !== null && at - checks.at < RECENT_CI_MS) {
-      for (const pr of late.filter((one) => !told.has(`${one.number} ${heads[one.number]?.head}`))) {
-        told.add(`${pr.number} ${heads[pr.number]?.head}`);
-        log(`PR #${pr.number} has no check ten minutes after its head was pushed, but PR #${checks.pr} had one: the project has a CI, the chef is not asked`);
-      }
-      return;
-    }
+    if (checks !== null && at - checks.at < RECENT_CI_MS) return;
     if (alerts.length > 0) return;
     await act.open(NO_CI_TITLE, NO_CI_BODY, [LABELS.parkedChef]).then((n) => log(`#${n} opened: this project's pull requests have no CI`), (error: Error) => log(`the no-CI issue could not be opened — ${error.message}`));
   };

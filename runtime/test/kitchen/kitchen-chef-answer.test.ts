@@ -103,7 +103,7 @@ test("approved while the CI runs: it waits, then merges once the CI is green; re
   assert.equal(mergedAt(k), true, k.lines.join("\n"));
   const red = reviewed();
   await turnsUntil(() => waitsForChef(red.ticket), red.kitchen.turn);
-  (red.fake.prs[0] as FakePr).checks = "FAILURE";
+  Object.assign(red.fake.prs[0] as FakePr, { checks: "FAILURE", log: "✖ a failing test (1ms)" });
   chefAnswers(red.ticket, "approve");
   await turnsUntil(() => red.ticket.labels.includes("try:1"), red.kitchen.turn);
   assert.equal(mergedAt(red), false);

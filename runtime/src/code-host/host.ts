@@ -1,5 +1,6 @@
 export type Run = { id: number; name: string; event: string; status: string; conclusion: string | null };
 import type { Failure, Result } from "./github/ci.ts";
+export type FailedJob = { name: string; conclusion?: string; url?: string; steps?: string; failures?: string; unlogged?: true; unstarted?: true; log: string };
 export type CodeHost = {
   createBranch(name: string, from: string): Promise<void>;
   openPr(ticket: number, base: string, title: string, report?: string, branch?: string): Promise<string>;
@@ -17,7 +18,7 @@ export type CodeHost = {
   pullsText(branches: string[] | null): Promise<string>;
   previousReport(issue: number, delivery: number, mask: (raw: string) => string, log: (line: string) => void): Promise<string>;
   result(branch: string, sha: string): Promise<Result>; hasRun(branch: string, sha: string): Promise<boolean>; whatFailed(failures: Failure[], mask: (raw: string) => string): Promise<string>;
-  failedLogs(delivery: number | string): Promise<Array<{ name: string; steps?: string; failures?: string; log: string }>>;
+  failedLogs(delivery: number | string): Promise<FailedJob[]>;
 };
 export { branchOf, issueOfBranch } from "./github/github.ts";
 export { bringBaseIn } from "./github/branch.ts";

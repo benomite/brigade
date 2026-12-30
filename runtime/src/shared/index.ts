@@ -155,9 +155,6 @@ export {
   sleep,
 } from "./sleep.ts";
 export {
-  takeFailedText,
-} from "./take-failed.ts";
-export {
   withScreen,
   type ToolRun,
 } from "./screen-for-tool.ts";

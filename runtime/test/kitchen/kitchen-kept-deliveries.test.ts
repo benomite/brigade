@@ -104,7 +104,7 @@ test("the kitchen replays #4980: an older PR delivered again asks the chef nothi
   await kitchen.turn();
   await kitchen.turn();
   assert.equal(noCiIssues(fake).length, 0);
-  assert.deepEqual(lines.filter((line) => line.startsWith("PR #4956 has no check")), ["PR #4956 has no check ten minutes after its head was pushed, but PR #4951 had one: the project has a CI, the chef is not asked"]);
+  assert.deepEqual(lines.filter((line) => line.startsWith("PR #4956 has no check")), []);
   // Once every other PR is merged, the memory of a recent check still holds, also after a restart.
   for (const pr of fake.prs.slice(0, 5)) pr.merged = true;
   for (let i = 0; i < 2; i++) await noCiKitchen(fake, root, clone, agent, clock, lines).turn();
