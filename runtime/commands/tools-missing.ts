@@ -15,7 +15,7 @@ function installOf(item: StateOfPrerequisite): { install: string; link: string }
 const reasonOf = (item: StateOfPrerequisite): string =>
   ({ missing: `${item.name} is not installed on this computer`, "signed-out": `${item.name} is not logged in on this computer`, unknown: item.detail ?? `${item.name} could not be checked`, ready: "" })[item.state];
 
-export const missingOf = (items: readonly StateOfPrerequisite[]): ToolMissing[] =>
+const missingOf = (items: readonly StateOfPrerequisite[]): ToolMissing[] =>
   items.filter((item) => item.state !== "ready").map((item) => ({ tool: item.name, reason: reasonOf(item), ...installOf(item) }));
 
 export async function toolsMissingOf(options: OptionsOfPrerequisites): Promise<ToolMissing[]> {

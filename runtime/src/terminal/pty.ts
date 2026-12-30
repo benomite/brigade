@@ -10,7 +10,7 @@ export type Pty = {
   kill: () => void;
 };
 
-export type PtySize = { cols: number; rows: number };
+type PtySize = { cols: number; rows: number };
 export type OpenPty = (command: string, args: string[], options: PtySize & { env: NodeJS.ProcessEnv }) => Pty;
 
 type NodePty = {

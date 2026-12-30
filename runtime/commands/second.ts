@@ -18,7 +18,7 @@ const runInTerminal = (command: string, args: string[], folder: string, env: Nod
     child.on("close", (code) => done(code ?? 1));
   });
 
-export const usage = "usage: second.ts <project> — the project as the station's kitchen/projects names it";
+const usage = "usage: second.ts <project> — the project as the station's kitchen/projects names it";
 const CALLED_WRONG = 2;
 const CANNOT_START = 1;
 

@@ -6,7 +6,7 @@ import { terminalServer } from "./server.ts";
 
 const SECOND_COMMAND = join(import.meta.dirname, "..", "..", "commands", "second.ts");
 
-export type StationTerminalOptions = {
+type StationTerminalOptions = {
   root: string;
   env: NodeJS.ProcessEnv;
   served: () => string[];

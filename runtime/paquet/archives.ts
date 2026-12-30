@@ -1,7 +1,7 @@
 import { spawnSync } from "node:child_process";
 import { join, resolve } from "node:path";
 
-export const STATION_ROOTS = ["runtime", "app"] as const;
+const STATION_ROOTS = ["runtime", "app"] as const;
 export const ARCHIVE_OF_MAC = "brigade-station-mac.tar.gz";
 export const ARCHIVE_OF_WINDOWS = "brigade-station-windows.zip";
 
