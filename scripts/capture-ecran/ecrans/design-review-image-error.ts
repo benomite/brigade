@@ -4,7 +4,7 @@ import type { Ecran } from "./commun.ts";
 import { OUVRIR } from "./design-review.ts";
 
 export const ecran: Ecran = {
-  dit: "La revue du design : une image en échec, « Approve and merge » éteint, « Send back » possible",
+  dit: "La revue du design : une image en échec, « Approve and merge » éteint, « Refuse » possible",
   largeur: 1440,
   hauteur: 900,
   etapes: OUVRIR,

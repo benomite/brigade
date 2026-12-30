@@ -9,7 +9,7 @@ import { readSettings } from "../../src/shared/design/review-file.ts";
 import { shownKitchenSettings } from "../../src/shared/kitchen-settings-of-project.ts";
 import { endpointHosts } from "../../src/shared/index.ts";
 import { readTools } from "../../src/shared/tools-declaration.ts";
-import { readInService } from "../../src/update/in-service.ts";
+import { readInService, type InService } from "../../src/update/in-service.ts";
 import { DEMO, EXECUTABLE, FIRST_ATTEMPT, FIX, lay, standInCi, TICKET } from "../support/demo-project.ts";
 import { fakeGitlab, projectOrigin } from "../support/fake-gitlab.ts";
 import { ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, fauxGh, jusqua, lancementsDuFauxClaude, repertoireTemporaire } from "../outils.ts";
@@ -96,12 +96,17 @@ test("a ticket of the declared project is cooked from the rail to a merge on the
 
   const otherStation = startStation(through(modelOfOtherStation, ["eu"]));
   const otherEngine = startStation({ traits: [ALLOWED_TRAIT] });
-  await jusqua(() => otherStation.inService()?.causes?.demo !== undefined && /the project allows endpoint$/.test(otherEngine.inService()?.enginesWait?.demo ?? ""));
+  const seen: { refused: InService | null; waiting: InService | null } = { refused: null, waiting: null };
+  await jusqua(() => {
+    [seen.refused, seen.waiting] = [otherStation.inService(), otherEngine.inService()];
+    return seen.refused?.causes?.demo !== undefined && /the project allows endpoint$/.test(seen.waiting?.enginesWait?.demo ?? "");
+  });
+  const { refused, waiting } = seen;
   await Promise.all([otherStation.stop(), otherEngine.stop()]);
   assert.ok((REFUSAL_CODES as readonly string[]).includes("station-not-allowed"));
-  assert.equal(otherStation.inService()?.causes?.demo, "station-not-allowed");
-  assert.match(otherStation.inService()?.refuses.demo ?? "", /"stations" \{"traits":\["demo-only"\]\} lists no station but ".*" with traits \["eu"\]/);
-  assert.match(otherEngine.inService()?.enginesWait?.demo ?? "", /^no agent of the project starts: .*; the project allows endpoint$/);
+  assert.equal(refused?.causes?.demo, "station-not-allowed");
+  assert.match(refused?.refuses.demo ?? "", /"stations" \{"traits":\["demo-only"\]\} lists no station but ".*" with traits \["eu"\]/);
+  assert.match(waiting?.enginesWait?.demo ?? "", /^no agent of the project starts: .*; the project allows endpoint$/);
   assert.deepEqual([issue.labels, issue.notes, host.mrs, host.tip("cook/1")], [["fire"], [], [], null], "neither station took the ticket");
   assert.deepEqual([modelOfOtherStation.roles, otherStation.claudeLaunches(), otherEngine.claudeLaunches()], [[], 0, 0], "no agent of the project ran on a station or an engine the project forbids");
 
