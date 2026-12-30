@@ -8,10 +8,11 @@ export const LIMITS = {
   text: 2_000,
   side: 4_096,
   diagramBytes: 32_768,
-  parts: 24,
+  parts: 6,
   links: 48,
-  partFiles: 20,
   answers: 6,
+  line: 200,
+  answer: 60,
 } as const;
 
 const SIGNATURE = [0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a];
