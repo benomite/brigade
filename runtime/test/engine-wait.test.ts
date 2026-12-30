@@ -5,7 +5,7 @@ import { mkdtempSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../src/kitchen/kitchen.ts";
+import { gitCli } from "../src/shared/index.ts";
 import type { Gh } from "../src/code-host/github/gh.ts";
 import type { Kind } from "../src/kitchen/runs.ts";
 import { fakeGh, origin, turnsUntil } from "./support/fake-kitchen.ts";

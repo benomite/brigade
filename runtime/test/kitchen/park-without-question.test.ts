@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { readWhatAwaitingTheChef } from "../../../app/src/board/wait-of-chef.ts";
 import type { CallGitHub } from "../../../app/src/account/board/client.ts";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { mainFacts, type Gestures } from "../../src/kitchen/gestures.ts";

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { isDiskFull } from "../../src/supervision/station-disk.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";

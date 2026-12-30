@@ -6,7 +6,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { DISK_TITLE, biggestOf, stationDisk, type DiskProbe } from "../../src/supervision/disk-watch.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";

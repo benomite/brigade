@@ -9,7 +9,7 @@ import { pathToFileURL } from "node:url";
 import { basename, delimiter, dirname, join, posix } from "node:path";
 import { test } from "node:test";
 import type { Probes } from "../../src/sandbox/detection.ts";
-import type { Git } from "../../src/kitchen/kitchen.ts";
+import type { Git } from "../../src/shared/index.ts";
 import { TOOLS_DECLARATION } from "../../src/shared/tools-declaration.ts";
 import { LEGACY_NETWORK_FILE } from "../../src/shared/legacy-network-file.ts";
 import { projectHosts } from "../../src/launch/kitchen-sandbox.ts";
