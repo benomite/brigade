@@ -10,12 +10,12 @@ import { playerInFile, stepOfBinding } from "../src/play.ts";
 const git = (cwd: string, ...args: string[]) => execFileSync("git", args, { cwd, encoding: "utf8", env: { ...process.env, GIT_AUTHOR_NAME: "t", GIT_AUTHOR_EMAIL: "t@t", GIT_COMMITTER_NAME: "t", GIT_COMMITTER_EMAIL: "t@t" } }).trim();
 const script = (path: string, body: string) => (writeFileSync(path, `#!/bin/sh\n${body}\n`), chmodSync(path, 0o755));
 
-function projectWith(bindings: string[], files: Record<string, string> = {}) {
+function projectWith(bindings: string[], files: Record<string, string> = {}, worktrees = "<parent of the repo>/repo-wt/<n>-<slug>") {
   const root = mkdtempSync(join(tmpdir(), "play-"));
   const dossier = join(root, "repo");
   mkdirSync(dossier);
   git(dossier, "init", "-q", "-b", "main");
-  writeFileSync(join(dossier, "CLAUDE.md"), `${[`- **Worktrees** : \`<parent of the repo>/repo-wt/<n>-<slug>\``, ...bindings].join("\n")}\n`);
+  writeFileSync(join(dossier, "CLAUDE.md"), `${[`- **Worktrees** : \`${worktrees}\``, ...bindings].join("\n")}\n`);
   for (const [name, body] of Object.entries(files)) script(join(dossier, name), body);
   git(dossier, "add", "-A");
   git(dossier, "commit", "-q", "-m", "base");
@@ -37,6 +37,19 @@ describe("launching the current build from the Play binding", { skip: WITHOUT_PO
     assert.equal(player.lastLaunched("other"), null);
     const second = projectWith([], {});
     assert.equal(second.player.lastLaunched("p"), null);
+  });
+
+  test("a Worktrees binding without `<n>-<slug>` is refused and deletes nothing, not even the parent of the repo", { skip: WITHOUT_POSIX }, async () => {
+    for (const binding of ["<parent of the repo>", "<parent of the repo>/repo-wt"]) {
+      const { root, player, project } = projectWith(["- **Play** : `play.sh`"], { "play.sh": "sleep 30" }, binding);
+      writeFileSync(join(root, "precious"), "kept");
+      mkdirSync(join(root, "repo-wt"));
+      writeFileSync(join(root, "repo-wt", "precious"), "kept");
+      const result = await player.launch(project);
+      assert.equal(result.launched, false);
+      assert.match(result.launched ? "" : result.reason, /no usable Worktrees binding/);
+      assert.ok(existsSync(join(root, "precious")) && existsSync(join(root, "repo-wt", "precious")) && existsSync(join(root, "repo", ".git")));
+    }
   });
 
   test("a second launch replaces the first one's worktree with the new head", async () => {

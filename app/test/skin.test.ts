@@ -144,6 +144,7 @@ describe("les jetons du design", () => {
       for (const surface of SURFACES) assert.ok(contrast(tokens.get(text) ?? "", tokens.get(surface) ?? "") >= READABLE, `${text} sur ${surface} : ${contrast(tokens.get(text) ?? "", tokens.get(surface) ?? "").toFixed(2)}`);
     }
     assert.ok(contrast(tokens.get("--human-ink") ?? "", tokens.get("--human") ?? "") >= READABLE);
+    assert.ok(contrast(tokens.get("--human-rouge") ?? "", tokens.get("--human") ?? "") >= READABLE, "la raison d'un échec se lit sur le crème");
     assert.ok(contrast(tokens.get("--text-terminal") ?? "", tokens.get("--surface-terminal") ?? "") >= READABLE, "le terminal se lit");
   });
 
