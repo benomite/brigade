@@ -140,6 +140,10 @@ and give the key on the standard input.
 And nothing else: no `sudo` rule. Everything comes from the package, and follows it: when the station
 moves to a new version, its unit and its rights move with it.
 
+### What the phone needs to reach the station
+
+The phone's Second tab opens the second of a project on the station, over TLS, on the station's **port `7443`** (`BRIGADE_TERMINAL_PORT` changes it) at an **address the phone can route to**: the station publishes the machine's interface addresses, its host name and the names in `BRIGADE_TERMINAL_ADDRESSES` (a VPN name, a public name) in its gist's `terminal.json`, and the phone tries them. On a server behind a firewall or a NAT, open that port to the phone's network or put the phone and the station on one VPN, and declare the VPN name in `BRIGADE_TERMINAL_ADDRESSES`. The phone proves its account with the GitHub token it already holds, and trusts the station's self-signed certificate by the fingerprint in the gist; nothing else is shared. What opens and who can use it: [`what-leaves-the-machine.md`](what-leaves-the-machine.md).
+
 ## 4. Reviewing the station, later
 
 Without root, from any account on the server:

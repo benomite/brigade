@@ -176,6 +176,13 @@ try {
   poser(ROLE_OF_SECOND, dans(INSTALLATION.slice(1), relative(RACINE, ROLE_OF_SECOND)), 0o644);
   writeFileSync(dans(INSTALLATION.slice(1), "app", "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   chmodSync(dans(INSTALLATION.slice(1), "app", "package.json"), 0o644);
+  // The pseudo-terminal of the station'"'"'s second (runtime/src/terminal/pty.ts) is app/node_modules/node-pty, as built for this machine.
+  const nodePty = join(RACINE, "app", "node_modules", "node-pty");
+  if (statSync(nodePty, { throwIfNoEntry: false })?.isDirectory()) {
+    for (const entree of ["lib", "build", "prebuilds", "package.json"]) {
+      if (statSync(join(nodePty, entree), { throwIfNoEntry: false }) !== undefined) cpSync(join(nodePty, entree), dans(INSTALLATION.slice(1), "app", "node_modules", "node-pty", entree), { recursive: true, filter: (source) => !/\.test\.js(\.map)?$/.test(source) });
+    }
+  }
   // The prompts of the new kitchen (`runtime/src/kitchen/`), next to it the same way. The
   // second judge's brief is one of them (`agents/kitchen/second-judge.md`): read from the
   // running runtime's version, never from the judged delivery; the macOS and Windows
