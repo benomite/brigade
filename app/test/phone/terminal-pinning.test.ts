@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer, type Server } from "node:https";
 import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { promisify } from "node:util";
 import { after, before, test } from "node:test";
 import { X509Certificate } from "node:crypto";
 
@@ -35,17 +36,16 @@ after(() => {
   rmSync(work, { recursive: true, force: true });
 });
 
-const connect = (pinned: string) => spawnSync("java", ["-cp", join(work, "classes"), "EssaiEmpreinte", url, pinned], { encoding: "utf8" });
+const run = promisify(execFile);
+const connect = (pinned: string) => run("java", ["-cp", join(work, "classes"), "EssaiEmpreinte", url, pinned], { timeout: 60_000 });
 
-test("against a self-signed server, the pinned TLS connects when the fingerprint is the certificate's", { skip: !tools && "no JDK or openssl on this machine" }, () => {
-  const done = connect(fingerprint);
-  assert.equal(done.status, 0, done.stderr);
+test("against a self-signed server, the pinned TLS connects when the fingerprint is the certificate's", { skip: !tools && "no JDK or openssl on this machine" }, async () => {
+  const done = await connect(fingerprint);
   assert.equal(done.stdout.trim(), "connected 200");
 });
 
-test("against a self-signed server, the pinned TLS refuses a fingerprint that is not the certificate's, and says both", { skip: !tools && "no JDK or openssl on this machine" }, () => {
+test("against a self-signed server, the pinned TLS refuses a fingerprint that is not the certificate's, and says both", { skip: !tools && "no JDK or openssl on this machine" }, async () => {
   const other = `sha256:${"0".repeat(64)}`;
-  const done = connect(other);
-  assert.equal(done.status, 0, done.stderr);
+  const done = await connect(other);
   assert.equal(done.stdout.trim(), `refused the station's certificate is ${fingerprint}, not ${other}`);
 });
