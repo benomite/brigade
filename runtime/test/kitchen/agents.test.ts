@@ -503,6 +503,12 @@ test("no agent removes `epic` from a split epic; the supervisor's prompt says it
   assert.match(prompt, /ni `epic` d'une épique découpée/);
 });
 
+test("the supervisor reads that an in-pass epic with a green PR waits for its open children (#6311)", () => {
+  const issues: Issue[] = [{ number: 6652, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, { number: 6700, title: "Child", labels: ["parked"], trusted: true, dependsOn: [], epic: 6652 }];
+  const text = prompts().supervisor({ issues, running: [], now: 0, main: "", parked: [], prs: [{ number: 6681, issue: 6652, checks: "success", failing: [], conflicting: false }] });
+  assert.match(text, /#6652 \[epic, in-pass\] Epic — aucune passe ne tourne pour lui : son epic attend ses tickets enfants encore ouverts ; sa PR #6681 : CI success, sans conflit\n/);
+});
+
 test("the supervisor reads which `in-pass` tickets no pass runs for, with their PR's CI, and is told they are not under review (#5423, 3)", () => {
   const issues: Issue[] = [{ number: 5361, title: "Epic", labels: ["epic", "in-pass"], trusted: true, dependsOn: [] }, { number: 7, title: "Judged", labels: ["in-pass"], trusted: true, dependsOn: [] }];
   const running = [{ kind: "pass", issue: 7, pr: 8, worktree: null, name: "pass-7", dir: "/nowhere", started: 0 }] as unknown as Parameters<ReturnType<typeof prompts>["supervisor"]>[0]["running"];
