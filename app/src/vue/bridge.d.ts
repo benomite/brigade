@@ -113,6 +113,11 @@ export type Bridge = {
   lireConversationDeCarte(project: string, ticket: number): Promise<Conversation>;
   envoyerALaCarte(project: string, ticket: number, message: string): Promise<Sent>;
   surConversationDeCarte(receive: (project: string, ticket: number, conversation: Conversation) => void): void;
+  joindreLeTerminal?(target: TargetOfTerminal): Promise<{ connexion: number } | { echec: FailureOfTerminal }>;
+  envoyerAuTerminal?(connection: number, frame: FrameToStation): void;
+  fermerLeTerminal?(connection: number): void;
+  surTrameDuTerminal?(receive: (connection: number, frame: FrameFromStation) => void): void;
+  surFinDuTerminal?(receive: (connection: number, failure?: FailureOfTerminal) => void): void;
   ecrire(id: number, data: string): void;
   redimensionner(id: number, columns: number, lines: number): void;
   scroll(id: number, lines: number): void;
@@ -135,6 +140,11 @@ declare global {
     brigade: Bridge;
   }
 }
+
+export type TargetOfTerminal = { addresses: string[]; port: number; fingerprint: string; project: string };
+export type FailureOfTerminal = "unreachable" | "wrong-fingerprint" | "credential-refused" | "project-not-served";
+export type FrameToStation = { type: "input"; data: string } | { type: "resize"; cols: number; rows: number };
+export type FrameFromStation = { type: "output"; data: string } | { type: "exit"; code: number };
 
 export type ListOfPhone = { a: string; lue: true } | { a: string; lue: false; reason: "injoignable" | "inattendu" | "oublie"; said: string };
 export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };
