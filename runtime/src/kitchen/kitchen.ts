@@ -174,7 +174,7 @@ export function openKitchen(options: KitchenOptions) {
     if (red?.checks === "failure" && !red.conflicting && !silent(issues.get(red.issue) as Issue, red, now())) {
       const only = await againstBase(issues.get(red.issue) as Issue, red); if (only === null) return;
       if (only.length > 0 && (action.kind === "send-back" || action.kind === "epic-child")) action = { ...action, reason: redReason({ failing: only }) };
-      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => failing(red.number), (details) => sendBack(issue as Issue, reason, true, details, true)); }
+      if (action.kind === "send-back") { const { reason } = action; return redTry(issue as Issue, red, reason, () => failing(red.number), (details, counts) => sendBack(issue as Issue, reason, counts, details, true)); }
     }
     switch (action.kind) {
       case "send-back": return sendBack(issue as Issue, action.reason, action.counts, red?.checks === "failure" ? await failing(red.number) : "", red?.checks === "failure" && !red.conflicting);

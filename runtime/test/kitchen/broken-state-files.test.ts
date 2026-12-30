@@ -66,7 +66,7 @@ for (const [name, content] of Object.entries(BROKEN)) {
 const noop = async () => {}, said = async () => ""; // a gesture, and a comment (its id)
 const issue = { number: 5, title: "A ticket", labels: [], body: "" } as unknown as Issue;
 const ON_EVENT: Array<{ file: string; read: (file: string, log: (line: string) => void) => Promise<unknown> }> = [
-  { file: "ci-tries.json", read: (file, log) => ciTries({ file, act: { labels: noop, comment: said, failedJobs: async () => [], rerunFailed: noop }, log })(issue, { number: 9, issue: 5, head: "abc", checks: "failure", failing: [], conflicting: false }, "red", async () => "", noop) },
+  { file: "ci-tries.json", read: (file, log) => ciTries({ file, act: { labels: noop, comment: said, failedJobs: async () => [], failedLogs: async () => [], rerunFailed: noop } as unknown as Gestures, log })(issue, { number: 9, issue: 5, head: "abc", checks: "failure", failing: [], conflicting: false }, "red", async () => "", noop) },
   { file: "lost-shell.json", read: async (file, log) => lostShells({ file, act: { labels: noop, comment: said }, log }).ran(5) },
   { file: "manager-retries.json", read: (file, log) => managerRetries({ file, act: { labels: noop, comment: said }, log })([5], [5], "") },
   { file: "main-reruns.json", read: (file, log) => mainRerun({ file, head: async () => "abc", act: { runs: async () => [], rerunFailed: noop }, log })() },

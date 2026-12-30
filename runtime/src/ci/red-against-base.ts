@@ -8,7 +8,8 @@ type Wait = { since?: number; said: string; red?: number };
 type Context = { act: Gestures; state: string; base: string; now: () => number; baseFor: (issue: Issue) => string; mergeIn: (issue: number, target: string, branch: string) => Promise<void>; log: (line: string) => void };
 const repairs = (issue: Issue, target: string, base: string) => (issue.epic !== undefined && issue.title === repairTitle(issue.epic) && target === epicBranch(issue.epic)) || (issue.labels.includes("repair-main") && target === base);
 export function redAgainstBase({ act, state, base, now, baseFor, mergeIn, log }: Context) {
-  const failingOn = (ref: number | string) => act.failedLogs(ref).then((logs) => logs.filter((one) => one.log.trim() !== "").flatMap((one) => {
+  const failingOn = (ref: number | string) => act.failedLogs(ref).then((logs) => logs.filter((one) => one.unlogged || one.log.trim() !== "").flatMap((one) => {
+    if (one.unlogged) return [one.name];
     const named = [...one.log.matchAll(/✖ (.+?) \(\d+(?:\.\d+)?ms\)$/gm)].map((found) => found[1] as string);
     if (named.length === 0 && typeof ref === "string") throw new Error(`no test named in ${one.name}`);
     return named.length > 0 ? named : [one.name];
