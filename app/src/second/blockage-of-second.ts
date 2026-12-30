@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import type { Target } from "./hook-of-the-file.ts";
+import { STATION_MARK } from "./hook-of-blockage.ts";
 import { contextOfBlockage, type VueOfProject } from "./context-of-blockage.ts";
 
 // Le chef demande pourquoi on est bloqués, ou ce qui se passe.
@@ -26,19 +27,24 @@ function readTheVue(views: string, name: string): VueOfProject | undefined {
   }
 }
 
+export const CONTEXT_WITHOUT_VUE = "The project view is not on this station: only the app writes it, and this second runs on a station, so what the chef sees on the project's banners and rail cannot be read here. Say so at the start of your answer, then answer from the project's queue given at the opening and from GitHub, and never invent a banner or a state.";
+
+const hookOutput = (additionalContext: string): string => JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext } });
+
 // À une question de blocage : le contexte de la vue du projet, d'abord ce que le chef voit ; rien sans vue déposée
-// ou pour un autre message.
-export function blockage(entry: { prompt?: string }, target: Target, views: string = VIEWS()): string {
+// ou pour un autre message — sauf sur une station, où l'absence de la vue est dite.
+export function blockage(entry: { prompt?: string }, target: Target, views: string = VIEWS(), onStation = false): string {
   if (!entry.prompt || !QUESTION_OF_BLOCKAGE.test(entry.prompt) || EVENT_OF_BACKGROUND.test(entry.prompt)) return "";
   const vue = readTheVue(views, target.nom);
-  return vue === undefined ? "" : JSON.stringify({ hookSpecificOutput: { hookEventName: "UserPromptSubmit", additionalContext: contextOfBlockage(entry.prompt, vue) } });
+  if (vue === undefined) return onStation ? hookOutput(CONTEXT_WITHOUT_VUE) : "";
+  return hookOutput(contextOfBlockage(entry.prompt, vue));
 }
 
 // Joué par `claude` : `node blockage-of-second.ts <nom>`, le message du chef sur l'entrée standard. Le crochet sort
 // toujours en 0 et ne bloque jamais la session ; ce qui échoue ne rend rien.
 if (import.meta.main) {
   try {
-    const output = blockage(JSON.parse(readFileSync(0, "utf8")) as { prompt?: string }, { nom: process.argv[2] ?? "" });
+    const output = blockage(JSON.parse(readFileSync(0, "utf8")) as { prompt?: string }, { nom: process.argv[2] ?? "" }, VIEWS(), process.argv[3] === STATION_MARK);
     if (output !== "") process.stdout.write(`${output}\n`);
   } catch {}
   process.exit(0);
