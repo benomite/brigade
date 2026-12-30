@@ -176,11 +176,15 @@ try {
   poser(ROLE_OF_SECOND, dans(INSTALLATION.slice(1), relative(RACINE, ROLE_OF_SECOND)), 0o644);
   writeFileSync(dans(INSTALLATION.slice(1), "app", "package.json"), `${JSON.stringify({ type: "module" })}\n`);
   chmodSync(dans(INSTALLATION.slice(1), "app", "package.json"), 0o644);
-  // The pseudo-terminal of the station'"'"'s second (runtime/src/terminal/pty.ts) is app/node_modules/node-pty, as built for this machine.
   const nodePty = join(RACINE, "app", "node_modules", "node-pty");
   if (statSync(nodePty, { throwIfNoEntry: false })?.isDirectory()) {
-    for (const entree of ["lib", "build", "prebuilds", "package.json"]) {
-      if (statSync(join(nodePty, entree), { throwIfNoEntry: false }) !== undefined) cpSync(join(nodePty, entree), dans(INSTALLATION.slice(1), "app", "node_modules", "node-pty", entree), { recursive: true, filter: (source) => !/\.test\.js(\.map)?$/.test(source) });
+    const nodePtyInstalled = dans(INSTALLATION.slice(1), "app", "node_modules", "node-pty");
+    for (const entree of ["lib", join("build", "Release"), "prebuilds", "package.json"]) {
+      if (statSync(join(nodePty, entree), { throwIfNoEntry: false }) !== undefined) cpSync(join(nodePty, entree), join(nodePtyInstalled, entree), { recursive: true, filter: (source) => !/\.test\.js(\.map)?$|obj\.target|\.deps/.test(source) });
+    }
+    for (const platform of readdirSync(join(nodePtyInstalled, "prebuilds"), { withFileTypes: true })) {
+      const spawnHelper = join(nodePtyInstalled, "prebuilds", platform.name, "spawn-helper");
+      if (statSync(spawnHelper, { throwIfNoEntry: false }) !== undefined) chmodSync(spawnHelper, 0o755);
     }
   }
   // The prompts of the new kitchen (`runtime/src/kitchen/`), next to it the same way. The

@@ -45,11 +45,17 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 26
+      - name: Dépendances de l'app, node-pty compilé pour Linux (macOS et Windows y trouvent leurs binaires livrés)
+        run: |
+          npm ci --ignore-scripts --prefix app
+          npm rebuild node-pty --prefix app
       - name: Construire le paquet
         env:
           BRIGADE_PAQUET_DEPOT: ${{ github.repository }}
           BRIGADE_PAQUET_MAINTENEUR: ${{ github.repository_owner }} <${{ github.repository_owner_id }}+${{ github.repository_owner }}@users.noreply.github.com>
         run: node runtime/paquet/construire.ts --sortie "$RUNNER_TEMP/paquet"
+      - name: Vérifier que le paquet porte node-pty
+        run: node --test runtime/test/paquet/node-pty-du-paquet.test.ts
       - name: Publier la release
         env:
           GH_TOKEN: ${{ github.token }}
