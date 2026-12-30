@@ -231,7 +231,7 @@ test("the request to the judge carries the pass's diagram and question, kept as 
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: () => {}, refuse: async () => {},
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
-  const diagram = { before: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } };
+  const diagram = { before: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "A", files: ["risk/a.ts"], change: "changed" }], links: [] }, question: { text: "Fine?", recommended: "Yes", why: "It does what the ticket asks.", others: ["No"] } };
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + JSON.stringify(diagram) + "\n```");
   assert.deepEqual(readDiagram(comments[0]?.body as string), diagram);
   assert.equal(standingReview(comments.map((one) => one.body))?.request.kind, "review");
@@ -251,7 +251,7 @@ test("a diagram that is not the delivery's change never counts against the cook'
     git, clone, base: "main", branch: "work", zones: ["risk/"], chefRelease: false, comments: async () => comments, merge: async () => {}, log: (line: string) => void logs.push(line), refuse: async (reason) => void refusals.push(reason),
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
-  const drawn = (...files: string[]) => JSON.stringify({ before: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } });
+  const drawn = (...files: string[]) => JSON.stringify({ before: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, after: { parts: [{ id: "a", name: "Reader", files, change: "changed" }], links: [] }, question: { text: "Fine?", recommended: "Yes", why: "It does what the ticket asks.", others: ["No"] } });
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn("risk/a.ts", "other/b.rs") + "\n```");
   assert.deepEqual(moves, ["parked:chef", "approved"]);
   assert.equal(standingReview(comments.map((one) => one.body))?.request.kind, "review");
@@ -261,6 +261,12 @@ test("a diagram that is not the delivery's change never counts against the cook'
   assert.deepEqual(moves, ["parked:chef", "approved"]);
   assert.equal(readDiagram(comments[0]?.body as string), null);
   assert.match(logs.splice(0)[0] as string, /parts naming a file the delivery does not change: Reader/);
+  comments.length = 0;
+  const named = JSON.parse(drawn("risk/a.ts", "other/b.rs"));
+  named.before.parts[0].name = named.after.parts[0].name = "a.ts";
+  await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + JSON.stringify(named) + "\n```");
+  assert.equal(readDiagram(comments[0]?.body as string), null);
+  assert.match(logs.splice(0)[0] as string, /left out of the review.*parts named by a file: a\.ts/);
   comments.length = 0;
   moves.length = 0;
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n{\n```\nlater:\n```diagram\n" + drawn("risk/a.ts", "other/b.rs") + "\n```\nVERDICT: merge");
@@ -296,7 +302,7 @@ test("a delivery with no risk zone is merged even when the pass's diagram does n
   };
   const issue = { number: 1, title: "t", labels: ["in-pass"], trusted: true, dependsOn: [] };
   const part = { id: "a", name: "Reader", files: ["docs/ghost.md"], change: "changed" };
-  const drawn = JSON.stringify({ before: { parts: [part], links: [] }, after: { parts: [part], links: [] }, question: { text: "Fine?", answers: ["Yes", "No"] } });
+  const drawn = JSON.stringify({ before: { parts: [part], links: [] }, after: { parts: [part], links: [] }, question: { text: "Fine?", recommended: "Yes", why: "It does what the ticket asks.", others: ["No"] } });
   await mergeOrAsk(kitchen, issue, 100, head, undefined, "```diagram\n" + drawn + "\n```");
   assert.deepEqual(merged, [head]);
   assert.deepEqual(refusals, []);

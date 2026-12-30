@@ -122,6 +122,8 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const asked = el("p", "revue-demande");
   askedHead.hidden = asked.hidden = sketch;
   const fullText = el("div", "revue-texte-complet");
+  const filesHead = el("h2", undefined, "Files of each box");
+  const filesOfParts = el("p", "revue-raisons");
 
   const list = el("nav", "revue-ecrans");
   list.ariaLabel = "Screens";
@@ -174,7 +176,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const fullKey = key(FULL_REVIEW, () => ((full = !full), draw()), "discret");
   const fullRule = el("div", "revue-texte-lien");
   fullRule.append(fullKey);
-  fullText.append(askedHead, asked, reasons, body);
+  fullText.append(askedHead, asked, reasons, filesHead, filesOfParts, body);
 
   const diagrammed = () => seen.kind === "review" && seen.diagram != null && !("invalid" in seen.diagram);
 
@@ -214,7 +216,6 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
       const box = el("div", `revue-boite${part.change === undefined ? "" : ` revue-boite-${part.change}`}`);
       box.append(el("strong", undefined, part.name));
       if (part.change !== undefined) box.append(el("span", "revue-boite-marque", MARKS[part.change]));
-      if (part.files.length > 0) box.append(el("small", undefined, part.files.join(", ")));
       row.append(box);
       if (next === undefined) return;
       const forward = side.links.some((link) => link.from === part.id && link.to === next.id);
@@ -233,6 +234,9 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   function drawDiagram(diagram) {
     schema.replaceChildren();
     answerKeys = [];
+    const parts = diagram == null || "invalid" in diagram ? [] : [...diagram.before.parts, ...diagram.after.parts.filter((part) => part.change === "added")];
+    filesOfParts.textContent = parts.filter((part) => part.files.length > 0).map((part) => `${part.name}: ${part.files.join(", ")}`).join("\n");
+    filesHead.hidden = filesOfParts.hidden = filesOfParts.textContent === "";
     if (diagram == null || "invalid" in diagram) {
       schema.append(el("p", "revue-schema-repli", `No diagram: the change is told in the text below. ${diagram == null ? "The pass did not give one." : `The diagram was refused: ${diagram.invalid}`}`));
       return;
@@ -249,11 +253,11 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
     const changed = [...new Set(diagram[shownSide === "before" ? "before" : "after"].parts.filter((part) => part.change !== undefined).map((part) => part.name))];
     schema.append(toggle, drawn, el("p", "revue-legende", LEGEND), el("p", "revue-schema-bilan", changed.length === 0 ? "Nothing is marked as changed on this side." : `Changed: ${changed.join(", ")}. Every other part is unchanged.`));
     const question = el("div", "revue-schema-question");
-    question.append(el("h2", undefined, diagram.question.text));
-    answerKeys = diagram.question.answers.map((answer, index) => key(answer, () => void submit("send-back", answer), "secondaire"));
+    const { text, recommended, why, others } = diagram.question;
+    answerKeys = [recommended, ...others].map((answer, index) => key(answer, () => void submit("send-back", answer), index === 0 ? "recommande" : "secondaire"));
     const gestures = el("div", "revue-gestes");
     gestures.append(...answerKeys);
-    question.append(gestures, el("p", "revue-pourquoi", WHY_ANSWERS));
+    question.append(el("h2", undefined, text), el("p", undefined, `${RECOMMENDED}: ${recommended} — ${why}`), gestures, el("p", "revue-pourquoi", WHY_ANSWERS));
     schema.append(question);
   }
 

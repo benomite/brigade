@@ -471,14 +471,15 @@ describe("the proof next to its reference", () => {
 });
 
 describe("the card opens on the diagram and the question (#6549)", () => {
-  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "c", name: "Old cache", files: ["src/cache.ts"], change: "removed" }], links: [{ from: "a", to: "c" }] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "b" }, { from: "a", to: "d" }] }, question: { text: "Is it clear?", answers: ["Yes", "Not now"] } };
+  const diagram = { before: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "c", name: "Old cache", files: ["src/cache.ts"], change: "removed" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "c" }] }, after: { parts: [{ id: "a", name: "Reader", files: ["src/read.ts"], change: "changed" }, { id: "b", name: "Diagram", files: ["src/diagram.ts"], change: "added" }, { id: "d", name: "Store", files: [] }], links: [{ from: "a", to: "b" }, { from: "a", to: "d" }] }, question: { text: "Is it clear?", recommended: "Yes", why: "The reader draws what it saves.", others: ["Not now"] } };
   const texts = (view: Fake) => view.descendants().filter(onScreen).map((one) => one.textContent);
   const diagrammed = (phone = false) => mount({ seen: { ...(seenOf() as object), diagram }, phone });
 
   test("it opens on After, with the marks, the question and its answers, and the text hidden", () => {
     const all = texts(diagrammed().view);
-    for (const text of ["Before", "After", "Both", "Reader", "Diagram", "+ new", "changed", "src/diagram.ts", "Reader → Store", "Is it clear?", "Yes", "Not now"]) assert.ok(all.includes(text), text);
+    for (const text of ["Before", "After", "Both", "Reader", "Diagram", "+ new", "changed", "Reader → Store", "Is it clear?", "Yes", "Not now"]) assert.ok(all.includes(text), text);
     assert.ok(!all.includes("Old cache"), "Before is not drawn first");
+    assert.ok(!all.some((text) => text.includes("src/")), "no file is drawn in the diagram");
     assert.ok(!all.includes("What was asked"), "the full text is not shown first");
     assert.ok(all.includes("Full review"));
   });
@@ -492,10 +493,19 @@ describe("the card opens on the diagram and the question (#6549)", () => {
     assert.equal(diagrammed(true).view.dessous("button").some((one) => one.textContent === "Both"), false);
   });
 
-  test("Full review shows the text and the images, and goes back to the diagram", () => {
+  test("the pass's recommended answer comes first and filled, with its one line of why, then the other answers (#6651)", () => {
+    const { view } = diagrammed();
+    const answers = view.descendants().filter((one) => one.className === "revue-schema-question")[0]?.dessous("button") ?? assert.fail("no answers");
+    assert.deepEqual(answers.map((one: Fake) => [one.textContent, one.dataset.bouton]), [["Yes", "recommande"], ["Not now", "secondaire"]]);
+    assert.ok(texts(view).includes("Recommended: Yes — The reader draws what it saves."));
+  });
+
+  test("Full review shows the text, the files of each box and the images, and goes back to the diagram", () => {
     const { view } = diagrammed();
     by(view, "Full review").click();
     assert.ok(texts(view).includes("What was asked"));
+    assert.ok(texts(view).includes("Files of each box"));
+    assert.ok(texts(view).includes("Reader: src/read.ts\nOld cache: src/cache.ts\nDiagram: src/diagram.ts"));
     by(view, "Back to the diagram").click();
     assert.ok(!texts(view).includes("What was asked"));
   });

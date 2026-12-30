@@ -28,7 +28,7 @@ const SECURITY = {
       { from: "agent", to: "data" },
     ],
   },
-  question: { text: "Should the agent lose its way out to the network?", answers: ["Yes, close it", "No, keep it"] },
+  question: { text: "Should the agent lose its way out to the network?", recommended: "Yes, close it", why: "The agent reaches project data, and the ticket text it reads may not be trusted.", others: ["No, keep it"] },
 };
 
 export const ecran: Ecran = {

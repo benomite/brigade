@@ -33,7 +33,7 @@ test("the pass checks a criterion itself before refusing for a missing proof, an
 });
 
 test("the instructions stay about the same length, and the runtime doc says the same (#5040, 3)", () => {
-  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass); #6359 one to pass.md (no refusal over kitchen-written or unproducible description text); #6443 one to cook.md (the entry points and the interfaces first); #6449 one to pass.md (the kitchen's way of coding); #6480 one to pass.md (the TRIFECTA line); #6546 one to pass.md (the diagram and its question); #6548 one to pass.md (the diagram of a named leg); #6600 one to pass.md (the file-coverage rule of the diagram).
+  // 1,108 words before #5040 (cook.md 529, cook-again.md 149, pass.md 430): at most a tenth more; #5460 adds one rule each to cook.md and pass.md; #4052 one to cook.md (its plan on its card); #6010 one to cook.md (FILE: lines); #6137 one to cook.md (the CI checks before delivering); #6316 one to cook.md (a check the station cannot run is not a STUCK); #6332 one to pass.md (a rule the project's CLAUDE.md addresses to the pass); #6359 one to pass.md (no refusal over kitchen-written or unproducible description text); #6443 one to cook.md (the entry points and the interfaces first); #6449 one to pass.md (the kitchen's way of coding); #6480 one to pass.md (the TRIFECTA line); #6546 one to pass.md (the diagram and its question); #6548 one to pass.md (the diagram of a named leg); #6600 one to pass.md (the file-coverage rule of the diagram); #6651 rewrites the diagram's rules in no more words.
   const total = ["cook.md", "cook-again.md", "pass.md"].reduce((sum, name) => sum + words(read(`agents/kitchen/${name}`)), 0);
   assert.ok(total <= 1990, `${total} words`);
   const doc = read("docs/runtime/README.md").replace(/\s+/g, " ");
@@ -68,4 +68,14 @@ test("the pass's diagram of a named trifecta leg shows the agent, its data, its 
   const doc = read("docs/reglages.md").replace(/\s+/g, " ");
   assert.match(doc, /When the pass names a leg on its `TRIFECTA:` line, the diagram is that leg's: before and after, the agent, the private data it reaches, the text that reaches it/);
   assert.match(doc, /its one question asks whether that leg may open/);
+});
+
+test("the pass draws at most six parts, the same before and after, named for the chef and never by a file, and one plain question with its recommended answer and why first (#6651)", () => {
+  const pass = read("agents/kitchen/pass.md").replace(/\s+/g, " ");
+  assert.match(pass, /"question": \{"text", "recommended", "why", "others"\}/);
+  assert.match(pass, /Six parties au plus en tout, les mêmes avant et après : seule une partie `removed` \(avant\) ou `added` \(après\) diffère/);
+  assert.match(pass, /se nomme par son rôle pour le chef \(qui, quelles données, quelle sortie\), jamais par un fichier/);
+  assert.match(pass, /Une question d'une phrase simple ; `recommended` est ta réponse, `why` sa raison en une ligne, `others` les autres/);
+  assert.match(pass, /La cuisine écarte, sans refuser la livraison, un schéma dont une partie porte un nom de fichier/);
+  assert.doesNotMatch(pass, /20 fichiers au plus/);
 });
