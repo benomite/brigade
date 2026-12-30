@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, test } from "node:test";
-import { readDirectionQuestion, readDirection, productDocPath, type ReadFile } from "../../src/board/direction-card.ts";
+import { productDocPath } from "../../../runtime/src/shared/product-doc.ts";
+import { readDirectionQuestion, readDirection, type ReadFile } from "../../src/board/direction-card.ts";
 import { setTheDirectionCard } from "../../src/vue/components/card/todo-direction.js";
 import type { KitchenBoard } from "../../src/board/kitchen-board.ts";
 

@@ -3,7 +3,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import { openKitchen, ROOMY } from "../support/plain-kitchen.ts";
 import { fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 import { GitTimeout } from "../../src/shared/worktree-git.ts";

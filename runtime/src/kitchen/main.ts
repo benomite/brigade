@@ -88,7 +88,6 @@ if (import.meta.main) {
   let names: string[] = [];
   const stationGh = newGh(); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, documents: terminalPublication(root, stationGh, () => names), say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
-  const file = projectsFile(root);
   const serve = projectTurns(log);
   async function turnOf(name: string, served: Served): Promise<void> {
     try {
@@ -104,7 +103,7 @@ if (import.meta.main) {
   for (;; await sleep(TURN_MS)) {
     if (!(await station.round(TURN_MS))) continue;
     let projects: KitchenProject[] = [];
-    try { projects = readProjects(readFileSync(file, "utf8"), root); } catch (error) { console.error(`kitchen: ${file} unreadable — ${(error as Error).message}`); }
+    try { projects = readProjects(readFileSync(projectsFile(root), "utf8"), root); } catch (error) { console.error(`kitchen: ${projectsFile(root)} unreadable — ${(error as Error).message}`); }
     names = projects.map((project) => project.name);
     void publish(); void tellFailedReturn();
     footing.check();

@@ -8,6 +8,7 @@ import { reasonOfTheFailure } from "./reason-of-failure.js";
 import { setTheStateLine, setTheEpicBand } from "../project/top/top.js";
 import { tidyTheRail } from "../todo/todo.js";
 import { setTheDirectionCard } from "../components/card/todo-direction.js";
+import { setThePlayCard } from "../components/card/todo-play.js";
 import { setTheOthers } from "../todo/others.js";
 import { setTheLooks } from "../todo/look.js";
 import { setTheUnasked } from "../todo/not-asked.js";
@@ -141,7 +142,9 @@ export function holdTheRail(env) {
     const { haut: top } = held.tableau;
     const asked = held.tableau.questionDeDirection;
     const directionCard = todo === undefined && asked !== undefined && readOnlyOf(project) === undefined ? [setTheDirectionCard(document, asked, { ask: () => void env.askDirection(project, asked.question), said: env.requestOfDirection(project) })] : [];
-    const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...(todo === undefined ? directionCard : [todo]), ...afterTodo, setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
+    const played = readOnlyOf(project) === undefined ? env.playOf(project, held.tableau.carteJouer) : undefined;
+    const playCard = played === undefined ? [] : [setThePlayCard(document, played.card, played.state, { play: () => void env.play(project), write: (text) => env.writePlay(project, text), answer: (text) => void env.answerPlay(project, text) })];
+    const headOfProject = top === undefined ? [] : [setTheStateLine(document, top.ligne, { now: Date.now(), dim: outsideLine !== undefined || outdated !== undefined }), ...playCard, ...(todo === undefined ? directionCard : [todo]), ...afterTodo, setTheEpicBand(document, top.epics, (ticket) => void openIssue(project, ticket))];
     if (env.openOne() !== undefined) followCard(theCards, setEntries);
     const resumption = resumptionOfKeyboard();
     const oldOne = rows.get(project.nom);

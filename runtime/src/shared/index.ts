@@ -187,3 +187,6 @@ export {
 export {
   programsOf,
 } from "./script-programs.ts";
+export {
+  productDocPath,
+} from "./product-doc.ts";

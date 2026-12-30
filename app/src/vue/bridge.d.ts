@@ -33,6 +33,8 @@ export type Bridge = {
   gestesDeFiche(card: { ticket: number; etat?: string; ouvrable: boolean; attendu: boolean; pr?: boolean }): Promise<import("../card-actions.ts").Proposes[]>;
   demanderAuSecond(project: string, ticket: number): Promise<Terminal | { refus: string }>;
   passerAuSecond(project: string, ticket: number, question: string | null): Promise<Terminal | { refus: string }>;
+  jouer(project: string): Promise<{ launched: true; commit: string } | { launched: false; reason: string; commit?: string }>;
+  passerLaReponseDeJeuAuSecond(project: string, commit: string, answer: string): Promise<Terminal | { refus: string }>;
   passerLaDirectionAuSecond(project: string, question: string): Promise<Terminal | { refus: string }>;
   lireDetailsDeFiche(project: string, ticket: number, pr: number | null, card: import("../details-github.ts").CardKey): Promise<import("../details-github.ts").Details>;
   lireTitre(project: string, ticket: number): Promise<import("../question.ts").Title | undefined>;

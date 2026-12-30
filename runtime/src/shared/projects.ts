@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import { attempt } from "./read-json.ts";
 
 export type KitchenProject = { name: string; repo: string; base: string; places: number; clone: string; ticketsRepo?: string };
 
@@ -14,4 +15,4 @@ export function readProjects(text: string, stationDir: string): KitchenProject[]
 
 export const worktreesOf = (project: KitchenProject) => join(dirname(project.clone), ".brigade-worktrees", project.name);
 export const projectsFile = (stationDir: string) => join(stationDir, "kitchen", "projects");
-export const projectsOfTheKitchen = (stationDir: string): KitchenProject[] => { try { return readProjects(readFileSync(projectsFile(stationDir), "utf8"), stationDir); } catch { return []; } };
+export const projectsOfTheKitchen = (stationDir: string): KitchenProject[] => attempt(() => readProjects(readFileSync(projectsFile(stationDir), "utf8"), stationDir), []);

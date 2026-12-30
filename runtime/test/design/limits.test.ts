@@ -11,7 +11,7 @@ import { HEAD as APP_HEAD, TICKET, png, requestComment, world, type FakeFile } f
 import { checkCaptures } from "../../src/design/captures.ts";
 import { LIMITS, misleading, pngProblem, visible } from "../../src/shared/design/limits.ts";
 import { parseReview, parseSketches, reviewHash } from "../../src/shared/design/review-file.ts";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 
 const git: Git = (cwd, args, input, bytes) => gitCli(process.env, cwd)(cwd, args, input, bytes);
 

@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { applyAgentActions, type AgentAction } from "../../src/kitchen/agents.ts"; import type { ObservedDefect } from "../../src/ticket-store/index.ts";
 import type { Gestures } from "../../src/kitchen/gestures.ts"; import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { Issue } from "../../src/kitchen/decide.ts";

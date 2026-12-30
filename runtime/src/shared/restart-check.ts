@@ -1,4 +1,5 @@
 import { statSync } from "node:fs";
+import { attempt } from "./read-json.ts";
 
 export const RESTART_CODE = 75;
 
@@ -10,7 +11,7 @@ export function identityOf(path: string): string {
 
 export function runningBinary(binary: string = process.execPath): () => string {
   if (process.platform === "linux") return () => identityOf("/proc/self/exe");
-  const started = (() => { try { return identityOf(binary); } catch { return null; } })();
+  const started = attempt(() => identityOf(binary), null);
   return () => started ?? identityOf(binary);
 }
 
@@ -18,9 +19,7 @@ export type Footing = { cwd: () => string; binary: string; identity: (path: stri
 
 const here: Footing = { cwd: () => process.cwd(), binary: process.execPath, identity: identityOf, cwdNow: () => identityOf("."), binaryNow: runningBinary() };
 
-const isThere = (footing: Footing, path: string, now: () => string) => {
-  try { return footing.identity(path) === now(); } catch { return false; }
-};
+const isThere = (footing: Footing, path: string, now: () => string) => attempt(() => footing.identity(path) === now(), false);
 
 export function whyRestart(footing: Footing = here): string | null {
   let cwd: string;

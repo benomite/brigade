@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { launcherOf } from "../src/launch/kitchen-launch.ts";
 import { codex } from "../src/engine/codex/codex.ts";
-import { gitCli } from "../src/kitchen/kitchen.ts";
+import { gitCli } from "../src/shared/index.ts";
 import type { Kind } from "../src/kitchen/runs.ts";
 import { fakeGh, origin, sh, turnsUntil } from "./support/fake-kitchen.ts";
 import { openKitchen } from "./support/plain-kitchen.ts";

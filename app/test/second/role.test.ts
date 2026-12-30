@@ -102,6 +102,16 @@ describe("le rôle du second : la direction du projet", () => {
     assert.match(ROLE, /a few long-term questions at once/);
   });
 
+  test("preuve de concept : format exact, seulement les tickets qui la rapprochent, case cochée dans le même tour", () => {
+    assert.match(ROLE, /### Proof of concept\n\nEnd to end: <one sentence: from what the user does to what they get>\n\n- \[ \] runs end to end/);
+    assert.match(ROLE, /`- \*\*Play\*\* :` binding/);
+    assert.match(ROLE, /only tickets that bring the proof of concept closer/);
+    assert.match(ROLE, /keep it as an `idea`/);
+    assert.match(ROLE, /size check below does not run while the box is unchecked/);
+    assert.match(ROLE, /you check it \*\*in the same turn\*\*/);
+    assert.match(ROLE, /no `### Proof of concept` subsection is not in this phase/);
+  });
+
   test("le mode réflexe autorise la lecture d'ouverture", () => {
     assert.match(ROLE, /no reading of the product doc — except the opening check/);
   });
@@ -111,6 +121,7 @@ describe("le rôle du second : la direction du projet", () => {
     assert.match(doc, /`## Direction`/);
     assert.match(doc, /less than about a week of work/);
     assert.match(doc, /long-term questions at once/);
+    assert.match(doc, /`### Proof of concept`/);
   });
 });
 
