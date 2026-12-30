@@ -58,7 +58,7 @@ const onScreen = (one: Fake) => {
 const shown = (view: Fake) => view.dessous("figure").filter(onScreen);
 const visible = (view: Fake) => view.dessous("h3").find(onScreen)?.textContent;
 
-describe("approve and send back", () => {
+describe("approve and refuse", () => {
   test("Approve is off while an image is missing or failed, on once all are loaded", () => {
     const { view } = mount();
     assert.equal(by(view, "Approve and merge").disabled, true);
@@ -72,17 +72,38 @@ describe("approve and send back", () => {
     assert.equal(by(again.view, "Approve and merge").disabled, false);
   });
 
-  test("Send back is off for spaces and works with a failed image", () => {
-    const { view, log } = mount({ seen: seenOf([{ name: "A", note: "n", before: { error: "HTTP 500" }, after: { data: PNG } }]) });
-    assert.equal(by(view, "Send back").disabled, true);
-    type(view, "   ");
-    assert.equal(by(view, "Send back").disabled, true);
-    type(view, " Move it ");
-    assert.equal(by(view, "Send back").disabled, false);
-    assert.equal(by(view, "Approve and merge").disabled, true);
-    by(view, "Send back").click();
-    assert.deepEqual(log.sent, [{ decision: "send-back", pr: 7, images: IMAGES, change: "none", text: "Move it" }]);
+  test("Rework it and Drop it are off for spaces and work with a failed image", () => {
+    for (const [gesture, decision] of [["Rework it", "send-back"], ["Drop it", "drop"]]) {
+      const { view, log } = mount({ seen: seenOf([{ name: "A", note: "n", before: { error: "HTTP 500" }, after: { data: PNG } }]) });
+      by(view, "Refuse").click();
+      assert.equal(by(view, gesture).disabled, true);
+      type(view, "   ");
+      assert.equal(by(view, gesture).disabled, true);
+      type(view, " Move it ");
+      assert.equal(by(view, gesture).disabled, false);
+      assert.equal(by(view, "Approve and merge").disabled, true);
+      by(view, gesture).click();
+      assert.deepEqual(log.sent, [{ decision, pr: 7, images: IMAGES, change: "none", text: "Move it" }]);
+    }
   });
+
+  const proofs = { captures: seenOf(), "the change alone": seenOf([]), "a judge other than the chef": { ...(seenOf() as object), request: { kind: "review", pr: 7, head: HEAD, images: "none", change: "none", judge: "alice" }, screens: [] } };
+  for (const phone of [false, true])
+    for (const [proof, seen] of Object.entries(proofs))
+      test(`${phone ? "on the phone" : "on the computer"}, a review whose proof is ${proof} offers Refuse next to Approve, and Refuse asks one reason with two outcomes (#6653)`, () => {
+        const { view } = mount({ seen, phone });
+        const keys = by(view, "Approve and merge").parentElement as Fake;
+        assert.deepEqual(keys.children.map((one) => one.textContent), ["Refuse", "Approve and merge"]);
+        assert.ok(onScreen(keys));
+        assert.equal(onScreen(field(view)), false, "the reason field waits for Refuse");
+        by(view, "Refuse").click();
+        assert.ok(onScreen(field(view)) && onScreen(by(view, "Rework it")) && onScreen(by(view, "Drop it")));
+        assert.equal(onScreen(keys), false);
+        assert.equal(field(view).ariaLabel, "Your reason");
+        assert.match(view.textContent, /Drop it: the pull request is closed unmerged, and its ticket closed with your words\./);
+        by(view, "Cancel").click();
+        assert.ok(onScreen(keys) && !onScreen(field(view)));
+      });
 
   test("both are off while sending: a double click sends one answer", async () => {
     let finish: (value: unknown) => void = () => {};
@@ -91,7 +112,8 @@ describe("approve and send back", () => {
     by(view, "Approve and merge").click();
     by(view, "Approve and merge").click();
     assert.equal(by(view, "Approve and merge").disabled, true);
-    assert.equal(by(view, "Send back").disabled, true);
+    assert.equal(by(view, "Rework it").disabled, true);
+    assert.equal(by(view, "Drop it").disabled, true);
     assert.equal(log.sent.length, 1);
     finish({ sent: true });
     await repos();
@@ -156,9 +178,10 @@ describe("the views", () => {
 });
 
 describe("what happens after sending", () => {
-  const sendWith = async (reply: unknown, decision: "Approve and merge" | "Send back" = "Approve and merge") => {
+  const sendWith = async (reply: unknown, decision: "Approve and merge" | "Rework it" | "Drop it" = "Approve and merge") => {
     const made = mount({ send: async () => reply });
     loadAll(made.view);
+    if (decision !== "Approve and merge") by(made.view, "Refuse").click();
     type(made.view, "Keep the blue");
     by(made.view, decision).click();
     await repos();
@@ -182,9 +205,23 @@ describe("what happens after sending", () => {
   });
 
   test("sent, sent back", async () => {
-    const { view } = await sendWith({ sent: true }, "Send back");
+    const { view } = await sendWith({ sent: true }, "Rework it");
     assert.match(view.textContent, /Sent back to the kitchen/);
     assert.match(view.textContent, /A cook gets your comment\. The new screens will come back to you\./);
+  });
+
+  test("sent, dropped", async () => {
+    const { view, log } = await sendWith({ sent: true }, "Drop it");
+    assert.deepEqual(log.sent, [{ decision: "drop", pr: 7, images: IMAGES, change: "none", text: "Keep the blue" }]);
+    assert.match(view.textContent, /Dropped/);
+    assert.match(view.textContent, /The kitchen closes the pull request unmerged, and its ticket with your words\./);
+  });
+
+  test("a refusal not sent gives the reason field back with Change my answer", async () => {
+    const { view } = await sendWith({ notSent: "GitHub refused" }, "Drop it");
+    by(view, "Change my answer").click();
+    assert.ok(onScreen(field(view)) && onScreen(by(view, "Drop it")));
+    assert.equal(field(view).value, "Keep the blue");
   });
 
   test("changed: the new version is read, the comment stays, nothing leaves by itself", async () => {
@@ -233,7 +270,7 @@ describe("keyboard", () => {
   test("Tab stays inside the view", () => {
     const { view } = mount();
     loadAll(view);
-    const inside = view.querySelectorAll("button, textarea").filter((one) => !one.disabled && !one.hidden && one.parentElement?.hidden !== true);
+    const inside = view.querySelectorAll("button, textarea").filter((one) => !one.disabled && onScreen(one));
     const [first, last] = [inside[0] as Fake, inside[inside.length - 1] as Fake];
     const before = first.focalise;
     view.declencher("keydown", { key: "Tab", target: last });
@@ -260,10 +297,10 @@ describe("phone", () => {
     assert.ok(Number(stage(view).style.getPropertyValue("--zoom")) > 1);
     const asker = view.descendants().find((one) => one.className === "revue-demande-plein") as Fake;
     assert.equal(asker.hidden, true);
-    by(view, "Ask for a change").click();
+    by(view, "Refuse").click();
     assert.equal(asker.hidden, false);
     type(view, "Bigger button");
-    by(view, "Send back").click();
+    by(view, "Rework it").click();
     assert.equal((log.sent[0] as { text: string }).text, "Bigger button");
     for (const one of view.dessous("button")) assert.equal(one.dataset.taille, "grand", `"${one.textContent}" is a target of 44px`);
   });
@@ -366,7 +403,7 @@ describe("a failed reading and the pull request link", () => {
     assert.match(view.textContent, /GitHub answered HTTP 502/);
     assert.match(view.textContent, /Card form/);
     assert.equal(view.dessous("figure").length, 4);
-    assert.equal(by(view, "Send back").disabled, false);
+    assert.equal(by(view, "Rework it").disabled, false);
   });
 
   test("a good reading afterwards clears the error and still keeps the comment", () => {

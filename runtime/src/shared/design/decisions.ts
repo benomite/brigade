@@ -20,14 +20,14 @@ export type Said = string | { author?: string; body: string };
 const bodyOf = (said: Said) => (typeof said === "string" ? said : said.body);
 const fromJudge = (judge: string, said: Said) => judge === "chef" || typeof said === "string" || said.author === undefined || said.author.toLowerCase() === judge.toLowerCase();
 
-export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved"; head: string } | { kind: "send-back"; text: string };
+export type ReviewState = { kind: "ask" } | { kind: "wait" } | { kind: "approved"; head: string } | { kind: "send-back" | "drop"; text: string };
 
 export function reviewState(comments: readonly Said[], current: { pr: number; images: string; change: string }): ReviewState {
   const standing = standingReview(comments);
   const request = standing?.request;
   if (request?.kind !== "review" || request.pr !== current.pr || request.images !== current.images || request.change !== current.change) return { kind: "ask" };
   const answer = standing?.answer?.value;
-  return answer?.decision === "approve" ? { kind: "approved", head: request.head } : answer?.decision === "send-back" ? { kind: "send-back", text: answer.text } : { kind: "wait" };
+  return answer?.decision === "approve" ? { kind: "approved", head: request.head } : answer?.decision === "send-back" || answer?.decision === "drop" ? { kind: answer.decision, text: answer.text } : { kind: "wait" };
 }
 
 export function requestBody(request: ReviewRequest, reasons: { screens: number | string; risky: readonly string[]; release: boolean; since?: readonly string[]; leg?: string | null }): string {
@@ -111,5 +111,5 @@ function answerFrom(request: DesignRequest, said: Said): DesignAnswer | null {
 
 const answers = (request: DesignRequest, answer: DesignAnswer): boolean =>
   request.kind === "review"
-    ? (answer.decision === "approve" || answer.decision === "send-back") && answer.pr === request.pr && answer.images === request.images && answer.change === request.change
+    ? "pr" in answer && answer.pr === request.pr && answer.images === request.images && answer.change === request.change
     : (answer.decision === "choose" || answer.decision === "others") && answer.images === request.images;

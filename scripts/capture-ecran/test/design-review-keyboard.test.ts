@@ -126,9 +126,8 @@ describe("the design review, with a real browser and a real keyboard", { skip: S
     withBrowser(1280, async (b) => {
       await open(b);
       assert.equal((await at(b)).inside, true, "the dialog takes the keyboard when it opens");
-      await b.run(`document.querySelector("textarea").value = "Align the badge"; document.querySelector("textarea").dispatchEvent(new Event("input"))`);
       const names = await walk(b, 17);
-      for (const wanted of ["Close", "Card form", "Saved cards", "Old banner", "Side by side", "Before", "After", /^Image\./, "Zoom in", "Zoom out", "Fit", /comment/, "Send back", "Approve and merge"]) {
+      for (const wanted of ["Close", "Card form", "Saved cards", "Old banner", "Side by side", "Before", "After", /^Image\./, "Zoom in", "Zoom out", "Fit", "Refuse", "Approve and merge"]) {
         assert.ok(names.some((name) => (typeof wanted === "string" ? name.startsWith(wanted) : wanted.test(name))), `Tab never reached ${wanted}: ${names.join(" | ")}`);
       }
       assert.equal(names[0], names[names.lastIndexOf("Approve and merge") + 1], "after the last control Tab comes back to the first");
@@ -170,10 +169,12 @@ describe("the design review, with a real browser and a real keyboard", { skip: S
       await b.press("Tab");
       await b.press(" ");
       assert.equal(await cssVar(b, "zoom"), "1", "Space on Zoom out");
-      await b.run(`document.querySelector("textarea").focus()`);
+      await b.run(`[...document.querySelectorAll("button")].find((one) => one.textContent === "Refuse").focus()`);
+      await b.press("Enter");
+      assert.equal((await at(b)).tag, "TEXTAREA", "Refuse puts the keyboard in the reason field");
       await b.type("Align the badge");
       await b.press("Tab");
-      assert.equal((await at(b)).name, "Send back", "the answer, then Send back");
+      assert.equal((await at(b)).name, "Rework it", "the reason, then Rework it");
       await b.press("Enter");
       for (let tries = 0; tries < 50 && (await b.run("sent.length")) === 0; tries++) await new Promise((resolve) => setTimeout(resolve, 50));
       assert.deepEqual(await b.run("sent.map(({ decision, text }) => [decision, text])"), [["send-back", "Align the badge"]]);
@@ -226,12 +227,12 @@ describe("the design review, with a real browser and a real keyboard", { skip: S
   test("on a phone, the comment page keeps the keyboard, and closing it does not drop the keyboard on nothing", () =>
     withBrowser(390, async (b) => {
       await open(b, { phone: true });
-      await b.run(`[...document.querySelectorAll("button")].find((one) => one.textContent === "Ask for a change").focus()`);
+      await b.run(`[...document.querySelectorAll("button")].find((one) => one.textContent === "Refuse").focus()`);
       await b.press("Enter");
       assert.equal((await at(b)).tag, "TEXTAREA", "the comment page puts the keyboard in the field");
       await b.type("Align the badge");
       const names = await walk(b, 6);
-      assert.deepEqual([...new Set(names)].sort(), ["Cancel", "Send back", "Your comment for the kitchen"], `only the comment page is reachable: ${names.join(" | ")}`);
+      assert.deepEqual([...new Set(names)].sort(), ["Cancel", "Drop it", "Rework it", "Your reason"], `only the comment page is reachable: ${names.join(" | ")}`);
       await b.run(`[...document.querySelectorAll("button")].find((one) => one.textContent === "Cancel").focus()`);
       await b.press("Enter");
       assert.equal((await at(b)).inside, true, "the keyboard stays in the dialog when the comment page goes away");

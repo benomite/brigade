@@ -163,7 +163,7 @@ export type ReviewRequest = { kind: "review"; pr: number; head: string; images: 
 export type SketchesRequest = { kind: "sketches"; head: string; images: string };
 export type DesignRequest = ReviewRequest | SketchesRequest;
 export type DesignAnswer =
-  | { decision: "approve" | "send-back"; pr: number; images: string; change: string; text: string }
+  | { decision: "approve" | "send-back" | "drop"; pr: number; images: string; change: string; text: string }
   | { decision: "choose"; choice: "A" | "B" | "C"; images: string; text: string }
   | { decision: "others"; images: string; text: string };
 
@@ -171,7 +171,7 @@ const SHA = "[0-9a-f]{40}(?:[0-9a-f]{24})?", HASH = "[0-9a-f]{64}", CHANGE = "(?
 const OLD_REVIEW_REQUEST = new RegExp(`^<!-- brigade:design-review ()pr=(\\d+) head=(${SHA}) images=(${HASH}) change=(${CHANGE}) -->$`);
 const REVIEW_REQUEST = new RegExp(`^<!-- brigade:review-request judge=([a-zA-Z0-9][a-zA-Z0-9._-]*) pr=(\\d+) head=(${SHA}) images=(${HASH}|${NO_IMAGES}) change=(${CHANGE}) -->$`);
 const SKETCHES_REQUEST = new RegExp(`^<!-- brigade:design-sketches head=(${SHA}) images=(${HASH}) -->$`);
-const REVIEW_ANSWER = new RegExp(`^<!-- brigade:design-answer pr=(\\d+) images=(${HASH}) change=(${CHANGE}) decision=(approve|send-back) -->[ \\t]*(?:\\r?\\n|$)`);
+const REVIEW_ANSWER = new RegExp(`^<!-- brigade:design-answer pr=(\\d+) images=(${HASH}|${NO_IMAGES}) change=(${CHANGE}) decision=(approve|send-back|drop) -->[ \\t]*(?:\\r?\\n|$)`);
 const CHOOSE_ANSWER = new RegExp(`^<!-- brigade:design-answer images=(${HASH}) decision=choose choice=([ABC]) -->[ \\t]*(?:\\r?\\n|$)`);
 const OTHERS_ANSWER = new RegExp(`^<!-- brigade:design-answer images=(${HASH}) decision=others -->[ \\t]*(?:\\r?\\n|$)`);
 
@@ -211,8 +211,8 @@ export function readAnswer(body: string): DesignAnswer | null {
   const rest = (match: RegExpExecArray) => body.slice(match[0].length).trim();
   const review = REVIEW_ANSWER.exec(body), choose = CHOOSE_ANSWER.exec(body);
   if (review !== null) {
-    const decision = review[4] as "approve" | "send-back", text = rest(review);
-    return decision === "send-back" && text === "" ? null : { decision, pr: Number(review[1]), images: review[2] as string, change: review[3] as string, text };
+    const decision = review[4] as "approve" | "send-back" | "drop", text = rest(review);
+    return decision !== "approve" && text === "" ? null : { decision, pr: Number(review[1]), images: review[2] as string, change: review[3] as string, text };
   }
   if (choose !== null) return { decision: "choose", choice: choose[2] as "A" | "B" | "C", images: choose[1] as string, text: rest(choose) };
   const others = OTHERS_ANSWER.exec(body);
