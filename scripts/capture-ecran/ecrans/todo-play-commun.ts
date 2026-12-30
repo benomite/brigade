@@ -1,5 +1,3 @@
-// Ce que les captures de la carte « play the build » (#6629) partagent (ce fichier n'est pas un écran) : « parade », sans question en attente,
-// dont la branche de base a bougé depuis le dernier lancement ; la carte montre les titres fusionnés, « Play the build » et le champ de réponse.
 import type { Facts } from "../../../app/src/facts.ts";
 import { configuration, cuisine, demarrage, type Ecran, type Etape, MAINTENANT, type Rendu } from "./commun.ts";
 import { PROJETS, RENDUS as FIGEES } from "./cuisine-figee.ts";

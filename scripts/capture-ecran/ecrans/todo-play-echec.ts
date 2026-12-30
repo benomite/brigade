@@ -1,4 +1,3 @@
-// La carte « play the build » dont le lancement a échoué (#6629) : une ligne dit pourquoi, le bouton devient « Try again ».
 import { ecranDeLaCarteJouer } from "./todo-play-commun.ts";
 
 export const ecran = ecranDeLaCarteJouer({

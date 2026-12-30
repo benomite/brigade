@@ -1,4 +1,3 @@
-// La carte « play the build » après le lancement (#6629) : « Launched. Play, then answer below. » et le champ de réponse.
 import { ecranDeLaCarteJouer } from "./todo-play-commun.ts";
 
 export const ecran = ecranDeLaCarteJouer({
