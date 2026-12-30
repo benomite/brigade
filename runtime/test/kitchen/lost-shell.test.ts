@@ -7,7 +7,7 @@ import { existsSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { parseVerdict } from "../../src/kitchen/final-answer.ts";
 import { lostShells, shellLost } from "../../src/kitchen/lost-shell.ts";

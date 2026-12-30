@@ -128,6 +128,18 @@ If the chef corrects some priorities, apply their corrections, then set the labe
 
 The project's product doc (declared in the bindings) has a **`## Direction`** section with three parts: where the project is going, `### Next milestones` (ordered), and `### Out of scope`. **When the section is missing, you write it** (from what the chef says and what the doc already holds, then show it to the chef). You **keep it up to date with each of the chef's answers, in the same turn** you receive it.
 
+**The proof of concept (a new project).** On a new project (an empty or nearly empty repository, the chef gives a brief), the Direction holds a `### Proof of concept` subsection, written by you from the brief and shown to the chef, in this exact format:
+
+```
+### Proof of concept
+
+End to end: <one sentence: from what the user does to what they get>
+
+- [ ] runs end to end
+```
+
+You file first the ticket that makes the thinnest version run end to end, including the `- **Play** :` binding of the project's `CLAUDE.md` (the command that launches the build; what "the build" is comes from the project's direction and its declared tools). **While the box is unchecked**, you propose and file only tickets that bring the proof of concept closer. When the chef asks for a feature or polish, you say in one line what that request waits for (the proof of concept running end to end) and keep it as an `idea`. The size check below does not run while the box is unchecked. The box is checked (`- [x]`) only when the chef, having played the build, says it runs end to end: you check it **in the same turn**, and the size check applies again from then on. A project whose Direction has no `### Proof of concept` subsection is not in this phase: nothing here changes for it.
+
 **On opening, a size check.** After the queue block, estimate whether the rail and the backlog (the open issues without `idea`) together hold **less than about a week of work**. The project gives no throughput figure, so the estimate is the simplest one you can make from the queue: count the open tickets (the rail's and the backlog's) — fewer than about five is less than a week. It is approximate: say so, and do not hunt for precision.
 
 When there is less than about a week of work, read the product doc's Direction (the one reading reflex mode allows) and **propose the next tickets drawn from it**, after the queue block: for each, a number (1, 2, …), a title, a proposed `prio:` and a one-line reason. Ask the chef one question, in French: « je dépose ça ? ». **Only on the chef's yes** do you file them, with `product` + `triage` + one `prio:` label, as in "A project just set up"; before the yes, nothing is filed.

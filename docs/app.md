@@ -237,6 +237,10 @@ medium, then small. The first column shown is the first one holding a large card
 reloads. The tile is chosen by a line under it in the project accent and a check mark, never by color alone. It adds no
 reading: the counts and cards are what the board already read.
 
+Above the state line, a project that declares `Play` shows the **play-the-build card** while its base branch has moved since the
+commit last launched: one cream card, one line of the titles merged since, `Play the build` and the answer field under it
+(#6629, [TODO cards](todo-cards.md)).
+
 ### Rail
 
 The rail is read from the project's GitHub repository alone, with this computer's `gh` token, at most once a minute, with
@@ -402,6 +406,13 @@ written into the project's `.claude/`. It runs `claude --continue`, or `claude` 
   When the Direction does not say what comes next (no next milestone, or the current one is done), it asks the chef a few
   long-term questions at once (where the project goes, for whom, what comes after), writes each answer into the Direction
   and turns it into proposed tickets.
+- **The proof of concept.** On a new project (an empty or nearly empty repository, the chef gives a brief), the Direction holds
+  a `### Proof of concept` subsection (`End to end: <one sentence>`, then `- [ ] runs end to end`) that the second writes from
+  the brief and shows to the chef. It files first the ticket that makes the thinnest version run end to end, including the
+  `- **Play** :` binding of the project's `CLAUDE.md`. While the box is unchecked it proposes and files only tickets that bring
+  the proof of concept closer, keeps a feature or polish request as an `idea` after saying in one line what it waits for, and
+  does not run the size check. When the chef, having played the build, says it runs end to end, the second checks the box
+  (`- [x]`) in the same turn and the size check applies again. A project without the subsection is unchanged.
 - **The panel** is docked on the right, 360 px wide, folds and resizes, each project keeping its own
   (`app/src/vue/project/panel-second/`). While it only says `the second is opening…`, it is as narrow as its tabs and that line (#6435). Changing page, opening a shell or switching project never closes it.
 - **`+ shell`** opens a persistent shell (`tmux`, or `screen`) on this computer; closing the app detaches from it and the
@@ -502,6 +513,7 @@ the browser (`app/src/help-community.ts`).
   is built and tested: [`app/packaging/README.md`](../app/packaging/README.md),
   [`WINDOWS.md`](../app/packaging/WINDOWS.md), [`LINUX.md`](../app/packaging/LINUX.md). Every merge on `main` that changes the
   app publishes an `app-v<version>` release (`publier-app` workflow). The builds are not signed.
+- **Playing the current build:** a project declares ``- **Play** : `<command>` `` in its `CLAUDE.md` bindings: a command relative to the repository, no `..`, never run through a shell (like a tool's `command` in `docs/tools.md`). The app's `jouer` channel (`app/src/play.ts`) makes a fresh worktree of the base branch's head at the `Worktrees` binding (a second launch replaces it), prepares it with the `Setup worktree` binding, runs `Play` in it and answers launched or failed with a one-line reason, plus the commit; the last launched commit per project is kept in `played.json` beside the projects file. The chef launches it from the play-the-build card of the project's page (#6629, [TODO cards](todo-cards.md)), shown while the base branch has moved since that commit.
 - The installed app reads `~/.config/brigade/` as it is, takes the `PATH` of your login shell (to find `claude` and `gh`)
   and carries its station's runtime and its own `node` (`app/src/locations.ts`).
 

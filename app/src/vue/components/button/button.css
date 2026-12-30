@@ -50,3 +50,4 @@
 .board-card [data-bouton] { padding: 0 var(--pas-4); color: var(--human-ink); background: transparent; border: 1px solid var(--human-ink); }
 .board-card [data-bouton="recommande"] { color: var(--human); background: var(--human-ink); }
 .board-card [data-bouton="discret"] { align-self: flex-start; padding: 0 var(--pas-1); border-color: transparent; text-decoration: underline; }
+#rail .avis-du-todo.carte-de-jeu [data-bouton]:not([data-bouton="recommande"]) { color: var(--human-ink); background: transparent; border-color: var(--human-ink); }

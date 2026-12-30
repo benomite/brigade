@@ -4,6 +4,7 @@
 // tel quel ; TODO — ce que le chef peut trancher maintenant — se range d'après `attend` et les numéros du bloc `attend` de `status`
 // (awaiting.ts).
 import { boardOfFacts, type BoardCard, type KitchenBoard } from "./board/kitchen-board.ts";
+import type { PlayCard } from "./board/play-card.ts";
 import { ticketsOf, saysOf, type Shown } from "./awaiting.ts";
 import { THE_CHEF, wordOfState, parkedOf, type Door } from "./words-of-state.ts";
 import { lineAwaitingMe, lineUnreadable, type LineOfCard } from "./line-card.ts";
@@ -52,6 +53,7 @@ export type Facts = {
   // Le dépôt du projet, quand le compte GitHub de l'app ne peut pas y écrire (board/read.ts, `lectureSeule`) ; absent sinon, et quand GitHub ne l'a pas dit.
   lectureSeule?: { depot: string };
   questionDeDirection?: { question: string; derniere: string | null };
+  carteJouer?: PlayCard;
   kitchenBoard?: KitchenBoard;
   compteurs: { rail: number; auTravail: number; aLaPass: number; attend: number; livres24h: number };
   // Ce qui attend le chef, une entrée par ticket (board/wait-of-chef.ts) ; absent, la liste n'est pas lue.
@@ -90,6 +92,7 @@ export type Board = {
   lectureSeule?: { depot: string };
   // The long-term question of a project with no work (board/direction-card.ts); absent otherwise.
   questionDeDirection?: { question: string; derniere: string | null };
+  carteJouer?: PlayCard;
   quotaGithub?: QuotaGithub;
 };
 
@@ -158,6 +161,7 @@ export function understand(output: string): Facts | { informe: string } {
       ...quotaRead(root.quotaGithub),
       ...readOnlyRead(root.lectureSeule),
       ...directionRead(root.questionDeDirection),
+      ...playRead(root.carteJouer),
       ...boardOfFacts(root.kitchenBoard),
       compteurs: {
         rail: whole(counters.rail, "compteurs.rail"),
@@ -307,6 +311,12 @@ export function rail(facts: Facts, awaiting?: BlockRead): Rail {
   };
 }
 
+function playRead(value: unknown): { carteJouer?: PlayCard } {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return {};
+  const { commit, merged, neverPlayed } = value as Record<string, unknown>;
+  return typeof commit === "string" && commit !== "" && Array.isArray(merged) ? { carteJouer: { commit, merged: merged.filter((title): title is string => typeof title === "string"), neverPlayed: neverPlayed === true } } : {};
+}
+
 export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; main?: { etat: "green" | "checking" | "red" | null }; images?: ImagesShare | undefined }): Board {
   const { compteurs: counters } = facts;
   return {
@@ -322,6 +332,7 @@ export function board(facts: Facts, awaiting?: BlockRead, read?: { at: string; m
     ...(facts.toLookAt === undefined ? {} : { toLookAt: facts.toLookAt }),
     ...(facts.lectureSeule === undefined ? {} : { lectureSeule: facts.lectureSeule }),
     ...(facts.questionDeDirection === undefined ? {} : { questionDeDirection: facts.questionDeDirection }),
+    ...(facts.carteJouer === undefined ? {} : { carteJouer: facts.carteJouer }),
     ...(facts.quotaGithub === undefined ? {} : { quotaGithub: facts.quotaGithub }),
     ...(facts.kitchenBoard === undefined ? {} : { kitchenBoard: facts.kitchenBoard, haut: { epics: groupEpics(facts.kitchenBoard), ligne: stateLine(facts.kitchenBoard, read === undefined ? null : Date.parse(read.at), false, read?.main?.etat, read?.images) } }),
   };
