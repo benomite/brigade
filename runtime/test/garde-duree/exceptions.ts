@@ -181,6 +181,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/ticket-git.test.ts", garde: "timeout: 60_000" },
   { file: "test/design/proof-chain.test.ts", garde: "timeout: 300_000" },
   { file: "test/paquet/paquet.test.ts", garde: "timeout: 120_000" },
+  { file: "test/paquet/second-de-la-station.test.ts", test: "the Windows zip lists them under the same roots" },
   { file: "test/porte.test.ts", garde: "delaiMs: 5000" },
   { file: "test/sans-invite.test.ts", garde: "timeout: 60_000" },
   { file: "test/support/windows.ts", garde: "GARDE_MS: 60_000" },
