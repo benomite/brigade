@@ -61,7 +61,7 @@ function totalOfProject(station: string, project: string) {
   return { ...splitTokens(records), firstRunAt };
 }
 
-export const tokenSplits = { of: splitTokens, byTicket: splitsByTicket, ofProject: totalOfProject };
+export const tokenSplits = { records: ledgerOf, of: splitTokens, byTicket: splitsByTicket, ofProject: totalOfProject };
 
 export type Ticket = { labels: string[]; title?: string; body?: string };
 type Ran = { started: number; name: string; kind: Exclude<Role, "closer">; issue: number | null; dir: string };

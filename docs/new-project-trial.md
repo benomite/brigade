@@ -23,22 +23,20 @@ The chef plays the build, and when it runs end to end, says so: the second check
 
 ## Reading the time and the tokens
 
-The time starts at the first run the kitchen recorded for the project, which is within minutes of adding it, and stops at the commit that
-checked the box. Two dates, one command each; the time is their difference.
+The time starts at the first run the kitchen recorded for the project, which is within minutes of adding it, and stops at the commit on
+the base branch that checked the box. One command prints both, the tokens and the time.
 
 ```sh
 BRIGADE_STATION_DIR=<station> node runtime/src/kitchen/main.ts tokens <project> --total
-{"roles":{"cook":0,"pass":0,"manager":0,"supervisor":0,"closer":0},"total":0,"firstRunAt":"2026-01-01T10:00:00.000Z"}
+{"roles":{"cook":0,"pass":0,"manager":0,"supervisor":0,"closer":0},"total":0,"firstRunAt":"2026-01-01T10:00:00.000Z","checkedAt":"2026-01-01T19:30:00.000Z","hours":9.5}
 ```
 
 `total` is every token of every run recorded for the project (the kitchen's own records, `tokens.jsonl`, written by
-`runtime/src/kitchen/run-cost.ts`), runs with no ticket included, and `roles` splits it; `firstRunAt` is the start.
+`runtime/src/kitchen/run-cost.ts`), runs with no ticket included, and `roles` splits it. `firstRunAt` is the start, `checkedAt` the date
+of the commit that checked `- [x] runs end to end` in the project's product doc (read from the station's clone, after the kitchen fetched
+it), and `hours` the time between them. While the box is not checked, `checkedAt` and `hours` are `null`.
 
-```sh
-git -C <project clone> log -1 --format=%cI -S'[x] runs end to end' origin/<base> -- <product doc>
-```
-
-That prints the date the box was checked. The trial passes when that date is less than 24 hours after `firstRunAt`.
+The trial passes when `hours` is under 24.
 
 ## The briefs to play
 
