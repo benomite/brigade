@@ -1,3 +1,4 @@
+import { chmodSync, existsSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join } from "node:path";
 
@@ -24,7 +25,13 @@ type NodePty = {
 
 const NODE_PTY_FROM_RUNTIME = join("..", "..", "..", "app", "node_modules", "node-pty");
 
+function makeSpawnHelperExecutable(nodePtyDir: string): void {
+  const helper = join(nodePtyDir, "prebuilds", `${process.platform}-${process.arch}`, "spawn-helper");
+  if (existsSync(helper)) chmodSync(helper, 0o755);
+}
+
 export function nodePty(): OpenPty {
+  makeSpawnHelperExecutable(join(import.meta.dirname, NODE_PTY_FROM_RUNTIME));
   const loaded = createRequire(import.meta.url)(join(import.meta.dirname, NODE_PTY_FROM_RUNTIME)) as NodePty;
   return (command, args, options) => {
     const terminal = loaded.spawn(command, args, { name: "xterm-256color", cols: options.cols, rows: options.rows, env: options.env });
