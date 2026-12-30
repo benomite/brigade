@@ -9,6 +9,8 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { boundedLog, ciLogFiles, ciLogsOf, ciLogPaths, ciLogsDir, LOG_LIMIT } from "../src/ci/ci-logs.ts";
 import { redAgainstBase } from "../src/ci/red-against-base.ts";
+import { ciTries } from "../src/ci/ci-tries.ts";
+import { RERUN_BACKOFF_MS } from "../src/runner-wait/runner-wait.ts";
 import type { Gestures, Issue, PullRequest } from "../src/kitchen/index.ts";
 import { gitlabCi } from "../src/code-host/gitlab/checks.ts";
 import { gestures } from "../src/code-host/registry.ts";
@@ -218,4 +220,44 @@ test("a job that also fails without a log on the base branch waits for the base 
   const issue = { number: 6694, labels: [], title: "t" } as unknown as Issue;
   assert.equal(await again(issue, { number: 6695, issue: 6694, checks: "failure", failing: [], conflicting: false } as unknown as PullRequest), null);
   assert.match(comments[0] ?? "", /also fails on main: terminal \(macos\)/);
+});
+
+const notAcquiredGh = async (args: string[]) => {
+  const path = args.join(" ");
+  if (path.includes("/pulls/6698")) return JSON.stringify({ head: { sha: "abc1234" } });
+  if (path.includes("check-runs?per_page")) return JSON.stringify({ check_runs: [{ name: "terminal (macos)", conclusion: "cancelled", html_url: "https://github.com/o/r/actions/runs/9/job/88" }] });
+  if (path.includes("actions/jobs/88")) return JSON.stringify({ steps: [] });
+  if (args[0] === "run") throw new Error("log not found");
+  if (path.includes("check-runs/88/annotations")) return JSON.stringify([{ annotation_level: "failure", message: "The job was not acquired by Runner of type hosted even after multiple attempts" }]);
+  throw new Error(`unexpected ${path}`);
+};
+
+test("a cancelled job whose steps never ran is read as unstarted (#6698)", async () => {
+  const [job] = await gestures(notAcquiredGh, "o/r").failedLogs(6698);
+  assert.equal(job?.unstarted, true);
+  const [started] = await gestures(timedOutGh("cancelled"), "o/r").failedLogs(6695);
+  assert.equal(started?.unstarted, undefined);
+});
+
+test("a PR whose only failed job was never acquired by a runner counts no try, sends no cook, parks nothing, and runs the job again with a growing delay (#6698)", async () => {
+  let clock = 0;
+  const comments: string[] = [], reruns: number[] = [], sent: boolean[] = [];
+  const act = { ...gestures(notAcquiredGh, "o/r"), comment: async (_n: number, text: string) => { comments.push(text); }, failedJobs: async () => [{ run: 9, job: 88 }], rerunFailed: async (run: number) => { reruns.push(run); } } as unknown as Gestures;
+  const dir = mkdtempSync(join(tmpdir(), "tries-"));
+  const redTry = ciTries({ file: join(dir, "tries.json"), waitFile: join(dir, "waits.json"), act, now: () => clock, log: () => {} });
+  const issue = { number: 6694, labels: [] } as unknown as Issue, pr = { number: 6698, issue: 6694, head: "abc1234", checks: "failure", failing: [], conflicting: false } as unknown as PullRequest;
+  const tick = () => redTry(issue, pr, "red", async () => "", async (_details, counts) => { sent.push(counts); });
+  await tick();
+  assert.equal(comments.length, 1);
+  assert.match(comments[0] ?? "", /Infrastructure wait, not a refusal/);
+  clock = RERUN_BACKOFF_MS - 1; await tick();
+  assert.deepEqual(reruns, []);
+  clock = RERUN_BACKOFF_MS; await tick();
+  assert.deepEqual(reruns, [9]);
+  clock += RERUN_BACKOFF_MS; await tick();
+  assert.deepEqual(reruns, [9]);
+  clock += RERUN_BACKOFF_MS; await tick();
+  assert.deepEqual(reruns, [9, 9]);
+  assert.deepEqual(sent, []);
+  assert.equal(comments.length, 1);
 });
