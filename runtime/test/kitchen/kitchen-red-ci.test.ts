@@ -228,7 +228,7 @@ test("#5083 replayed: one failed CI on one commit, delivered again, counts one t
   // The first delivery: one try, and the failed job named; its cook gets the job's whole log as a file (ci-logs.test.ts, #6330).
   assert.deepEqual(k.tried(), ["try:1"]);
   assert.equal(k.sentBack().length, 1);
-  assert.match(k.sentBack()[0] as string, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests\n\n````\n[^]*\n````$/);
+  assert.match(k.sentBack()[0] as string, /\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests[^\n]*\n\n````\n[^]*\n````$/);
   // The second delivery, same commit: no new try, no cook, its failed jobs run again once.
   k.deliverAgain();
   await k.restart().turn();
@@ -245,7 +245,7 @@ test("#5083 replayed: one failed CI on one commit, delivered again, counts one t
   assert.deepEqual([k.tried(), k.sentBack().length, k.fake.options.reruns.length, k.launched], [["try:1"], 1, 1, []]);
   const parked = k.ticket.comments.at(-1) ?? "";
   assert.match(parked, /^Parked for the supervisor: commit 2e31f21 was delivered again unchanged after its CI failed, and its failed jobs failed again when run once more\./);
-  assert.match(parked, /Last reason: the CI is red: tests\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests\n\n````\n[^]*\n````$/);
+  assert.match(parked, /Last reason: the CI is red: tests\n\nThe failed jobs \(their cook gets each one's whole log as a file\):\n- tests[^\n]*\n\n````\n[^]*\n````$/);
 });
 
 test("a commit delivered again whose failed jobs pass when run once more is judged by the pass, with no try counted; a new commit counts its own try (#5088)", async () => {
@@ -396,4 +396,17 @@ test("a red CI sent back for the third time is still parked for the supervisor, 
   assert.match(k.ticket.comments.join("\n"), /^Parked for the supervisor: refused 3 times\. Last reason: the CI is red: mine/);
   assert.doesNotMatch(k.ticket.comments.join("\n"), /fixed in place/);
   assert.deepEqual(k.launched, []);
+});
+
+test("a lone red job that never wrote a log, on a green base, goes back to a cook with no try counted, and delivered again is never parked as unchanged (#6696)", async () => {
+  const k = redKitchen([], []);
+  await k.kitchen.turn();
+  assert.deepEqual(k.tried(), []);
+  assert.equal(k.sentBack().length, 1);
+  assert.doesNotMatch(k.sentBack()[0] as string, /\(try \d/);
+  k.ticket.labels = ["in-pass"];
+  await k.restart().turn();
+  assert.deepEqual(k.tried(), []);
+  assert.equal(k.sentBack().length, 2);
+  assert.doesNotMatch(k.ticket.comments.join("\n"), /delivered again unchanged/);
 });

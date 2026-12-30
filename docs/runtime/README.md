@@ -60,6 +60,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `account/` | What a station publishes of itself on its account |
 | `terminal/` | The station's encrypted terminal for the phone: its certificate, the WebSocket at `/second/<project>`, the check of the caller's GitHub account, and the `terminal.json` the station publishes |
 | `stations/` | The stations a project allows (`.brigade/kitchen.json`), and the reason an agent of it does not start on another |
+| `runner-wait/` | A PR job that never started because no runner was acquired: no try counted, no cook sent, its jobs run again with a growing delay |
 | `shared/` | What every service uses and the app reads alike: launching with no prompt (`no-prompt.ts`), the kitchen's git, state files, projects, labels, trust, the design review's files |
 
 `runtime/test/services/services.test.ts` fails, naming the file, when a file sits loose at the root, a service has no
