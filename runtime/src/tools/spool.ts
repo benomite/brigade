@@ -59,7 +59,7 @@ export async function servePending(worktree: string, handle: (...call: [unknown,
     const id = file.replace(/\.json$/, "");
     if (!file.endsWith(".json") || !ID.test(id) || served.has(id)) continue;
     const path = join(requests, file);
-    if (!is(path, "isFile") || lstatSync(path).size > 1 << 20) continue;
+    if (!attempt(() => { const stat = lstatSync(path); return stat.isFile() && stat.size <= 1 << 20; }, false)) continue;
     served.add(id);
     const request = readJson<{ name?: unknown; args?: unknown }>(path, {});
     let result: ToolResult;
