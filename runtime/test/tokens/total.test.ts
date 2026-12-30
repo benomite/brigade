@@ -59,14 +59,6 @@ test("one call prints every token a project ever spent, runs with no ticket incl
   const root = mkdtempSync(join(tmpdir(), "total-"));
   mkdirSync(join(root, "kitchen", "shop"), { recursive: true });
   writeFileSync(join(root, "kitchen", "shop", "tokens.jsonl"), `${[run("1-a", "manager", null, 2000, 99), run("2-a", "cook", 4, 1000, 100), run("3-a", "pass", 4, 3000, 30)].join("\n")}\n`);
-  let printed = "";
-  const write = process.stdout.write;
-  process.stdout.write = ((chunk: string | Uint8Array) => (typeof chunk === "string" ? ((printed += chunk), true) : write.call(process.stdout, chunk))) as typeof process.stdout.write;
-  try {
-    assert.equal(await tokensCommand(root, ["shop", "--total"]), 0);
-  } finally {
-    process.stdout.write = write;
-  }
   const zero = { cook: 0, pass: 0, manager: 0, supervisor: 0, closer: 0 };
-  assert.deepEqual(JSON.parse(printed), { roles: { ...zero, cook: 100, pass: 30, manager: 99 }, total: 229, firstRunAt: "1970-01-01T00:00:01.000Z", checkedAt: null, hours: null });
+  assert.deepEqual(await printedBy(root), { roles: { ...zero, cook: 100, pass: 30, manager: 99 }, total: 229, firstRunAt: "1970-01-01T00:00:01.000Z", checkedAt: null, hours: null });
 });

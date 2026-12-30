@@ -1,15 +1,20 @@
 import { gitCli, productDocPath, projectsOfTheKitchen, type Git } from "../shared/index.ts";
+import { proofChecked } from "../epics/index.ts";
 import { tokenSplits } from "../tokens/index.ts";
 
-const CHECKED = "[x] runs end to end";
 const MS_PER_HOUR = 3_600_000;
 
 async function checkedAtOf(git: Git, clone: string, base: string): Promise<string | null> {
   const read = (args: string[]) => git(clone, args).catch(() => "");
   const path = productDocPath(await read(["show", `origin/${base}:CLAUDE.md`]));
   if (!path) return null;
-  const [commit, date] = (await read(["log", "-1", "--format=%H %cI", `-S${CHECKED}`, `origin/${base}`, "--", path])).trim().split(" ");
-  return commit && date && (await read(["show", `${commit}:${path}`])).includes(CHECKED) ? new Date(date).toISOString() : null;
+  const commits = (await read(["log", "--format=%H %cI", `origin/${base}`, "--", path])).trim().split("\n").filter(Boolean).map((line) => line.split(" ") as [string, string]);
+  let checkedAt: string | null = null;
+  for (const [commit, date] of commits) {
+    if (!proofChecked(await read(["show", `${commit}:${path}`]))) break;
+    checkedAt = new Date(date).toISOString();
+  }
+  return checkedAt;
 }
 
 export async function trialOfProject(station: string, project: string) {

@@ -47,7 +47,7 @@ function splitTokens(records: readonly TokenRecord[]) {
   return { roles, total: Object.values(roles).reduce((sum, tokens) => sum + tokens, 0) };
 }
 
-export const ledgerOf = (station: string, project: string) => readTokenRecords(tokenLedgerFile(join(station, "kitchen", project)));
+const ledgerOf = (station: string, project: string) => readTokenRecords(tokenLedgerFile(join(station, "kitchen", project)));
 
 function splitsByTicket(station: string, project: string): Record<number, ReturnType<typeof splitTokens>> {
   const records = ledgerOf(station, project);
