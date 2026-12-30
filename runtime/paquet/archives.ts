@@ -10,8 +10,10 @@ const run = (command: string, args: string[], cwd?: string) => {
   if (done.status !== 0) throw new Error(`${command} failed: ${(done.stderr || done.error?.message || "").trim()}`);
 };
 
-export const packMac = (installation: string, out: string): void => run("tar", ["-C", installation, "-czf", join(out, ARCHIVE_OF_MAC), ...STATION_ROOTS]);
-export const packWindows = (installation: string, out: string): void => run("zip", ["-qr", join(out, ARCHIVE_OF_WINDOWS), ...STATION_ROOTS], installation);
+const LINUX_BUILD_OF_NODE_PTY = "app/node_modules/node-pty/build";
+
+export const packMac = (installation: string, out: string): void => run("tar", ["-C", installation, `--exclude=${LINUX_BUILD_OF_NODE_PTY}`, "-czf", join(out, ARCHIVE_OF_MAC), ...STATION_ROOTS]);
+export const packWindows = (installation: string, out: string): void => run("zip", ["-qr", join(out, ARCHIVE_OF_WINDOWS), ...STATION_ROOTS, "-x", `${LINUX_BUILD_OF_NODE_PTY}/*`], installation);
 
 if (import.meta.main) {
   const [installation, out] = process.argv.slice(2);

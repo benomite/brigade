@@ -120,7 +120,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
       assert.ok(chemins.includes(attendu), `${attendu} manque au paquet`);
     }
     assert.deepEqual(chemins.filter((c) => c.startsWith("/etc") || /sudo/.test(c)), []);
-    assert.deepEqual(chemins.filter((c) => c.includes("/test/") || c.includes("node_modules")), []);
+    assert.deepEqual(chemins.filter((c) => c.includes("/test/") || /\.test\.js(\.map)?$/.test(c) || (c.includes("node_modules") && !c.endsWith("/node_modules/") && !c.includes("/usr/lib/brigade-station/app/node_modules/node-pty"))), [], "the only dependency the package carries is node-pty, for the station's terminal (#6670)");
     assert.deepEqual(fichiers.filter((f) => f.proprietaire !== "root/root"), []);
     const droits = (chemin: string) => fichiers.find((f) => f.chemin === chemin)?.droits;
     assert.equal(droits("/usr/lib/brigade-station/node/bin/node"), "-rwxr-xr-x");

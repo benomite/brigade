@@ -7,6 +7,7 @@ import { enginesOfProject } from "../project-engines/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
 import { identityOf, stationPublisher } from "../account/index.ts";
+import { terminalPublication } from "../terminal/index.ts";
 import { readDoors } from "../station/index.ts";
 import { ghCli, deniedOn } from "../code-host/index.ts";
 import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools/index.ts";
@@ -26,7 +27,6 @@ const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(proces
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
 const footing = footingGuard(log("kitchen"));
 const newGh = () => ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env);
-const identity = identityOf(process.env);
 function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env, project.clone));
@@ -86,8 +86,8 @@ if (import.meta.main) {
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
   announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state(), enginesWait: sorted((served) => served.engineWaiting()) }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   let names: string[] = [];
-  const stationGh = newGh(); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity, projects: () => names, say: console.error });
-  const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identity.nom, say: console.error });
+  const stationGh = newGh(); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, documents: terminalPublication(root, stationGh, () => names), say: console.error });
+  const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const file = projectsFile(root);
   const serve = projectTurns(log);
   async function turnOf(name: string, served: Served): Promise<void> {

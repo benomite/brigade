@@ -58,6 +58,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `update/` | The station's update (`main.ts`), and the kitchen saying it is in service |
 | `max-connection/` | The installer's Max connection of the station's account (`connect-cli.ts`) |
 | `account/` | What a station publishes of itself on its account |
+| `terminal/` | The station's encrypted terminal for the phone: its certificate, the WebSocket at `/second/<project>`, the check of the caller's GitHub account, and the `terminal.json` the station publishes |
 | `stations/` | The stations a project allows (`.brigade/kitchen.json`), and the reason an agent of it does not start on another |
 | `shared/` | What every service uses and the app reads alike: launching with no prompt (`no-prompt.ts`), the kitchen's git, state files, projects, labels, trust, the design review's files |
 
@@ -281,6 +282,8 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 |---|---|---|
 | `BRIGADE_STATION_DIR` | required | The station's folder: `kitchen/projects`, `kitchen/station-id.json`, each project's state, `en-service` |
 | `BRIGADE_KITCHEN_TURN_SECONDS` | `60` | Time between two turns |
+| `BRIGADE_TERMINAL_PORT` | `7443` | The port of the station's terminal for the phone (`terminal/`), opened once the station is paired with the app; `0` lets the system choose |
+| `BRIGADE_TERMINAL_ADDRESSES` | none | Names or addresses, comma separated, published after the machine's own in `terminal.json` (a VPN name, for example) |
 | `BRIGADE_GIT_LIMIT_SECONDS` | `120` | Time limit of a git command of the kitchen; one that waits on the remote gets five times as long (#5100) |
 | `BRIGADE_GH_LIMIT_SECONDS` | `120` | Time limit of a `gh` call of the kitchen; one that never answers is stopped and fails as a temporary error, so it never freezes the turn (#5977) |
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |
