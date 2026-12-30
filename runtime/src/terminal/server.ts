@@ -7,7 +7,7 @@ import { CLOSE_NORMAL, CLOSE_TOO_BIG, OPCODE, acceptKeyOf, closeFrame, encodeFra
 
 export type Command = { command: string; args: string[]; env: NodeJS.ProcessEnv };
 
-export type TerminalOptions = {
+type TerminalOptions = {
   certificate: Pick<Certificate, "key" | "cert">;
   port: number | { fd: number };
   served: () => string[];

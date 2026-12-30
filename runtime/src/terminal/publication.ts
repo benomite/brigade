@@ -1,6 +1,6 @@
 import { hostname, networkInterfaces } from "node:os";
 
-export type TerminalDocument = { port: number; addresses: string[]; fingerprint: string };
+type TerminalDocument = { port: number; addresses: string[]; fingerprint: string };
 
 export const TERMINAL_FILE = "terminal.json";
 export const DEFAULT_PORT = 7443;

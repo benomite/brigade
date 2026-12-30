@@ -57,7 +57,7 @@ function selfSigned(now: Date): { key: string; cert: string } {
   return { key: privateKey.export({ type: "pkcs8", format: "pem" }).toString(), cert: pem("CERTIFICATE", certificate) };
 }
 
-export const fingerprintOf = (cert: string): string => `sha256:${createHash("sha256").update(new X509Certificate(cert).raw).digest("hex")}`;
+const fingerprintOf = (cert: string): string => `sha256:${createHash("sha256").update(new X509Certificate(cert).raw).digest("hex")}`;
 
 function kept(keyFile: string, certFile: string): { key: string; cert: string } | null {
   try {
