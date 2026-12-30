@@ -532,6 +532,11 @@ describe("the card opens on the diagram and the question (#6549)", () => {
     assert.ok(texts(refused).includes("What was asked"));
   });
 
+  test("Files of each box shows only on a review with a readable diagram, never on a sketches request (#6651)", () => {
+    const sketches = { kind: "sketches", request: { kind: "sketches", head: HEAD, images: IMAGES }, question: "Which layout?", issueUrl: "https://github.com/acme/parade/issues/41", sketches: ["A", "B"].map((letter) => ({ letter, name: `Name ${letter}`, reason: "Why", recommended: letter === "A", image: { data: PNG } })) };
+    for (const view of [mount({ seen: sketches }).view, mount({ seen: sketches, phone: true }).view, mount().view]) assert.ok(!texts(view).includes("Files of each box"));
+  });
+
   describe("the phone card (#6550)", () => {
     const phoneSeen = { ...(seenOf() as object), diagram };
     const hiddenUp = (one: Fake) => !onScreen(one);

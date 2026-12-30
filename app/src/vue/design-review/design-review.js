@@ -124,6 +124,7 @@ const pages = () => (seen.kind === "review" ? seen.screens : seen.sketches);
   const fullText = el("div", "revue-texte-complet");
   const filesHead = el("h2", undefined, "Files of each box");
   const filesOfParts = el("p", "revue-raisons");
+  filesHead.hidden = filesOfParts.hidden = true;
 
   const list = el("nav", "revue-ecrans");
   list.ariaLabel = "Screens";
