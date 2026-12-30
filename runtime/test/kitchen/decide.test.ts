@@ -307,9 +307,15 @@ test("an epic whose open tickets all wait for the chef, some through tickets par
 test("an epic parked, or parked for the chef but not approved, still holds no place (#5082, 2)", () => {
   for (const labels of [["parked"], ["parked:chef"], ["parked", "approved"]]) {
     const issues = awaitingMerge(labels);
-    assert.deepEqual(takes(decide(issues, conflicting, context({ places: 10 }))), [4932, 4933], labels.join(" "));
-    assert.deepEqual(waitLines(issues), ["#5080 is ready but waits for epic #4995", "#5081 is ready but waits for epic #4931"], labels.join(" "));
+    assert.deepEqual(takes(decide(issues, conflicting, context({ places: 10 }))), [4932, 4933, 5080], labels.join(" "));
+    assert.deepEqual(waitLines(issues), ["#5081 is ready but waits for epic #4931"], labels.join(" "));
   }
+});
+
+test("a child opened on a parked epic starts and does not wait for the parked epic's place (#6702)", () => {
+  const issues = [issue(6652, ["epic", "prio:1", "parked"], { split: true, children: [6701] }), child(6701, 6652, ["fire"])];
+  assert.deepEqual(takes(decide(issues, [], context({ places: 4 }))), [6701]);
+  assert.deepEqual(waitLines(issues), []);
 });
 
 test("the manager splits a new epic only when its group's place is free (#5020, 1)", () => {
@@ -319,7 +325,7 @@ test("the manager splits a new epic only when its group's place is free (#5020, 
   assert.deepEqual(decide([...holder, issue(5, ["epic", "prio:1"]), issue(6, ["epic", "prio:0"])], [], context({ places: 1, running })), [{ kind: "manager", issues: [6] }]);
   // An epic whose only child is parked still holds its place (#5167); parked itself, it frees it.
   assert.deepEqual(decide([issue(10, ["epic", "prio:2"], { split: true }), child(11, 10, ["fire", "parked"]), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), []);
-  assert.deepEqual(decide([issue(10, ["epic", "prio:2", "parked"], { split: true }), child(11, 10), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), [{ kind: "manager", issues: [5] }]);
+  assert.deepEqual(decide([issue(10, ["epic", "prio:2", "parked"], { split: true }), child(11, 10), issue(5, ["epic", "prio:1"])], [], context({ places: 1 })), [{ kind: "take", issue: 11 }, { kind: "manager", issues: [5] }]);
 });
 
 // lectore, 24 December 2026 at 10:30 UTC: epic #57's final pull request is at the pass with no child left, beside #131; four
