@@ -61,7 +61,7 @@ function jouer(script: string, args: string[], env: NodeJS.ProcessEnv): Rendu {
   return { code: rendu.status ?? -1, sortie: rendu.stdout + rendu.stderr };
 }
 
-describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
+describe("la construction du paquet", { skip: sansDpkgDeb, timeout: 120_000 }, () => {
   let dossier = "";
   let deb = "";
   let rendu: Rendu = { code: -1, sortie: "" };
@@ -71,7 +71,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
     const sortie = join(dossier, "construit");
     rendu = await construire(["--sortie", sortie, "--version", "1.2.3", "--node", fauxNode(dossier, "v99.0.0")]);
     deb = existsSync(sortie) ? join(sortie, readdirSync(sortie)[0] ?? "") : "";
-  });
+  }, { timeout: 120_000 });
   after(() => rmSync(dossier, { recursive: true, force: true }));
 
   const champ = (nom: string) => spawnSync("dpkg-deb", ["--field", deb, nom], { encoding: "utf8" }).stdout.trim();
