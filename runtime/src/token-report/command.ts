@@ -1,16 +1,16 @@
 import { gestures, ghCli } from "../code-host/index.ts";
 import { watchSettings } from "../design/index.ts";
 import { GITHUB, gitCli, projectsOfTheKitchen } from "../shared/index.ts";
-import { totalOfProject, splitsByTicket } from "../tokens/index.ts";
+import { tokenSplits } from "../tokens/index.ts";
 import { periodTokens } from "./period-tokens.ts";
 
 export async function tokensCommand(station: string, [project, flag]: string[]): Promise<number> {
   if (project !== undefined && flag === "--total") {
-    process.stdout.write(`${JSON.stringify(totalOfProject(station, project))}\n`);
+    process.stdout.write(`${JSON.stringify(tokenSplits.ofProject(station, project))}\n`);
     return 0;
   }
   if (project !== undefined && flag === "--by-ticket") {
-    process.stdout.write(`${JSON.stringify(splitsByTicket(station, project))}\n`);
+    process.stdout.write(`${JSON.stringify(tokenSplits.byTicket(station, project))}\n`);
     return 0;
   }
   const found = projectsOfTheKitchen(station).find((one) => one.name === project);

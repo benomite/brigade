@@ -42,24 +42,26 @@ function tokensByRole(records: readonly TokenRecord[]): Record<Role, number> {
   return split;
 }
 
-export function splitTokens(records: readonly TokenRecord[]) {
+function splitTokens(records: readonly TokenRecord[]) {
   const roles = tokensByRole(records);
   return { roles, total: Object.values(roles).reduce((sum, tokens) => sum + tokens, 0) };
 }
 
 export const ledgerOf = (station: string, project: string) => readTokenRecords(tokenLedgerFile(join(station, "kitchen", project)));
 
-export function splitsByTicket(station: string, project: string): Record<number, ReturnType<typeof splitTokens>> {
+function splitsByTicket(station: string, project: string): Record<number, ReturnType<typeof splitTokens>> {
   const records = ledgerOf(station, project);
   const tickets = new Set(records.flatMap(({ issue }) => (issue === null ? [] : [issue])));
   return Object.fromEntries([...tickets].map((ticket) => [ticket, splitTokens(records.filter(({ issue }) => issue === ticket))]));
 }
 
-export function totalOfProject(station: string, project: string) {
+function totalOfProject(station: string, project: string) {
   const records = ledgerOf(station, project);
   const firstRunAt = records.length === 0 ? null : new Date(Math.min(...records.map(({ at }) => at))).toISOString();
   return { ...splitTokens(records), firstRunAt };
 }
+
+export const tokenSplits = { of: splitTokens, byTicket: splitsByTicket, ofProject: totalOfProject };
 
 export type Ticket = { labels: string[]; title?: string; body?: string };
 type Ran = { started: number; name: string; kind: Exclude<Role, "closer">; issue: number | null; dir: string };
