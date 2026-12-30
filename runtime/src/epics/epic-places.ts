@@ -23,12 +23,12 @@ function holdingEpics(issues: readonly Issue[], prs: readonly PullRequest[]) {
     issues.some((one) => one.epic === epic.number) &&
     issues.every((one) => one.epic !== epic.number || waitsForAHuman(one) || (!moving(one) && blocked(one.number)));
   const holding = epics.filter((epic) => unfinished(epic, issues) && !forChef(epic) && !stuck(epic)).sort((a, b) => rank(a) - rank(b));
-  return { holding, epics, forChef, open, started };
+  return { holding, epics, open, started };
 }
 export const epicInTheWay = (issues: readonly Issue[], epic: Issue) =>
   holdingEpics(issues, []).holding.find((one) => crosses(one, epic) && (!has(one, LABELS.inPass) || issues.some((child) => child.epic === one.number)));
 export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]) {
-  const { holding, epics, forChef, open, started } = holdingEpics(issues, prs);
+  const { holding, epics, open, started } = holdingEpics(issues, prs);
   const holders: Issue[] = [];
   for (const epic of holding) if (!holders.some((one) => crosses(one, epic))) holders.push(epic);
   const needed = new Set<number>();
@@ -45,7 +45,7 @@ export function epicPlaces(issues: readonly Issue[], prs: readonly PullRequest[]
   for (const one of issues) {
     const epic = epics.find((candidate) => candidate.number === one.epic);
     const holder = epic && holders.find((h) => crosses(h, epic));
-    if (epic !== undefined && !(forChef(epic) && !holder) && !holders.includes(epic) && !holders.some((h) => h.number === epic.epic) && free(one, open) && !started.has(one.number) && !needed.has(one.number)) waits.set(one.number, (holder ?? epic).number);
+    if (epic !== undefined && !(isParked(epic) && !holder) && !holders.includes(epic) && !holders.some((h) => h.number === epic.epic) && free(one, open) && !started.has(one.number) && !needed.has(one.number)) waits.set(one.number, (holder ?? epic).number);
   }
   return { holders, waits };
 }
