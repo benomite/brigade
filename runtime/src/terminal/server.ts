@@ -9,7 +9,7 @@ export type Command = { command: string; args: string[]; env: NodeJS.ProcessEnv 
 
 export type TerminalOptions = {
   certificate: Pick<Certificate, "key" | "cert">;
-  port: number;
+  port: number | { fd: number };
   served: () => string[];
   stationAccount: () => Promise<number>;
   accountOfToken: (token: string) => Promise<number | null>;

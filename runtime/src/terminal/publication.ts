@@ -6,7 +6,8 @@ export const TERMINAL_FILE = "terminal.json";
 export const DEFAULT_PORT = 7443;
 const LINK_LOCAL_IPV6 = /^fe80:/i;
 
-export function portOf(env: NodeJS.ProcessEnv): number {
+export function portOf(env: NodeJS.ProcessEnv, pid = process.pid) {
+  if (Number(env.LISTEN_PID) === pid && Number(env.LISTEN_FDS) > 0) return { fd: 3 };
   const port = Number(env.BRIGADE_TERMINAL_PORT || DEFAULT_PORT);
   return Number.isInteger(port) && port >= 0 && port < 65536 ? port : DEFAULT_PORT;
 }
