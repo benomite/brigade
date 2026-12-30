@@ -1,7 +1,6 @@
 export {
-  ledgerOf,
   recordRunTokens,
   sentBackLedger,
-  splitTokens,
+  tokenSplits,
   type Ticket,
 } from "./token-ledger.ts";
