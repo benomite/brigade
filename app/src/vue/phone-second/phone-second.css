@@ -1,0 +1,8 @@
+#second-du-telephone { flex: 1; min-height: 0; display: flex; flex-direction: column; background: var(--surface-terminal); }
+#second-du-telephone[hidden] { display: none; }
+#second-du-telephone > p { margin: 0; padding: var(--pas-3) var(--pas-4); font-size: var(--taille-intertitre); overflow-wrap: anywhere; user-select: text; }
+#second-du-telephone > .second-du-telephone-station { background: var(--surface-raised); border-bottom: 1px solid var(--line); color: var(--text-soft); }
+#second-du-telephone > .second-du-telephone-phrase { color: var(--text-terminal); }
+#second-du-telephone > .second-du-telephone-gestes { display: flex; flex-wrap: wrap; gap: var(--pas-2); padding: 0 var(--pas-4) var(--pas-3); }
+#second-du-telephone > .second-du-telephone-terminal { flex: 1; min-height: 0; padding: var(--pas-2) 0 0 var(--pas-2); }
+#second-du-telephone > .second-du-telephone-terminal[hidden] { display: none; }
