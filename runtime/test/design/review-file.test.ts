@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { answerBody, decided, parseReview, parseSketches, readAnswer, readRequest, readSettings, NO_IMAGES, requestMarker, reviewHash, sketchesHash, type DesignAnswer, type DesignRequest, type Review, type ReviewRequest } from "../../src/shared/design/review-file.ts";
 import { settingsOfBase, watchSettings } from "../../src/design/settings-of-base.ts";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 
 const SHA = "a".repeat(40), HASH = "b".repeat(64), OTHER = "c".repeat(64);
 

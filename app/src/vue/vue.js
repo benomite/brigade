@@ -552,6 +552,75 @@ async function askDirection(project, question) {
   if (current?.nom === project.nom) setRail(project);
   show();
 }
+/** @type {Map<string, { card: import("./components/card/todo-play.js").PlayCard, state: import("./components/card/todo-play.js").PlayState }>} */
+const playsOfProjects = new Map();
+/** @type {Map<string, string>} */
+const commitsAnswered = new Map();
+/**
+ * @param {Project} project
+ * @param {import("./components/card/todo-play.js").PlayCard | undefined} offered
+ */
+function playOf(project, offered) {
+  const held = playsOfProjects.get(project.nom);
+  if (offered !== undefined && held?.card.commit !== offered.commit && commitsAnswered.get(project.nom) !== offered.commit) {
+    const fresh = { card: offered, state: { launching: false, launched: false, failure: null, draft: "" } };
+    playsOfProjects.set(project.nom, fresh);
+    return fresh;
+  }
+  return held;
+}
+/** @param {Project} project */
+function redrawPlay(project) {
+  if (current?.nom === project.nom) setRail(project);
+  show();
+}
+/** @param {Project} project */
+async function play(project) {
+  const held = playsOfProjects.get(project.nom);
+  if (held === undefined || held.state.launching) return;
+  held.state = { ...held.state, launching: true, failure: null };
+  redrawPlay(project);
+  try {
+    const launch = await brigade.jouer(project.nom);
+    held.state = { ...held.state, launching: false, launched: launch.launched, failure: launch.launched ? null : launch.reason };
+  } catch (error) {
+    held.state = { ...held.state, launching: false, failure: messageOf(error) };
+  }
+  redrawPlay(project);
+}
+/**
+ * @param {Project} project
+ * @param {string} text
+ */
+function writePlay(project, text) {
+  const held = playsOfProjects.get(project.nom);
+  if (held !== undefined) held.state = { ...held.state, draft: text };
+}
+/**
+ * @param {Project} project
+ * @param {string} text
+ */
+async function answerPlay(project, text) {
+  const held = playsOfProjects.get(project.nom);
+  if (held === undefined || (held.state.said !== undefined && "envoi" in held.state.said)) return;
+  held.state = { ...held.state, draft: text, said: { envoi: true } };
+  redrawPlay(project);
+  try {
+    const rendered = await brigade.passerLaReponseDeJeuAuSecond(project.nom, held.card.commit, text);
+    if ("refus" in rendered) held.state = { ...held.state, said: { refus: rendered.refus } };
+    else {
+      keep(project.nom, rendered);
+      if (rendered.demandeEcrite === true) {
+        commitsAnswered.set(project.nom, held.card.commit);
+        playsOfProjects.delete(project.nom);
+      }
+      else held.state = { ...held.state, said: { refus: `nothing was written: ${rendered.note}` } };
+    }
+  } catch (error) {
+    held.state = { ...held.state, said: { refus: `nothing was written: ${messageOf(error)}` } };
+  }
+  redrawPlay(project);
+}
 card.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
   event.stopPropagation();
@@ -655,6 +724,10 @@ const railOf = holdTheRail({
   actionsOfTodo: () => ACTIONS_OF_TODO,
   askDirection,
   requestOfDirection: (/** @type {Project} */ project) => requestsOfDirection.get(project.nom),
+  playOf,
+  play,
+  writePlay,
+  answerPlay,
 });
 const { setTheRail } = railOf;
 const todoEnv = {

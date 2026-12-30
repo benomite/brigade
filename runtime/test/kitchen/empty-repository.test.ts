@@ -5,7 +5,7 @@ import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
 import { takeFailedReason } from "../../src/shared/take-failed.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";

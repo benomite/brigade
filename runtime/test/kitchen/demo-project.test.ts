@@ -8,7 +8,7 @@ import { tmpdir } from "node:os";
 import { join, relative } from "node:path";
 import { test } from "node:test";
 import { readSandboxDeclaration } from "../../src/sandbox/declaration.ts";
-import { gitCli } from "../../src/kitchen/kitchen.ts";
+import { gitCli } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 import { readGeneratedFiles } from "../../src/shared/generated-files.ts";
 import { readSettings } from "../../src/shared/design/review-file.ts";

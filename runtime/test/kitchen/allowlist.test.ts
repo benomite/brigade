@@ -5,7 +5,7 @@ import { execFileSync } from "node:child_process";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import type { Gh } from "../../src/code-host/github/gh.ts";
 import type { DoorOptions, Door } from "../../src/station/door.ts";

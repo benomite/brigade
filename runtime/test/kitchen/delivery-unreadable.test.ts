@@ -4,7 +4,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { gitCli, type Git } from "../../src/kitchen/kitchen.ts";
+import { gitCli, type Git } from "../../src/shared/index.ts";
 import { openKitchen, plainGit, plainSandbox } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, sh, turnsUntil, type FakeIssue } from "../support/fake-kitchen.ts";
 import { ENV_GIT } from "../outils.ts";

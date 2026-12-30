@@ -3,15 +3,9 @@
 // `### Next milestones` list) says nothing more. Read from what the board already reads, plus the two files of the code host.
 import type { BoardRead } from "./read.ts";
 import type { KitchenBoard } from "./kitchen-board.ts";
+import { productDocPath } from "../../../runtime/src/shared/product-doc.ts";
 
 export type DirectionQuestion = { question: string; derniere: string | null };
-
-// The product doc declared in the bindings of the project's CLAUDE.md: `- **Doc produit** : `<path>``. Null when it names none or an unsafe path.
-const BINDING = /\*\*(?:Doc produit|Product doc)\*\*[^`\n]*`([^`\n]+)`/i;
-export function productDocPath(claudeMd: string): string | null {
-  const path = BINDING.exec(claudeMd)?.[1]?.trim();
-  return path === undefined || path === "" || path.startsWith("/") || path.split("/").includes("..") ? null : path;
-}
 
 const DONE = /^\s*[-*]\s*(?:\[[xX]\]|~~)/;
 const ITEM = /^\s*(?:[-*]|\d+[.)])\s+(\S.*)$/;
@@ -59,7 +53,7 @@ export function kitchenHasNoWork(board: KitchenBoard | undefined): boolean {
 const decode = (content: string) => new TextDecoder().decode(Uint8Array.from(atob(content), (sign) => sign.charCodeAt(0)));
 // A file of the repository as text; null when it cannot be read (never a throw).
 export type ReadFile = (path: string) => Promise<{ status: number; data: unknown }>;
-async function textOf(read: ReadFile, path: string): Promise<string | null> {
+export async function textOf(read: ReadFile, path: string): Promise<string | null> {
   try {
     const answer = await read(path);
     const content = answer.status === 200 && typeof answer.data === "object" && answer.data !== null ? (answer.data as { content?: unknown }).content : undefined;

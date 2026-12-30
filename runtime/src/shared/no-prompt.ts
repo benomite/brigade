@@ -1,6 +1,7 @@
 import { closeSync, openSync, readSync, statSync } from "node:fs";
 import { dirname, join, win32 } from "node:path";
 import { promisify } from "node:util";
+import { attempt } from "./read-json.ts";
 import { type ChildProcess, execFile as launchAndWait, execFileSync as launchAndWaitSync, spawn as launch, spawnSync as launchSync } from "node:child_process";
 
 export const noPromptEnv = (base: NodeJS.ProcessEnv = process.env): NodeJS.ProcessEnv => ({
@@ -96,26 +97,19 @@ export function gitShells(execPath: string | null, exists: (path: string) => boo
   return { bash, sh: find("sh.exe") ?? bash };
 }
 
-const isAFile = (path: string) => {
-  try {
-    return statSync(path).isFile();
-  } catch {
-    return false;
-  }
-};
+const isAFile = (path: string) => attempt(() => statSync(path).isFile(), false);
 
 export function firstLine(path: string): string | null {
   if (!isAFile(path)) return null;
-  let descriptor: number | undefined;
-  try {
-    descriptor = openSync(path, "r");
-    const buffer = Buffer.alloc(256);
-    return buffer.subarray(0, readSync(descriptor, buffer, 0, buffer.length, 0)).toString("utf8").split(/\r?\n/)[0] ?? "";
-  } catch {
-    return null;
-  } finally {
-    if (descriptor !== undefined) closeSync(descriptor);
-  }
+  return attempt(() => {
+    const descriptor = openSync(path, "r");
+    try {
+      const buffer = Buffer.alloc(256);
+      return buffer.subarray(0, readSync(descriptor, buffer, 0, buffer.length, 0)).toString("utf8").split(/\r?\n/)[0] ?? "";
+    } finally {
+      closeSync(descriptor);
+    }
+  }, null);
 }
 
 let shells: Shells | null = null;

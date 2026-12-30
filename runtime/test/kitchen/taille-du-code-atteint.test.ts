@@ -40,6 +40,7 @@ const CEILINGS: Record<string, number> = {
   terminal: 650,
   tokens: 130,
   tools: 700,
+  "trial-time": 80,
   update: 990,
   stations: 80,
   "worktree-setup": 180,
