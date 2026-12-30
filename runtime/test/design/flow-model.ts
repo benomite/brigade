@@ -23,8 +23,8 @@ type Flow<State extends string, Event extends string> = {
 };
 
 const review = (): DesignRequest => ({ kind: "review", pr: CURRENT.pr, head: HEAD, images: IMAGES, change: CHANGE });
-type ReviewEvent = "the kitchen asks the chef" | "the chef approves" | "the chef sends back, with words" | "the pass refuses" | "the kitchen applies the send-back";
-type ReviewState = "ask" | "wait" | "approved" | "send-back";
+type ReviewEvent = "the kitchen asks the chef" | "the chef approves" | "the chef sends back, with words" | "the chef drops it, with words" | "the pass refuses" | "the kitchen applies the send-back";
+type ReviewState = "ask" | "wait" | "approved" | "send-back" | "drop";
 export const REVIEW: Flow<ReviewState, ReviewEvent> = {
   title: "Review of a delivery, judged by a human",
   initial: "ask",
@@ -34,27 +34,36 @@ export const REVIEW: Flow<ReviewState, ReviewEvent> = {
       case "the kitchen asks the chef": return `${requestBody(review() as Extract<DesignRequest, { kind: "review" }>, { screens: 2, risky: [], release: false })}\n\n${requestMarker(review())}`;
       case "the chef approves": return answerBody({ decision: "approve", pr: CURRENT.pr, images: IMAGES, change: CHANGE, text: "" });
       case "the chef sends back, with words": return answerBody({ decision: "send-back", pr: CURRENT.pr, images: IMAGES, change: CHANGE, text: "Merge the two buttons" });
+      case "the chef drops it, with words": return answerBody({ decision: "drop", pr: CURRENT.pr, images: IMAGES, change: CHANGE, text: "We keep the old card" });
       case "the pass refuses": return `Sent back to a cook (try 1/3): ${REFUSED}the button is gone`;
       case "the kitchen applies the send-back": return `${CHEF_CHANGE}. A cook gets its words.`;
     }
   },
-  events: ["the kitchen asks the chef", "the chef approves", "the chef sends back, with words", "the pass refuses", "the kitchen applies the send-back"],
+  events: ["the kitchen asks the chef", "the chef approves", "the chef sends back, with words", "the chef drops it, with words", "the pass refuses", "the kitchen applies the send-back"],
   moves: [
     { from: "ask", event: "the kitchen asks the chef", to: "wait" },
     { from: "wait", event: "the chef approves", to: "approved" },
     { from: "wait", event: "the chef sends back, with words", to: "send-back" },
+    { from: "wait", event: "the chef drops it, with words", to: "drop" },
     { from: "wait", event: "the pass refuses", to: "ask" },
     { from: "wait", event: "the kitchen applies the send-back", to: "ask" },
     { from: "approved", event: "the kitchen asks the chef", to: "wait" },
     { from: "approved", event: "the chef sends back, with words", to: "send-back" },
+    { from: "approved", event: "the chef drops it, with words", to: "drop" },
     { from: "approved", event: "the pass refuses", to: "ask" },
     { from: "approved", event: "the kitchen applies the send-back", to: "ask" },
     { from: "send-back", event: "the chef approves", to: "approved" },
+    { from: "send-back", event: "the chef drops it, with words", to: "drop" },
     { from: "send-back", event: "the kitchen asks the chef", to: "wait" },
     { from: "send-back", event: "the pass refuses", to: "ask" },
     { from: "send-back", event: "the kitchen applies the send-back", to: "ask" },
+    { from: "drop", event: "the chef approves", to: "approved" },
+    { from: "drop", event: "the chef sends back, with words", to: "send-back" },
+    { from: "drop", event: "the kitchen asks the chef", to: "wait" },
+    { from: "drop", event: "the pass refuses", to: "ask" },
+    { from: "drop", event: "the kitchen applies the send-back", to: "ask" },
   ],
-  then: { approved: "the kitchen merges the pull request", "send-back": "a cook gets the chef's words, then delivers again", ask: "a cook delivers captures; the pass approves; the kitchen asks again" },
+  then: { approved: "the kitchen merges the pull request", "send-back": "a cook gets the chef's words, then delivers again", drop: "the kitchen closes the ticket and its pull request, unmerged, each with the chef's words", ask: "a cook delivers captures; the pass approves; the kitchen asks again" },
 };
 
 type SketchEvent = "a cook delivers sketches" | "the chef chooses B" | "the chef asks for others, with words";

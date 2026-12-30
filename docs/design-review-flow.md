@@ -10,18 +10,27 @@ stateDiagram-v2
   ask --> wait: the kitchen asks the chef
   wait --> approved: the chef approves
   wait --> send_back: the chef sends back, with words
+  wait --> drop: the chef drops it, with words
   wait --> ask: the pass refuses
   wait --> ask: the kitchen applies the send-back
   approved --> wait: the kitchen asks the chef
   approved --> send_back: the chef sends back, with words
+  approved --> drop: the chef drops it, with words
   approved --> ask: the pass refuses
   approved --> ask: the kitchen applies the send-back
   send_back --> approved: the chef approves
+  send_back --> drop: the chef drops it, with words
   send_back --> wait: the kitchen asks the chef
   send_back --> ask: the pass refuses
   send_back --> ask: the kitchen applies the send-back
+  drop --> approved: the chef approves
+  drop --> send_back: the chef sends back, with words
+  drop --> wait: the kitchen asks the chef
+  drop --> ask: the pass refuses
+  drop --> ask: the kitchen applies the send-back
   note right of approved: the kitchen merges the pull request
   note right of send_back: a cook gets the chef's words, then delivers again
+  note right of drop: the kitchen closes the ticket and its pull request, unmerged, each with the chef's words
   note right of ask: a cook delivers captures; the pass approves; the kitchen asks again
 ```
 

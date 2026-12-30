@@ -36,7 +36,7 @@ const priorOf = (comments: readonly Said[], pr: number): { head: string; change:
 
 export type Judges = { zone: (files: readonly string[]) => string; release: string; design: (files: readonly string[]) => string };
 export type ChefKitchen = {
-  act: Pick<Gestures, "labels" | "comment" | "open">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean; judges?: Judges; design?: KitchenSettings | null;
+  act: Pick<Gestures, "labels" | "comment" | "open" | "close" | "closePr">; git: Git; clone: string; base: string; branch: string; zones: readonly string[]; chefRelease: boolean; judges?: Judges; design?: KitchenSettings | null;
   comments: (issue: number) => Promise<Array<{ author?: string; body: string }>>; merge: (issue: Issue, pr: number, head: string) => Promise<void | boolean>; log: (line: string) => void;
   imageLink?: (sha: string, path: string) => string | null;
 };
@@ -46,7 +46,6 @@ const scope = (k: ChefKitchen, issue: Issue, seen: { kind: string } | null) => {
   if (release(k, issue) || (seen?.kind === "unseen" && screens.length === 0)) return null;
   return seen?.kind === "unseen" ? [...k.zones, ...screens] : k.zones;
 };
-const bodies = (comments: readonly Said[]) => comments.map((one) => (typeof one === "string" ? one : one.body));
 const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Exclude<Captures, { kind: "bad" }> | null> => {
   if (!k.design) return null;
   const seen = await checkCaptures({ git: k.git, cwd: k.clone, head, base: `origin/${k.base}`, folder: `docs/captures/${issue.number}`, proof: proofRef(issue.number), settings: k.design });
@@ -54,8 +53,7 @@ const captures = async (k: ChefKitchen, issue: Issue, head: string): Promise<Exc
 };
 const headOf = async (k: ChefKitchen): Promise<string> => (await k.git(k.clone, ["fetch", "--quiet", "origin"]), (await k.git(k.clone, ["rev-parse", `origin/${k.branch}`])).trim());
 
-export type AskingKitchen = ChefKitchen & { refuse: (reason: string, counts: boolean) => Promise<void> };
-export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, answer = ""): Promise<void> {
+export async function mergeOrAsk(k: ChefKitchen, issue: Issue, pr: number, head: string, leg: string | null = TRIFECTA_UNSAID, answer = ""): Promise<void> {
   const n = issue.number, seen = await captures(k, issue, head), zones = scope(k, issue, seen);
   const { risky, files } = await changeOf(k.git, k.clone, k.base, head, zones);
   for (const refused of (await generatedOn(k.git, k.clone, k.base)).refused) k.log(`#${n} ${GENERATED_FILE} refuses generatedFiles ${refused}`);
@@ -81,7 +79,7 @@ export async function mergeOrAsk(k: AskingKitchen, issue: Issue, pr: number, hea
   const request = { kind: "review", pr, head, images: shown ? seen.images : NO_IMAGES, change: change || "none", judge } as const;
   const state = reviewState(asked, request), standing = standingReview(asked);
   if (state.kind === "approved") return void (await k.merge(issue, pr, head));
-  if (state.kind === "ask" || state.kind === "send-back" || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
+  if (state.kind === "ask" || "text" in state || (unseen && seen.reason.startsWith("The proof was not made") && !asked[standing?.at ?? -1]?.body.includes(seen.reason))) {
     const screens = shown ? seen.review.screens.length : unseen ? seen.reason : 0;
     await k.act.comment(n, requestBody(request, { screens, risky: protectedFiles, release: released, since, leg }), `\n\n${requestMarker(request)}${diagram === null ? "" : `\n${diagramMarker(diagram)}`}`);
   }
@@ -106,7 +104,7 @@ async function mergeThenLook(k: ChefKitchen, issue: Issue, pr: number, head: str
 
 export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest, open: ReadonlyMap<number, Issue>): Promise<boolean> {
   const n = issue.number, epic = issue.labels.includes(LABELS.epic);
-  const comments = await k.comments(n), text = bodies(comments);
+  const comments = await k.comments(n);
   const head = await headOf(k);
   const seen = await captures(k, issue, head);
   const { change } = await changeOf(k.git, k.clone, k.base, head, scope(k, issue, seen), priorOf(comments, pr.number));
@@ -114,11 +112,17 @@ export async function onChefAnswer(k: ChefKitchen, issue: Issue, pr: PullRequest
   const state: ReviewState = reviewState(comments, { pr: pr.number, images: seen?.kind === "review" ? seen.images : NO_IMAGES, change: change || "none" });
   if (state.kind === "ask" || (state.kind === "approved" && state.head !== head)) return again();
   if (state.kind === "wait") return (await k.act.labels(n, [LABELS.parkedChef], []), true);
+  if (state.kind === "drop") {
+    const why = `Closed by the kitchen: the chef dropped PR #${pr.number}, unmerged, with these words:\n\n${state.text}`;
+    await k.act.close(n, why);
+    await k.act.closePr(pr.number, why);
+    return true;
+  }
   const approves = state.kind === "approved";
   if (approves && (unjudged(pr) || (pr.head !== undefined && pr.head !== head))) return true;
   const red = approves && pr.checks === "failure";
   if (red && seen?.kind === "review") return again();
-  if (red && epic && !text.includes(freeRed(head))) await k.act.comment(n, freeRed(head));
+  if (red && epic && !comments.some(({ body }) => body === freeRed(head))) await k.act.comment(n, freeRed(head));
   const words = state.kind === "send-back" ? state.text : undefined;
   if (approves && !red && !pr.conflicting) {
     if (await k.merge(issue, pr.number, head).then(() => true, (error: Error) => (k.log(`#${n} could not be merged as the chef answered, a cook brings it up to date — ${error.message}`), false))) return true;

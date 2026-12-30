@@ -27,6 +27,7 @@
 .revue-resultat { display: flex; flex-direction: column; align-items: flex-start; gap: var(--pas-3); }
 .revue-demande-plein { position: fixed; inset: 0; z-index: 11; display: flex; flex-direction: column; gap: var(--pas-3); padding: var(--pas-4); background: var(--surface-page); }
 .revue-demande-plein .revue-champ { flex: 1; font-size: var(--taille-intertitre); }
+.revue-pied > .revue-demande-plein { display: contents; }
 .revue-du-design[data-telephone="true"] { padding: var(--pas-3); }
 .revue-du-design[data-telephone="true"] .revue-corps { display: flex; flex-direction: column; flex: none; min-height: 0; }
 .revue-du-design[data-telephone="true"] .revue-scene { min-height: 320px; }
