@@ -266,6 +266,7 @@ Rien n'y est pris « au plus récent » — à une même version du dépôt, les
 | Gradle | 8.14.3, vérifié par sa somme SHA-256 | `app/android/natif/gradle/wrapper/gradle-wrapper.properties` |
 | Android Gradle Plugin | 8.13.0 | `app/android/natif/build.gradle` |
 | SDK visé, compilé, minimal | 36, 36, 24 (Android 7) | `app/android/natif/variables.gradle`, avec les versions d'AndroidX |
+| OkHttp (le WebSocket de `Terminal.java`) | 4.12.0 | `app/android/natif/variables.gradle` |
 | WebView minimale | 89 (les `importmap` de la vue) | `app/android/capacitor.config.json` |
 
 Sans `--release`, l'APK est **de debug** : signé par la clé de debug du SDK (`~/.android/debug.keystore`,
@@ -335,7 +336,7 @@ connexion à GitHub et projets gardés.
 | `package.json`, `package-lock.json` | Capacitor, épinglé |
 | `web/index.html` | l'entrée que Capacitor réclame à la racine ; ouverte quand même, elle renvoie à la vue |
 | `web/pont.js` | le pont d'attente, et la connexion du téléphone à GitHub |
-| `natif/` | le projet Gradle (le gabarit de Capacitor 8.5.3) : `applicationId` et `app_name` y sont redits, `MainActivity`, `Pont.java` et `Coffre.java` dans `com.github.benomite.brigade` |
+| `natif/` | le projet Gradle (le gabarit de Capacitor 8.5.3) : `applicationId` et `app_name` y sont redits, `MainActivity`, `Pont.java`, `Coffre.java`, `Terminal.java` et `Empreinte.java` dans `com.github.benomite.brigade` |
 
 `www/`, `node_modules/`, et ce que `cap sync` et Gradle écrivent dans `natif/` (`capacitor.settings.gradle`,
 `app/capacitor.build.gradle`, `capacitor-cordova-android-plugins/`, `app/src/main/assets/`, `build/`)
@@ -372,6 +373,16 @@ le remplace, injecté par `Pont.java` au début de chaque document de l'app, ava
   avec le jeton du coffre, par le même HTTP natif. Aucune station n'est jointe pour un geste.
 - Aucun appairage ne se tire : ni code, ni lecteur de QR, ni lien `brigade://pair`, ni http en clair — le téléphone ne parle
   qu'à GitHub, en https.
+- `joindreLeTerminal`, `envoyerAuTerminal` et `fermerLeTerminal` ouvrent le terminal d'une station (#6671) : `Terminal.java`
+  ouvre un WebSocket `wss://<adresse>:<port>/second/<projet>` en TLS, que `Empreinte.java` épingle à
+  l'empreinte du certificat que la station publie dans son gist (`terminal.json`) — un certificat qui n'est pas
+  celui-là est refusé. `joindreLeTerminal({addresses, port, fingerprint, project})` rend `{connexion}` ou `{echec}`, et essaie chaque adresse dans l'ordre,
+  trois secondes chacune, avec `Authorization: Bearer <le jeton du coffre>` : le natif lit le jeton dans le coffre
+  (`Coffre.java`), il ne passe ni par la vue ni par `pont.js`, et n'est écrit nulle part de nouveau. Les trames
+  sont du JSON (`input`, `resize` du téléphone ; `output`, `exit` de la station). La vue reçoit `surTrameDuTerminal` et
+  `surFinDuTerminal`, dont l'échec est `unreachable`, `wrong-fingerprint`, `credential-refused` (401) ou
+  `project-not-served` (404). Ces méthodes sont déclarées, optionnelles, dans `app/src/vue/bridge.d.ts` ; `preload.cjs` ne
+  les pose pas, et le desktop garde son terminal local.
 - `ajouter` refuse, en disant que ce téléphone ne lit encore aucun projet.
 - Un abonnement (`sur…`) ne reçoit rien ; tout autre geste ne fait rien et ne rend rien.
 
@@ -388,7 +399,8 @@ Les tests (`app/test/packaging/android.test.ts`) vérifient, sans JDK ni SDK : l
 quand ils manquent (la commande lancée sur une machine qui n'en a aucun), l'identifiant et le nom
 déclarés, les versions épinglées, qu'aucun fichier d'`app/src/` n'est recopié dans `app/android/`,
 la vue posée et chacun des chemins qu'elle charge, et le pont d'attente — sa connexion à GitHub jouée
-contre un faux pont natif. L'APK lui-même se construit
+contre un faux pont natif, et ses méthodes de terminal. L'épinglage du certificat (`app/test/phone/terminal-pinning.test.ts`) se joue contre un serveur
+local au certificat auto-signé quand la machine a un JDK et `openssl`. L'APK lui-même se construit
 et s'ouvre sur un émulateur en CI, par cette même commande. À la main, avec un émulateur ou un
 téléphone branché :
 
