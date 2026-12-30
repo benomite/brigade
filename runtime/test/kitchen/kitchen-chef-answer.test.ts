@@ -14,7 +14,7 @@ const designRequests = (ticket: FakeIssue) => ticket.comments.filter((body) => b
 const lastRequest = (ticket: FakeIssue) => [...ticket.comments].reverse().map(readRequest).find((one) => one?.kind === "review") as ReviewRequest;
 const waitsForChef = (ticket: FakeIssue) => ticket.labels.includes("parked:chef") && ticket.labels.includes("approved");
 // What the app does: the answer, then `parked:chef` lifted.
-function chefAnswers(ticket: FakeIssue, decision: "approve" | "send-back", text = "") {
+function chefAnswers(ticket: FakeIssue, decision: "approve" | "send-back" | "drop", text = "") {
   const request = lastRequest(ticket);
   ticket.comments.push(answerBody({ decision, pr: request.pr, images: request.images, change: request.change, text }));
   ticket.labels = ticket.labels.filter((label) => label !== "parked:chef");
@@ -140,6 +140,32 @@ test("a send-back on an epic opens exactly one child with the chef's words, afte
   assert.equal(fake.prs[0]?.merged, false);
   assert.ok(ticket.labels.includes("in-pass") && !ticket.labels.includes("approved"));
   assert.equal(designRequests(ticket).length, 1);
+});
+
+test("a drop on a lone ticket closes it and its pull request unmerged, each with the chef's words, and no cook takes it again (#6653)", async () => {
+  const k = reviewed();
+  await turnsUntil(() => waitsForChef(k.ticket), k.kitchen.turn);
+  chefAnswers(k.ticket, "drop", "We keep the old card");
+  await turnsUntil(() => k.ticket.closed, k.kitchen.turn);
+  for (let i = 0; i < 3; i++) await k.kitchen.turn();
+  const said = "Closed by the kitchen: the chef dropped PR #100, unmerged, with these words:\n\nWe keep the old card";
+  assert.equal(mergedAt(k), false, k.lines.join("\n"));
+  assert.equal(k.fake.prs[0]?.closed, said);
+  assert.equal(k.ticket.reason, "not planned");
+  assert.equal(k.ticket.comments.at(-1), said);
+  assert.equal(k.inputs.filter((one) => one.kind === "cook").length, 1);
+});
+
+test("a drop on an epic closes the epic and its pull request unmerged, with the chef's words, and opens no child (#6653)", async () => {
+  const { fake, epic, ticket, kitchen, lines } = epicKitchen("auto", ["feature"], SOUND, "chef");
+  await turnsUntil(() => waitsForChef(ticket), kitchen.turn);
+  const children = [...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`)).length;
+  chefAnswers(ticket, "drop", "Not this way");
+  await turnsUntil(() => ticket.closed, kitchen.turn);
+  assert.equal(fake.prs[0]?.merged, false, lines.join("\n"));
+  assert.match(fake.prs[0]?.closed ?? "", /^Closed by the kitchen: the chef dropped PR #50, unmerged, with these words:\n\nNot this way$/);
+  assert.match(ticket.comments.at(-1) ?? "", /the chef dropped PR #50.*\n\nNot this way$/s);
+  assert.equal([...fake.issues.values()].filter((one) => one.body.startsWith(`Epic: #${epic}\n`)).length, children);
 });
 
 test("a lone ticket stopped before it recorded its send-back is still asked again once the pass approves a new version (#4907)", async () => {
