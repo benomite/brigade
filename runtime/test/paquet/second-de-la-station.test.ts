@@ -37,6 +37,7 @@ describe("the station's packages carry what the command that runs a project's se
   let deb = "";
   let installed = "";
   let needed: string[] = [];
+  let listedInMac = new Set<string>();
 
   before(() => {
     folder = mkdtempSync(join(tmpdir(), "brigade-second-package-"));
@@ -49,6 +50,10 @@ describe("the station's packages carry what the command that runs a project's se
     mkdirSync(installed);
     execFileSync("dpkg-deb", ["-x", deb, installed]);
     needed = [...new Set([COMMAND, ...SCRIPTS_OF_THE_HOOKS].flatMap(closureOf)), ROLE_OF_SECOND].map((file) => relative(ROOT, file));
+    const out = join(folder, "archives");
+    mkdirSync(out);
+    packMac(join(installed, INSTALLATION), out);
+    listedInMac = filesOf(tarListing(join(out, ARCHIVE_OF_MAC)));
   });
   after(() => rmSync(folder, { recursive: true, force: true }));
 
@@ -60,11 +65,7 @@ describe("the station's packages carry what the command that runs a project's se
   });
 
   test("the macOS archive lists them under the same roots", () => {
-    const out = join(folder, "archives");
-    mkdirSync(out);
-    packMac(join(installed, INSTALLATION), out);
-    const listed = filesOf(tarListing(join(out, ARCHIVE_OF_MAC)));
-    assert.deepEqual(needed.filter((file) => !listed.has(file)), []);
+    assert.deepEqual(needed.filter((file) => !listedInMac.has(file)), []);
   });
 
   test("the Windows zip lists them under the same roots", { skip: without("zip", "-v") && "`zip` is missing on this machine: the Windows zip is not built here" }, () => {
