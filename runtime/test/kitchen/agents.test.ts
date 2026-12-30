@@ -68,6 +68,38 @@ test("the manager's prompt has split tickets state the sourced numbers that shap
   assert.match(prompt, /jamais une raison de parquer/);
 });
 
+test("the manager's prompt writes the chef's need, the smallest version and its size before splitting any epic, and asks the chef once about a criterion that costs several times more (#6654)", () => {
+  const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
+  assert.match(prompt, /avant de découper une épique, ou un ticket qui en deviendra une, quel que soit son auteur \(le chef, le second ou un agent\) et quel que soit le projet/);
+  assert.match(prompt, /le besoin du chef, avec ses mots ; la plus petite version qui le sert, en réutilisant ce qui existe déjà ; et sa taille à peu près/);
+  assert.match(prompt, /Si un critère rend l'épique plusieurs fois plus grosse que cette plus petite version\*\*, ne la découpe pas : un seul geste `park`/);
+  assert.match(prompt, /ce critère, son coût à peu près avec et sans lui, et ta recommandation/);
+  assert.match(prompt, /Seule cette épique attend sa réponse/);
+  assert.match(prompt, /Tu ne poses cette question qu'une fois/);
+  assert.match(prompt, /Si aucun critère ne se détache, découpe sans question/);
+});
+
+test("the manager's smallest version is posted on the epic before its children open (#6654)", async () => {
+  const done: string[] = [];
+  const act = { open: async (title: string) => (done.push(`open ${title}`), 100 + done.length), comment: async (n: number, body: string) => void done.push(`comment #${n}: ${body}`), labels: async () => {}, createBranch: async () => {}, latest: async () => [], comments: async () => [] } as unknown as Gestures;
+  const issues = new Map([[5, { number: 5, title: "t", labels: ["epic", "fire"], trusted: true, dependsOn: [] }]]);
+  await applyAgentActions([{ comment: 5, body: "Need: a second on the phone. Smallest: reuse the terminal, ~200 lines." }, { split: 5, tickets: [{ title: "a", body: "b" }] }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done.slice(0, 2), ["comment #5: The kitchen's manager: Need: a second on the phone. Smallest: reuse the terminal, ~200 lines.", "open a"]);
+});
+
+test("an epic the manager parks over a costly criterion waits for the chef alone, unsplit, while the other tickets get their gestures (#6654)", async () => {
+  const done: string[] = [];
+  const act = { open: async () => (done.push("open"), 100), comment: async (n: number, body: string) => void done.push(`comment #${n}: ${body}`), labels: async (n: number, add: string[]) => void done.push(`labels #${n} +${add.join(",")}`), createBranch: async () => void done.push("branch"), latest: async () => [], comments: async () => [] } as unknown as Gestures;
+  const epic = { number: 5, title: "t", labels: ["epic", "fire"], trusted: true, dependsOn: [] }, other = { number: 6, title: "u", labels: ["fire"], trusted: true, dependsOn: [] };
+  const issues = new Map([[5, epic], [6, other]]);
+  const question = "Criterion: what was said on one is there on the other. About 3,600 lines with it, 300 without. My recommendation: drop it.";
+  await applyAgentActions([{ park: 5, reason: question }, { calibrate: 6, model: "sonnet", effort: "low" }], { act, issues, log: () => {}, who: "manager" });
+  assert.deepEqual(done, ["labels #5 +parked:chef", `comment #5: The kitchen's manager: Parked for the chef: ${question}`, "labels #6 +fire,model:sonnet,effort:low"]);
+  const context = { places: 2, running: { cooks: [], passes: [], manager: false, supervisor: true }, now: 0, lastSupervisor: 0, supervisorEveryMs: 15 * 60_000 };
+  assert.deepEqual(decide([{ ...epic, labels: [...epic.labels, "parked:chef"] }], [], context).filter((action) => action.kind === "manager"), []);
+  assert.deepEqual(decide([epic], [], context).filter((action) => action.kind === "manager"), [{ kind: "manager", issues: [5] }]);
+});
+
 test("the manager's prompt says what a split child becomes: children of its epic, on its branch, never an epic of its own (#4967, 4)", () => {
   const prompt = readFileSync(new URL("../../../agents/kitchen/manager.md", import.meta.url), "utf8");
   assert.match(prompt, /\*\*Découper l'enfant d'une épique\*\* : un ticket qui porte déjà `Epic: #N` dans son corps ne devient jamais une épique, et n'a pas de branche à lui/);
