@@ -58,6 +58,7 @@ dependencies {
     implementation "androidx.webkit:webkit:$androidxWebkitVersion"
     // Le sondage d'arrière-plan des cartes de TODO (SondeWorker.java, le ticket 2747).
     implementation "androidx.work:work-runtime:$androidxWorkVersion"
+    implementation "com.squareup.okhttp3:okhttp:$okhttpVersion"
     implementation project(':capacitor-android')
     implementation project(':capacitor-cordova-android-plugins')
 }

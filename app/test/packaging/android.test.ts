@@ -176,11 +176,13 @@ test("le pont d'attente : la vue s'ouvre sans projet, chaque geste répond sans 
 type CallNative = { plugin: string; methode: string; options: Record<string, unknown> };
 async function bridgeOfPhone(native: (call: CallNative) => unknown, storage = new Map<string, string>()) {
   const calls: CallNative[] = [];
+  const listeners = new Map<string, (data: unknown) => void>();
   const window: Record<string, unknown> = {
     localStorage: { getItem: (key: string) => storage.get(key) ?? null, setItem: (key: string, value: string) => void storage.set(key, value), removeItem: (key: string) => void storage.delete(key) },
     // Le pas d'attente de la connexion à GitHub, que les tests rendent nul.
     setTimeout,
     Capacitor: {
+      registerPlugin: () => ({ addListener: async (name: string, listen: (data: unknown) => void) => void listeners.set(name, listen) }),
       nativePromise: async (plugin: string, method: string, options: Record<string, unknown>) => {
         // Les options viennent du contexte du pont : on les garde en JSON, comme elles passent au natif.
         calls.push({ plugin, methode: method, options: JSON.parse(JSON.stringify(options)) });
@@ -194,7 +196,7 @@ async function bridgeOfPhone(native: (call: CallNative) => unknown, storage = ne
   vm.runInNewContext(readFileSync(join(www, "android", "pont.js"), "utf8"), { window, URL }, { importModuleDynamically: vm.constants.USE_MAIN_CONTEXT_DEFAULT_LOADER });
   const bridge = window.brigade as Record<string, (...args: unknown[]) => Promise<unknown>>;
   const json = async (promise: Promise<unknown>) => JSON.parse(JSON.stringify(await promise));
-  return { pont: bridge, appels: calls, stockage: storage, json, window };
+  return { pont: bridge, appels: calls, stockage: storage, json, window, ecouteurs: listeners };
 }
 // La vue posée pour Capacitor, une fois pour ce fichier, et effacée après lui.
 const SET = mkdtempSync(join(tmpdir(), "brigade-app-apk-"));
@@ -388,4 +390,54 @@ test("ce que posent la construction et `cap sync` n'est pas une source : git l'i
     const readOne = spawnSync("git", ["-C", APP, "check-ignore", "-q", "--no-index", path]);
     assert.equal(readOne.status, 0, `${path} is not ignored`);
   }
+});
+
+test("le terminal d'une station : ouvrir passe la cible au natif sans le jeton, envoyer ne laisse passer qu'une trame du téléphone, et ce qui arrive revient à la vue", async () => {
+  const { pont: bridge, appels: calls, ecouteurs: listeners, json } = await bridgeOfPhone(({ plugin }) => (plugin === "Terminal" ? { id: 7 } : {}));
+  const target = { addresses: ["192.168.1.20", "fd00::1"], port: 7443, fingerprint: `sha256:${"ab".repeat(32)}`, project: "brigade" };
+  assert.deepEqual(await json(bridge.terminalOuvrir!(target) as Promise<unknown>), { id: 7 });
+  assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "ouvrir", options: target });
+  assert.doesNotMatch(JSON.stringify(calls), /gho_|Bearer|Coffre/);
+  assert.equal(await bridge.terminalEnvoyer!(7, { type: "input", data: "ls\n" }), undefined);
+  assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "envoyer", options: { id: 7, texte: '{"type":"input","data":"ls\\n"}' } });
+  await bridge.terminalEnvoyer!(7, { type: "resize", cols: 80, rows: 24 });
+  assert.equal(calls.at(-1)!.options.texte, '{"type":"resize","cols":80,"rows":24}');
+  const before = calls.length;
+  assert.match(String(((await bridge.terminalEnvoyer!(7, { type: "output", data: "x" })) as { refus: string }).refus), /input or a resize/);
+  assert.equal(calls.length, before);
+  const heard: unknown[] = [];
+  void bridge.surTerminalTrame!((id: unknown, frame: unknown) => heard.push(["frame", id, frame]));
+  void bridge.surTerminalFermeture!((id: unknown, code: unknown) => heard.push(["close", id, code]));
+  void bridge.surTerminalEchec!((id: unknown, cause: unknown) => heard.push(["failure", id, cause]));
+  listeners.get("trame")!({ id: 7, data: '{"type":"output","data":"hi"}' });
+  listeners.get("trame")!({ id: 7, data: '{"type":"exit","code":0}' });
+  listeners.get("trame")!({ id: 7, data: "not json" });
+  listeners.get("trame")!({ id: 7, data: '{"type":"input","data":"x"}' });
+  listeners.get("fermeture")!({ id: 7, code: 1000 });
+  for (const cause of ["no-address", "fingerprint", "credential", "not-served"]) listeners.get("echec")!({ id: 7, cause });
+  assert.deepEqual(JSON.parse(JSON.stringify(heard)), [
+    ["frame", 7, { type: "output", data: "hi" }],
+    ["frame", 7, { type: "exit", code: 0 }],
+    ["close", 7, 1000],
+    ["failure", 7, "no-address"],
+    ["failure", 7, "fingerprint"],
+    ["failure", 7, "credential"],
+    ["failure", 7, "not-served"],
+  ]);
+  await bridge.terminalFermer!(7);
+  assert.deepEqual(calls.at(-1), { plugin: "Terminal", methode: "fermer", options: { id: 7 } });
+});
+
+test("le terminal d'une station : un natif qui refuse d'ouvrir revient à la vue en une phrase, et les méthodes sont dans bridge.d.ts, absentes du desktop", async () => {
+  const { pont: bridge, json } = await bridgeOfPhone(() => {
+    throw new Error("a terminal needs the station's fingerprint");
+  });
+  assert.deepEqual(await json(bridge.terminalOuvrir!({ addresses: [], port: 1, fingerprint: "x", project: "p" }) as Promise<unknown>), { refus: "a terminal needs the station's fingerprint" });
+  const declared = readFileSync(join(APP, "src", "vue", "bridge.d.ts"), "utf8");
+  const preload = readFileSync(join(APP, "src", "preload.cjs"), "utf8");
+  for (const name of ["terminalOuvrir", "terminalEnvoyer", "terminalFermer", "surTerminalTrame", "surTerminalFermeture", "surTerminalEchec"]) {
+    assert.match(declared, new RegExp(`\\b${name}\\?\\(`));
+    assert.doesNotMatch(preload, new RegExp(`\\b${name}\\b`));
+  }
+  assert.match(readFileSync(join(NATIF, "app", "src", "main", "java", ...IDENTIFIANT.split("."), "MainActivity.java"), "utf8"), /registerPlugin\(Terminal\.class\)/);
 });
