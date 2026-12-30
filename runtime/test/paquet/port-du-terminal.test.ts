@@ -52,6 +52,6 @@ test("the terminal server listens on the descriptor passed to it and reports tha
   t.after(() => holder.close());
   const child = spawn(process.execPath, ["--input-type=module", "-e", SERVER_ON_THE_PASSED_SOCKET], { cwd: join(import.meta.dirname, "../.."), stdio: ["ignore", "pipe", "inherit", (holder as unknown as { _handle: { fd: number } })._handle.fd] });
   t.after(() => child.kill());
-  const [line] = await once(child.stdout, "data");
+  const [line] = await once(child.stdout!, "data");
   assert.equal(String(line).trim(), `port ${(holder.address() as { port: number }).port}`);
 });
