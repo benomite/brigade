@@ -237,6 +237,10 @@ medium, then small. The first column shown is the first one holding a large card
 reloads. The tile is chosen by a line under it in the project accent and a check mark, never by color alone. It adds no
 reading: the counts and cards are what the board already read.
 
+Above the state line, a project that declares `Play` shows the **play-the-build card** while its base branch has moved since the
+commit last launched: one cream card, one line of the titles merged since, `Play the build` and the answer field under it
+(#6629, [TODO cards](todo-cards.md)).
+
 ### Rail
 
 The rail is read from the project's GitHub repository alone, with this computer's `gh` token, at most once a minute, with
@@ -509,7 +513,7 @@ the browser (`app/src/help-community.ts`).
   is built and tested: [`app/packaging/README.md`](../app/packaging/README.md),
   [`WINDOWS.md`](../app/packaging/WINDOWS.md), [`LINUX.md`](../app/packaging/LINUX.md). Every merge on `main` that changes the
   app publishes an `app-v<version>` release (`publier-app` workflow). The builds are not signed.
-- **Playing the current build:** a project declares ``- **Play** : `<command>` `` in its `CLAUDE.md` bindings: a command relative to the repository, no `..`, never run through a shell (like a tool's `command` in `docs/tools.md`). The app's `jouer` channel (`app/src/play.ts`) makes a fresh worktree of the base branch's head at the `Worktrees` binding (a second launch replaces it), prepares it with the `Setup worktree` binding, runs `Play` in it and answers launched or failed with a one-line reason, plus the commit; the last launched commit per project is kept in `played.json` beside the projects file.
+- **Playing the current build:** a project declares ``- **Play** : `<command>` `` in its `CLAUDE.md` bindings: a command relative to the repository, no `..`, never run through a shell (like a tool's `command` in `docs/tools.md`). The app's `jouer` channel (`app/src/play.ts`) makes a fresh worktree of the base branch's head at the `Worktrees` binding (a second launch replaces it), prepares it with the `Setup worktree` binding, runs `Play` in it and answers launched or failed with a one-line reason, plus the commit; the last launched commit per project is kept in `played.json` beside the projects file. The chef launches it from the play-the-build card of the project's page (#6629, [TODO cards](todo-cards.md)), shown while the base branch has moved since that commit.
 - The installed app reads `~/.config/brigade/` as it is, takes the `PATH` of your login shell (to find `claude` and `gh`)
   and carries its station's runtime and its own `node` (`app/src/locations.ts`).
 

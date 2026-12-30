@@ -4,7 +4,7 @@ import { dirname, isAbsolute, join, resolve } from "node:path";
 
 export type Launch = { launched: true; commit: string } | { launched: false; reason: string; commit?: string };
 export type PlayedProject = { nom: string; dossier: string; base: string };
-export type Player = { launch(project: PlayedProject): Promise<Launch>; lastLaunched(name: string): string | null };
+export type Player = { launch(project: PlayedProject): Promise<Launch>; lastLaunched(name: string): string | null; committedAt(folder: string, commit: string): Promise<number | null> };
 type Step = { program: string; args: string[] };
 type Parsed = { step: Step } | { refused: string } | null;
 
@@ -104,5 +104,7 @@ export function playerInFile(options: { file: string; git?: string; graceMs?: nu
     return { launched: true, commit };
   }
 
-  return { launch, lastLaunched: (name) => readCommits(options.file)[name] ?? null };
+  const committedAt = (folder: string, commit: string) => run(git, ["show", "-s", "--format=%ct", commit], folder).then((seconds) => (Number.isFinite(Number(seconds)) ? Number(seconds) * 1000 : null), () => null);
+
+  return { launch, lastLaunched: (name) => readCommits(options.file)[name] ?? null, committedAt };
 }
