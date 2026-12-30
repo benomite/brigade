@@ -1,10 +1,12 @@
 import { readState, writeState } from "../shared/index.ts";
+import { runnerWait } from "./runner-wait.ts";
 import { type Issue, type PullRequest, type Gestures, parkForSupervisor } from "../kitchen/index.ts";
 
 type Counted = { head: string; jobs?: number[] };
-type Deps = { file: string; act: Gestures; log: (line: string) => void };
+type Deps = { file: string; waitFile: string; act: Gestures; now: () => number; log: (line: string) => void };
 
-export function ciTries({ file, act, log }: Deps) {
+export function ciTries({ file, waitFile, act, now, log }: Deps) {
+  const waitedFor = runnerWait({ file: waitFile, act, now, log });
   const read = (): Record<string, Counted | undefined> => readState(file, {}, log);
   const keep = (issue: number, counted: Counted) => writeState(file, { ...read(), [issue]: counted });
   async function park(issue: Issue, head: string, why: string, cause: string) {
@@ -13,6 +15,7 @@ export function ciTries({ file, act, log }: Deps) {
     log(`#${issue.number} parked for the supervisor — commit ${head.slice(0, 7)} delivered again, ${why}`);
   }
   return async function redTry(issue: Issue, pr: PullRequest, reason: string, details: () => Promise<string>, toCook: (details: string, counts: boolean) => Promise<void>): Promise<void> {
+    if (await waitedFor(issue, pr)) return;
     const head = pr.head, counted = read()[issue.number], logs = await act.failedLogs(pr.number).catch(() => []);
     if (logs.length > 0 && logs.every((one) => one.unlogged)) return toCook(await details(), false);
     if (head === undefined) return toCook(await details(), true);

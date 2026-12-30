@@ -68,7 +68,7 @@ export function openKitchen(options: KitchenOptions) {
     await act.labels(issue.number, counts ? [`try:${tries}`] : [], [LABELS.inPass, LABELS.taken, ...waiting, ...(counts ? old : [])]);
     log(`#${issue.number} sent back — ${reason}`);
   }
-  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), act, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log }), resumed: (() => unknown)[] = [];
+  const redTry = ciTries({ file: join(options.state, "ci-tries.json"), waitFile: join(options.state, "runner-waits.json"), act, now, log }), lostShell = lostShells({ file: join(options.state, "lost-shell.json"), act, log }), resumed: (() => unknown)[] = [];
   const managerRetry = managerRetries({ file: join(options.state, "manager-retries.json"), act, log });
   const commentsOf = async (n: number) => (await act.comments(n)).map((one) => one.body);
   const kept = keptDeliveries({ branchFor: (n) => branchFor(n), dir: join(options.state, "kept"), clone: options.clone, git, act, mask, log, toCook: (issue, reason) => sendBack(issue, reason, false), comments: commentsOf });

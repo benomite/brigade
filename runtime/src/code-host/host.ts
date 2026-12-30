@@ -1,6 +1,6 @@
 export type Run = { id: number; name: string; event: string; status: string; conclusion: string | null };
 import type { Failure, Result } from "./github/ci.ts";
-export type FailedJob = { name: string; conclusion?: string; url?: string; steps?: string; failures?: string; unlogged?: true; log: string };
+export type FailedJob = { name: string; conclusion?: string; url?: string; steps?: string; failures?: string; unlogged?: true; unstarted?: true; log: string };
 export type CodeHost = {
   createBranch(name: string, from: string): Promise<void>;
   openPr(ticket: number, base: string, title: string, report?: string, branch?: string): Promise<string>;
