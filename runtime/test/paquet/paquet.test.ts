@@ -395,10 +395,10 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
     ]);
   });
 
-  test("le retrait arrête la station et ses portes, sans toucher à son état", (t) => {
+  test("le retrait arrête la station, son port de terminal et ses portes, sans toucher à son état", (t) => {
     const systeme = doublures(t, { systemctl: "" });
     assert.equal(jouer(join(PAQUET, "debian/prerm"), ["remove"], systeme.env).code, 0);
-    assert.deepEqual(systeme.appels(), ["systemctl stop brigade-station.service brigade-station-porte.service"]);
+    assert.deepEqual(systeme.appels(), ["systemctl stop brigade-station.service brigade-station-terminal.socket brigade-station-porte.service"]);
   });
 
   test("une mise à jour n'arrête pas la station avant de poser le nouveau code", (t) => {

@@ -10,6 +10,7 @@ export type Command = { command: string; args: string[]; env: NodeJS.ProcessEnv 
 export type TerminalOptions = {
   certificate: Pick<Certificate, "key" | "cert">;
   port: number;
+  inheritedFd?: number;
   served: () => string[];
   stationAccount: () => Promise<number>;
   accountOfToken: (token: string) => Promise<number | null>;
@@ -134,7 +135,7 @@ export function terminalServer(options: TerminalOptions) {
   return {
     listen: () => new Promise<number>((done, failed) => {
       server.once("error", failed);
-      server.listen(options.port, () => { server.off("error", failed); done((server.address() as { port: number }).port); });
+      server.listen(options.inheritedFd === undefined ? { port: options.port } : { fd: options.inheritedFd }, () => { server.off("error", failed); done((server.address() as { port: number }).port); });
     }),
     close: () => new Promise<void>((done) => {
       for (const session of [...sessions.values()]) session.replace();

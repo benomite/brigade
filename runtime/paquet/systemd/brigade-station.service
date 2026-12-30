@@ -18,6 +18,10 @@ Wants=brigade-station-mise-a-jour.timer
 # travail que quand la sienne est ouverte (brigade-station-porte.service).
 Wants=brigade-station-porte.service
 After=brigade-station-porte.service
+# Son port de terminal, la seule entrée : la socket l'écoute hors du filtre
+# ci-dessous et la passe à la station (brigade-station-terminal.socket).
+Wants=brigade-station-terminal.socket
+After=brigade-station-terminal.socket
 
 [Service]
 Type=simple
