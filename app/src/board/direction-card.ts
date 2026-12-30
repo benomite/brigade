@@ -53,7 +53,7 @@ export function kitchenHasNoWork(board: KitchenBoard | undefined): boolean {
 const decode = (content: string) => new TextDecoder().decode(Uint8Array.from(atob(content), (sign) => sign.charCodeAt(0)));
 // A file of the repository as text; null when it cannot be read (never a throw).
 export type ReadFile = (path: string) => Promise<{ status: number; data: unknown }>;
-async function textOf(read: ReadFile, path: string): Promise<string | null> {
+export async function textOf(read: ReadFile, path: string): Promise<string | null> {
   try {
     const answer = await read(path);
     const content = answer.status === 200 && typeof answer.data === "object" && answer.data !== null ? (answer.data as { content?: unknown }).content : undefined;

@@ -11,6 +11,14 @@
 :is(#rail, #tous) .avis-du-todo:not([data-autres]) .entree-du-todo:not([data-plie]) ~ .entree-du-todo:not([data-plie]) { display: none; }
 :is(#rail, #tous) .avis-du-todo .ligne-du-todo { font-weight: 600; color: var(--rouge-clair); }
 #rail .avis-du-todo.carte-de-direction { background: var(--human); color: var(--human-ink); }
+#rail .avis-du-todo.carte-de-jeu { background: var(--human); color: var(--human-ink); align-items: stretch; --recommande-fond: var(--human-ink); --recommande-trait: var(--human-ink); --recommande-texte: var(--human); }
+#rail .avis-du-todo.carte-de-jeu p { margin: 0; overflow-wrap: anywhere; }
+#rail .avis-du-todo.carte-de-jeu p.question { font-weight: 600; }
+#rail .avis-du-todo.carte-de-jeu .indice { opacity: 0.7; }
+#rail .avis-du-todo.carte-de-jeu .lancement { display: flex; flex-wrap: wrap; align-items: center; gap: var(--pas-2); }
+#rail .avis-du-todo.carte-de-jeu .refus { color: var(--rouge); border-left: 3px solid var(--rouge); padding-left: var(--pas-2); }
+#rail .avis-du-todo.carte-de-jeu textarea { width: 100%; box-sizing: border-box; }
+#rail .avis-du-todo.carte-de-jeu [data-bouton]:not([data-bouton="recommande"]) { color: var(--human-ink); background: transparent; border-color: var(--human-ink); }
 #rail .avis-du-todo.carte-de-direction p.question { margin: 0; font-weight: 600; overflow-wrap: anywhere; }
 :is(#rail, #tous) .todo-du-rail .tete-du-todo { flex: none; align-self: center; font-weight: 600; color: var(--rouge-clair); }
 :is(#rail, #tous) .todo-du-rail .entrees-du-todo { flex: 1 1 0; display: flex; flex-direction: column; gap: var(--pas-2); margin: 0; padding: 0; list-style: none; }

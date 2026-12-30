@@ -103,7 +103,7 @@ test("on opening a project, the row is not scrolled to the column of a large car
     itselfLit: () => true, markRead: () => undefined, closeCard: () => undefined, openOne: () => undefined, phoneSeen: () => undefined, setCooking: () => undefined,
     renderCardOfOthers: () => new Fake("li"), readOnlyOf: () => undefined, unfoldsOf: () => new Set(), foldsOfTodo: new Map(), followBoardCard: () => undefined, freshness: () => [], signStale: () => [],
     opinionOfRepository: () => undefined, setTheCardsResolved: () => [], othersUnfolded: new Set(), draftsOfLooks: new Map(),
-    readTheFacts: () => undefined, narrow: () => false, panelAFicher: () => true, brigade: {}, answersHeld: { answers: new Map(), drafts: new Map(), questions: new Map() }, requestOfDirection: () => undefined, askDirection: () => undefined,
+    readTheFacts: () => undefined, narrow: () => false, panelAFicher: () => true, brigade: {}, answersHeld: { answers: new Map(), drafts: new Map(), questions: new Map() }, requestOfDirection: () => undefined, askDirection: () => undefined, playOf: () => undefined,
   };
   // Every column is laid 248px after the one before it, as the browser does.
   const measure = Fake.prototype.getBoundingClientRect;
