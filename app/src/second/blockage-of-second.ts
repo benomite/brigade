@@ -40,7 +40,7 @@ export function blockage(entry: { prompt?: string }, target: Target, views: stri
   return hookOutput(contextOfBlockage(entry.prompt, vue));
 }
 
-// Joué par `claude` : `node blockage-of-second.ts <nom>`, le message du chef sur l'entrée standard. Le crochet sort
+// Joué par le moteur : `node blockage-of-second.ts <nom> [station]`, le message du chef sur l'entrée standard. Le crochet sort
 // toujours en 0 et ne bloque jamais la session ; ce qui échoue ne rend rien.
 if (import.meta.main) {
   try {

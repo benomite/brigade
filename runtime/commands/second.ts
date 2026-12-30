@@ -24,6 +24,10 @@ const CANNOT_START = 1;
 
 export async function startTheSecond(start: Start): Promise<number> {
   const say = start.say ?? console.error;
+  if (start.stationDir === "") {
+    say("second: BRIGADE_STATION_DIR is not set — run this as the station's account (user brigade on a Linux station) with the station's environment, so the command finds the projects the station serves and its engine and gh logins");
+    return CALLED_WRONG;
+  }
   const served = projectsOfTheKitchen(start.stationDir);
   const project = served.find((one) => one.name === start.project);
   if (project === undefined) {

@@ -1,11 +1,10 @@
 // Le crochet du second pour une question de blocage (blockage-of-second.ts), tel que les réglages du lancement
-// de l'onglet Second le déclarent (launch.ts, `--settings`) : `node blockage-of-second.ts <nom>` à chaque message du
-// chef (`UserPromptSubmit`). Comme hook-of-the-file.ts, ce module ne lit rien : seul Node s'y importe.
+// de l'onglet Second ou d'une station le déclarent (launch.ts, `--settings`) : `node blockage-of-second.ts <nom> [station]` à
+// chaque message du chef (`UserPromptSubmit`). Comme hook-of-the-file.ts, ce module ne lit rien : seul Node s'y importe.
 import { join, sep } from "node:path";
 import { cite1, type Target } from "./hook-of-the-file.ts";
 import type { Hooks } from "./launch.ts";
 
-// Le second d'une station : l'argument qui dit au crochet que la vue du projet, que seule l'app écrit, peut ne pas être là.
 export const STATION_MARK = "station";
 
 // La vue ne lit qu'un fichier du poste.

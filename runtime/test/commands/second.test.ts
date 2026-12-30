@@ -124,6 +124,13 @@ describe("a station runs the second of a project it serves", { skip: SKIP }, () 
     assert.deepEqual(said, ["second: elsewhere is not a project this station serves — it serves mirrorlab"]);
   });
 
+  test("a station directory that is not set is refused with a sentence that names it", async () => {
+    const said: string[] = [];
+    const code = await startTheSecond({ stationDir: "", project: "mirrorlab", env: {}, home: "/nowhere", node: process.execPath, say: (line) => said.push(line) });
+    assert.equal(code, 2);
+    assert.match(said.join("\n"), /BRIGADE_STATION_DIR is not set/);
+  });
+
   test("a project on Codex gets its second on Codex, with the same role", async (t) => {
     const { start, bin } = station(t, { engine: "codex" });
     const { code, launched } = await start("mirrorlab");

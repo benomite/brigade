@@ -239,7 +239,40 @@ the terminal of the station:
 /usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/second.ts <project>
 ```
 
-`<project>` is the project's name in `/var/lib/brigade/kitchen/projects`. The second starts in the project's checkout on the station, with
+Run it as the station's account (`brigade` on a Linux station, the account that logged the station in on macOS and Windows) and with the service's environment: `BRIGADE_STATION_DIR` (`/var/lib/brigade`; the command refuses to start without it and says so), `BRIGADE_STATION_SETTINGS` and the engine's token file (`/etc/brigade/jeton.env`, `codex.env` on Codex), so that it finds the station's engine and `gh` logins. For example `sudo -u brigade env BRIGADE_STATION_DIR=/var/lib/brigade BRIGADE_STATION_SETTINGS=/var/lib/brigade/station-reglages.json <the command above>`. `<project>` is the project's name in `/var/lib/brigade/kitchen/projects`, `<ticket>` the ticket whose delivery is replayed (its branch
+`cook/<ticket>`, or the `<branch>` given, `epic/<n>` for an epic). Run as root, it runs itself again under `systemd-run` with
+what `systemctl cat brigade-station.service` gives the service (its user, environment, network rules, `/tmp` and folders), so it draws
+in the very conditions of the pass; run as any other user it runs as it is, on the station `BRIGADE_STATION_DIR` names (a cook of
+Brigade replays a proof on a station of its own this way, as `runtime/test/design/proof-replay.test.ts` does). It takes the tool of
+the review that covers the delivery's files from the base (`.brigade/kitchen.json`, `.brigade/tools.json`), draws the base and the
+delivery with the station's own proof chain (`launch/proof-run.ts`: the enclosure, the project's gate, the base's
+`worktree-setup.sh`, which alone prepares the folder) in folders of its own, `<worktrees>/replay/`, never the pass's,
+removed after, and prints one line a side:
+
+```
+The proof of cook/42 on main, replayed on this station as the pass makes it:
+- base 1a2b3c4d5e6f: 110 screens
+- delivery 9f8e7d6c5b4a: failed at its setup step: preparing the folder failed: the project's worktree setup exited with 1 [...]: ...
+```
+
+A side says its number of screens (and `no display` with the tool's reason, when it wrote `no-display.txt`), or the step it broke at
+(`setup`, `dependencies`, `modules`, `display`, `fonts`, `output` for what it wrote, `tool`) and what was said. It exits 0 when both
+sides drew, 1 when one did not or no review of the delivery names a declared tool, 2 when it was called wrong. It runs beside the
+kitchen's proofs, never in their queue: on a loaded box both take longer. It is no part of the kitchen (nothing in `runtime/src` runs
+it), so it lives in `runtime/commands/`, which the station package carries beside `src/`.
+
+## Running a project's second on the station
+
+A station runs the second of a project it serves (#6669), the same one as the computer's Second tab: the role `app/src/second/role.md`,
+the hooks that give it the project's queue, the parking command, the kitchen's gestures and the blockage question
+(`app/src/second/hooks-of-second.ts`), and the engine the station's settings name (`app/src/engine/`), Claude or Codex. One command, in
+the terminal of the station:
+
+```bash
+/usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/second.ts <project>
+```
+
+Run it as the station's account, `brigade` on a Linux station (`sudo -u brigade env BRIGADE_STATION_DIR=/var/lib/brigade BRIGADE_STATION_SETTINGS=/var/lib/brigade/station-reglages.json set -a; . /etc/brigade/jeton.env ...` is the service's own environment; on macOS and Windows, the account that logged the station in), with the same environment as the service: `BRIGADE_STATION_DIR` (the command refuses to start without it and says so), the engine's token file `/etc/brigade/jeton.env` (or `codex.env` for Codex) and `BRIGADE_STATION_SETTINGS`, so it finds the engine and `gh` logins of the station. `<project>` is the project's name in `/var/lib/brigade/kitchen/projects`. The second starts in the project's checkout on the station, with
 the station's `gh` and engine login, and takes the checkout's last thread back as the computer's tab does (a new session when the engine
 refuses to resume). The command exits with the engine's own code, 2 when it was called wrong or the station does not serve the project (it
 names it), and 1 when the project's `engines` do not allow the station's engine, or when a tool the second needs is missing or not logged in
