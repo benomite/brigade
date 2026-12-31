@@ -21,6 +21,16 @@ test("la première page du README dit ce que fait Brigade et mène à la licence
   assert.match(premiere, /!\[[^\]]*\]\(docs\/captures\/[^)]+\.png\)/);
 });
 
+test("every local image of the README points to a file that exists", () => {
+  const texte = readFileSync(join(ROOT, "README.md"), "utf8");
+  const images = [
+    ...[...texte.matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]+)"/g)].map((m) => m[1]!),
+    ...[...texte.matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)/g)].map((m) => m[1]!),
+  ].filter((chemin) => !/^(https?:|data:)/.test(chemin));
+  assert.ok(images.length > 0, "the README has no local image");
+  for (const chemin of images) assert.ok(existsSync(resolve(ROOT, chemin)), `README.md: missing image ${chemin}`);
+});
+
 const ancre = (titre: string): string =>
   titre.trim().toLowerCase().replace(/[`*_]/g, "").replace(/[^\p{L}\p{N}\s-]/gu, "").replace(/\s/g, "-");
 
