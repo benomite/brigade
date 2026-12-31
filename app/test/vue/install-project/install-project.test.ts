@@ -11,6 +11,8 @@ import type { SeenOfStations } from "../../../src/stations/stations.ts";
 import type { Terminal } from "../../../src/terminals.ts";
 import { CLOSE, NOBODY, LATER, setTheRequestOfStation, QUESTION, SERVED_HERE, SERVED_BY, holdTheRequestsOfStation } from "../../../src/vue/install-project/install-project.js";
 import { HERE, type Choice } from "../../../src/vue/stations/choice.js";
+import { ADD_A_SERVER, INSTALL_COMMAND } from "../../../src/vue/components/add-server/add-server.js";
+import { COPY } from "../../../src/vue/components/card/todo-action.js";
 import { Fake, playTheVue, type Played, type Answers, repos } from "../../helpers/false-vue.ts";
 
 const doc = { createElement: (balise: string) => new Fake(balise) };
@@ -80,7 +82,7 @@ describe("ce que la page dit", () => {
   ];
   const actions = () => {
     const facts: string[] = [];
-    return { faits: facts, choisir: (oneOf: Choice) => void facts.push(`choisir ${oneOf.cle}`), ecarter: () => void facts.push("ecarter"), fermer: () => void facts.push("fermer") };
+    return { faits: facts, choisir: (oneOf: Choice) => void facts.push(`choisir ${oneOf.cle}`), ecarter: () => void facts.push("ecarter"), fermer: () => void facts.push("fermer"), basculerServeur: (opened: boolean) => void facts.push(`serveur ${opened}`), copier: () => undefined };
   };
 
   test("la question, sa raison, un bouton par machine — cet ordinateur en tête — et « not now »", () => {
@@ -88,7 +90,7 @@ describe("ce que la page dit", () => {
     const card = set(doc, { depot: REPOSITORY, etat: { etape: "question" }, choix: choice }, g);
     assert.equal(card.dessous("h2")[0]?.textContent, QUESTION(REPOSITORY));
     assert.ok(card.dessous("p").some(({ textContent }) => textContent === NOBODY(REPOSITORY)));
-    assert.deepEqual(buttons(card), ["this computer", "parade-box", LATER]);
+    assert.deepEqual(buttons(card), ["this computer", "parade-box", LATER, COPY]);
     button(card, "this computer").click();
     button(card, LATER).click();
     assert.deepEqual(g.faits, [`choisir ${HERE}`, "ecarter"]);
@@ -96,10 +98,21 @@ describe("ce que la page dit", () => {
 
   test("un choix qui s'écrit grise les boutons ; refusé, une ligne, les boutons rendus", () => {
     const inProgress = set(doc, { depot: REPOSITORY, etat: { etape: "enCours", cle: HERE }, choix: choice }, actions());
-    assert.ok(inProgress.dessous("button").filter(({ className }) => className !== "aide").every(({ disabled }) => disabled === true));
+    assert.ok(inProgress.dessous("button").filter(({ className }) => className !== "aide" && className !== "geste-copie").every(({ disabled }) => disabled === true));
     const refusal = set(doc, { depot: REPOSITORY, etat: { etape: "refus", ligne: "nothing was written: the list cannot be read", detail: "EACCES" }, choix: choice }, actions());
     assert.ok(refusal.descendants().some(({ textContent }) => textContent === "nothing was written: the list cannot be read"));
     assert.equal(button(refusal, "this computer").disabled, false);
+  });
+
+  test("under the choices, « Add a server » folds the one line that installs a station, with its copy button (#6707)", () => {
+    const g = actions();
+    const card = set(doc, { depot: REPOSITORY, etat: { etape: "question" }, choix: choice }, g);
+    const fold = card.dessous("details").find(({ className }) => className.includes("ajout-de-serveur")) ?? assert.fail("no « Add a server »");
+    assert.equal(fold.open, false);
+    assert.equal(fold.dessous("strong")[0]?.textContent, ADD_A_SERVER);
+    assert.equal(fold.dessous("pre")[0]?.textContent, INSTALL_COMMAND);
+    assert.ok(card.children.indexOf(fold) > card.children.findIndex(({ className }) => className === "gestes"), "it comes under the choices");
+    assert.equal(set(doc, { depot: REPOSITORY, etat: { etape: "question" }, choix: choice, ajoutDeServeur: true }, g).dessous("details")[0]?.open, true, "opened, it stays open when the page is drawn again");
   });
 
   test("servi : une phrase — cet ordinateur, dans les deux minutes ; une station du compte ; une station hors ligne — et « close »", () => {

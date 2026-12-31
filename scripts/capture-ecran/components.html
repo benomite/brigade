@@ -19,6 +19,7 @@
     <link rel="stylesheet" href="/src/vue/components/hover/hover.css" />
     <link rel="stylesheet" href="/src/vue/components/action-button/action-button.css" />
     <link rel="stylesheet" href="/src/vue/components/folded/folded.css" />
+    <link rel="stylesheet" href="/src/vue/components/add-server/add-server.css" />
     <link rel="stylesheet" href="/src/vue/vue.css" />
     <style>
       body { background: var(--surface-page); display: block; height: auto; padding: 24px; overflow: visible; }
@@ -36,6 +37,7 @@
     <h1>Components</h1>
     <div id="components">
       <section data-component="action-button"><h2>action-button</h2></section>
+      <section data-component="add-server"><h2>add-server</h2></section>
       <section data-component="button"><h2>button</h2></section>
       <section data-component="card"><h2>card</h2></section>
       <section data-component="confirmation"><h2>confirmation</h2></section>
@@ -54,6 +56,7 @@
     </div>
     <script type="module">
       import { buttonAction } from "/src/vue/components/action-button/action-button.js";
+      import { addServer } from "/src/vue/components/add-server/add-server.js";
       import { created } from "/src/vue/components/element/element.js";
       import { folded } from "/src/vue/components/folded/folded.js";
       import { hover } from "/src/vue/components/hover/hover.js";
@@ -106,6 +109,8 @@
         rail.append(element);
         return rail;
       };
+      show("add-server", "closed", inRail(addServer(document, { ouvert: false, basculer: none, copier: none })));
+      show("add-server", "open", inRail(addServer(document, { ouvert: true, basculer: none, copier: none })));
       show("folded", "closed", inRail(folded(document, { titre: "History", resume: "3 entries" }, [created(document, "p", "The first entry.")])));
       show("folded", "open", inRail(folded(document, { titre: "History", resume: "3 entries", ouvert: true }, [created(document, "p", "The first entry.")])));
 

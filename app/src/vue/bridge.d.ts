@@ -74,6 +74,8 @@ export type Bridge = {
   changerLeSavoir(project: string, change: import("./know-how/know-how-github.ts").ChangeOfKnowledge): Promise<import("./know-how/know-how-github.ts").RenderedOfKnowledge>;
   projetsServis?(): Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed | undefined>;
   servirUnProjet?(repository: string, served: boolean): Promise<import("./projects-served/projects-served.js").ReadOfProjectsServed>;
+  cuireSurUneStation?(project: string, station: string): Promise<import("../stations/stations.ts").Asked>;
+  moteursDuProjet?(project: string): Promise<string[] | null>;
   noterEtape?(step: "demo-offered" | "add-project-opened"): Promise<void>;
   creerLaDemo?(): Promise<import("./demo/demo.js").Created>;
   suivreLaDemo?(repository: string, issue: number): Promise<Followed>;

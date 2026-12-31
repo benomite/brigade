@@ -40,3 +40,22 @@ describe("le choix de station, une seule pièce (#3195)", () => {
     assert.equal(choice[2]?.absente, "Offline for 22 min: switch nas on, or start its brigade-station service there: it starts with the machine");
   });
 });
+
+describe("the stations of the account in « Who cooks <project>? » (#6707)", () => {
+  const server = { ...vue("gserver", "server", "en-ligne", "Linux 6.1.0"), projets: ["cantine"] };
+  const cooking = { ...vue("gbox", "box", "en-ligne", "Linux 6.1.0"), projets: ["parade"] };
+  test("a station that already cooks the project is not offered again; with no « this computer », the first station offered is recommended, else the server the project is set to cook on", () => {
+    const stations = [cooking, server, vue("gpc", "pc", "en-ligne", "Windows 11")];
+    assert.deepEqual(choiceOfStation({ ici: false, projet: "parade", depot: "o/parade", stations }).map(({ nom: name, recommande: recommended }) => [name, recommended]), [["server", true], ["pc", false]]);
+    assert.deepEqual(choiceOfStation({ ici: true, projet: "parade", depot: "o/parade", stations }).map(({ nom: name, recommande: recommended }) => [name, recommended]), [["this computer", true], ["server", false], ["pc", false]]);
+    assert.deepEqual(choiceOfStation({ ici: true, serveur: "pc", projet: "parade", depot: "o/parade", stations }).map(({ nom: name, recommande: recommended }) => [name, recommended]), [["this computer", false], ["server", false], ["pc", true]]);
+  });
+
+  test("a station that cannot take it keeps its line, its button disabled and its reason beside it", () => {
+    const choice = choiceOfStation({ ici: false, projet: "parade", depot: "o/parade", stations: [{ ...server, refusals: [{ repo: "o/parade", reason: "it cannot read o/parade" }] }] });
+    assert.deepEqual(choice, [{ cle: "gserver", nom: "server", horsLigne: false, recommande: false, refus: "it cannot read o/parade" }]);
+    const [list] = setTheChoice(doc as never, { choix: choice }, () => {}) as unknown as Fake[];
+    assert.equal(list?.dessous("button")[0]?.disabled, true);
+    assert.equal(list?.dessous("span").find(({ className }) => className === "dit")?.textContent, "it cannot read o/parade");
+  });
+});

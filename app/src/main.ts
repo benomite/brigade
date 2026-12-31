@@ -108,7 +108,8 @@ import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch
 import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
 import { ticketStoreOfFolder } from "./second/card/store.ts";
 import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
-import { servedHere, probesOfThisMachine, serveHere, stopServingHere } from "./serve-here.ts";
+import { canNameAKitchen, servedHere, probesOfThisMachine, serveHere, stopServingHere } from "./serve-here.ts";
+import { enginesDeclaredBy } from "./engine/allowed.ts";
 import { titleOf } from "./question.ts";
 import { openTurns } from "./input.ts";
 import { holdRemovals, type WhereServed } from "./removal.ts";
@@ -721,8 +722,23 @@ async function serveThisHere(repository: unknown) {
     lendSignIn: () => (known?.code === "gitlab" ? lendTheGitLabSignInToGit({ git, glab: glabHere, env: process.env }) : lendTheSignInToGit({ git, gh: ghHere, env: process.env })),
   });
 }
-ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) =>
-  served !== true && role.role === "station" ? { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" } : serveThisHere(repository));
+ipcMain.handle("servirUnProjet", async (_, repository: unknown, served: unknown) => {
+  if (served !== true && role.role === "station") return { refus: "a project is given back to the box from its own Stations tab, not from this computer's list" };
+  const rendered = await serveThisHere(repository);
+  if ("depots" in rendered && typeof repository === "string") void stations.withdrawWanted(repository.trim()).catch(() => undefined);
+  return rendered;
+});
+ipcMain.handle("cuireSurUneStation", async (_, name: unknown, to: unknown) => {
+  const aims = knownOne(name);
+  if (aims === undefined) return gone(name);
+  if (!canNameAKitchen(aims.nom)) return { refus: `“${aims.nom}” cannot name a project's folder on a station` };
+  return stations.askToCook(String(to), { name: aims.nom, repo: await repositoryOfProject(aims), host: aims.code === "gitlab" ? "gitlab" : "github", ...(aims.ticketsDepot === undefined ? {} : { tickets: aims.ticketsDepot }), requestedAt: new Date().toISOString() });
+});
+ipcMain.handle("moteursDuProjet", (_, name: unknown) => {
+  const aims = knownOne(name);
+  const declared = aims === undefined ? { engines: undefined } : enginesDeclaredBy(aims.dossier);
+  return "malformed" in declared ? [] : (declared.engines ?? null);
+});
 const migration = holdTheMigration({
   list: sharedList({ transport: transportOfGh({ gh: ghHere, delayMs: 30_000 }), now: Date.now, quotaPause: () => false }),
   call: callGitHub,

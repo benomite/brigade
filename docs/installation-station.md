@@ -61,7 +61,8 @@ brigade : tout ce qu'elle demande au système vient avec son paquet : sa vie cou
 
 **`active (running)`: the station is installed.** It runs the kitchen (`runtime/src/kitchen/main.ts`), it
 will restart with the machine, and it waits for its projects: one line each in
-`/var/lib/brigade/kitchen/projects` ([`runtime/README.md`](runtime/README.md#declaring-a-project)).
+`/var/lib/brigade/kitchen/projects` ([`runtime/README.md`](runtime/README.md#declaring-a-project)), which it writes
+itself when the app's `Who cooks <project>?` chooses it.
 
 ### The GitHub connection
 

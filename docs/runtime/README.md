@@ -58,6 +58,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `update/` | The station's update (`main.ts`), and the kitchen saying it is in service |
 | `max-connection/` | The installer's Max connection of the station's account (`connect-cli.ts`) |
 | `account/` | What a station publishes of itself on its account |
+| `wanted/` | The projects the app asks of the station in its gist: cloned, their line added, or refused with the reason it publishes |
 | `terminal/` | The station's encrypted terminal for the phone: its certificate, the WebSocket at `/second/<project>`, the check of the caller's GitHub account, and the `terminal.json` the station publishes |
 | `stations/` | The stations a project allows (`.brigade/kitchen.json`), and the reason an agent of it does not start on another |
 | `runner-wait/` | A PR job that never started because no runner was acquired: no try counted, no cook sent, its jobs run again with a growing delay |
@@ -104,6 +105,14 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
 <name> <owner/repo> <base> [PLACES=<n>] [CLONE=<path>] [TICKETS=<project>]
 ```
 
+- The app's `Who cooks <project>?` writes the line itself: choosing a station puts the project in that station's gist
+  (`brigade-wanted.json`: name, repository, code host, tickets' repository, the instant asked), which the station reads at each
+  turn under its ETag (`account/github/own-gist-file.ts`). It clones the repository from its code host into
+  `<BRIGADE_STATION_DIR>/<name>/depot` (beside it first, so a failed clone leaves nothing), takes its default branch as the base,
+  and adds the line; a request it took is never taken again, so a line removed by hand stays removed until the app asks again. What
+  it cannot take (a repository it cannot read, a name or a folder another project holds) it publishes in
+  `brigade-wanted-refusals.json` with its reason, and tries again five minutes later (`wanted/`). Nothing of the request reaches an
+  agent but the line's checked words.
 - `PLACES` is the number of cooks at once (4 by default).
 - `CLONE` points at an existing clone; without it, the clone is `<BRIGADE_STATION_DIR>/<name>/depot`.
 - The project's state and its agents' runs go to `<BRIGADE_STATION_DIR>/kitchen/<name>/`. Its worktrees go beside its clone, on every platform: `<dirname of CLONE>/.brigade-worktrees/<name>/`, never under `BRIGADE_STATION_DIR` (on macOS the sandbox forbids a cook that folder, so it could not write in its worktree there).

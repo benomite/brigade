@@ -126,7 +126,11 @@ gestures of each service: [`seams.md`](seams.md)).
 
 The project's page asks `Who cooks <owner/repo>?`. Click **this computer**: the project's line is
 written into this computer's kitchen, which cooks it. Only a Mac cooks, with its sandbox and a
-recent Claude Code; when this computer cannot, the page says why in one sentence.
+recent Claude Code; when this computer cannot, the page says why in one sentence. Every station of
+your account that is online is offered too, by its name: one click asks it, it clones the repository
+and adds the project's line itself, and within a minute the Stations tab says `Cooked by <station> · online`.
+A station that cannot take the project (its engine is not one the project allows, it cannot read the
+repository) is shown with its reason instead.
 
 **Add a server**, under the choices, shows one line to paste in a terminal on an always-on server,
 with **copy** ([`installation-station.md`](installation-station.md)). The same **Add a server** is on
