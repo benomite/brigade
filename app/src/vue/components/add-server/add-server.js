@@ -8,9 +8,9 @@ import { blockOfAction } from "../card/todo-action.js";
 
 export const ADD_A_SERVER = "Add a server";
 export const INSTALL_COMMAND = "curl -fsSL https://github.com/benomite/brigade/releases/download/station/installer-station.sh | sh";
-export const WHAT_IT_ADDS = "a station on an always-on machine";
-export const WHERE_TO_RUN = "paste this line in a terminal on an always-on Linux server or Mac, then sign it in to this same GitHub account:";
-export const ONCE_INSTALLED = "Once it is installed, it shows here within a minute, and one click makes it cook this project.";
+const WHAT_IT_ADDS = "a station on an always-on machine";
+const WHERE_TO_RUN = "paste this line in a terminal on an always-on Linux server or Mac, then sign it in to this same GitHub account:";
+const ONCE_INSTALLED = "Once it is installed, it shows here within a minute, and one click makes it cook this project.";
 
 /**
  * @param {Fabrique} doc

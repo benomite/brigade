@@ -110,7 +110,7 @@ One line per project in `<BRIGADE_STATION_DIR>/kitchen/projects`, read again at 
   turn under its ETag (`account/github/own-gist-file.ts`). It clones the repository from its code host into
   `<BRIGADE_STATION_DIR>/<name>/depot` (beside it first, so a failed clone leaves nothing), takes its default branch as the base,
   and adds the line; a request it took is never taken again, so a line removed by hand stays removed until the app asks again. What
-  it cannot take (a repository it cannot read, a name or a folder another project holds) it publishes in
+  it cannot take (a repository it cannot read, a name or a folder another project or the station itself holds) it publishes in
   `brigade-wanted-refusals.json` with its reason, and tries again five minutes later (`wanted/`). Nothing of the request reaches an
   agent but the line's checked words.
 - `PLACES` is the number of cooks at once (4 by default).

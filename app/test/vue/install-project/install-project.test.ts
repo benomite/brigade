@@ -108,11 +108,12 @@ describe("ce que la page dit", () => {
     const g = actions();
     const card = set(doc, { depot: REPOSITORY, etat: { etape: "question" }, choix: choice }, g);
     const fold = card.dessous("details").find(({ className }) => className.includes("ajout-de-serveur")) ?? assert.fail("no « Add a server »");
-    assert.equal(fold.open, false);
+    const opened = (pose: Fake | undefined) => (pose as unknown as { open?: boolean } | undefined)?.open;
+    assert.equal(opened(fold), false);
     assert.equal(fold.dessous("strong")[0]?.textContent, ADD_A_SERVER);
     assert.equal(fold.dessous("pre")[0]?.textContent, INSTALL_COMMAND);
     assert.ok(card.children.indexOf(fold) > card.children.findIndex(({ className }) => className === "gestes"), "it comes under the choices");
-    assert.equal(set(doc, { depot: REPOSITORY, etat: { etape: "question" }, choix: choice, ajoutDeServeur: true }, g).dessous("details")[0]?.open, true, "opened, it stays open when the page is drawn again");
+    assert.equal(opened(set(doc, { depot: REPOSITORY, etat: { etape: "question" }, choix: choice, ajoutDeServeur: true }, g).dessous("details")[0]), true, "opened, it stays open when the page is drawn again");
   });
 
   test("servi : une phrase — cet ordinateur, dans les deux minutes ; une station du compte ; une station hors ligne — et « close »", () => {

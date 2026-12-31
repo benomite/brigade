@@ -354,8 +354,8 @@ read-only: its engine is chosen on that machine (`station-reglages.json`). An en
 (Codex on macOS, or with a missing or old CLI: `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
 names it, and, when the file already names it, the card says `nothing cooks here` with the missing safeguard instead of `engine: Codex`.
 `Move to another station` is offered but refused: the runtime no longer carries a move (#4712).
-**`Who cooks <project>?`** offers `this computer` and, by name, every station of the account that is online and does not
-cook it yet; a phone is never offered. A station that cannot take the project keeps its line, its button disabled, with its
+**`Who cooks <project>?`** offers `this computer` and, while no station cooks the project, by name every station of the account
+that is online; a phone is never offered. A station that cannot take the project keeps its line, its button disabled, with its
 reason beside it: its engine (the `moteur` of its gist) is not one the project's `engines` allows, or it said it cannot take it
 (it cannot read the repository, its folder holds another one…). Choosing a station writes the project (its name, repository,
 code host and tickets' repository, never a path or a command) into that station's gist, `brigade-wanted.json`

@@ -89,7 +89,7 @@ export function holdTheStationsTab(env) {
     if (!reading && env.theMove.now?.projet === project.nom && or !== undefined) {
       choice = { titre: OR_DISPLACE(project.nom, or.ici && or.nom === "" ? env.workstation().nom : or.nom), choix: moveChoice, deplacement: true, ...(env.theMove.now.vers === undefined ? {} : { enCours: env.theMove.now.vers }) };
     } else if (!reading && addition !== undefined && stateOfTheAddition.ouvert) {
-      const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom, projet: project.nom, depot: addition.donnees.depot, stations: env.stationsViews()?.stations ?? [], locale, moteurs: addition.donnees.moteurs });
+      const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom, projet: project.nom, depot: addition.donnees.depot, stations: servingOnes.length > 0 ? [] : (env.stationsViews()?.stations ?? []), locale, moteurs: addition.donnees.moteurs });
       choice = { titre: servingOnes.length > 0 ? WHO_OF_OTHER(project.nom) : WHO_COOKED_TAB(project.nom), choix: offered, deplacement: false, ...(stateOfTheAddition.enCours === undefined ? {} : { enCours: stateOfTheAddition.enCours }), ...(stateOfTheAddition.refus === undefined ? {} : { refus: stateOfTheAddition.refus }) };
     }
     const quota = env.tableauOf(project.nom)?.quotaGithub;

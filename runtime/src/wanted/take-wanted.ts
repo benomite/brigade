@@ -1,4 +1,4 @@
-import { existsSync, mkdirSync, renameSync, rmSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { cloneUrlOf } from "../code-host/index.ts";
 import { execFile, gitLimits, projectsFile, projectsOfTheKitchen, readJson, readText, strict, writeState, writeWhole, type KitchenProject } from "../shared/index.ts";
@@ -32,6 +32,7 @@ export function wantedProjects(options: Options) {
       return sameRepo(withoutGit(origin), withoutGit(url)) ? clone : { refused: `${clone} already holds something else than ${project.repo}: move it away, then choose this station again` };
     }
     const aside = join(folder, "depot.taking");
+    if (existsSync(folder) && readdirSync(folder).some((entry) => entry !== "depot.taking")) return { refused: `${folder} already holds something else than ${project.repo}: choose this station again under another name` };
     rmSync(aside, { recursive: true, force: true });
     mkdirSync(folder, { recursive: true });
     try {

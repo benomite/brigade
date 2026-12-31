@@ -131,3 +131,14 @@ test("the request is read field by field: a name, a path or a code host it canno
   assert.deepEqual(parseWanted(JSON.stringify({ brigade: "other", projects: [good] })), []);
   assert.deepEqual(parseWanted(undefined), []);
 });
+
+test("a name that is a folder of the station itself, its kitchen for one, is refused: nothing is cloned into it (#6707)", async (t) => {
+  const one = aStation(t);
+  mkdirSync(join(one.root, "kitchen"), { recursive: true });
+  writeFileSync(join(one.root, "kitchen", "projects"), "");
+  one.ask({ name: "kitchen", repo: "owner/app", host: "github", requestedAt: AT });
+  await one.station.take();
+  assert.equal(one.lines(), "");
+  assert.equal(existsSync(join(one.root, "kitchen", "depot")), false);
+  assert.match(one.refusals()[0]?.reason ?? "", /kitchen already holds something else than owner\/app/);
+});

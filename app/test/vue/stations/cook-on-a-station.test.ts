@@ -13,7 +13,7 @@ import { ASKED } from "../../../src/vue/project/stations/AddStation.js";
 import { ADD_A_SERVER, INSTALL_COMMAND } from "../../../src/vue/components/add-server/add-server.js";
 import { ENGINE_NOT_ALLOWED } from "../../../src/vue/stations/choice.js";
 import { DOES_NOT_COOK } from "../../../src/vue/stations/stations-of-project.js";
-import { WHO_COOKED } from "../../../src/vue/stations/stations-tab.js";
+import { ADD, WHO_COOKED } from "../../../src/vue/stations/stations-tab.js";
 import { CHOOSE } from "../../../src/vue/stations/state.js";
 import { type Fake, type Played, playTheVue, openTab, repos } from "../../helpers/false-vue.ts";
 
@@ -33,7 +33,7 @@ const PARADE: Project = { nom: "parade", dossier: "/tmp/parade", depot: REPOSITO
 const NOBODY_ON_GITHUB = { nom: "parade", depot: REPOSITORY, base: "main", suiviPar: undefined, stations: [], servi: null, cuitSur: null, demenagement: null } as unknown as ProjectSeen;
 const SEEN: SeenOfProjects = { a: A, projets: [NOBODY_ON_GITHUB], locale: "gmac", recommandee: "gmac", avertissements: {}, machines: { gmac: machineProposed(MAC) }, calibrage: calibrationRecommended([]) };
 
-async function thePage() {
+async function thePage(stations: StationVue[] = [MAC, SERVER, WINDOWS, ON_CODEX, BLIND, OLD, PHONE]) {
   const vue = await playTheVue({
     demarrage: () => ({
       configuration: forTheBar({ chemin: "/tmp/app.json", projets: [PARADE] }),
@@ -42,7 +42,7 @@ async function thePage() {
       rubriques: HEADINGS,
       gestes: {},
       calibrage: { modeles: MODELS, efforts: EFFORTS },
-      stations: { a: A, stations: [MAC, SERVER, WINDOWS, ON_CODEX, BLIND, OLD, PHONE] } satisfies SeenOfStations,
+      stations: { a: A, stations } satisfies SeenOfStations,
       accueil: HOME,
       projetsDesStations: SEEN,
     }),
@@ -101,6 +101,13 @@ describe("« Who cooks <project>? » offers the stations of the account (#6707)"
     vue.dire("surStations", { a: A, stations: [MAC, { ...SERVER, projets: [...SERVER.projets, "parade"] }] });
     await repos();
     assert.equal(sentence(vue), "Cooked by server · online");
+  });
+
+  test("a project a station already cooks offers no other station: two stations are never asked one project", async () => {
+    const vue = await thePage([MAC, { ...SERVER, projets: ["parade"] }, WINDOWS]);
+    button(top(vue), ADD).click();
+    for (let turn = 0; turn < 3; turn++) await repos();
+    assert.deepEqual(lines(theChoice(vue)).map(({ name }) => name), ["this computer"]);
   });
 
   test("« Add a server » is under the top line and under the choice, and folds the line docs/installation-station.md publishes", async () => {
