@@ -12,7 +12,7 @@ test("le README renvoie vers docs/installation.md", () => {
 });
 
 test("la première page du README dit ce que fait Brigade et mène à la licence, à la contribution, au signalement et à « Try it »", () => {
-  const premiere = readFileSync(join(ROOT, "README.md"), "utf8").split("## Try it")[0];
+  const premiere = readFileSync(join(ROOT, "README.md"), "utf8").split("## Try it")[0]!;
   assert.match(premiere, /secure software factory/);
   assert.match(premiere, /\]\(LICENSE\)/);
   assert.match(premiere, /\]\(CONTRIBUTING\.md\)/);
