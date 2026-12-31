@@ -6,8 +6,9 @@ import { projectHosts, baseReader, launcherOf, ticketSandbox, proofRun, screenRu
 import { enginesOfProject } from "../project-engines/index.ts";
 import { ENGINES, engineBinary, engineSettings, engineSwitch, maskConsole } from "../engine/index.ts";
 import { announceInService } from "../update/index.ts";
-import { identityOf, stationPublisher } from "../account/index.ts";
+import { identityOf, ownGistFile, stationPublisher } from "../account/index.ts";
 import { terminalPublication } from "../terminal/index.ts";
+import { WANTED_FILE, wantedProjects } from "../wanted/index.ts";
 import { readDoors } from "../station/index.ts";
 import { ghCli, deniedOn } from "../code-host/index.ts";
 import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools/index.ts";
@@ -86,12 +87,15 @@ if (import.meta.main) {
   const sorted = (pick: (served: Served) => unknown) => Object.fromEntries([...kitchens].flatMap(([name, served]) => { const value = pick(served); return value === null ? [] : [[name, value]]; }).sort());
   announceInService(root, () => ({ servis: [...kitchens.keys()], refuses: Object.fromEntries(refusals), ...(causes.size === 0 ? {} : { causes: Object.fromEntries(causes) }), locks: sorted((served) => served.lock.last()?.state ?? null), closers: sorted((served) => served.kitchen.closer()), engine: engines.state(), enginesWait: sorted((served) => served.engineWaiting()) }), { dire: console.error, intervalleMs: Math.min(TURN_MS, 2000) });
   let names: string[] = [];
-  const stationGh = newGh(); const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, documents: terminalPublication(root, stationGh, () => names), say: console.error });
+  const stationGh = newGh(); const terminal = terminalPublication(root, stationGh, () => names);
+  const wanted = wantedProjects({ root, env: process.env, request: ownGistFile(root, stationGh, WANTED_FILE), say: console.error });
+  const publish = stationPublisher({ root, gh: stationGh, engine: engines.state, identity: identityOf(process.env), projects: () => names, documents: () => ({ ...terminal(), ...wanted.documents() }), say: console.error });
   const tellFailedReturn = failedReturnTeller({ dir: process.env.BRIGADE_MISE_A_JOUR_DIR, root, gh: stationGh, station: identityOf(process.env).nom, say: console.error });
   const serve = projectTurns(log);
   const turnOf = projectTurn({ refusals, causes, log });
   for (;; await sleep(TURN_MS)) {
     if (!(await station.round(TURN_MS))) continue;
+    void wanted.take();
     let projects: KitchenProject[] = [];
     try { projects = readProjects(readFileSync(projectsFile(root), "utf8"), root); } catch (error) { console.error(`kitchen: ${projectsFile(root)} unreadable — ${(error as Error).message}`); }
     names = projects.map((project) => project.name);
@@ -99,7 +103,7 @@ if (import.meta.main) {
     footing.check();
     startTurn(claudeBin);
     for (const project of projects) {
-      let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
+      let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? (wanted.awaitsItsClone(project) ? { refused: `waits for its clone, ${project.clone}, which the station makes itself` } : kitchenOf(project)); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
       causes.delete(project.name);
       if ("refused" in served) {
         if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused); refusals.set(project.name, served.refused);

@@ -8,10 +8,11 @@ import { addTheStation, holdTheRequestsOfStation, setTheRequestOfStation } from 
 
 /**
  * @param {Document} document
- * @param {{ section: HTMLElement, current: () => Project | undefined, readOnlyOf: (project: Project) => unknown, repositoryOf: (project: Project) => string, projectSeen: (project: Project) => { cuitSur?: unknown } | undefined, stationsViews: () => import("../../stations/stations.ts").SeenOfStations | undefined, workstationName: () => string, repositoriesServedHere: () => readonly string[] | undefined, serveTheRepository: (repository: string) => Promise<import("../projects-served/projects-served.js").ReadOfProjectsServed>, }} env
+ * @param {{ section: HTMLElement, current: () => Project | undefined, readOnlyOf: (project: Project) => unknown, repositoryOf: (project: Project) => string, projectSeen: (project: Project) => { cuitSur?: unknown } | undefined, stationsViews: () => import("../../stations/stations.ts").SeenOfStations | undefined, workstationName: () => string, repositoriesServedHere: () => readonly string[] | undefined, serveTheRepository: (repository: string) => Promise<import("../projects-served/projects-served.js").ReadOfProjectsServed>, locale: () => string | null, enginesAllowedOf: (project: Project) => readonly string[] | null, askStation: (project: Project, station: string) => Promise<{ refus: string, detail?: string } | object>, }} env
  */
-export function holdTheRequestOfStationHere(document, { section, current, readOnlyOf, repositoryOf, projectSeen, stationsViews, workstationName, repositoriesServedHere, serveTheRepository }) {
+export function holdTheRequestOfStationHere(document, { section, current, readOnlyOf, repositoryOf, projectSeen, stationsViews, workstationName, repositoriesServedHere, serveTheRepository, locale, enginesAllowedOf, askStation }) {
   const requestsOfStation = holdTheRequestsOfStation({ rendre: (name) => void (current()?.nom === name && set()) });
+  let addServerOpen = false;
   /**
    * @param {Project} project
    * @param {string} repository
@@ -40,19 +41,26 @@ export function holdTheRequestOfStationHere(document, { section, current, readOn
     const choice = choiceOfStation({
       ici: servedHere !== undefined,
       hote: workstationName() === THIS_COMPUTER ? "" : workstationName(),
+      projet: name,
+      depot: repository,
+      stations: stationsViews()?.stations ?? [],
+      locale: locale(),
+      moteurs: enginesAllowedOf(project),
     });
     section.replaceChildren(
       setTheRequestOfStation(
         document,
-        { depot: repository, etat: state, choix: choice },
+        { depot: repository, etat: state, choix: choice, ajoutDeServeur: addServerOpen },
         {
           choisir: async (oneOf) => {
             if (requestsOfStation.de(name)?.etape === "enCours") return;
             requestsOfStation.choisir(name, oneOf.cle);
-            const rendered = await addTheStation(oneOf.nom, () => (oneOf.cle === HERE ? serveTheRepository(repository) : Promise.resolve({ refus: `${oneOf.nom} is no longer one of your stations` })));
+            const rendered = await addTheStation(oneOf.nom, () => (oneOf.cle === HERE ? serveTheRepository(repository) : askStation(project, oneOf.cle)));
             requestsOfStation.choisi(name, rendered, { nom: oneOf.nom, ici: oneOf.cle === HERE, absente: oneOf.horsLigne });
           },
           ecarter: () => requestsOfStation.ecarter(name),
+          basculerServeur: (opened) => void (addServerOpen = opened),
+          copier: (command) => navigator.clipboard?.writeText(command),
           fermer: () => requestsOfStation.fermer(name),
         },
       ),

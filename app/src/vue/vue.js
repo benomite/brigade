@@ -39,6 +39,7 @@ import { holdTheStaleRail } from "./rail/hold-the-stale-rail.js";
 import { holdTheCardsResolved } from "./rail/hold-the-cards-resolved.js";
 import { holdTheCardsOfOthers } from "./rail/hold-the-cards-of-others.js";
 import { holdTheStationsTab } from "./stations/stations-of-project.js";
+import { holdTheEnginesAllowed } from "./stations/engines-allowed.js";
 import { AGENTS, MENU, KNOW_HOW, STATIONS } from "./project/menu/menu.js";
 import { holdTheAdditionOfStation } from "./project/stations/AddStation.js";
 import { mountThePanel } from "./project/panel-second/panel-second.js";
@@ -157,8 +158,23 @@ const requestOfStationHere = holdTheRequestOfStationHere(document, {
   workstationName: () => WORKSTATION.nom,
   repositoriesServedHere,
   serveTheRepository,
+  locale: () => projectsSeen?.locale ?? null,
+  enginesAllowedOf: (project) => enginesAllowed.of(project.nom),
+  askStation: (project, station) => askStation(project.nom, station),
 });
 const { requestsOfStation } = requestOfStationHere;
+const enginesAllowed = holdTheEnginesAllowed({
+  pont: brigade,
+  rest: () => {
+    restTheTabStations();
+    requestOfStationHere.set();
+  },
+});
+/**
+ * @param {string} project
+ * @param {string} station
+ */
+const askStation = (project, station) => brigade.cuireSurUneStation?.(project, station) ?? Promise.resolve({ refus: "this app cannot reach your stations" });
 const repositoryOpinion = holdTheRepositoryOpinion(document, {
   pont: brigade,
   band,
@@ -178,6 +194,7 @@ const repositoryOf = (project) => project.depot ?? projectSeen(project)?.depot ?
 const messageOf = (error) => (error instanceof Error ? error.message : String(error));
 const additionOfStation = holdTheAdditionOfStation({
   servirIci: (repository) => serveTheRepository(repository),
+  cuireSur: askStation,
   rendre: () => restTheTabStations(),
 });
 function restTheTabStations() {
@@ -886,15 +903,19 @@ function additionOfStationOf(project) {
         projet: project.nom,
         ici: WORKSTATION.nom,
         iciOffert: servedHere !== undefined && !isListed(servedHere, repository),
+        depot: repository,
+        moteurs: enginesAllowed.of(project.nom),
       },
       etat: additionOfStation.etatDe(project.nom),
       gestes: {
         ouvrir: () => {
+          enginesAllowed.forget(project.nom);
           additionOfStation.ouvrir(project.nom);
           void servedOnes.lire().then(restTheTabStations);
         },
         annuler: () => additionOfStation.annuler(project.nom),
         servirIci: () => additionOfStation.servirIci(project.nom, repository, WORKSTATION.nom),
+        cuireSur: (/** @type {string} */ station, /** @type {string} */ name) => additionOfStation.cuireSur(project.nom, station, name),
       },
     },
   };

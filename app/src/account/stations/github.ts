@@ -1,18 +1,18 @@
 // Les gists des stations, lus et écrits par le `gh` du poste — celui du chef :
 // c'est le seul canal entre l'app et ses stations. L'app ne joint aucune
 // station directement, par aucun chemin : elle lit sur GitHub ce que chacune y a
-// écrit, et y écrit l'appairage.
+// écrit, et y écrit l'appairage et les projets qu'elle lui demande de cuire.
 import { execFile, type ExecFileException } from "node:child_process";
 import { failure } from "../projects/github.ts";
 import { FILE_PAIRING, FILE_STATION } from "../../stations/document.ts";
+import { WANTED_FILE } from "../../stations/wanted.ts";
 export type Settings = { gh: string; delaiMs: number };
-export type GistOfStation = { id: string; misAJour: string; appairee: boolean };
+export type GistOfStation = { id: string; misAJour: string; appairee: boolean; wanted: boolean };
 export type Files = Record<string, string>;
 export type GitHubOfStations = {
   lister(): Promise<GistOfStation[]>;
   lire(id: string): Promise<Files | null>;
   ecrire(id: string, files: Files): Promise<void>;
-  supprimer(id: string, file: string): Promise<void>;
   // Quand GitHub rend les appels du compte, une fois sa limite atteinte — lu sans en dépenser un —, ou null s'il ne le dit pas.
   reprise?(): Promise<string | null>;
 };
@@ -68,7 +68,7 @@ export function githubOfStations(settings: Settings): GitHubOfStations {
       });
     });
 
-  const patcher = async (id: string, files: Record<string, { content: string } | null>) => {
+  const patcher = async (id: string, files: Record<string, { content: string }>) => {
     try {
       await call(["-X", "PATCH", `/gists/${encodeURIComponent(id)}`, "--input", "-"], { files });
     } catch (error) {
@@ -85,7 +85,7 @@ export function githubOfStations(settings: Settings): GitHubOfStations {
         if (!Array.isArray(readOnes)) throw new Error("the list of your gists is not what GitHub returns");
         for (const { id, updated_at, files } of readOnes) {
           if (typeof id !== "string" || files === undefined || !(FILE_STATION in files)) continue;
-          gists.push({ id, misAJour: typeof updated_at === "string" ? updated_at : "", appairee: FILE_PAIRING in files });
+          gists.push({ id, misAJour: typeof updated_at === "string" ? updated_at : "", appairee: FILE_PAIRING in files, wanted: WANTED_FILE in files });
         }
         if (readOnes.length < BY_PAGE) break;
       }
@@ -109,9 +109,6 @@ export function githubOfStations(settings: Settings): GitHubOfStations {
     },
     async ecrire(id, files) {
       await patcher(id, Object.fromEntries(Object.entries(files).map(([name, content]) => [name, { content }])));
-    },
-    async supprimer(id, file) {
-      await patcher(id, { [file]: null });
     },
   };
 }

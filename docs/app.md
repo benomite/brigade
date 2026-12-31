@@ -354,8 +354,19 @@ read-only: its engine is chosen on that machine (`station-reglages.json`). An en
 (Codex on macOS, or with a missing or old CLI: `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
 names it, and, when the file already names it, the card says `nothing cooks here` with the missing safeguard instead of `engine: Codex`.
 `Move to another station` is offered but refused: the runtime no longer carries a move (#4712).
-A gauge shows the account's GitHub quota (`app/src/quota-github.ts`). Stations are read from their gists under your
-GitHub account every 30 seconds (`app/src/stations/`). What this computer cooks comes **only** from
+**`Who cooks <project>?`** offers `this computer` and, while no station cooks the project, by name every station of the account
+that is online; a phone is never offered. A station that cannot take the project keeps its line, its button disabled, with its
+reason beside it: its engine (the `moteur` of its gist) is not one the project's `engines` allows, or it said it cannot take it
+(it cannot read the repository, its folder holds another one…). Choosing a station writes the project (its name, repository,
+code host and tickets' repository, never a path or a command) into that station's gist, `brigade-wanted.json`
+(`app/src/stations/wanted.ts`), and withdraws it from every other station asked before, and from all of them when this computer
+takes it: two stations are never asked one project. The station clones it and adds its line itself, within a minute, and the
+tab says `Cooked by <station> · online`; what it refuses comes back in `brigade-wanted-refusals.json` and is said on the tab
+(`<station> does not cook <project>: <reason>`). **`Add a server`**, folded under the top line and under the choice, gives the
+one line that installs a station ([`installation-station.md`](installation-station.md)) with `copy`
+(`app/src/vue/components/add-server/`). A gauge shows the account's GitHub quota (`app/src/quota-github.ts`). Stations are read
+from their gists under your GitHub account every 30 seconds (`app/src/stations/`): a paired one always, one that is not paired
+while it is online (an old gist of a station gone stays out). What this computer cooks comes **only** from
 `<station dir>/kitchen/projects` (`app/src/workstation/kitchen-here.ts`, also read by the menu bar): no module of `app/src` reads
 the old `<station dir>/projets` file, which the app neither changes nor deletes (`app/test/kitchen-here.test.ts`). `this computer`
 is never the recommended choice for a project set to cook on a server; choosing it anyway first says that the server may still

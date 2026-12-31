@@ -15,6 +15,7 @@ import { reply } from "./fake-gh-gists.ts";
 import { duration, lineOf, lineOfVersion, holdStations, type SeenOfStations } from "../../src/stations/stations.ts";
 import { WITHOUT_POSIX } from "../helpers/posix.ts";
 import { whatProvidesThisComputer } from "../../src/stations/provides.ts";
+import { WANTED_FILE, WANTED_REFUSALS_FILE } from "../../src/stations/wanted.ts";
 
 const SOURCES = join(import.meta.dirname, "../../src/stations");
 const NOW = Date.parse("2026-10-15T12:00:00Z");
@@ -132,8 +133,7 @@ describe("les stations lues sur un GitHub de test", { concurrency: 7 }, () => {
     // Un autre gist du compte, qui n'est pas une station : ignoré.
     writeFileSync(join(github.repertoire, "notes.gist.json"), JSON.stringify({ id: "notes", description: "", public: false, updated_at: "", files: { "a.md": { filename: "a.md", content: "rien" } } }));
     const { stations, lectures: readings } = ofStations(t, github);
-    // Pas encore appairée : la home ne la montre pas.
-    assert.deepEqual((await stations.relire()).stations, []);
+    assert.deepEqual((await stations.relire()).stations.map(({ nom: name }) => name), ["box"], "a station of the account is shown before it is paired, while it is online (#6707)");
 
     // Le chef tape le code comme il le lit, en minuscules et sans tiret.
     assert.deepEqual(await stations.appairer(" 7kq2 m9xd "), { appairee: "box" });
@@ -160,7 +160,6 @@ describe("les stations lues sur un GitHub de test", { concurrency: 7 }, () => {
     assert.match(JSON.stringify(refusal[4]), /is not a pairing code/);
     assert.equal(github.gist("box1").files[FILE_PAIRING], undefined);
     assert.ok(!github.appels().some((call) => call.includes("PATCH")), github.appels().join("\n"));
-    assert.deepEqual((await stations.relire()).stations, []);
   });
 
   test("la station éteinte passe hors ligne sans quitter la liste ; GitHub muet, la liste reste et le dit", { skip: WITHOUT_POSIX }, async (t) => {
@@ -268,24 +267,7 @@ test("la ligne de mise à jour : « up to date · on this version for 3 days » 
   assert.equal(lineOfVersion(document, NOW + 3_600_000, since), "", "hors ligne");
 });
 
-describe("les stations retirées, et leur version lue d'un lancement à l'autre", { concurrency: 7 }, () => {
-  test("retirer la station : son appairage quitte son gist, elle n'est plus listée ni lue — et se laisse appairer de nouveau", { skip: WITHOUT_POSIX }, async (t) => {
-    const github = oneGitHub(t);
-    github.station("box1", published());
-    github.station("box2", published({ nom: "mac", appairage: { empreinte: fingerprint("ABCD-EFGH"), expireLe: new Date(NOW + 10 * 60_000).toISOString() } }));
-    const { stations } = ofStations(t, github);
-    assert.ok("appairee" in (await stations.appairer(CODE)));
-    assert.ok("appairee" in (await stations.appairer("ABCD-EFGH")));
-    assert.deepEqual((await stations.relire()).stations.map(({ nom: name }) => name), ["box", "mac"]);
-
-    assert.deepEqual(await stations.retirer("inconnue"), { refus: "this station is no longer paired with this app" });
-    assert.deepEqual(await stations.retirer("box1"), { retiree: "box" });
-    assert.deepEqual(stations.vu()?.stations.map(({ nom: name }) => name), ["mac"]);
-    assert.deepEqual(Object.keys(github.gist("box1").files), [FILE_STATION], "seul l'appairage est ôté, l'état de la station reste");
-    assert.deepEqual(Object.keys(github.gist("box2").files).sort(), [FILE_PAIRING, FILE_STATION]);
-    assert.deepEqual((await stations.relire()).stations.map(({ nom: name }) => name), ["mac"], "relue, elle n'est toujours pas là");
-  });
-
+describe("ce que les stations fournissent, et leur version lue d'un lancement à l'autre", { concurrency: 7 }, () => {
   test("l'appairage d'une station de Mac dit qu'elle fournit `macos`, et ce que l'installation y a détecté (#1757)", { skip: WITHOUT_POSIX }, async (t) => {
     const github = oneGitHub(t);
     github.station("mac1", published({ nom: "macbook-air-de-benoit", machine: "macOS 15.1" }));
@@ -319,20 +301,6 @@ describe("les stations retirées, et leur version lue d'un lancement à l'autre"
     assert.equal(await stations.tenirCeQuElleFournit("inconnue", ["macos"]), false);
   });
 
-  test("retirer la station, GitHub injoignable : rien n'est retiré, le refus tient en une ligne et son détail à part", { skip: WITHOUT_POSIX }, async (t) => {
-    const github = oneGitHub(t);
-    github.station("box1", published());
-    const { stations } = ofStations(t, github);
-    assert.ok("appairee" in (await stations.appairer(CODE)));
-    github.panne(true);
-    const rendered = await stations.retirer("box1");
-    assert.ok("refus" in rendered);
-    assert.equal(rendered.refus, "box was not removed: GitHub could not be written");
-    assert.match(rendered.detail ?? "", /api\.github\.com/);
-    github.panne(false);
-    assert.deepEqual((await stations.relire()).stations.map(({ nom: name }) => name), ["box"]);
-  });
-
   test("depuis quand la station est sur sa version : l'app le déduit du changement qu'elle voit, et le garde d'un lancement à l'autre", { skip: WITHOUT_POSIX }, async (t) => {
     const github = oneGitHub(t);
     github.station("box1", published());
@@ -361,5 +329,59 @@ describe("les stations retirées, et leur version lue d'un lancement à l'autre"
     const relaunched = open();
     assert.equal((await relaunched.relire()).stations[0]?.versionDit, "up to date · on this version for 3 days", "relancée, elle se souvient");
     assert.deepEqual(JSON.parse(readFileSync(path, "utf8")).box1, { version: "1.5.0", depuisLe: new Date(NOW + 2 * 24 * 3_600_000).toISOString() });
+  });
+});
+
+describe("the projects the app asks of a station of the account (#6707)", { concurrency: 7 }, () => {
+  const WANTED = { name: "parade", repo: "owner/parade", host: "github" as const, requestedAt: new Date(NOW).toISOString() };
+  const wantedOn = (github: ReturnType<typeof oneGitHub>, id: string) => {
+    const raw = github.gist(id).files[WANTED_FILE]?.content;
+    return raw === undefined ? undefined : (JSON.parse(raw) as { projects: { repo: string }[] }).projects.map(({ repo }) => repo);
+  };
+
+  test("a station of the account is listed while it is online, paired or not; an unpaired one that stopped beating is an old gist, left out", { skip: WITHOUT_POSIX }, async (t) => {
+    const github = oneGitHub(t);
+    github.station("server", published({ nom: "server", appairage: null }));
+    github.station("old", published({ nom: "old", signeDeVie: new Date(NOW - 3_600_000).toISOString() }));
+    const { stations } = ofStations(t, github);
+    assert.deepEqual((await stations.relire()).stations.map(({ nom: name, etat: state }) => `${name} ${state}`), ["server en-ligne"]);
+  });
+
+  test("asking a station writes the project in its gist and withdraws it from every other station asked before, so two stations are never asked one project", { skip: WITHOUT_POSIX }, async (t) => {
+    const github = oneGitHub(t);
+    github.station("server", published({ nom: "server" }));
+    github.station("mac", published({ nom: "mac", machine: "macOS 26.1" }));
+    const { stations } = ofStations(t, github);
+    await stations.relire();
+    assert.deepEqual(await stations.askToCook("mac", WANTED), { demandee: "mac" });
+    assert.deepEqual(wantedOn(github, "mac"), ["owner/parade"]);
+    assert.deepEqual(await stations.askToCook("server", { ...WANTED, repo: "Owner/Parade" }), { demandee: "server" });
+    assert.deepEqual(wantedOn(github, "server"), ["Owner/Parade"]);
+    assert.deepEqual(wantedOn(github, "mac"), [], "the station asked before is no longer asked");
+    await stations.withdrawWanted("owner/parade");
+    assert.deepEqual(wantedOn(github, "server"), [], "this computer took it: no station is asked any more");
+    assert.deepEqual(await stations.askToCook("gone", WANTED), { refus: "this station is no longer one of your stations" });
+  });
+
+  test("asking with GitHub out of reach says so in one line, its detail apart", { skip: WITHOUT_POSIX }, async (t) => {
+    const github = oneGitHub(t);
+    github.station("server", published({ nom: "server" }));
+    const { stations } = ofStations(t, github);
+    await stations.relire();
+    github.panne(true);
+    const rendered = await stations.askToCook("server", WANTED);
+    assert.ok("refus" in rendered);
+    assert.equal(rendered.refus, "server was not asked: GitHub could not be written");
+    assert.match(rendered.detail ?? "", /api\.github\.com/);
+  });
+
+  test("what a station refuses to cook, and why, is read from its gist; a malformed refusal is not read", { skip: WITHOUT_POSIX }, async (t) => {
+    const github = oneGitHub(t);
+    github.station("server", published({ nom: "server" }));
+    const gist = github.gist("server");
+    gist.files[WANTED_REFUSALS_FILE] = { filename: WANTED_REFUSALS_FILE, content: JSON.stringify({ brigade: "wanted-refusals", refusals: [{ repo: "owner/parade", reason: "it cannot read owner/parade: repository not found" }, { repo: 3, reason: "x" }, { repo: "owner/x", reason: " " }] }) };
+    writeFileSync(join(github.repertoire, "server.gist.json"), JSON.stringify({ ...gist, id: "server", updated_at: "later" }));
+    const { stations } = ofStations(t, github);
+    assert.deepEqual((await stations.relire()).stations[0]?.refusals, [{ repo: "owner/parade", reason: "it cannot read owner/parade: repository not found" }]);
   });
 });
