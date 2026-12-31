@@ -825,8 +825,22 @@ test("a red run with no failed job (startup_failure) says so, naming the run (#5
     return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
   };
   const { main } = await mainFacts(host(gh), "main", []);
-  assert.match(main, /- CI \(run 71\): startup_failure, no job failed or timed out.*NOT a red main\. Open NO repair-main ticket/);
+  assert.match(main, /- CI \(run 71\): startup_failure, no job failed, timed out or was cancelled after starting.*NOT a red main\. Open NO repair-main ticket/);
 });
+
+for (const [label, steps, ticket] of [["without any step played", [{ name: "Set up job", conclusion: null }], false], ["after playing steps", [{ name: "Set up job", conclusion: "success" }, { name: "Tests", conclusion: "cancelled" }], true]] as const) {
+  test(`a main run whose job was cancelled ${label} ${ticket ? "is a failure to repair" : "is an infrastructure wait"} (#6727)`, async () => {
+    const red = { id: 72, ...RUN(1, "CI", "push", "failure", "2026-12-11T15:00:00Z"), created_at: "2026-12-11T15:00:00Z" };
+    const gh = async (args: string[]) => {
+      const path = args[1] ?? "";
+      if (path.includes("/runs/72/jobs")) return JSON.stringify({ jobs: [{ id: 5, name: "tests", conclusion: "cancelled", steps }] });
+      if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [red] });
+      return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
+    };
+    const { main } = await mainFacts(host(gh), "main", []);
+    assert.equal(/Open NO repair-main ticket/.test(main), !ticket);
+  });
+}
 
 test("a workflow's failing push run on commit A and a newer green one on commit B: the latest run per workflow is B's, with no failing jobs (#5784)", async () => {
   const old = { id: 80, ...RUN(1, "tests", "push", "failure", "2026-12-15T10:42:56Z"), created_at: "2026-12-15T10:41:12Z", head_sha: "94b6ce2b00000000" };

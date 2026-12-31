@@ -1,5 +1,5 @@
 import { inert } from "../../design/index.ts";
-import { failingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
+import { startedFailingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
 import { previousReport } from "./previous-report.ts";
 import { pullsText } from "./remote-state.ts";
 import { baseWorkflows, latestCommitRuns, readHead, workflowOf, type BranchRun, type LocalFiles } from "./head-runs.ts";
@@ -47,8 +47,8 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
   const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own, ...onHead].filter((run) => !workflows || workflowOf(workflows, run)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
-    const jobs = failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
-    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed or timed out, so there is no job log to read: an infrastructure wait (no runner acquired, or the run was cancelled), NOT a red main. Open NO repair-main ticket for it: the kitchen runs it again with a growing delay` };
+    const jobs = startedFailingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
+    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed, timed out or was cancelled after starting, so there is no job log to read: an infrastructure wait (no runner acquired, or the run was cancelled before any job started), NOT a red main. Open NO repair-main ticket for it: the kitchen runs it again with a growing delay` };
   }, (error: Error) => ({ jobs: [] as Failure[], note: `- ${run.name} (run ${run.id}): ${run.conclusion}, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
   const failing = reads.flatMap((one) => one.jobs);
   const notes = reads.map((one) => one.note).filter(Boolean);
