@@ -5,6 +5,7 @@ import { pathToFileURL } from "node:url";
 import { test, type TestContext } from "node:test";
 import { wantedProjects } from "../../src/wanted/take-wanted.ts";
 import { parseWanted, WANTED_REFUSALS_FILE, type WantedProject } from "../../src/wanted/wanted-file.ts";
+import { projectsOfTheKitchen } from "../../src/shared/index.ts";
 import { ENV_GIT, git, repertoireTemporaire } from "../outils.ts";
 
 const AT = "2026-12-31T09:00:00.000Z";
@@ -141,4 +142,34 @@ test("a name that is a folder of the station itself, its kitchen for one, is ref
   assert.equal(one.lines(), "");
   assert.equal(existsSync(join(one.root, "kitchen", "depot")), false);
   assert.match(one.refusals()[0]?.reason ?? "", /kitchen already holds something else than owner\/app/);
+});
+
+test("a line of the station's projects that names no clone gets its clone made by the station when it is missing, said once, and the kitchen waits for it (#6707)", async (t) => {
+  const one = aStation(t);
+  mkdirSync(join(one.root, "kitchen"), { recursive: true });
+  writeFileSync(join(one.root, "kitchen", "projects"), "app owner/app trunk\nkept owner/app trunk CLONE=/nowhere/kept\n");
+  const [app, kept] = projectsOfTheKitchen(one.root);
+  assert.equal(one.station.awaitsItsClone(app!), true, "the kitchen does not open a project before its clone is there");
+  assert.equal(one.station.awaitsItsClone(kept!), false, "a clone the line names is the chef's: the station never makes it");
+  await one.station.take();
+  assert.equal(git(join(one.root, "app", "depot"), "rev-parse", "--abbrev-ref", "HEAD"), "trunk");
+  assert.equal(one.station.awaitsItsClone(app!), false);
+  assert.equal(existsSync("/nowhere/kept"), false);
+  await one.station.take();
+  assert.deepEqual(one.said, [`station: the line of app names no clone and ${join(one.root, "app", "depot")} was missing: it cloned owner/app there itself`]);
+});
+
+test("a missing clone the station cannot make is said once with its reason, leaves nothing half made, and is tried again five minutes later (#6707)", async (t) => {
+  const one = aStation(t);
+  mkdirSync(join(one.root, "kitchen"), { recursive: true });
+  writeFileSync(join(one.root, "kitchen", "projects"), "gone owner/gone main\n");
+  await one.station.take();
+  await one.station.take();
+  assert.equal(one.said.length, 1, one.said.join("\n"));
+  assert.match(one.said[0] ?? "", /^station: the line of gone names no clone and it cannot make .* — it cannot read owner\/gone: /);
+  assert.equal(existsSync(join(one.root, "gone", "depot")), false);
+  assert.equal(existsSync(join(one.root, "gone", "depot.taking")), false);
+  one.later(5 * 60_000);
+  await one.station.take();
+  assert.equal(one.said.length, 1, "tried again, the same reason is not said again");
 });

@@ -102,7 +102,7 @@ if (import.meta.main) {
     void publish(); void tellFailedReturn();
     footing.check();
     startTurn(claudeBin);
-    for (const project of projects) {
+    for (const project of projects.filter((one) => !wanted.awaitsItsClone(one))) {
       let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
       causes.delete(project.name);
       if ("refused" in served) {

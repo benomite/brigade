@@ -1,7 +1,7 @@
 import { existsSync, mkdirSync, readdirSync, renameSync, rmSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { cloneUrlOf } from "../code-host/index.ts";
-import { execFile, gitLimits, projectsFile, projectsOfTheKitchen, readJson, readText, strict, writeState, writeWhole, type KitchenProject } from "../shared/index.ts";
+import { CODE_HOSTS, execFile, gitLimits, projectsFile, projectsOfTheKitchen, readJson, readText, strict, writeState, writeWhole, type KitchenProject } from "../shared/index.ts";
 import { parseWanted, refusalsDocument, sameRepo, WANTED_REFUSALS_FILE, type WantedProject, type WantedRefusal } from "./wanted-file.ts";
 
 const RETRY_MS = 5 * 60_000;
@@ -18,6 +18,7 @@ export function wantedProjects(options: Options) {
   let refusals: Refused[] = [];
   let running: Promise<void> | null = null;
   let unread = "";
+  const missingClones = new Map<string, { reason: string; at: number }>();
   const git = (cwd: string, args: string[]) =>
     new Promise<string>((resolve, reject) =>
       execFile("git", ["-C", cwd, ...args], { env: strict(options.env), timeout: gitLimits(options.env).network, encoding: "utf8" }, (error, stdout, stderr) =>
@@ -25,30 +26,51 @@ export function wantedProjects(options: Options) {
       ),
     );
 
-  async function cloneOf(project: WantedProject): Promise<string | { refused: string }> {
-    const folder = join(options.root, project.name), clone = join(folder, "depot"), url = cloneUrlOf(project.host, project.repo);
+  async function cloneOf(name: string, repo: string, hosts: readonly WantedProject["host"][]): Promise<string | { refused: string }> {
+    const folder = join(options.root, name), clone = join(folder, "depot");
     if (existsSync(clone)) {
-      const origin = await git(clone, ["config", "--get", "remote.origin.url"]).catch(() => "");
-      return sameRepo(withoutGit(origin), withoutGit(url)) ? clone : { refused: `${clone} already holds something else than ${project.repo}: move it away, then choose this station again` };
+      const origin = withoutGit(await git(clone, ["config", "--get", "remote.origin.url"]).catch(() => ""));
+      return hosts.some((host) => sameRepo(origin, withoutGit(cloneUrlOf(host, repo)))) ? clone : { refused: `${clone} already holds something else than ${repo}: move it away` };
     }
     const aside = join(folder, "depot.taking");
-    if (existsSync(folder) && readdirSync(folder).some((entry) => entry !== "depot.taking")) return { refused: `${folder} already holds something else than ${project.repo}: choose this station again under another name` };
-    rmSync(aside, { recursive: true, force: true });
+    if (existsSync(folder) && readdirSync(folder).some((entry) => entry !== "depot.taking")) return { refused: `${folder} already holds something else than ${repo}: give the project another name` };
     mkdirSync(folder, { recursive: true });
-    try {
-      await git(folder, ["clone", "--quiet", url, aside]);
-    } catch (error) {
+    let unreadable = "";
+    for (const host of hosts) {
       rmSync(aside, { recursive: true, force: true });
-      return { refused: `it cannot read ${project.repo}: ${(error as Error).message}` };
+      try {
+        await git(folder, ["clone", "--quiet", cloneUrlOf(host, repo), aside]);
+        renameSync(aside, clone);
+        return clone;
+      } catch (error) {
+        unreadable = (error as Error).message;
+      }
     }
-    renameSync(aside, clone);
-    return clone;
+    rmSync(aside, { recursive: true, force: true });
+    return { refused: `it cannot read ${repo}: ${unreadable}` };
+  }
+
+  const awaitsItsClone = (project: KitchenProject) => project.clone === join(options.root, project.name, "depot") && !existsSync(project.clone);
+
+  async function cloneTheMissingClones(): Promise<void> {
+    for (const project of projectsOfTheKitchen(options.root).filter(awaitsItsClone)) {
+      const before = missingClones.get(project.name);
+      if (before !== undefined && now() - before.at < RETRY_MS) continue;
+      const clone = await cloneOf(project.name, project.repo, CODE_HOSTS).catch((error: Error) => ({ refused: error.message }));
+      if (typeof clone === "string") {
+        missingClones.delete(project.name);
+        options.say(`station: the line of ${project.name} names no clone and ${clone} was missing: it cloned ${project.repo} there itself`);
+        continue;
+      }
+      if (before?.reason !== clone.refused) options.say(`station: the line of ${project.name} names no clone and it cannot make ${project.clone} — ${clone.refused}`);
+      missingClones.set(project.name, { reason: clone.refused, at: now() });
+    }
   }
 
   async function take(project: WantedProject, served: readonly KitchenProject[]): Promise<string | null> {
     const other = served.find(({ name }) => name === project.name);
     if (other !== undefined) return `this station already cooks another project called ${project.name} (${other.repo})`;
-    const clone = await cloneOf(project);
+    const clone = await cloneOf(project.name, project.repo, [project.host]);
     if (typeof clone !== "string") return clone.refused;
     const base = (await git(clone, ["symbolic-ref", "--quiet", "--short", "refs/remotes/origin/HEAD"]).catch(() => "")).trim().replace(/^origin\//, "");
     if (!BRANCH.test(base)) return `${project.repo} has no default branch to cook on: push one, then choose this station again`;
@@ -60,6 +82,7 @@ export function wantedProjects(options: Options) {
   }
 
   async function takeAll(): Promise<void> {
+    await cloneTheMissingClones();
     let text: string | undefined;
     try {
       text = await options.request();
@@ -92,6 +115,7 @@ export function wantedProjects(options: Options) {
   }
 
   return {
+    awaitsItsClone,
     take: (): Promise<void> => (running ??= takeAll().finally(() => (running = null))),
     documents: () => ({ [WANTED_REFUSALS_FILE]: refusalsDocument(refusals) }),
   };
