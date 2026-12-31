@@ -1,0 +1,16 @@
+# Le port du terminal de la station : le second d'un projet, ouvert au téléphone
+# du chef (runtime/src/terminal). systemd applique IPAddressDeny aux paquets
+# entrants de l'unité de la station : la socket, tenue ici hors de tout filtre,
+# est passée à la station (LISTEN_FDS), qui reste, elle, bornée à la boucle
+# locale. Livrée par le paquet brigade-station : ne pas l'éditer ; un autre
+# port se pose par un drop-in (ListenStream=, vidé puis redonné).
+
+[Unit]
+Description=brigade — le port du terminal de la station
+
+[Socket]
+ListenStream=7443
+Service=brigade-station.service
+
+[Install]
+WantedBy=sockets.target

@@ -4,11 +4,9 @@ import type { Project } from "./config.ts";
 import { HERE, WITHOUT_SESSION } from "./platform.ts";
 import { destroy as destroySession, scroll as scrollSession, nameOfSession, attachment, type Target, type Session } from "./persistence.ts";
 import { hooksOfTurns, SAYS, PROOF, settingsFile, followInput, type Input, type Turns } from "./input.ts";
-import { hooksOfTheFile } from "./second/hook-of-the-file.ts";
-import { hooksOfBlockage } from "./second/hook-of-blockage.ts";
-import { hooksOfParking } from "./second/hook-of-parking.ts";
-import { hooksOfGestures } from "./gestures/hook-of-gestures.ts";
+import { hooksOfSecond } from "./second/hooks-of-second.ts";
 import { settingsOfSecond, type Hooks } from "./second/launch.ts";
+import type { ToolMissing } from "./second/tool-missing.ts";
 import { refusalOfEngine } from "./engine/allowed.ts";
 import { CLAUDE, type AppEngine } from "./engine/index.ts";
 import { START_OF_SETUP, setupInWords, setTheSetupInTemporary } from "./setup/setup.ts";
@@ -32,8 +30,6 @@ export type Launch = {
   env?: Record<string, string>;
 };
 
-// Un outil qui manque au second : son nom, pourquoi il en a besoin, la phrase qui dit comment l'obtenir sur ce poste, et la page qui l'explique.
-export type ToolMissing = { tool: string; reason: string; install: string; link: string };
 type ToolSeen = { tool: string; present: true } | ({ present: false } & ToolMissing);
 // Le plan du second, tel que main.ts le donne : ce qui lance `claude`, ou pourquoi il ne part pas.
 type PlanOfSecond =
@@ -247,22 +243,14 @@ export function openTerminals(options: {
   const TITLE_OTHER = "Claude";
   const preparation = options.preparation ?? setTheSetupInTemporary;
 
-  // Les crochets du second : la file du projet, lue à chaque début de session et après chaque compaction (second/file.ts, déclaré par second/hook-of-the-file.ts).
-  const theFile = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfTheFile({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
-  // La vue du projet, rendue à une question de blocage du chef (second/blockage-of-second.ts, second/hook-of-blockage.ts).
-  const theBlockage = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfBlockage({ node: options.node, cible: held.cible }));
-  // La commande qui parque et déparque un ticket, donnée à chaque début de session (second/parking.ts, second/hook-of-parking.ts).
-  const theParking = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfParking({ node: options.node, cible: held.cible }));
-
-  // La commande des gestes de la cuisine (ticket, livraison), donnée à chaque début de session (gestures/gestures.ts, gestures/hook-of-gestures.ts).
-  const theGestures = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfGestures({ node: options.node, cible: held.cible }));
+  const hooksOfHeld = (held: Held): Hooks => (options.node === undefined ? {} : hooksOfSecond({ node: options.node, gh: options.gh ?? "gh", cible: held.cible }));
 
   // Le second reprend le fil de ce dossier si `claude` en a un, avec le rôle — la dernière conversation du dossier, pas forcément celle d'un second : la note le dit. Si `claude --continue` sort en erreur, une session neuve part, une seule fois.
   function launchSecond(held: Held, resumption: boolean): void {
     held.titre = TITLE_SECOND;
     if (resumption) held.note = `thread resumed: \`${engine().RESUMES}\`, the latest conversation in this folder — whichever it is, not necessarily a second's; it runs ${ROLE}`;
     else held.note = `new session: \`claude\`, ${ROLE}`;
-    launch(held, commandOf(), (hooks) => engine().argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, theFile(held), theBlockage(held), theParking(held), theGestures(held)) }), (code) => {
+    launch(held, commandOf(), (hooks) => engine().argumentsOfSecond({ reprise: resumption, reglages: settingsOfSecond(hooks, hooksOfHeld(held)) }), (code) => {
       if (resumption && code !== 0) {
         launchSecond(held, false);
         if (held.empeche === undefined) held.note = `new session: \`${engine().RESUMES}\` exited with code ${code}, the thread was not resumed — \`claude\`, ${ROLE}`;

@@ -61,7 +61,7 @@ function jouer(script: string, args: string[], env: NodeJS.ProcessEnv): Rendu {
   return { code: rendu.status ?? -1, sortie: rendu.stdout + rendu.stderr };
 }
 
-describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
+describe("la construction du paquet", { skip: sansDpkgDeb, timeout: 120_000 }, () => {
   let dossier = "";
   let deb = "";
   let rendu: Rendu = { code: -1, sortie: "" };
@@ -71,7 +71,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
     const sortie = join(dossier, "construit");
     rendu = await construire(["--sortie", sortie, "--version", "1.2.3", "--node", fauxNode(dossier, "v99.0.0")]);
     deb = existsSync(sortie) ? join(sortie, readdirSync(sortie)[0] ?? "") : "";
-  });
+  }, { timeout: 120_000 });
   after(() => rmSync(dossier, { recursive: true, force: true }));
 
   const champ = (nom: string) => spawnSync("dpkg-deb", ["--field", deb, nom], { encoding: "utf8" }).stdout.trim();
@@ -120,7 +120,7 @@ describe("la construction du paquet", { skip: sansDpkgDeb }, () => {
       assert.ok(chemins.includes(attendu), `${attendu} manque au paquet`);
     }
     assert.deepEqual(chemins.filter((c) => c.startsWith("/etc") || /sudo/.test(c)), []);
-    assert.deepEqual(chemins.filter((c) => c.includes("/test/") || c.includes("node_modules")), []);
+    assert.deepEqual(chemins.filter((c) => c.includes("/test/") || /\.test\.js(\.map)?$/.test(c) || (c.includes("node_modules") && !c.endsWith("/node_modules/") && !c.includes("/usr/lib/brigade-station/app/node_modules/node-pty"))), [], "the only dependency the package carries is node-pty, for the station's terminal (#6670)");
     assert.deepEqual(fichiers.filter((f) => f.proprietaire !== "root/root"), []);
     const droits = (chemin: string) => fichiers.find((f) => f.chemin === chemin)?.droits;
     assert.equal(droits("/usr/lib/brigade-station/node/bin/node"), "-rwxr-xr-x");
@@ -395,10 +395,10 @@ describe("ce que dpkg joue à l'installation et à la mise à jour", { skip: san
     ]);
   });
 
-  test("le retrait arrête la station et ses portes, sans toucher à son état", (t) => {
+  test("le retrait arrête la station, son port de terminal et ses portes, sans toucher à son état", (t) => {
     const systeme = doublures(t, { systemctl: "" });
     assert.equal(jouer(join(PAQUET, "debian/prerm"), ["remove"], systeme.env).code, 0);
-    assert.deepEqual(systeme.appels(), ["systemctl stop brigade-station.service brigade-station-porte.service"]);
+    assert.deepEqual(systeme.appels(), ["systemctl stop brigade-station.service brigade-station-terminal.socket brigade-station-porte.service"]);
   });
 
   test("une mise à jour n'arrête pas la station avant de poser le nouveau code", (t) => {

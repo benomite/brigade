@@ -18,6 +18,7 @@ public class MainActivity extends BridgeActivity {
     protected void onCreate(Bundle savedInstanceState) {
         registerPlugin(Pont.class);
         registerPlugin(Coffre.class);
+        registerPlugin(Terminal.class);
         super.onCreate(savedInstanceState);
         SondeWorker.programmer(getApplicationContext());
         if (Build.VERSION.SDK_INT >= 33 && ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {

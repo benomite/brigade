@@ -5,7 +5,8 @@ import { join } from "node:path";
 import { sessionStartHook, type Target } from "../second/hook-of-the-file.ts";
 import type { Hooks } from "../second/launch.ts";
 const DELAY_OF_HOOK_S = 10;
+export const SCRIPT_OF_GESTURES = join(import.meta.dirname, "gestures.ts");
 
 export function hooksOfGestures(options: { node: string; cible: Target; script?: string; separateur?: string }): Hooks {
-  return sessionStartHook([options.node, options.script ?? join(import.meta.dirname, "gestures.ts"), "context", options.cible.depot ?? ""], options.separateur, DELAY_OF_HOOK_S);
+  return sessionStartHook([options.node, options.script ?? SCRIPT_OF_GESTURES, "context", options.cible.depot ?? ""], options.separateur, DELAY_OF_HOOK_S);
 }
