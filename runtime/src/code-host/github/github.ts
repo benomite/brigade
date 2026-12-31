@@ -48,7 +48,7 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
     const jobs = failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
-    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed or timed out, so there is no job log to read (the run itself did not start or was cancelled)` };
+    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed or timed out, so there is no job log to read: an infrastructure wait (no runner acquired, or the run was cancelled), NOT a red main. Open NO repair-main ticket for it: the kitchen runs it again with a growing delay` };
   }, (error: Error) => ({ jobs: [] as Failure[], note: `- ${run.name} (run ${run.id}): ${run.conclusion}, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
   const failing = reads.flatMap((one) => one.jobs);
   const notes = reads.map((one) => one.note).filter(Boolean);

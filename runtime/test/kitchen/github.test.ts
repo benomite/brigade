@@ -825,7 +825,7 @@ test("a red run with no failed job (startup_failure) says so, naming the run (#5
     return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
   };
   const { main } = await mainFacts(host(gh), "main", []);
-  assert.match(main, /- CI \(run 71\): startup_failure, no job failed or timed out/);
+  assert.match(main, /- CI \(run 71\): startup_failure, no job failed or timed out.*NOT a red main\. Open NO repair-main ticket/);
 });
 
 test("a workflow's failing push run on commit A and a newer green one on commit B: the latest run per workflow is B's, with no failing jobs (#5784)", async () => {

@@ -27,6 +27,7 @@ const CEILINGS: Record<string, number> = {
   kitchen: 3590,
   launch: 1290,
   lock: 340,
+  "main-runner-wait": 50,
   "max-connection": 420,
   relay: 490,
   "runner-wait": 70,
