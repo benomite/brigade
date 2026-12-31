@@ -45,7 +45,7 @@ process.stdout.write("port " + (await server.listen()) + "\\n");
 setInterval(() => {}, 1000);
 `;
 
-test("the terminal server listens on the descriptor passed to it and reports that socket's port", async (t) => {
+test("the terminal server listens on the descriptor passed to it and reports that socket's port", { skip: process.platform === "win32" && "systemd passes the socket as descriptor 3, which Windows cannot inherit into a child process" }, async (t) => {
   const holder = createServer();
   await new Promise<void>((done) => holder.listen(0, "127.0.0.1", done));
   t.after(() => holder.close());
