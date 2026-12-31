@@ -1,6 +1,6 @@
 import { join } from "node:path";
 import { readState, writeState } from "../shared/index.ts";
-import type { Run } from "../code-host/host.ts";
+import type { Run } from "../code-host/index.ts";
 import type { Gestures } from "../kitchen/index.ts";
 import { RERUN_BACKOFF_MS, RERUN_BACKOFF_MAX_MS } from "../runner-wait/index.ts";
 

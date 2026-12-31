@@ -1,6 +1,6 @@
 import { readState, writeState } from "../shared/index.ts";
 import type { Gestures } from "../kitchen/index.ts";
-import type { Run } from "../code-host/host.ts";
+import type { Run } from "../code-host/index.ts";
 
 const RED = new Set(["failure", "timed_out"]);
 type Deps = { file: string; head: () => Promise<string | undefined>; waitedFor: (sha: string, red: Run[]) => Promise<boolean>; act: Pick<Gestures, "runs" | "rerunFailed">; log: (line: string) => void };
