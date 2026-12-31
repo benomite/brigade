@@ -18,7 +18,7 @@ The kitchen's words, once: the **chef** is you, who decides; the **second** is y
 
 Every change the kitchen makes is bounded, judged before it lands, and left in your repository's history, where you can read it and revert it. Everything lives in durable artifacts (issues, labels, branches, pull requests, a local journal), never in a session's memory: if a cook dies, the next one picks up the committed work.
 
-Open source (MIT) and free. No Brigade account needed: your code host account and your own Claude subscription, on which the agents run. Ready to try it? Jump to **[Try it](#try-it)**. Presentation and downloads: **[benomite.github.io/brigade](https://benomite.github.io/brigade/)**. Questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)**.
+Open source ([MIT](LICENSE)) and free. No Brigade account needed: your code host account and your own Claude subscription, on which the agents run. Ready to try it? Jump to **[Try it](#try-it)**. Presentation and downloads: **[benomite.github.io/brigade](https://benomite.github.io/brigade/)**. Questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)**. To help: [contribute](CONTRIBUTING.md) or [report a bug](https://github.com/benomite/brigade/issues/new?template=bug_report.yml).
 
 ![The brigade app: your stations, and the cooks working on them](docs/captures/1598/accueil-stations-apres.png)
 
