@@ -1,0 +1,31 @@
+name: terminal-macos
+
+on:
+  push:
+    branches:
+      - main
+  pull_request:
+    paths:
+      - runtime/src/terminal/**
+      - runtime/test/terminal/**
+      - .github/workflows/terminal-macos.yml
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: terminal (macos)
+    runs-on: macos-15
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 26
+      - name: Dépendances de l'app (node-pty, livré compilé pour macOS)
+        run: npm ci --ignore-scripts --prefix app
+      - name: Tests du terminal de la station
+        working-directory: runtime
+        run: node --test --test-force-exit test/terminal/terminal.test.ts

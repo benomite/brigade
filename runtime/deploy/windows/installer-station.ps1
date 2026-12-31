@@ -317,6 +317,7 @@ for (;;) {
       $neuf = Dans $travail 'neuf'
       if (-not (Ouvrir $paquet $neuf)) { Refuser "the station's archive does not open ($source)" }
       if (-not (Test-Path -LiteralPath (Dans (Dans (Dans (Dans $neuf 'runtime') 'src') 'kitchen') 'main.ts') -PathType Leaf)) { Refuser "the archive does not carry the station's kitchen ($source)" }
+      if (-not (Test-Path -LiteralPath (Dans (Dans (Dans (Dans $neuf 'app') 'src') 'second') 'role.md') -PathType Leaf)) { Refuser "the archive does not carry the station's second ($source)" }
       $version = VersionDe (Dans (Dans $neuf 'runtime') 'package.json')
       $runtime = Dans $base 'runtime'
       $runtimeChange = (-not (Test-Path -LiteralPath $runtime)) -or ($version -ne (VersionDe (Dans $runtime 'package.json')))
@@ -354,6 +355,9 @@ for (;;) {
       if ($runtimeChange) {
         if (Test-Path -LiteralPath $runtime) { Move-Item -LiteralPath $runtime -Destination (Dans $travail 'ancien') }
         Move-Item -LiteralPath (Dans $neuf 'runtime') -Destination $runtime
+        $app = Dans $base 'app'
+        if (Test-Path -LiteralPath $app) { Move-Item -LiteralPath $app -Destination (Dans $travail 'ancien-app') }
+        Move-Item -LiteralPath (Dans $neuf 'app') -Destination $app
       }
       foreach ($fichier in $lanceursChanges) { Move-Item -LiteralPath (Dans $travail $fichier) -Destination (Dans $base $fichier) -Force }
 

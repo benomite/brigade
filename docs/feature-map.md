@@ -96,11 +96,11 @@ A card opened: its details, its life as a line, its tokens by role (each role wi
 
 ## Conversation with the second
 
-Ask the second about a ticket from its sheet: empty, waiting, a thread, an error.
+Ask the second about a ticket from its sheet: empty, waiting, a thread, an error. The project's second also runs on a station that serves the project (#6669), with the computer's role, queue context, hooks and engine, so it works with the computer off.
 
 - Reach: open a ticket's sheet, then the conversation.
 - Screens: `feuille-conversation-attente`, `feuille-conversation-erreur`, `feuille-conversation-fil`, `feuille-conversation-vide`, `feuille-conversation-telephone-attente`, `feuille-conversation-telephone-erreur`, `feuille-conversation-telephone-fil`, `feuille-conversation-telephone-vide`, `feuille-todo-conversation`
-- Tests: `app/test/vue/sheet/conversations.test.ts`, `app/test/card-conversations.test.ts`
+- Tests: `app/test/vue/sheet/conversations.test.ts`, `app/test/card-conversations.test.ts`, `runtime/test/commands/second.test.ts`, `runtime/test/paquet/second-de-la-station.test.ts`
 
 ## TODO card
 
@@ -198,6 +198,14 @@ The Android app: sign in with a code, Home, answer a card.
 - Reach: install and open the Android app.
 - Screens: `telephone-lancement`, `telephone-connexion-code`, `telephone-connexion-refus`, `telephone-connecte`
 - Tests: `app/test/phone-connected.test.ts`, `app/test/vue/connection-github/phone-forgotten.test.ts`
+
+## Phone's Second tab
+
+A project's Second tab on the phone: the second runs on a station of the project that publishes a terminal (`terminal.json` in its gist), and the phone shows it in xterm. It says which station it is on and lets the chef switch; it says connecting, no station publishes a terminal, no address answers, credential refused, wrong fingerprint, the second ended (with a button to reopen it). Leaving the tab and coming back reopens the connection.
+
+- Reach: on the Android app, open a project, then its `Second` tab (last of the project's tabs).
+- Screens: `telephone-second-ouvert`, `telephone-second-connexion`, `telephone-second-injoignable`, `telephone-second-termine`
+- Tests: `app/test/vue/phone-second/phone-second.test.ts`, `app/test/stations/stations.test.ts`
 
 ## Components
 

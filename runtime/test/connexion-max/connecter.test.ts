@@ -6,7 +6,8 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync
 import { userInfo } from "node:os";
 import { delimiter, join } from "node:path";
 import { test, type TestContext } from "node:test";
-import { principal, type Machine } from "../../src/max-connection/connect-cli.ts";
+import { principal } from "../../src/max-connection/connect-cli.ts";
+import { type Machine } from "../../src/max-connection/index.ts";
 import { connectMax, ConnectionNotMade, extractToken, TokenMask, type LaunchResult } from "../../src/max-connection/connect.ts";
 import { appeler, repertoireTemporaire, temporaireDuFichier } from "../outils.ts";
 import { posixOnly } from "../support/plateforme.ts";

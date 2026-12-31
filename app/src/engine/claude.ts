@@ -13,9 +13,9 @@ const assertSafeguards = (): void => assertSafeguardsOf("Claude (subscription)",
 export const engineBinary = (env: NodeJS.ProcessEnv = process.env): string => env.BRIGADE_CLAUDE_BIN || "claude";
 
 // What the station's second runs: the engine's program with the arguments the second's tab built.
-export const launchOfSecond = (folder: string, args: readonly string[]) => {
+export const launchOfSecond = (folder: string, args: readonly string[], env: NodeJS.ProcessEnv = process.env) => {
   assertSafeguards();
-  return { command: engineBinary(), args: [...args], verbatim: false, folder, env: {} };
+  return { command: engineBinary(env), args: [...args], verbatim: false, folder, env: {} };
 };
 
 // How the engine's command is named when a note says the second took its thread back.

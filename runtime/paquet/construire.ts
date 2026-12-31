@@ -37,6 +37,8 @@ import { chmodSync, copyFileSync, cpSync, mkdirSync, mkdtempSync, readdirSync, r
 import { tmpdir } from "node:os";
 import { dirname, join, relative, resolve, sep } from "node:path";
 import { parseArgs } from "node:util";
+import { SCRIPTS_OF_THE_HOOKS } from "../../app/src/second/hooks-of-second.ts";
+import { ROLE_OF_SECOND } from "../../app/src/second/launch.ts";
 
 const REFUS = 2;
 const ECHEC = 1;
@@ -59,7 +61,7 @@ const DEPENDANCES = ["adduser", "ca-certificates", "git", "gh", "bubblewrap", "l
 // L'architecture Debian de chaque architecture de `node`.
 const ARCHITECTURES: Record<string, string> = { x64: "amd64", arm64: "arm64" };
 
-const UNITES = ["brigade-station.service", "brigade-station-porte.service", "brigade-station-mise-a-jour.service", "brigade-station-mise-a-jour.timer"];
+const UNITES = ["brigade-station.service", "brigade-station-porte.service", "brigade-station-terminal.socket", "brigade-station-mise-a-jour.service", "brigade-station-mise-a-jour.timer"];
 
 function refuser(motif: string): never {
   console.error(`brigade : paquet non construit — ${motif}`);
@@ -166,7 +168,25 @@ try {
   };
   parcourir(join(RUNTIME, "src"));
   parcourir(join(RUNTIME, "commands"));
+  for (const script of SCRIPTS_OF_THE_HOOKS) {
+    horsDuRuntime.add(script);
+    suivre(script);
+  }
   for (const chemin of horsDuRuntime) poser(chemin, dans(INSTALLATION.slice(1), relative(RACINE, chemin)), 0o644);
+  poser(ROLE_OF_SECOND, dans(INSTALLATION.slice(1), relative(RACINE, ROLE_OF_SECOND)), 0o644);
+  writeFileSync(dans(INSTALLATION.slice(1), "app", "package.json"), `${JSON.stringify({ type: "module" })}\n`);
+  chmodSync(dans(INSTALLATION.slice(1), "app", "package.json"), 0o644);
+  const nodePty = join(RACINE, "app", "node_modules", "node-pty");
+  if (statSync(nodePty, { throwIfNoEntry: false })?.isDirectory()) {
+    const nodePtyInstalled = dans(INSTALLATION.slice(1), "app", "node_modules", "node-pty");
+    for (const entree of ["lib", join("build", "Release"), "prebuilds", "package.json"]) {
+      if (statSync(join(nodePty, entree), { throwIfNoEntry: false }) !== undefined) cpSync(join(nodePty, entree), join(nodePtyInstalled, entree), { recursive: true, filter: (source) => !/\.test\.js(\.map)?$|obj\.target|\.deps/.test(source) });
+    }
+    for (const platform of readdirSync(join(nodePtyInstalled, "prebuilds"), { withFileTypes: true })) {
+      const spawnHelper = join(nodePtyInstalled, "prebuilds", platform.name, "spawn-helper");
+      if (statSync(spawnHelper, { throwIfNoEntry: false }) !== undefined) chmodSync(spawnHelper, 0o755);
+    }
+  }
   // The prompts of the new kitchen (`runtime/src/kitchen/`), next to it the same way. The
   // second judge's brief is one of them (`agents/kitchen/second-judge.md`): read from the
   // running runtime's version, never from the judged delivery; the macOS and Windows

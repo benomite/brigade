@@ -6,7 +6,9 @@ project is not an installation, it is a line in a station's configuration, and i
 later, from the app.
 
 On a Mac, the same command installs the station under your account, so that it runs even when the
-app is closed: see "On a Mac", at the end. Windows is not a station.
+app is closed: see "On a Mac", at the end. A Windows PC is a station too, installed by `installer-station.ps1` (see [`runtime/README.md`](runtime/README.md)).
+
+Once the station is installed and logged in, it runs a project's second for the projects it serves, with the same role as the computer's Second tab, even with the computer off: `/usr/lib/brigade-station/node/bin/node /usr/lib/brigade-station/runtime/commands/second.ts <project>` ([`runtime/README.md`](runtime/README.md#running-a-projects-second-on-the-station)).
 
 **You can get help.** Paste this guide into an assistant (Claude, for example) and
 ask it to walk you through step by step: everything it needs to know is here, and there is only
@@ -137,6 +139,10 @@ and give the key on the standard input.
 
 And nothing else: no `sudo` rule. Everything comes from the package, and follows it: when the station
 moves to a new version, its unit and its rights move with it.
+
+### What the phone needs to reach the station
+
+The phone's Second tab opens the second of a project on the station, over TLS, on the station's **port `7443`** (`BRIGADE_TERMINAL_PORT` changes it; on a station installed by the package, the port is held by `brigade-station-terminal.socket`, so change `ListenStream=` in a drop-in of that socket instead) at an **address the phone can route to**: the station publishes the machine's interface addresses, its host name and the names in `BRIGADE_TERMINAL_ADDRESSES` (a VPN name, a public name) in its gist's `terminal.json`, and the phone tries them. On a server behind a firewall or a NAT, open that port to the phone's network or put the phone and the station on one VPN, and declare the VPN name in `BRIGADE_TERMINAL_ADDRESSES`. The phone proves its account with the GitHub token it already holds, and trusts the station's self-signed certificate by the fingerprint in the gist; nothing else is shared. What opens and who can use it: [`what-leaves-the-machine.md`](what-leaves-the-machine.md).
 
 ## 4. Reviewing the station, later
 

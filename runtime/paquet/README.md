@@ -35,9 +35,11 @@ Le paquet pèse une trentaine de mégaoctets : le binaire `node` en fait l'essen
 | Chemin | Quoi |
 |---|---|
 | `/usr/lib/brigade-station/runtime/` | `src/`, `commands/` (les commandes qu'on lance à la main sur la station : `proof-replay.ts` rejoue la preuve d'une revue, [`docs/runtime/README.md`](../../docs/runtime/README.md) « Replaying a proof on the station »), `agents/kitchen/second-judge.md` (la consigne du second juge, celle de ce commit — les archives macOS et Windows la portent aussi) et `package.json` du runtime — ni tests ni dépendances de dev |
+| `/usr/lib/brigade-station/app/` | ce que `commands/second.ts` charge de `app/src/` — le second d'un projet, le même que l'onglet Second de l'app (`docs/runtime/README.md`) : les modules qu'il importe, les scripts de ses crochets, `second/role.md`, et un `package.json` qui les fait modules ES. Les archives macOS et Windows le portent à côté de `runtime/` (`archives.ts`) |
 | `/usr/lib/brigade-station/node/bin/node` | le `node` de la station : celui de la machine n'y est pour rien |
 | `/usr/lib/systemd/system/brigade-station.service` | la station : la cuisine, un seul process, tous les projets de `/var/lib/brigade/kitchen/projects` |
 | `/usr/lib/systemd/system/brigade-station-porte.service` | ses portes : la sortie réseau de la station et de chaque projet, un process pour toutes |
+| `/usr/lib/systemd/system/brigade-station-terminal.socket` | son port de terminal (`7443`), la seule entrée : la socket est tenue hors du filtre de la station et lui est passée (`LISTEN_FDS`) |
 | `/usr/lib/systemd/system/brigade-station-mise-a-jour.{service,timer}` | la mise à jour de la station, toutes les dix minutes — la seule part de la station qui tourne sous root |
 
 Rien sous `/etc` que l'installation ne pose : ni drop-in, ni règle sudoers, ni fichier de
@@ -77,6 +79,12 @@ projet y entre, fermée quand il en sort. La porte d'un projet ne laisse passer 
 Anthropic, GitHub et les hôtes des outils sans secret que son dépôt déclare dans `.brigade/tools.json`, que la cuisine publie
 dans `/var/lib/brigade/kitchen/<projet>/network.json`. Ce qu'un projet ouvre ne l'est pas pour un
 autre.
+
+Ce filtre vaut aussi pour les paquets entrants : le port du terminal du téléphone (`runtime/src/terminal`)
+n'y passerait jamais. `brigade-station-terminal.socket` l'écoute donc hors de l'unité de la station et
+le lui passe (`LISTEN_FDS`, que la publication du terminal reprend) : la station ne joint toujours que la
+boucle locale. Ce qui entre : ce seul port ; ce qui sort : inchangé. Un autre port se pose par un drop-in
+de la socket (`ListenStream=` vidé, puis redonné).
 
 Personne ne choisit les ports : chaque porte reprend celui qu'elle avait, ou en prend un libre, et
 les écrit dans `/var/lib/brigade/portes.json` (`BRIGADE_STATION_PORTES`, dans les deux unités). La

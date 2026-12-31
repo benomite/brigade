@@ -215,7 +215,22 @@ export class FakeXterm {
   }
   readonly buffer = { active: { type: "normal" as "normal" | "alternate" } };
   rows = 24;
-  onResize(): void {}
+  cols = 80;
+  private redimension: ((size: { cols: number; rows: number }) => void) | undefined;
+  onResize(listens: (size: { cols: number; rows: number }) => void): void {
+    this.redimension = listens;
+  }
+  redimensionner(cols: number, rows: number): void {
+    this.cols = cols;
+    this.rows = rows;
+    this.redimension?.({ cols, rows });
+  }
+  reinitialisations = 0;
+  reset(): void {
+    this.reinitialisations++;
+    this.ecrits.length = 0;
+  }
+  elimine = false;
   selection = "";
   hasSelection(): boolean {
     return this.selection !== "";
@@ -227,7 +242,9 @@ export class FakeXterm {
   focus(): void {
     this.focalise++;
   }
-  dispose(): void {}
+  dispose(): void {
+    this.elimine = true;
+  }
 }
 
 export function tokensOf(css: string): Map<string, string> {

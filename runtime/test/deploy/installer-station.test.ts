@@ -208,13 +208,15 @@ describe("sous macOS", { skip: posixOnly("plays deploy/installer-station.sh thro
     mkdirSync(join(construire, "runtime/src/kitchen"), { recursive: true });
     writeFileSync(join(construire, "runtime/package.json"), `{\n  "name": "brigade-runtime",\n  "version": "${version}",\n  "type": "module"\n}\n`);
     writeFileSync(join(construire, "runtime/src/kitchen/main.ts"), "// la cuisine\n");
+    mkdirSync(join(construire, "app/src/second"), { recursive: true });
+    writeFileSync(join(construire, "app/src/second/role.md"), "the second\n");
     const nomNode = `node-${VERSION_NODE}-darwin-arm64`;
     mkdirSync(join(construire, nomNode, "bin"), { recursive: true });
     // Le node posé : il dit sa version, et note où et comment la station le lance.
     writeFileSync(join(construire, nomNode, "bin/node"), `#!/bin/sh\n[ "$1" = -v ] && { echo ${VERSION_NODE}; exit 0; }\necho "node $* dans $(pwd) — BRIGADE_STATION_DIR=$BRIGADE_STATION_DIR"\n`);
     chmodSync(join(construire, nomNode, "bin/node"), 0o755);
     const tar = (archive: string, ...quoi: string[]) => assert.equal(spawnSync("tar", ["-czf", join(dossier, archive), "-C", construire, ...quoi]).status, 0);
-    tar("brigade-station-mac.tar.gz", "runtime");
+    tar("brigade-station-mac.tar.gz", "runtime", "app");
     tar(`${nomNode}.tar.gz`, nomNode);
     const empreinte = empreinteFausse ? "0".repeat(64) : createHash("sha256").update(readFileSync(join(dossier, `${nomNode}.tar.gz`))).digest("hex");
     writeFileSync(join(dossier, "SHASUMS256.txt"), `${"1".repeat(64)}  node-${VERSION_NODE}-darwin-x64.tar.gz\n${empreinte}  ${nomNode}.tar.gz\n${"2".repeat(64)}  ${nomNode}.pkg\n`);
@@ -252,6 +254,7 @@ describe("sous macOS", { skip: posixOnly("plays deploy/installer-station.sh thro
       ["https://nodejs.org/dist/latest-v26.x/SHASUMS256.txt", `https://nodejs.org/dist/latest-v26.x/node-${VERSION_NODE}-darwin-arm64.tar.gz`, "https://github.com/acme/brigade/releases/download/station/brigade-station-mac.tar.gz"],
     );
     assert.ok(existsSync(join(mac.base, "runtime/src/kitchen/main.ts")));
+    assert.ok(existsSync(join(mac.base, "app/src/second/role.md")), "the station's second reads its role from the app's folder, beside the runtime");
     assert.equal(spawnSync(join(mac.base, "node/bin/node"), ["-v"], { encoding: "utf8" }).stdout.trim(), VERSION_NODE);
     assert.ok(appels.includes(`launchctl bootstrap gui/501 ${mac.plist}`), appels.join("\n"));
     assert.deepEqual(
