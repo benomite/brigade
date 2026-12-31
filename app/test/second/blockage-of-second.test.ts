@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { spawnSync } from "node:child_process";
 import { test } from "node:test";
 import { hooksOfBlockage } from "../../src/second/hook-of-blockage.ts";
-import { blockage } from "../../src/second/blockage-of-second.ts";
+import { blockage, CONTEXT_WITHOUT_VUE } from "../../src/second/blockage-of-second.ts";
 
 const VUE = {
   banners: [{ label: "STOPPED", waitsFor: "a restart", waitsOn: "the chef" }, { label: "FAULT #221", waitsFor: "a fix", waitsOn: "the cook" }],
@@ -67,4 +67,21 @@ test("le crochet lancé écrit la vue du projet à une question de blocage, et r
   } finally {
     rmSync(tmp, { recursive: true, force: true });
   }
+});
+
+test("sur une station, sans la vue que seule l'app écrit, la question de blocage reçoit une phrase qui le dit — sur l'ordinateur, rien", () => {
+  withVue(undefined, (views) => {
+    const entry = { prompt: "pourquoi on est bloqués ?" };
+    assert.equal(blockage(entry, { nom: "espace" }, views), "");
+    const output = JSON.parse(blockage(entry, { nom: "espace" }, views, true)) as { hookSpecificOutput: { hookEventName: string; additionalContext: string } };
+    assert.equal(output.hookSpecificOutput.hookEventName, "UserPromptSubmit");
+    assert.equal(output.hookSpecificOutput.additionalContext, CONTEXT_WITHOUT_VUE);
+    assert.equal(blockage({ prompt: "bonjour" }, { nom: "espace" }, views, true), "");
+  });
+});
+
+test("le crochet d'une station porte la marque qui lui fait dire l'absence de la vue", () => {
+  const command = (station: boolean) => hooksOfBlockage({ node: "/usr/bin/node", cible: { nom: "espace" }, ...(station ? { station: true as const } : {}), separateur: "/" }).UserPromptSubmit?.[0]?.hooks[0]?.command;
+  assert.match(command(true) ?? "", /'espace' 'station'$/);
+  assert.match(command(false) ?? "", /'espace'$/);
 });

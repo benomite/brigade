@@ -53,6 +53,7 @@ import { holdTheOpeningOfProject } from "./project/hold-the-opening-of-project.j
 import { holdTheHome, colorOfTheHome } from "./home/hold-the-home.js";
 import { holdTheDemo } from "./demo/demo.js";
 import { tabMemory } from "./tab-memory/tab-memory.js";
+import { holdThePhoneSecond } from "./phone-second/phone-second.js";
 import { reasonOfTheFailure } from "./rail/reason-of-failure.js";
 import { THIS_COMPUTER } from "./lexicon/lexicon.js";
 /** @typedef {import("../terminals.ts").Terminal} Terminal */
@@ -300,6 +301,8 @@ const kitchen = holdTheKitchen({
 const { kitchenOf, orCooked, displacementOf, refusalOfMove, theMove, relocate, openTheChoiceOfMachine, setStationsOfProject } = kitchen;
 let WORKSTATION = { nom: THIS_COMPUTER, mac: true };
 const { views, vue, forget, token, isClosed } = holdTheTerminalViews({ document, brigade, thread, workstation: () => WORKSTATION, Xterm, FitAddon });
+const sectionOfPhoneSecond = element("second-du-telephone");
+const phoneSecond = holdThePhoneSecond({ document, brigade, section: sectionOfPhoneSecond, Xterm, FitAddon, token, storage: storageOfTheVue(), stationsSeen: () => stationsViews });
 const ofCurrent = () => [...views.values()].filter(({ terminal }) => terminal.projet === current?.nom);
 const active = () => (current === undefined ? undefined : leaves.get(current.nom));
 const conversationShown = () => current !== undefined && active() === undefined && tabOf(current) === CONVERSATION;
@@ -326,7 +329,7 @@ function show() {
       : tabsOfTheProject(document, {
           menu: MENU,
           headings: HEADINGS,
-          conversation: narrow() && phoneSeen === undefined ? CONVERSATION_TAB : undefined,
+          conversation: narrow() ? CONVERSATION_TAB : undefined,
           selectedPage: visible === undefined ? tabOf(opened) : undefined,
           headingShown: headingOf(visible)?.id,
           choosePage: chooseTab,
@@ -385,8 +388,13 @@ function setSecond(openable, shows) {
   center.hidden = conversation;
   principal.toggleAttribute("data-conversation", conversation);
   headOfSecond.hidden = phoneSeen !== undefined;
-  setTheNoteOfTheSecond(document, { column: columnSecond, noteElement: noteSecond, project: current, written: notWrittenSecond, shows, openable, resume: (id) => brigade.ecrire(id, "") });
-  thread.hidden = !openable || phoneSeen !== undefined;
+  const onThePhone = phoneSeen !== undefined;
+  if (!onThePhone) setTheNoteOfTheSecond(document, { column: columnSecond, noteElement: noteSecond, project: current, written: notWrittenSecond, shows, openable, resume: (id) => brigade.ecrire(id, "") });
+  noteSecond.hidden = onThePhone;
+  thread.hidden = !openable || onThePhone;
+  sectionOfPhoneSecond.hidden = !(onThePhone && conversation);
+  if (current !== undefined && onThePhone && conversation) phoneSecond.enter(current.nom);
+  else phoneSecond.leave();
 }
 /**
  * @param {string} project
@@ -938,6 +946,7 @@ function mark() {
   tint();
   principal.hidden = !refuses && current === undefined;
   columnSecond.hidden = current === undefined;
+  if (current === undefined) phoneSecond.leave();
   requestOfStationHere.set();
 }
 function openAll() {
@@ -1041,6 +1050,7 @@ void Promise.resolve(brigade.avisDeFond?.()).then(showBackgroundNotice, () => un
 waitForQuiet(bannerOfVersion, brigade.finDuSilence?.());
 brigade.surStations((seenOne) => {
   stationsViews = seenOne;
+  phoneSecond.refresh();
   requestOfStationHere.set();
   setStationsOfProject();
   if (current !== undefined) setCooking(current);

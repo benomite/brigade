@@ -7,6 +7,7 @@ import { createHash } from "node:crypto";
 import { capacitiesRead } from "../projects/request.ts";
 export const FILE_STATION = "brigade-station.json";
 export const FILE_PAIRING = "brigade-appairage.json";
+export const FILE_TERMINAL = "terminal.json";
 export type DocumentStation = {
   nom: string;
   machine: string;
@@ -100,6 +101,20 @@ export function readDocument(raw: string): DocumentStation | { illisible: string
     echus: Array.isArray(echus) ? echus.filter(text) : [],
     ...readStatesPublished(readOne),
   };
+}
+
+export type PublishedTerminal = { port: number; addresses: string[]; fingerprint: string };
+
+export function readTerminal(raw: string | undefined): PublishedTerminal | null {
+  if (raw === undefined) return null;
+  try {
+    const { port, addresses, fingerprint: published } = (JSON.parse(raw) ?? {}) as Record<string, unknown>;
+    const reachable = Array.isArray(addresses) ? addresses.filter((address): address is string => text(address) && address !== "") : [];
+    if (typeof port !== "number" || !Number.isSafeInteger(port) || port < 1 || port > 65_535 || reachable.length === 0 || !text(published) || published === "") return null;
+    return { port, addresses: reachable, fingerprint: published };
+  } catch {
+    return null;
+  }
 }
 
 export type DocumentPairing = { appaireeLe: string; empreinte: string; fournit?: string[] };

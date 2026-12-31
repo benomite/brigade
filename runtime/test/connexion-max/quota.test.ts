@@ -24,7 +24,7 @@ test("le runtime n'embarque aucune bibliothèque : ni SDK d'Anthropic, ni client
 test("aucun code du runtime ne joint l'API d'Anthropic : son nom n'y sert qu'à la porte réseau, qui laisse passer `claude`", () => {
   assert.deepEqual(qui(/anthropic\.com/), ["shared/host-rules.ts"]);
   // claude.ai : la porte, et l'installeur officiel du binaire `claude`.
-  assert.deepEqual(qui(/https:\/\/claude\.ai/), ["max-connection/connect-cli.ts"]);
+  assert.deepEqual(qui(/https:\/\/claude\.ai/), ["max-connection/server-machine.ts"]);
 });
 
 test("la connexion Max ne lance rien et ne joint rien : elle lit un fichier", () => {

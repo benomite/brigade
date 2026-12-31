@@ -18,7 +18,7 @@ type Local = { gist: string | null; appairee: boolean; code: string | null; expi
 const fingerprint = (code: string) => createHash("sha256").update(code.replace("-", "")).digest("hex");
 const drawCode = () => { const signs = Array.from({ length: 8 }, () => ALPHABET[randomInt(ALPHABET.length)]).join(""); return `${signs.slice(0, 4)}-${signs.slice(4)}`; };
 
-function readLocal(root: string): Local {
+export function readLocal(root: string): Local {
   try {
     const read = JSON.parse(readFileSync(join(root, LOCAL_FILE), "utf8")) as Partial<Local>;
     return { gist: typeof read.gist === "string" && /^[0-9a-f]+$/i.test(read.gist) ? read.gist : null, appairee: read.appairee === true, code: typeof read.code === "string" ? read.code : null, expireLe: typeof read.expireLe === "string" ? read.expireLe : null, echus: Array.isArray(read.echus) ? read.echus.filter((one): one is string => typeof one === "string") : [] };
@@ -40,7 +40,7 @@ export function stationDocument(held: Record<string, unknown>, engine: EngineInS
   };
 }
 
-export function stationPublisher(options: { root: string; gh: Gh; engine: () => EngineInService | undefined; identity?: Identity; projects?: () => string[]; now?: () => number; say?: (line: string) => void }) {
+export function stationPublisher(options: { root: string; gh: Gh; engine: () => EngineInService | undefined; identity?: Identity; projects?: () => string[]; documents?: () => Record<string, unknown>; now?: () => number; say?: (line: string) => void }) {
   const now = options.now ?? Date.now;
   let written: string | null = null;
   let at = Number.NEGATIVE_INFINITY;
@@ -50,7 +50,8 @@ export function stationPublisher(options: { root: string; gh: Gh; engine: () => 
     let local = readLocal(options.root);
     const save = () => writeSecret(file, `${JSON.stringify(local, null, 2)}\n`);
     const projects = options.projects?.();
-    const key = JSON.stringify([options.engine() ?? null, projects ?? null, local.gist]);
+    const documents = options.documents?.() ?? {};
+    const key = JSON.stringify([options.engine() ?? null, projects ?? null, local.gist, documents]);
     if (key === written && now() - at < BEAT_MS) return false;
     try {
       let held: Record<string, unknown> = {};
@@ -74,14 +75,15 @@ export function stationPublisher(options: { root: string; gh: Gh; engine: () => 
         local = { ...local, code: drawCode(), expireLe: new Date(instant + CODE_MS).toISOString(), echus: (local.code === null ? local.echus : [local.code, ...local.echus]).slice(0, 5) };
         save();
       }
+      const files: Record<string, { content: string }> = Object.fromEntries(Object.entries(documents).map(([name, document]) => [name, { content: `${JSON.stringify(document, null, 2)}\n` }]));
       const content = `${JSON.stringify(stationDocument(held, options.engine(), instant, { identity: options.identity, projects, local: options.identity === undefined ? undefined : local }), null, 2)}\n`;
       if (local.gist === null) {
-        const made = JSON.parse(await options.gh(["api", "-X", "POST", "/gists", "--input", "-"], JSON.stringify({ description: `brigade — station ${options.identity?.nom ?? ""}`, public: false, files: { [STATION_FILE]: { content } } }))) as { id?: unknown };
+        const made = JSON.parse(await options.gh(["api", "-X", "POST", "/gists", "--input", "-"], JSON.stringify({ description: `brigade — station ${options.identity?.nom ?? ""}`, public: false, files: { ...files, [STATION_FILE]: { content } } }))) as { id?: unknown };
         if (typeof made.id !== "string") throw new Error("GitHub gave no gist id");
         local = { ...local, gist: made.id };
         save();
-      } else await options.gh(["api", "-X", "PATCH", `/gists/${local.gist}`, "--input", "-"], JSON.stringify({ files: { [STATION_FILE]: { content } } }));
-      written = JSON.stringify([options.engine() ?? null, projects ?? null, local.gist]);
+      } else await options.gh(["api", "-X", "PATCH", `/gists/${local.gist}`, "--input", "-"], JSON.stringify({ files: { ...files, [STATION_FILE]: { content } } }));
+      written = JSON.stringify([options.engine() ?? null, projects ?? null, local.gist, documents]);
       at = now();
       if (!local.appairee && local.code !== null && local.code !== told) { told = local.code; options.say?.(`brigade : station à appairer — tape ce code dans l'app : ${local.code} (valable jusqu'à ${new Date(Date.parse(local.expireLe ?? "")).toISOString().slice(11, 16)})`); }
       return true;

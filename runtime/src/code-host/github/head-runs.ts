@@ -133,8 +133,12 @@ export async function readHead(gh: Gh, repo: string, base: string): Promise<Head
   const fail = (error: Error) => `could not be read: ${error.message.slice(0, 200)}`;
   const commit = await gh(["api", `repos/${repo}/commits?sha=${base}&per_page=1`]).then((raw) => (JSON.parse(raw) as Array<{ sha?: string; commit: { committer: { date: string } } }>)[0], fail);
   if (typeof commit === "string" || !commit?.sha) return { commit, runs: [] };
-  const runs = await gh(["api", `repos/${repo}/actions/runs?head_sha=${commit.sha}&per_page=50`]).then((raw) => (JSON.parse(raw) as { workflow_runs: Run[] }).workflow_runs, fail);
-  return { commit, runs };
+  const runsOf = (query: string) => gh(["api", `repos/${repo}/actions/runs?head_sha=${commit.sha}${query}&per_page=50`]).then((raw) => (JSON.parse(raw) as { workflow_runs: Run[] }).workflow_runs);
+  const runs = await runsOf("").catch(fail);
+  if (typeof runs === "string") return { commit, runs };
+  const pushRuns = await runsOf("&event=push").catch(() => [] as Run[]);
+  const listed = (push: Run) => runs.some((run) => run.event === "push" && (push.id === undefined ? run.name === push.name : run.id === push.id));
+  return { commit, runs: [...runs, ...pushRuns.filter((push) => push.event === "push" && !listed(push))] };
 }
 
 export async function latestCommitRuns(gh: Gh, repo: string, base: string, workflows: Workflows | null = null, latest: BranchRun[] = [], head?: Head): Promise<string> {
