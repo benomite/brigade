@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="mU-kadi512LGzuTzR0wKTWdUoCdI_GdVQIAY9NPjB4w">
-  <title>Brigade — agents that ship, not agents you babysit</title>
-  <meta name="description" content="Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions. You stop merging pull requests by hand.">
-  <meta property="og:title" content="Brigade — agents that ship, not agents you babysit">
-  <meta property="og:description" content="Open-source Claude Code agents that work through your GitHub issues. Issues in, reviewed and merged pull requests out.">
+  <title>Brigade — the open-source software factory that asks you only for product decisions</title>
+  <meta name="description" content="Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions. An open-source software factory: each agent sandboxed to its project, behind its network filter.">
+  <meta property="og:title" content="Brigade — the open-source software factory that asks you only for product decisions">
+  <meta property="og:description" content="An open-source software factory on your GitHub issues. Issues in, reviewed and merged pull requests out. Lights out for the code, lights on for the product.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://benomite.github.io/brigade/">
   <meta property="og:image" content="https://benomite.github.io/brigade/og-image.png">
@@ -21,7 +21,7 @@
   "name": "Brigade",
   "description": "Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions.",
   "applicationCategory": "DeveloperApplication",
-  "operatingSystem": "macOS, Windows",
+  "operatingSystem": "macOS, Windows, Linux",
   "license": "https://github.com/benomite/brigade/blob/main/LICENSE",
   "url": "https://benomite.github.io/brigade/",
   "downloadUrl": "https://github.com/benomite/brigade/releases/latest",
@@ -42,6 +42,7 @@
     <div class="hero-text">
     <a class="brand" href="https://github.com/benomite/brigade"><img src="logo.svg" alt="" width="36" height="36"> brigade</a>
     <h1>You decide. The kitchen ships.</h1>
+    <p class="lead"><strong>An open-source software factory on your GitHub issues.</strong> Lights out for the code, lights on for the product: nobody has to read the diffs, and what the product becomes stays yours.</p>
     <p class="lead">You write the ticket, a cook takes it, the pass merges it: you are called only for product choices. Open source, free. No Brigade account needed — just GitHub and your Claude subscription.</p>
     <p class="lead kitchen-words">The kitchen's words: the <strong>rail</strong> is the line of your tickets, from queued to served; a <strong>cook</strong> is a Claude session that takes one ticket and opens its pull request; the <strong>pass</strong> is the check that judges a pull request (gates, CI, review) and merges it; the <strong>second</strong> is your product assistant, who helps you write the tickets.</p>
     <p class="lead">With Brigade, the agents pick up your GitHub issues on their own, write the pull request, have it tested and reviewed, and merge it when everything is green. Your phone rings only when a decision is yours.</p>
@@ -102,6 +103,9 @@
       <li><strong>Caps</strong> on duration, tokens and simultaneous agents.</li>
       <li><strong>One stop</strong> halts every agent at once.</li>
       <li><strong>A breaker</strong> trips after repeated failures.</li>
+      <li><strong>A sandbox per agent.</strong> Each cook is isolated to its own project, behind that project's network filter.</li>
+      <li><strong>Trusted text only.</strong> Only text from trusted authors (you, your repository's write collaborators, the kitchen's own agents) reaches an agent.</li>
+      <li><strong>No safeguard, no cooking.</strong> Without one of these safeguards, the kitchen cooks nothing and says which one is missing.</li>
       <li><strong>Nothing lives in a session's memory.</strong> If an agent dies mid-ticket, its committed work survives and the next one resumes from it.</li>
     </ul>
   </section>

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brigade compared — Brigade</title>
-  <meta name="description" content="How Brigade differs from Orchestrator and Paradev, and where it falls short. Every claim about another tool links to its own page, with the date it was read.">
+  <meta name="description" content="How Brigade differs from other software factories (StrongDM Attractor, DeepSeek dsh-superagent) and agent tools (Orchestrator, Paradev), and where it falls short. Every claim about another tool links to its own page, with the date it was read.">
   <meta property="og:title" content="Brigade compared — Brigade">
-  <meta property="og:description" content="How Brigade differs from Orchestrator and Paradev, and its limits.">
+  <meta property="og:description" content="How Brigade differs from other software factories and agent tools, and its limits.">
   <meta property="og:type" content="website">
   <link rel="canonical" href="https://benomite.github.io/brigade/compared.html">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -28,10 +28,11 @@
   <section id="compared">
     <h2>The core difference</h2>
     <p>With the others, you drive a fleet of agents; with Brigade, you decide the product and the kitchen ships.</p>
+    <p>Brigade is a software factory whose safeguards are not optional: each cook is isolated to its own project, inside a sandbox, behind that project's network filter, and only text from trusted authors reaches an agent. Without one of these safeguards, the kitchen cooks nothing.</p>
     <h2>Our limits, plainly</h2>
     <ul>
-      <li><strong>Claude only.</strong> Agents run on Claude Code today. Other engines are not supported.</li>
-      <li><strong>A Claude Max subscription is required.</strong> Brigade is free, but the agents run on your own Claude Max quota.</li>
+      <li><strong>Two engines.</strong> Agents run on Claude Code; Codex runs only on a Linux station. Other engines are not supported.</li>
+      <li><strong>A subscription is required.</strong> Brigade is free, but the agents run on your own quota: Claude Max, or ChatGPT for Codex.</li>
       <li><strong>No hosted cloud yet.</strong> Brigade runs on your own machine or on a machine you rent; we do not host it for you.</li>
     </ul>
     <h2>Orchestrator</h2>
@@ -51,10 +52,25 @@
       <li>It says "The desktop app is free forever", with a paid Pro plan for some extras such as cloud workspaces.</li>
     </ul>
     <p>Its docs site (docs.paradev.com) could not be loaded when we read it.</p>
+    <h2>StrongDM Attractor</h2>
+    <p>Read on 2026-12-31 from <a href="https://github.com/strongdm/attractor">its repository</a>, which holds natural-language specifications and no code:</p>
+    <ul>
+      <li>It is the "nlspec of StrongDM's Attractor, a non-interactive Coding Agent sufficient for use in a Software Factory". You build it by handing the specifications to your own coding agent.</li>
+      <li>A workflow is a graph of steps, with human steps where "automated judgment may not be sufficient". Review is one more model step.</li>
+      <li>Its agent loop puts "Sandbox / Security Policies" out of scope, and calls its filtering of secret environment variables "a safety default, not a security boundary". In Brigade, the sandbox and the network filter are required.</li>
+    </ul>
+    <h2>DeepSeek dsh-superagent</h2>
+    <p>Read on 2026-12-31 from <a href="https://github.com/deepseek-ai/dsh-superagent-prototype">its repository</a>:</p>
+    <ul>
+      <li>It calls itself a "Research prototype for reference only, not an official DeepSeek product".</li>
+      <li>A main session routes the work, and one worker per ticket works in its own directory, typically a git worktree. It asks a human only when a result is ready, a human action is needed, or the work is impossible.</li>
+      <li>Its workers "run commands without approval as the operator's OS user", and later messages on a followed thread reach them "with no check of who sent it". In Brigade, every agent runs in a sandbox, and only text from trusted authors reaches it.</li>
+      <li>We found no independent review before a merge: the worker reviews its own work. In Brigade, the pass judges every delivery.</li>
+    </ul>
     <h2>What Brigade does differently</h2>
     <p>In Brigade the manager splits the work, an independent pass judges each delivery, and you are asked only for product or design decisions. Everything stays on your GitHub issues and pull requests. See the <a href="faq.html">FAQ</a>.</p>
     <h2>Autonomy figures</h2>
-    <p>Public autonomy figures are not published yet. What the chef is asked, and only that, is written in the <a href="https://github.com/benomite/brigade/blob/main/CLAUDE.md#brigades-goal-autonomy">autonomy rule</a>. We will link the figures here once they exist.</p>
+    <p>Brigade's own autonomy figures, recomputed every day over the last 30 days, are on <a href="autonomie.html">the autonomy page</a>. What the chef is asked, and only that, is written in the <a href="https://github.com/benomite/brigade/blob/main/CLAUDE.md#brigades-goal-autonomy">autonomy rule</a>.</p>
   </section>
 </main>
 

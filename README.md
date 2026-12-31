@@ -8,23 +8,22 @@
 
 <img src="docs/marketing/readme-demo/brigade-at-work.svg" alt="A ticket goes from queued on the rail to taken by a cook, to a pull request, to served with the pass's verdict" width="900">
 
-**[Brigade builds itself — see its live autonomy figures](https://benomite.github.io/brigade/autonomie.html)**
+**Brigade is an open-source software factory that runs on your GitHub or GitLab issues.** You write the ticket; a **cook** (a Claude session) creates what it asks in its own git worktree and opens a pull request; the **pass** judges it — gates, CI, an independent review — and merges it. You are called only for the choices that are yours: a product or design decision.
 
-You write the ticket, a **cook** creates what it asks, the **pass** judges it and merges it: you are called only when only you can judge. Open source, free. No Brigade account needed — just GitHub or GitLab (gitlab.com) and your Claude subscription.
+**[It builds itself](https://benomite.github.io/brigade/autonomie.html):** over the 30 days to 2026-12-31, 797 pull requests merged on Brigade's own repository, the kitchen served 387 of 387 tickets without a human, and the median time from taken to merged was 31 min. That page recomputes the figures every day.
 
-The kitchen's words, once: the **rail** is the line of your tickets, from queued to served; a **cook** is a Claude session that takes one ticket and creates its content, whatever the kind (code, images, sound, scenes, design), then opens its pull request; the **pass** is the check that judges that the pull request matches the ticket (gates, CI, review, its own proofs) and merges it, and asks you when only you can judge, as a matter of taste; the **second** is your product assistant, who helps you write the tickets.
+**Lights out for the code, lights on for the product.** Nobody has to read the diffs: the pass does. What the product becomes stays yours.
 
-Brigade is a team of AI agents that works your tickets, on GitHub or on GitLab (gitlab.com).
+**Autonomy you can trust.** A factory that merges on its own must be safe to leave running:
 
-Questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)** is the place to ask a question, share what you cook and propose ideas.
+- each cook is isolated to its own project, inside a sandbox, behind that project's network filter;
+- only text from trusted authors (you, your repository's write collaborators, the kitchen's own agents) reaches an agent;
+- without these safeguards, the kitchen cooks nothing, and says which one is missing;
+- every change is bounded, judged before it lands, and left in your repository's history, where you can read it and revert it.
 
-Presentation and downloads: **[benomite.github.io/brigade](https://benomite.github.io/brigade/)**.
+The kitchen's words, once: the **rail** is the line of your tickets, from queued to served; a **cook** takes one ticket and creates its content, whatever the kind (code, images, sound, scenes, design); the **pass** judges that the pull request matches the ticket (gates, CI, review, its own proofs) and merges it, and asks you when only you can judge, as a matter of taste; the **second** is your product assistant, who helps you write the tickets and puts them on the rail.
 
-**Autonomy you can trust.** Brigade works through everything it can do while you are away from your computer, and calls you on your phone only for the choices that are yours. Every change it makes is bounded, judged before it lands, and left in your repository's history, where you can read it and revert it.
-
-Brigade is open source (MIT) and free. The agents run on your own Claude subscription. Ready to try it? Jump to **[Try it](#try-it)**.
-
-You tell the **second** what to change, and it writes the ticket and puts it on the **rail**. A **cook** (a `claude` session) takes it in its own git worktree, implements it and opens a pull request. The **pass** judges that pull request — gates, CI, an independent review — and merges it. You decide what matters; brigade does the cooking.
+Open source (MIT) and free, with no Brigade account: just GitHub or GitLab (gitlab.com) and your Claude subscription. Jump to **[Try it](#try-it)** · how it compares with other software factories: **[Brigade compared](https://benomite.github.io/brigade/compared.html)** · presentation and downloads: **[benomite.github.io/brigade](https://benomite.github.io/brigade/)** · questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)**.
 
 ![The brigade app: your stations, and the cooks working on them](docs/captures/1598/accueil-stations-apres.png)
 
