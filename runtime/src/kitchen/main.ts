@@ -102,8 +102,8 @@ if (import.meta.main) {
     void publish(); void tellFailedReturn();
     footing.check();
     startTurn(claudeBin);
-    for (const project of projects.filter((one) => !wanted.awaitsItsClone(one))) {
-      let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? kitchenOf(project); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
+    for (const project of projects) {
+      let served: ReturnType<typeof kitchenOf>; try { served = kitchens.get(project.name) ?? (wanted.awaitsItsClone(project) ? { refused: `waits for its clone, ${project.clone}, which the station makes itself` } : kitchenOf(project)); } catch (error) { served = { refused: `not opened — ${(error as Error).message}` }; }
       causes.delete(project.name);
       if ("refused" in served) {
         if (refusals.get(project.name) !== served.refused) log(project.name)(served.refused); refusals.set(project.name, served.refused);
