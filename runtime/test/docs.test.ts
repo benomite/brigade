@@ -12,13 +12,23 @@ test("le README renvoie vers docs/installation.md", () => {
 });
 
 test("la première page du README dit ce que fait Brigade et mène à la licence, à la contribution, au signalement et à « Try it »", () => {
-  const premiere = readFileSync(join(ROOT, "README.md"), "utf8").split("\n").slice(0, 16).join("\n");
-  assert.match(premiere, /team of AI agents that works your tickets/);
+  const premiere = readFileSync(join(ROOT, "README.md"), "utf8").split("## Try it")[0]!;
+  assert.match(premiere, /secure software factory/);
   assert.match(premiere, /\]\(LICENSE\)/);
   assert.match(premiere, /\]\(CONTRIBUTING\.md\)/);
   assert.match(premiere, /\]\(https:\/\/github\.com\/benomite\/brigade\/issues\/new\?template=bug_report\.yml\)/);
   assert.match(premiere, /\]\(#try-it\)/);
   assert.match(premiere, /!\[[^\]]*\]\(docs\/captures\/[^)]+\.png\)/);
+});
+
+test("every local image of the README points to a file that exists", () => {
+  const texte = readFileSync(join(ROOT, "README.md"), "utf8");
+  const images = [
+    ...[...texte.matchAll(/<(?:img|source)\b[^>]*?\b(?:src|srcset)="([^"]+)"/g)].map((m) => m[1]!),
+    ...[...texte.matchAll(/!\[[^\]]*\]\(\s*([^)\s]+)[^)]*\)/g)].map((m) => m[1]!),
+  ].filter((chemin) => !/^(https?:|data:)/.test(chemin));
+  assert.ok(images.length > 0, "the README has no local image");
+  for (const chemin of images) assert.ok(existsSync(resolve(ROOT, chemin)), `README.md: missing image ${chemin}`);
 });
 
 const ancre = (titre: string): string =>

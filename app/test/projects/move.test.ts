@@ -18,10 +18,9 @@ const PARADE: ProjectRequest = { nom: "parade", depot: "benomite/parade", base: 
 // GitHub, en mémoire : le gist de chaque station, ses fichiers.
 function oneGitHub(gists: Record<string, Files>): GitHubOfStations {
   return {
-    lister: async () => Object.keys(gists).map((id) => ({ id, misAJour: "", appairee: true })),
+    lister: async () => Object.keys(gists).map((id) => ({ id, misAJour: "", appairee: true, wanted: false })),
     lire: async (id) => (gists[id] === undefined ? null : { ...gists[id] }),
     ecrire: async (id, files) => void (gists[id] = { ...(gists[id] ?? {}), ...files }),
-    supprimer: async (id, file) => void delete gists[id]?.[file],
   };
 }
 const tracking = (station: { nom: string; locale: boolean }, projects: object[]) => `${JSON.stringify({ brigade: "projets-suivi", format: 1, a: REQUEST_THE, station, projets: projects })}\n`;

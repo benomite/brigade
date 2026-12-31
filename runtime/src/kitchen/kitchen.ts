@@ -15,6 +15,7 @@ import { allowlistPublisher, KITCHEN_ALLOWLIST } from "../station/index.ts"; imp
 import { forget, listRuns, startRun, type Finished, type Kind, type Launch, type Run } from "./runs.ts";
 import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";
 import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles, ciLogsOf } from "../ci/index.ts";
+import { mainRunnerWait } from "../main-runner-wait/index.ts";
 import { sentBackLedger } from "../tokens/index.ts"; import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
@@ -233,7 +234,7 @@ export function openKitchen(options: KitchenOptions) {
   const closeMergedTickets = mergedTicketSweep({ act, base, log }), served = servedTickets({ state: options.state, act, log }), sweepClosedWorktrees = worktreeSweeper({ act, git, clone: options.clone, worktrees: options.worktrees, runs, now, log });
   const warnNoCi = noCiWatch({ file: join(options.state, "no-ci.json"), act, now, log }), unstickCi = stuckCiWatch({ file: join(options.state, "stuck-ci.json"), act, now, log });
   const publishAllowlist = allowlistPublisher(join(options.state, KITCHEN_ALLOWLIST), base, (args) => git(options.clone, args), log, () => options.settings?.()?.providers, () => endpointHosts(process.env.BRIGADE_STATION_SETTINGS)); const publishPlans = cookPlans({ act, mask, log });
-  const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), act, log });
+  const rerunMain = mainRerun({ file: join(options.state, "main-reruns.json"), head: () => act.headOf(base), waitedFor: mainRunnerWait({ state: options.state, act, now, log }), act, log });
   const closer = closerOf({ act, git, clone: options.clone, base, now, log });
   const logWaiting = waitingLog(log), logIdle = idleLog(log), noteHeld = heldNotice({ comments: commentsOf, comment: act.comment, log }), onTemporary = temporaryErrors({ act, log }), stuckTakes = takeStuck({ comments: commentsOf, comment: act.comment, mask, log });
   const toolsHeld = options.tools === undefined ? undefined : toolsGate({ ...options.tools, settings, comments: commentsOf, comment: act.comment });

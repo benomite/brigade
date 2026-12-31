@@ -5,11 +5,12 @@ import { buttonAction } from "../components/action-button/action-button.js";
 import { AT_RETURN } from "../stations/choice-station.js";
 import { setTheChoice } from "../stations/choice.js";
 import { refusalSays } from "../projects-served/projects-served.js";
+import { addServer } from "../components/add-server/add-server.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../stations/choice.js").Choice} Choice */
 /** @typedef {{ etape: "a-juger" } | { etape: "question" } | { etape: "enCours", cle: string } | { etape: "refus", ligne: string, detail: string } | { etape: "servi", nom: string, ici: boolean, absente: boolean }} State */
-/** @typedef {{ choisir(choice: Choice): void, ecarter(): void, fermer(): void }} Actions */
+/** @typedef {{ choisir(choice: Choice): void, ecarter(): void, fermer(): void, basculerServeur(opened: boolean): void, copier(command: string): Promise<unknown> | undefined }} Actions */
 
 export const QUESTION = (/** @type {string} */ repository) => `Which station serves ${repository}?`;
 export const NOBODY = (/** @type {string} */ repository) => `${repository} is set up for Brigade, but no station serves it: its fire tickets wait on the rail until one does.`;
@@ -104,10 +105,10 @@ function actions(doc, buttons) {
 
 /**
  * @param {Fabrique} doc
- * @param {{ depot: string, etat: Exclude<State, { etape: "a-juger" }>, choix: readonly Choice[] }} donnees
+ * @param {{ depot: string, etat: Exclude<State, { etape: "a-juger" }>, choix: readonly Choice[], ajoutDeServeur?: boolean }} donnees
  * @param {Actions} action
  */
-export function setTheRequestOfStation(doc, { depot: repository, etat: state, choix: choice }, action) {
+export function setTheRequestOfStation(doc, { depot: repository, etat: state, choix: choice, ajoutDeServeur: addServerOpen = false }, action) {
   const root = created(doc, "section", undefined, "installation-projet carte");
   root.ariaLabel = QUESTION(repository);
   root.dataset.etape = state.etape;
@@ -122,7 +123,7 @@ export function setTheRequestOfStation(doc, { depot: repository, etat: state, ch
   const button = later.children?.[0];
   if (button !== undefined) button.disabled = inProgress !== undefined;
   const [list, ...below] = setTheChoice(doc, { choix: choice, ...(inProgress === undefined ? {} : { enCours: inProgress }), ...(refusal === undefined ? {} : { refus: refusal }) }, action.choisir);
-  root.append(created(doc, "h2", QUESTION(repository), "attendu"), created(doc, "p", NOBODY(repository), "phrase"), actions(doc, [list, later]), ...below);
+  root.append(created(doc, "h2", QUESTION(repository), "attendu"), created(doc, "p", NOBODY(repository), "phrase"), actions(doc, [list, later]), ...below, addServer(doc, { ouvert: addServerOpen, basculer: action.basculerServeur, copier: action.copier }));
   return root;
 }
 

@@ -4,10 +4,10 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="mU-kadi512LGzuTzR0wKTWdUoCdI_GdVQIAY9NPjB4w">
-  <title>Brigade — agents that ship, not agents you babysit</title>
-  <meta name="description" content="Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions. You stop merging pull requests by hand.">
-  <meta property="og:title" content="Brigade — agents that ship, not agents you babysit">
-  <meta property="og:description" content="Open-source Claude Code agents that work through your GitHub issues. Issues in, reviewed and merged pull requests out.">
+  <title>Brigade — a secure software factory: you decide, the kitchen ships</title>
+  <meta name="description" content="Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions. The code runs lights out, the product stays yours.">
+  <meta property="og:title" content="Brigade — a secure software factory: you decide, the kitchen ships">
+  <meta property="og:description" content="An open-source, secure software factory on your own code host, GitHub or GitLab: each agent isolated to its project, only trusted authors' text read. The code runs lights out, the product stays yours.">
   <meta property="og:type" content="website">
   <meta property="og:url" content="https://benomite.github.io/brigade/">
   <meta property="og:image" content="https://benomite.github.io/brigade/og-image.png">
@@ -19,7 +19,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Brigade",
-  "description": "Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions.",
+  "description": "Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Windows",
   "license": "https://github.com/benomite/brigade/blob/main/LICENSE",
@@ -42,10 +42,10 @@
     <div class="hero-text">
     <a class="brand" href="https://github.com/benomite/brigade"><img src="logo.svg" alt="" width="36" height="36"> brigade</a>
     <h1>You decide. The kitchen ships.</h1>
-    <p class="lead">You write the ticket, a cook takes it, the pass merges it: you are called only for product choices. Open source, free. No Brigade account needed — just GitHub and your Claude subscription.</p>
+    <p class="lead">A secure software factory. You write the ticket, a cook takes it, the pass merges it: the code runs lights out, the product stays the chef's, and the chef is you, called only for product choices. Open source, free. No Brigade account needed — just your code host, GitHub or GitLab (gitlab.com), and your Claude subscription.</p>
+    <p class="lead">Secure by construction: each cook is isolated to its project, behind its network filter, and only text from trusted authors reaches an agent. <a href="autonomie.html">Brigade builds itself: see its live autonomy figures</a>.</p>
     <p class="lead kitchen-words">The kitchen's words: the <strong>rail</strong> is the line of your tickets, from queued to served; a <strong>cook</strong> is a Claude session that takes one ticket and opens its pull request; the <strong>pass</strong> is the check that judges a pull request (gates, CI, review) and merges it; the <strong>second</strong> is your product assistant, who helps you write the tickets.</p>
-    <p class="lead">With Brigade, the agents pick up your GitHub issues on their own, write the pull request, have it tested and reviewed, and merge it when everything is green. Your phone rings only when a decision is yours.</p>
-    <p class="lead definition"><strong>Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions.</strong> It is for developers who already use Claude Code on a GitHub project and want to stop steering it.</p>
+    <p class="lead definition"><strong>Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.</strong> It is for developers who already use Claude Code on a project and want to stop steering it.</p>
     <div class="actions">
       <a class="btn primary" id="download-mac" data-os="mac" href="https://github.com/benomite/brigade/releases/latest">Download for Mac</a>
       <a class="btn primary" id="download-windows" data-os="windows" href="https://github.com/benomite/brigade/releases/latest">Download for Windows</a>
@@ -91,7 +91,7 @@
     <ol class="steps taped three">
       <li><h3>It ships, you don't babysit</h3><p>An agent takes the issue in its own git worktree and opens the pull request. Nothing waits for you to steer it. <strong>Proof:</strong> 98 of Brigade's last 100 merged pull requests were written this way (see below).</p></li>
       <li><h3>It arrives already reviewed</h3><p>Your gates, type check and CI run, then an independent review. Only green merges; a failed attempt goes back to an agent, not to you. <strong>Proof:</strong> every issue, pull request and review is public on GitHub.</p></li>
-      <li><h3>You are called only when it matters</h3><p>Only a product or design choice reaches you, as a card that mentions you on GitHub, so GitHub Mobile notifies you. <strong>Proof:</strong> the <em>awaiting</em> list holds nothing else.</p></li>
+      <li><h3>You are called only when it matters</h3><p>Only a product or design choice reaches you, as a card that mentions you on your code host, so your phone notifies you. <strong>Proof:</strong> the <em>awaiting</em> list holds nothing else.</p></li>
     </ol>
   </section>
 
@@ -102,6 +102,8 @@
       <li><strong>Caps</strong> on duration, tokens and simultaneous agents.</li>
       <li><strong>One stop</strong> halts every agent at once.</li>
       <li><strong>A breaker</strong> trips after repeated failures.</li>
+      <li><strong>Each cook is isolated to its project</strong>, behind its network filter: it works in that project's clone alone and reaches only the sites the project allows.</li>
+      <li><strong>Only text from trusted authors reaches an agent</strong>: the chef, the repository's write collaborators and the kitchen's own agents. A stranger's issue or comment is held, never read.</li>
       <li><strong>Nothing lives in a session's memory.</strong> If an agent dies mid-ticket, its committed work survives and the next one resumes from it.</li>
     </ul>
   </section>
@@ -169,7 +171,7 @@
 
   <section id="install">
     <h2>Install Brigade, ship your first ticket</h2>
-    <p>You need a GitHub repository you can push to (a throwaway one is fine) and a Claude Max subscription: the agents run on your Max session, an API key does not fit.</p>
+    <p>You need a repository you can push to, on GitHub or on gitlab.com (a throwaway one is fine), and a Claude Max subscription: the agents run on your Max session, an API key does not fit.</p>
     <ol class="install">
       <li><strong>Download the app</strong> with the button at the top of this page. The app is <strong>unsigned</strong>: Mac and Windows refuse it the first time you open it. <a href="https://github.com/benomite/brigade/blob/main/docs/installation.md">docs/installation.md</a> shows how to open it anyway.</li>
       <li><strong>Sign in with GitHub</strong>: the app shows a code to type on the page it opens.</li>

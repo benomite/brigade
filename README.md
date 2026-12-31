@@ -6,29 +6,23 @@
   brigade — You decide. The kitchen ships.
 </h1>
 
-**Brigade is a team of AI agents that works your tickets on GitHub or GitLab: you write what to change, a cook builds it, and the pass judges and merges it. It is for anyone who owns a repository and a Claude subscription and wants changes made while away from the computer.**
+**Brigade is a secure software factory.** You write the ticket; AI agents write the code, judge it and merge it, on your project's own code host: GitHub, or GitLab (gitlab.com). The code runs lights out, the product stays the chef's: you are the chef, called only for a product or design choice.
 
-[Try it](#try-it) · [MIT licence](LICENSE) · [Contribute](CONTRIBUTING.md) · [Report a problem](https://github.com/benomite/brigade/issues/new?template=bug_report.yml)
+[![Tickets served without a human, over the last 30 days](https://img.shields.io/badge/dynamic/json?url=https%3A%2F%2Fbenomite.github.io%2Fbrigade%2Fautonomie.json&query=%24.figures.servedWithoutHuman.value&label=tickets%20served%20without%20a%20human)](https://benomite.github.io/brigade/autonomie.html) **[Brigade builds itself — see its live autonomy figures](https://benomite.github.io/brigade/autonomie.html)**
+
+**Secure by construction.** Each cook is isolated to its project, behind its network filter: it works in its project's clone alone and reaches only the sites that project allows. Only text from trusted authors reaches an agent: the chef, the repository's write collaborators and the kitchen's own agents; a stranger's issue or comment is held, never read. The rule: [`docs/trusted-authors.md`](docs/trusted-authors.md).
+
+<img src="docs/marketing/readme-demo/brigade-at-work.svg" alt="A ticket goes from queued on the rail to taken by a cook, to a pull request, to served with the pass's verdict" width="900">
+
+The kitchen's words, once: the **chef** is you, who decides; the **second** is your product assistant, who helps you write the tickets and puts them on the **rail**, the line of your tickets from queued to served; a **cook** is a Claude session that takes one ticket in its own git worktree and creates its content, whatever the kind (code, images, sound, scenes, design), then opens its pull request; the **pass** judges that the pull request matches the ticket (gates, CI, an independent review, its own proofs) and merges it, and asks you when only you can judge, as a matter of taste.
+
+Every change the kitchen makes is bounded, judged before it lands, and left in your repository's history, where you can read it and revert it. Everything lives in durable artifacts (issues, labels, branches, pull requests, a local journal), never in a session's memory: if a cook dies, the next one picks up the committed work.
+
+Open source ([MIT](LICENSE)) and free. No Brigade account needed: your code host account and your own Claude subscription, on which the agents run. Ready to try it? Jump to **[Try it](#try-it)**. Presentation and downloads: **[benomite.github.io/brigade](https://benomite.github.io/brigade/)**. Questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)**. To help: [contribute](CONTRIBUTING.md) or [report a bug](https://github.com/benomite/brigade/issues/new?template=bug_report.yml).
 
 ![The brigade app: your stations, and the cooks working on them](docs/captures/1598/accueil-stations-apres.png)
 
-**[Brigade builds itself — see its live autonomy figures](https://benomite.github.io/brigade/autonomie.html)**
-
-You write the ticket, a **cook** creates what it asks, the **pass** judges it and merges it: you are called only when only you can judge. Open source, free. No Brigade account needed — just GitHub or GitLab (gitlab.com) and your Claude subscription.
-
-The kitchen's words, once: the **rail** is the line of your tickets, from queued to served; a **cook** is a Claude session that takes one ticket and creates its content, whatever the kind (code, images, sound, scenes, design), then opens its pull request; the **pass** is the check that judges that the pull request matches the ticket (gates, CI, review, its own proofs) and merges it, and asks you when only you can judge, as a matter of taste; the **second** is your product assistant, who helps you write the tickets.
-
-Questions, sharing and ideas: **[GitHub Discussions](https://github.com/benomite/brigade/discussions)** is the place to ask a question, share what you cook and propose ideas.
-
-Presentation and downloads: **[benomite.github.io/brigade](https://benomite.github.io/brigade/)**.
-
-**Autonomy you can trust.** Brigade works through everything it can do while you are away from your computer, and calls you on your phone only for the choices that are yours. Every change it makes is bounded, judged before it lands, and left in your repository's history, where you can read it and revert it.
-
-Brigade is open source (MIT) and free. The agents run on your own Claude subscription. Ready to try it? Jump to **[Try it](#try-it)**.
-
-You tell the **second** what to change, and it writes the ticket and puts it on the **rail**. A **cook** (a `claude` session) takes it in its own git worktree, implements it and opens a pull request. The **pass** judges that pull request — gates, CI, an independent review — and merges it. You decide what matters; brigade does the cooking.
-
-A desktop app shows it all: your projects, the **rail** of tickets (queued, taken, in the pass, served), the cooks in flight, and a terminal where **the second**, your product assistant, helps you write tickets. Everything lives in durable artifacts (issues, labels, branches, pull requests, a local journal), never in a session's memory: if a cook dies, the next one picks up the committed work.
+A desktop app shows it all: your projects, the rail, the cooks in flight, and a terminal where you talk with the second. On your phone, a question that is yours reaches you while you are away.
 
 ## Try it
 

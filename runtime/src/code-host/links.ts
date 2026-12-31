@@ -10,3 +10,4 @@ export const linksOf = (host: HostName, repo: string): Links => {
 };
 export const issuesUrlOf = (host: HostName, repo: string): string => linksOf(host, repo).issue(0).replace(/0$/, "");
 export const brigadeLinks = (repo: string): Links => linksOf("github", repo);
+export const cloneUrlOf = (host: HostName, repo: string): string => `${BASES[host].site}/${repo}.git`;

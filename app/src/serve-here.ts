@@ -39,6 +39,7 @@ type Options = {
 };
 
 const WORD = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+export const canNameAKitchen = (name: string): boolean => WORD.test(name);
 const VERSION = /(\d+\.\d+\.\d+)/;
 const refuse = (refus: string, detail?: string): ReadOfServed => ({ refus, ...(detail === undefined ? {} : { detail }) });
 const unwritable = (error: unknown) => refuse(`this computer's kitchen could not be written to (${error instanceof Error ? error.message : String(error)})`);
@@ -73,7 +74,7 @@ export async function serveHere(options: Options): Promise<ReadOfServed> {
   if (served().some((repo) => alike(repo, repository))) return (await lend()) ?? { depots: served() };
 
   const name = options.project?.nom ?? repository.split("/").at(-1) ?? repository;
-  if (!WORD.test(name)) return refuse(`“${name}” cannot name a folder in this computer's kitchen`);
+  if (!canNameAKitchen(name)) return refuse(`“${name}” cannot name a folder in this computer's kitchen`);
   const taken = linesOf(stationDir).find(([other]) => other === name);
   if (taken !== undefined) return refuse(`this computer's kitchen already serves another project called ${name} (${taken[1] ?? "?"})`);
   const cannot = whyNoSandbox(options.probes());

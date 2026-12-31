@@ -1,5 +1,5 @@
 import { inert } from "../../design/index.ts";
-import { failingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
+import { startedFailingJobs, type Failure, type JobRow, hasRun, resultOf, whatFailed } from "./ci.ts";
 import { previousReport } from "./previous-report.ts";
 import { pullsText } from "./remote-state.ts";
 import { baseWorkflows, latestCommitRuns, readHead, workflowOf, type BranchRun, type LocalFiles } from "./head-runs.ts";
@@ -47,8 +47,8 @@ export async function baseFacts(gh: Gh, repo: string, base: string, mask: (raw: 
   const newest = typeof fetched === "string" ? [] : [...new Map([...fetched, ...own, ...onHead].filter((run) => !workflows || workflowOf(workflows, run)).sort((a, b) => (a.created_at ?? a.updated_at).localeCompare(b.created_at ?? b.updated_at)).map((run) => [run.workflow_id, run])).values()];
   const runs = typeof fetched === "string" ? fetched : newest.map((run) => `${run.name} (${run.event}${run.head_sha ? ` ${run.head_sha.slice(0, 8)}` : ""}) : ${run.conclusion} à ${run.updated_at}`).join("\n") || "aucun run terminé";
   const reads = await Promise.all(newest.filter((run) => run.id && ["failure", "timed_out", "startup_failure"].includes(run.conclusion)).map((run) => gh(["api", `repos/${repo}/actions/runs/${run.id}/jobs?per_page=100`]).then((raw) => {
-    const jobs = failingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
-    return { jobs, note: jobs.length > 0 ? "" : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed or timed out, so there is no job log to read (the run itself did not start or was cancelled)` };
+    const jobs = startedFailingJobs(run.name, (JSON.parse(raw) as { jobs: JobRow[] }).jobs);
+    return { jobs, note: jobs.length > 0 ? "" : run.conclusion === "startup_failure" ? `- ${run.name} (run ${run.id}): startup_failure, no job started: a red main, most often an invalid workflow file (see the file of ${run.name}). Open a repair-main ticket for it: the kitchen does not run it again` : `- ${run.name} (run ${run.id}): ${run.conclusion}, no job failed, timed out or was cancelled after starting, so there is no job log to read: an infrastructure wait (no runner acquired, or the run was cancelled before any job started), NOT a red main. Open NO repair-main ticket for it: the kitchen runs it again with a growing delay` };
   }, (error: Error) => ({ jobs: [] as Failure[], note: `- ${run.name} (run ${run.id}): ${run.conclusion}, its jobs could not be read: ${error.message.slice(0, 200)}` }))));
   const failing = reads.flatMap((one) => one.jobs);
   const notes = reads.map((one) => one.note).filter(Boolean);
@@ -97,7 +97,7 @@ export function githubCodeHost(gh: Gh, repo: string, ticketsAt?: TicketsAt): Cod
     headOf: async (base) => (await api<Array<{ sha?: string }>>(`commits?sha=${base}&per_page=1`))[0]?.sha,
     runs: (commit) => gh(["api", `repos/${repo}/actions/runs?head_sha=${commit}&per_page=50`]).then((out) => (JSON.parse(out) as { workflow_runs: Run[] }).workflow_runs, () => [] as Run[]),
     cancelRun: async (run) => { await gh(["run", "cancel", String(run), ...r]).catch(() => ""); },
-    rerunFailed: async (run) => { await gh(["run", "rerun", String(run), "--failed", ...r]); },
+    rerunFailed: async (run) => { await gh(["run", "rerun", String(run), "--failed", ...r]).catch(() => gh(["run", "rerun", String(run), ...r])); },
     failedJobs: async (commit) => (await api<{ check_runs: Array<{ conclusion: string | null; html_url: string }> }>(`commits/${commit}/check-runs?per_page=100`)).check_runs.filter((one) => FAILED_RUN.has(one.conclusion ?? "")).flatMap((one) => {
       const found = /\/runs\/(\d+)\/job\/(\d+)/.exec(one.html_url);
       return found === null ? [] : [{ run: Number(found[1]), job: Number(found[2]) }];

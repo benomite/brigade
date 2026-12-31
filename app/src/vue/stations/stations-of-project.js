@@ -10,6 +10,13 @@ import { BRING_BACK } from "./choice-station.js";
 import { displacementTracking, isOneComputer, topOf, servingOf, MAY_STILL_COOK, ONE_MINUTE_MS } from "./state.js";
 import { keyOf, OR_DISPLACE, setTheTabOfStations, WHO_COOKED as WHO_COOKED_TAB, WHO_OF_OTHER } from "./stations-tab.js";
 
+/**
+ * @param {string} station
+ * @param {string} project
+ * @param {string} reason
+ */
+export const DOES_NOT_COOK = (station, project, reason) => `${station} does not cook ${project}: ${reason}`;
+
 /** @typedef {import("../../bar.ts").Shown["projets"][number]} Project */
 
 /** @param {any} env */
@@ -17,6 +24,8 @@ export function holdTheStationsTab(env) {
   const { document, brigade, rest } = env;
   /** @type {Map<string, Set<string>>} */
   const detailsOpen = new Map();
+  /** @type {Set<string>} */
+  const addServerOpen = new Set();
   /** @type {{ projet: string, id: string, enCours: boolean } | undefined} */
   let stopRequest;
   let stopSaysFor = { projet: "", texte: "", refus: false, detail: "" };
@@ -80,17 +89,20 @@ export function holdTheStationsTab(env) {
     if (!reading && env.theMove.now?.projet === project.nom && or !== undefined) {
       choice = { titre: OR_DISPLACE(project.nom, or.ici && or.nom === "" ? env.workstation().nom : or.nom), choix: moveChoice, deplacement: true, ...(env.theMove.now.vers === undefined ? {} : { enCours: env.theMove.now.vers }) };
     } else if (!reading && addition !== undefined && stateOfTheAddition.ouvert) {
-      const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom });
+      const offered = choiceOfStation({ ici: addition.donnees.iciOffert, hote: itsOwnHere?.nom ?? "", serveur: server?.nom, projet: project.nom, depot: addition.donnees.depot, stations: servingOnes.length > 0 ? [] : (env.stationsViews()?.stations ?? []), locale, moteurs: addition.donnees.moteurs });
       choice = { titre: servingOnes.length > 0 ? WHO_OF_OTHER(project.nom) : WHO_COOKED_TAB(project.nom), choix: offered, deplacement: false, ...(stateOfTheAddition.enCours === undefined ? {} : { enCours: stateOfTheAddition.enCours }), ...(stateOfTheAddition.refus === undefined ? {} : { refus: stateOfTheAddition.refus }) };
     }
     const quota = env.tableauOf(project.nom)?.quotaGithub;
     const engineHere = local.engineOf(project.nom);
     const moveSaysFor = env.moveSaysFor();
+    const repository = env.repositoryOf(project);
+    const refusedBy = (env.stationsViews()?.stations ?? []).flatMap((/** @type {import("../../stations/stations.ts").StationVue} */ station) => station.refusals?.filter(({ repo }) => repo.toLowerCase() === repository.toLowerCase()).map(({ reason }) => ({ texte: DOES_NOT_COOK(station.nom, project.nom, reason), refus: true, detail: "" })) ?? []);
     const refusalByIt = env.refusalOfMove(project, inProgress);
     const saidOnes = [
       ...(stopSaysFor.projet === project.nom && stopSaysFor.texte !== "" ? [stopSaysFor] : []),
       ...(moveSaysFor.projet === project.nom && moveSaysFor.refus ? [{ texte: moveSaysFor.dit, refus: true, detail: moveSaysFor.detail }] : refusalByIt === "" ? [] : [{ texte: refusalByIt, refus: true, detail: "" }]),
       ...(addition !== undefined && !stateOfTheAddition.ouvert && stateOfTheAddition.fait !== undefined ? [{ texte: DONE_SAYS(stateOfTheAddition, project.nom), refus: false, detail: "" }] : []),
+      ...refusedBy,
     ];
     const openOnes = detailsOpen.get(project.nom) ?? new Set();
     detailsOpen.set(project.nom, openOnes);
@@ -125,6 +137,7 @@ export function holdTheStationsTab(env) {
         quiCuit: addition !== undefined,
         ...(quota === undefined ? {} : { quota }),
         ...(engineHere === undefined ? {} : { moteurIci: engineHere }),
+        ajoutDeServeur: addServerOpen.has(project.nom),
       },
       {
         choisirQuiCuit: () => addition?.gestes.ouvrir(),
@@ -148,6 +161,7 @@ export function holdTheStationsTab(env) {
           }
           if (addition === undefined) return;
           if (oneOf.cle === HERE) return guardHere(project, server, () => addition.gestes.servirIci());
+          addition.gestes.cuireSur(oneOf.cle, oneOf.nom);
         },
         annuler: () => {
           if (env.theMove.now?.projet === project.nom) {
@@ -167,6 +181,8 @@ export function holdTheStationsTab(env) {
           rest();
         },
         basculer: (key, opened) => void (opened ? openOnes.add(key) : openOnes.delete(key)),
+        basculerServeur: (opened) => void (opened ? addServerOpen.add(project.nom) : addServerOpen.delete(project.nom)),
+        copier: (command) => navigator.clipboard?.writeText(command),
       },
     );
   }

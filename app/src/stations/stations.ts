@@ -1,23 +1,23 @@
-// Les stations du chef sur la home : celles qu'il a appairées, lues sur GitHub toutes les trente secondes, chacune en une
-// ligne (« online · version X · no project », « offline for 4 min · … »). Une station éteinte passe hors ligne sans quitter la
+// Les stations du chef sur la home : celles qu'il a appairées, et celles de son compte qui ne le sont pas tant qu'elles sont en ligne,
+// lues sur GitHub toutes les trente secondes, chacune en une ligne (« online · version X · no project », « offline for 4 min · … »). Une station éteinte passe hors ligne sans quitter la
 // liste ; une lecture ratée garde la liste d'avant et dit pourquoi elle n'est pas fraîche.
 // L'appairage : le chef tape le code de la station ; l'app cherche parmi les gists de station du compte celui qui publie
 // l'empreinte de ce code et y écrit l'appairage. Un code mal formé, inconnu ou échu est refusé en une ligne, sans rien écrire.
 import { capacitiesRead } from "../projects/request.ts";
 import { documentOfPairing, fingerprint, FILE_PAIRING, FILE_STATION, FILE_TERMINAL, readPairing, readTerminal, readDocument, normalize, type DocumentPairing, type DocumentStation, type PublishedConnection, type PublishedEngine, type PublishedTerminal } from "./document.ts";
 import { followTheVersions, type VersionsViews } from "./versions.ts";
+import { readRefusals, rewriteWanted, WANTED_FILE, WANTED_REFUSALS_FILE, type Wanted, type WantedRefusal } from "./wanted.ts";
 import type { GistOfStation, GitHubOfStations } from "../account/stations/github.ts";
 export type StateOfStation = "en-ligne" | "hors-ligne" | "illisible";
 // Une station telle que la home la montre. `id` : son gist. `cuisine` : faux d'un téléphone ; `coeurs` : ceux de sa machine, si
 // publiés. Pour la liste de l'accueil (home.ts) : `dit`, son état en quelques mots (« online », « offline for 12 min ») ; sa
 // `version` ; ses `projets` ; sa connexion Max, nulle si elle n'en dit rien ; `versionDit`, sa ligne de mise à jour
 // (`ligneDeVersion`) ; `fournit`, ce que son appairage dit qu'elle fournit (document.ts).
-export type StationVue = { terminal?: PublishedTerminal; id: string; nom: string; machine: string; coeurs?: number; cuisine?: false; fournit?: string[]; etat: StateOfStation; ligne: string; dit: string; version: string; projets: string[]; max: PublishedConnection["etat"] | null; maxDepuis?: string | null; moteur?: PublishedEngine; versionDit?: string };
+export type StationVue = { terminal?: PublishedTerminal; id: string; nom: string; machine: string; coeurs?: number; cuisine?: false; fournit?: string[]; etat: StateOfStation; ligne: string; dit: string; version: string; projets: string[]; max: PublishedConnection["etat"] | null; maxDepuis?: string | null; moteur?: PublishedEngine; versionDit?: string; refusals?: WantedRefusal[] };
 // `sans` : pourquoi la dernière lecture n'a pas abouti (la liste est celle d'avant). `limite` : GitHub limite les appels du
 // compte, `reprise` l'heure où il les rend, nulle s'il ne l'a pas dite.
 export type SeenOfStations = { a: string; stations: StationVue[]; sans?: string; limite?: { reprise: string | null } };
-// `detail` : ce que GitHub a répondu, quand c'est lui qui a manqué — il se lit au survol, jamais à plat.
-export type RemovalOfStation = { retiree: string } | { refus: string; detail?: string };
+export type Asked = { demandee: string } | { refus: string; detail?: string };
 export type Pairing = { appairee: string } | { refus: string; detail?: string };
 export const CADENCE_MS = 30_000;
 
@@ -74,23 +74,22 @@ export type Stations = {
   // Réécrit ce que l'appairage d'une station dit qu'elle fournit, s'il en dit autre chose — la station de cet
   // ordinateur, appairée avant que l'app ne l'y écrive. Rend vrai quand il a été réécrit.
   tenirCeQuElleFournit(id: string, provides: readonly string[]): Promise<boolean>;
-  // Retire la station de l'app : son appairage est ôté de son gist, elle n'est plus lue ni listée.
-  // La station elle-même n'est pas touchée : un code neuf l'appaire de nouveau.
-  retirer(id: unknown): Promise<RemovalOfStation>;
+  askToCook(to: string, wanted: Wanted): Promise<Asked>;
+  withdrawWanted(repo: string): Promise<void>;
   fermer(): void;
 };
 
 export function holdStations(options: OptionsStations): Stations {
   const { github } = options;
   const now = options.maintenant ?? Date.now;
-  const readOnes = new Map<string, { misAJour: string; document: DocumentStation | { illisible: string }; appairage: DocumentPairing | null; terminal: PublishedTerminal | null }>();
+  const readOnes = new Map<string, { misAJour: string; document: DocumentStation | { illisible: string }; appairage: DocumentPairing | null; terminal: PublishedTerminal | null; refusals: WantedRefusal[] }>();
   let seenOne: SeenOfStations | undefined;
   let inProgress: Promise<SeenOfStations> | undefined;
   const versions = followTheVersions(options.versions);
 
   const show = (without?: string, limit?: SeenOfStations["limite"]): SeenOfStations => {
     const instant = now();
-    const stations = [...readOnes].map(([id, { document, appairage: pairing, terminal }]): StationVue =>
+    const stations = [...readOnes].map(([id, { document, appairage: pairing, terminal, refusals }]): StationVue =>
       "illisible" in document
         ? { id, nom: id, machine: "", etat: "illisible", ligne: `unreadable: ${document.illisible}`, dit: "unreadable", version: "", projets: [], max: null, versionDit: "" }
         : {
@@ -111,6 +110,7 @@ export function holdStations(options: OptionsStations): Stations {
             // Pas plus que sa connexion : le moteur d'une station qui se tait n'est plus sûr.
             ...(document.moteur === undefined || stateOf(document, instant).etat !== "en-ligne" ? {} : { moteur: document.moteur }),
             versionDit: lineOfVersion(document, instant, versions.vue(id, document.version, instant)),
+            ...(refusals.length === 0 ? {} : { refusals }),
           },
     );
     stations.sort((a, b) => a.nom.localeCompare(b.nom) || a.id.localeCompare(b.id));
@@ -125,15 +125,16 @@ export function holdStations(options: OptionsStations): Stations {
     const files = await github.lire(gist.id);
     if (files === null) return undefined;
     const raw = files[FILE_STATION];
-    return { misAJour: gist.misAJour, document: raw === undefined ? { illisible: "its gist no longer holds its state" } : readDocument(raw), appairage: readPairing(files[FILE_PAIRING]), terminal: readTerminal(files[FILE_TERMINAL]) };
+    return { misAJour: gist.misAJour, document: raw === undefined ? { illisible: "its gist no longer holds its state" } : readDocument(raw), appairage: readPairing(files[FILE_PAIRING]), terminal: readTerminal(files[FILE_TERMINAL]), refusals: readRefusals(files[WANTED_REFUSALS_FILE]) };
   };
 
   const read = async (): Promise<SeenOfStations> => {
     try {
-      const paired = (await github.lister()).filter(({ appairee: pairedOne }) => pairedOne);
-      const rereadOnes = await Promise.all(paired.map(async (gist) => [gist.id, await readGist(gist)] as const));
+      const listed = await github.lister();
+      const rereadOnes = await Promise.all(listed.map(async (gist) => [gist, await readGist(gist)] as const));
       readOnes.clear();
-      for (const [id, readOne] of rereadOnes) if (readOne !== undefined) readOnes.set(id, readOne);
+      const instant = now();
+      for (const [{ id, appairee: paired }, readOne] of rereadOnes) if (readOne !== undefined && (paired || ("nom" in readOne.document && stateOf(readOne.document, instant).etat === "en-ligne"))) readOnes.set(id, readOne);
       return show();
     } catch (error) {
       const without = `your stations could not be read on GitHub — ${message(error)}`;
@@ -190,20 +191,26 @@ export function holdStations(options: OptionsStations): Stations {
     return true;
   };
 
-  const remove = async (id: unknown): Promise<RemovalOfStation> => {
-    const station = seenOne?.stations.find((candidate) => candidate.id === id);
-    if (station === undefined) return { refus: "this station is no longer paired with this app" };
-    try {
-      await github.supprimer(station.id, FILE_PAIRING);
-    } catch (error) {
-      return { refus: `${station.nom} was not removed: GitHub could not be written`, detail: message(error) };
+  const rewriteAll = async (repo: string, to: string | null, wanted: Wanted | null) => {
+    const holding = (await github.lister()).filter((gist) => gist.wanted || gist.id === to);
+    for (const { id } of holding) {
+      const files = await github.lire(id);
+      const rewritten = files === null ? null : rewriteWanted(files[WANTED_FILE], repo, id === to ? wanted : null);
+      if (rewritten !== null) await github.ecrire(id, { [WANTED_FILE]: rewritten });
     }
-    // L'accueil ne la montre plus tout de suite : une lecture partie avant la suppression la verrait encore.
     await inProgress;
-    readOnes.delete(station.id);
-    show(seenOne?.sans, seenOne?.limite);
     await reread();
-    return { retiree: station.nom };
+  };
+
+  const askToCook = async (to: string, wanted: Wanted): Promise<Asked> => {
+    const station = seenOne?.stations.find(({ id }) => id === to);
+    if (station === undefined) return { refus: "this station is no longer one of your stations" };
+    try {
+      await rewriteAll(wanted.repo, to, wanted);
+    } catch (error) {
+      return { refus: `${station.nom} was not asked: GitHub could not be written`, detail: message(error) };
+    }
+    return { demandee: station.nom };
   };
 
   void reread();
@@ -214,7 +221,8 @@ export function holdStations(options: OptionsStations): Stations {
     relire: reread,
     appairer: pair,
     tenirCeQuElleFournit: holdWhatItProvides,
-    retirer: remove,
+    askToCook,
+    withdrawWanted: (repo) => rewriteAll(repo, null, null),
     fermer: () => clearInterval(standby),
   };
 }

@@ -5,19 +5,50 @@ import { created } from "../components/element/element.js";
 import { lineError } from "../components/line-error/line-error.js";
 import { THIS_COMPUTER, RECORDING } from "../lexicon/lexicon.js";
 import { OUTSIDE_LINE_SINCE } from "./choice-station.js";
+import { nameOfRun } from "./engines.js";
 
 /** @typedef {import("../components/element/element.js").Fabrique} Fabrique */
 /** @typedef {import("../../stations/stations.ts").StationVue} StationVue */
-/** @typedef {{ cle: string, nom: string, horsLigne: boolean, recommande: boolean, hote?: string, absente?: string }} Choice */
+/** @typedef {{ cle: string, nom: string, horsLigne: boolean, recommande: boolean, hote?: string, absente?: string, refus?: string }} Choice */
 
 export const HERE = "ici";
 
 /**
- * @param {{ ici: boolean, hote?: string, serveur?: string }} offerts
+ * @param {string} engine
+ * @param {string} project
+ * @param {readonly string[]} allowed
+ */
+export const ENGINE_NOT_ALLOWED = (engine, project, allowed) => `its engine, ${nameOfRun(engine)}, is not one ${project} allows (${allowed.length === 0 ? "none" : allowed.map(nameOfRun).join(", ")})`;
+
+/**
+ * @param {StationVue} station
+ * @param {string} project
+ * @param {string} repository
+ * @param {readonly string[] | null} allowed
+ * @returns {string | undefined}
+ */
+function refusalOf(station, project, repository, allowed) {
+  const said = station.refusals?.find(({ repo }) => repo.toLowerCase() === repository.toLowerCase())?.reason;
+  if (said !== undefined) return said;
+  if (allowed !== null && station.moteur !== undefined && !allowed.includes(station.moteur.id)) return ENGINE_NOT_ALLOWED(station.moteur.id, project, allowed);
+  return undefined;
+}
+
+/**
+ * @param {{ ici: boolean, hote?: string, serveur?: string, projet?: string, depot?: string, stations?: readonly StationVue[], locale?: string | null, moteurs?: readonly string[] | null }} offerts
  * @returns {Choice[]}
  */
-export function choiceOfStation({ ici: here, hote: host = "", serveur: server }) {
-  return here ? [{ cle: HERE, nom: THIS_COMPUTER, horsLigne: false, recommande: server === undefined, ...(host === "" ? {} : { hote: host }) }] : [];
+export function choiceOfStation({ ici: here, hote: host = "", serveur: server, projet: project = "", depot: repository = "", stations = [], locale = null, moteurs: allowed = null }) {
+  const own = here ? [{ cle: HERE, nom: THIS_COMPUTER, horsLigne: false, recommande: server === undefined, ...(host === "" ? {} : { hote: host }) }] : [];
+  const others = stations
+    .filter((station) => station.id !== locale && station.cuisine !== false && station.etat === "en-ligne" && !station.projets.includes(project))
+    .map((station) => ({ station, refus: refusalOf(station, project, repository, allowed) }));
+  const offered = others.filter(({ refus }) => refus === undefined);
+  const recommended = (offered.find(({ station }) => station.nom === server) ?? (own.length === 0 ? offered[0] : undefined))?.station.id;
+  return [
+    ...own,
+    ...[...offered, ...others.filter(({ refus }) => refus !== undefined)].map(({ station, refus }) => ({ cle: station.id, nom: station.nom, horsLigne: false, recommande: station.id === recommended, ...(refus === undefined ? {} : { refus }) })),
+  ];
 }
 
 /**
@@ -58,10 +89,10 @@ export function setTheChoice(doc, { choix: choice, enCours: inProgress, refus: r
       line.dataset.horsLigne = String(oneOf.horsLigne);
       const action = buttonAction(doc, oneOf.nom, () => choose(oneOf), { recommande: oneOf.recommande });
       const button = action.children?.[0];
-      if (button !== undefined) button.disabled = inProgress !== undefined;
+      if (button !== undefined) button.disabled = inProgress !== undefined || oneOf.refus !== undefined;
       line.append(action);
       if (oneOf.hote !== undefined) line.append(Object.assign(created(doc, "span", oneOf.hote), { className: "hote mono" }));
-      const note = inProgress === oneOf.cle ? RECORDING : oneOf.absente;
+      const note = inProgress === oneOf.cle ? RECORDING : (oneOf.refus ?? oneOf.absente);
       if (note !== undefined) line.append(Object.assign(created(doc, "span", note), { className: "dit" }));
       return line;
     }),

@@ -69,7 +69,7 @@ const ON_EVENT: Array<{ file: string; read: (file: string, log: (line: string) =
   { file: "ci-tries.json", read: (file, log) => ciTries({ file, waitFile: file, now: () => 0, act: { labels: noop, comment: said, failedJobs: async () => [], failedLogs: async () => [], rerunFailed: noop } as unknown as Gestures, log })(issue, { number: 9, issue: 5, head: "abc", checks: "failure", failing: [], conflicting: false }, "red", async () => "", noop) },
   { file: "lost-shell.json", read: async (file, log) => lostShells({ file, act: { labels: noop, comment: said }, log }).ran(5) },
   { file: "manager-retries.json", read: (file, log) => managerRetries({ file, act: { labels: noop, comment: said }, log })([5], [5], "") },
-  { file: "main-reruns.json", read: (file, log) => mainRerun({ file, head: async () => "abc", act: { runs: async () => [], rerunFailed: noop }, log })() },
+  { file: "main-reruns.json", read: (file, log) => mainRerun({ file, head: async () => "abc", waitedFor: async () => false, act: { runs: async () => [], rerunFailed: noop }, log })() },
   { file: "base-waits.json", read: (file, log) => redAgainstBase({ act: { failedLogs: async () => [], comment: said } as unknown as Gestures, state: dirname(file), base: "main", now: () => 0, baseFor: () => "main", mergeIn: noop, log })(issue, { number: 9, issue: 5, checks: "failure", failing: [], conflicting: false }) },
   { file: "pass-5/gestures.json", read: async (file, log) => keptAnswers({ act: {} as Gestures, log }).held({ dir: dirname(file) } as Run) },
   { file: "cook-5/plan.json", read: (file, log) => cookPlans({ act: { writeNote: async () => 1 }, mask: (text) => text, log })([{ kind: "cook", issue: 5, dir: dirname(file) } as Run]) },
