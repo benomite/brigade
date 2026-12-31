@@ -73,3 +73,11 @@ test("a job cancelled after playing steps is run again once, not waited for", as
   assert.deepEqual(reran, [1]);
   assert.doesNotMatch(lines.join("\n"), /infrastructure wait/);
 });
+
+test("a startup_failure run is neither waited for nor run again as an infrastructure wait", async () => {
+  const { reran, lines, go, box } = setup([run(1, "tests", "completed", "startup_failure")], []);
+  await go();
+  box.at = 5 * MINUTE; await go();
+  assert.deepEqual(reran, []);
+  assert.doesNotMatch(lines.join("\n"), /infrastructure wait/);
+});

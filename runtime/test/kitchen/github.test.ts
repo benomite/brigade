@@ -816,7 +816,7 @@ test("a red run whose jobs cannot be read says so, naming the run and the reason
   assert.match(main, /- CI \(run 70\): failure, its jobs could not be read: HTTP 502 bad gateway/);
 });
 
-test("a red run with no failed job (startup_failure) says so, naming the run (#5630)", async () => {
+test("a startup_failure run with no job is a red main to repair, naming the run (#6727), naming the run (#5630)", async () => {
   const red = { id: 71, ...RUN(1, "CI", "push", "startup_failure", "2026-12-11T15:00:00Z"), created_at: "2026-12-11T15:00:00Z" };
   const gh = async (args: string[]) => {
     const path = args[1] ?? "";
@@ -825,7 +825,8 @@ test("a red run with no failed job (startup_failure) says so, naming the run (#5
     return path.includes("/commits?") ? JSON.stringify([{ commit: { committer: { date: "d" } } }]) : "[]";
   };
   const { main } = await mainFacts(host(gh), "main", []);
-  assert.match(main, /- CI \(run 71\): startup_failure, no job failed, timed out or was cancelled after starting.*NOT a red main\. Open NO repair-main ticket/);
+  assert.match(main, /- CI \(run 71\): startup_failure, no job started: a red main.*Open a repair-main ticket/);
+  assert.doesNotMatch(main, /Open NO repair-main ticket/);
 });
 
 for (const [label, steps, ticket] of [["without any step played", [{ name: "Set up job", conclusion: null }], false], ["after playing steps", [{ name: "Set up job", conclusion: "success" }, { name: "Tests", conclusion: "cancelled" }], true]] as const) {
