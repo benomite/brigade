@@ -915,3 +915,21 @@ test("a ticket that depends on an open pull request that is no ticket's delivery
   assert.deepEqual(taking(await read([50])), []);
   assert.deepEqual(taking(await read([])), [{ kind: "take", issue: 7 }]);
 });
+
+test("a push run past the first page of the head commit's runs is listed and never reported missing (#6708)", async () => {
+  const scheduled = Array.from({ length: 50 }, (_, at) => RUN(100 + at, "Deps", "schedule", "success", "2026-12-31T03:00:00Z"));
+  const push = { ...RUN(1, "Deploy", "push", "success", "2026-12-31T08:52:00Z"), head_sha: "abcdef0123456789" };
+  const gh = async (args: string[]) => {
+    const path = args[1] ?? "";
+    if (path.includes("head_sha=") && path.includes("event=push")) return JSON.stringify({ workflow_runs: [push] });
+    if (path.includes("head_sha=")) return JSON.stringify({ workflow_runs: scheduled });
+    if (path.includes("/actions/permissions")) return JSON.stringify({ enabled: true });
+    if (path.includes("/actions/workflows?")) return JSON.stringify({ workflows: [{ id: 1, name: "Deploy", path: ".github/workflows/deploy.yml", state: "active" }] });
+    if (path.includes("/contents/")) return JSON.stringify({ content: Buffer.from("name: Deploy\non:\n  push:\n    branches: [main]\n").toString("base64") });
+    if (path.includes("/actions/runs")) return JSON.stringify({ workflow_runs: [push] });
+    return JSON.stringify([{ sha: "abcdef0123456789", commit: { committer: { date: "2026-12-31T08:51:00Z" } } }]);
+  };
+  const { main } = await mainFacts(host(gh), "main", []);
+  assert.match(main, /Deploy \[push\] : success/);
+  assert.doesNotMatch(main, /expected push run missing/);
+});
