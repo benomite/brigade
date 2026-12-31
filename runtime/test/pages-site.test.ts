@@ -23,7 +23,7 @@ test("a push to main touches the workflow only for site/ or the workflow itself"
 // GEO (#3101): what an AI assistant reads of the built site (`site/` is the artifact).
 const SITE = join(import.meta.dirname, "../../site");
 const BASE = "https://benomite.github.io/brigade/";
-const DEFINITION = "Brigade is a free, open-source app that runs Claude Code agents on your GitHub issues: they open, review and merge pull requests and ask you only for product decisions.";
+const DEFINITION = "Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.";
 const pages = readdirSync(SITE).filter((f) => f.endsWith(".html"));
 const urlOf = (f: string) => (f === "index.html" ? BASE : BASE + f);
 
@@ -43,7 +43,7 @@ test("the home page defines Brigade in plain words in its first screen and its m
   const home = readFileSync(join(SITE, "index.html"), "utf8");
   assert.ok(home.includes(`<strong>${DEFINITION}</strong>`));
   assert.ok(home.indexOf(DEFINITION) < home.indexOf('class="rail"'));
-  assert.match(home, new RegExp(`<meta name="description" content="${DEFINITION}`));
+  assert.ok(home.includes(`<meta name="description" content="${DEFINITION}`));
 });
 
 test("llms.txt starts with the definition and links only under the site or the repository", () => {
