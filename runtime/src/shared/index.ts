@@ -119,6 +119,7 @@ export {
   type KitchenProject,
 } from "./projects.ts";
 export {
+  CODE_HOSTS,
   GITHUB,
   type Providers,
 } from "./providers.ts";

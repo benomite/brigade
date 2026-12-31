@@ -30,6 +30,7 @@ export type {
 } from "./host.ts";
 export {
   brigadeLinks,
+  cloneUrlOf,
 } from "./links.ts";
 export type {
   HostReader,

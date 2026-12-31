@@ -3,7 +3,7 @@ import { join } from "node:path";
 
 type Declared = { engines: string[] | undefined } | { malformed: string };
 
-function declaredBy(folder: string): Declared {
+export function enginesDeclaredBy(folder: string): Declared {
   let file: unknown;
   try {
     file = JSON.parse(readFileSync(join(folder, ".brigade", "kitchen.json"), "utf8"));
@@ -17,7 +17,7 @@ function declaredBy(folder: string): Declared {
 }
 
 export function refusalOfEngine(folder: string, engineId: string): string | undefined {
-  const declared = declaredBy(folder);
+  const declared = enginesDeclaredBy(folder);
   if ("malformed" in declared) return `Nothing was launched, no engine is allowed in this project: ${declared.malformed}.`;
   if (declared.engines === undefined || declared.engines.includes(engineId)) return undefined;
   return `Nothing was launched: this project allows the engines ${declared.engines.length === 0 ? "(none)" : declared.engines.join(", ")}, and the station's app engine is ${engineId}. Change the station's engine in its settings, or the project's "engines" in .brigade/kitchen.json.`;

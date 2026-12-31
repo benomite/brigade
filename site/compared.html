@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>Brigade compared — Brigade</title>
-  <meta name="description" content="How Brigade differs from Orchestrator and Paradev, and where it falls short. Every claim about another tool links to its own page, with the date it was read.">
+  <meta name="description" content="How Brigade, a secure software factory, differs from the software factories StrongDM Attractor and DeepSeek dsh-superagent, and from Orchestrator and Paradev, and where it falls short. Every claim about another tool is quoted from its own page, with the date it was read.">
   <meta property="og:title" content="Brigade compared — Brigade">
-  <meta property="og:description" content="How Brigade differs from Orchestrator and Paradev, and its limits.">
+  <meta property="og:description" content="How Brigade differs from StrongDM Attractor, DeepSeek dsh-superagent, Orchestrator and Paradev, and its limits.">
   <meta property="og:type" content="website">
   <link rel="canonical" href="https://benomite.github.io/brigade/compared.html">
   <link rel="icon" href="logo.svg" type="image/svg+xml">
@@ -27,12 +27,29 @@
 <main class="wrap">
   <section id="compared">
     <h2>The core difference</h2>
-    <p>With the others, you drive a fleet of agents; with Brigade, you decide the product and the kitchen ships.</p>
+    <p>With the others, you drive a fleet of agents; with Brigade, you decide the product and the kitchen ships. Brigade is a software factory, and a secure one: each cook is isolated to its project behind its network filter, and only text from trusted authors reaches an agent. The code runs lights out, the product stays the chef's.</p>
     <h2>Our limits, plainly</h2>
     <ul>
       <li><strong>Claude only.</strong> Agents run on Claude Code today. Other engines are not supported.</li>
       <li><strong>A Claude Max subscription is required.</strong> Brigade is free, but the agents run on your own Claude Max quota.</li>
       <li><strong>No hosted cloud yet.</strong> Brigade runs on your own machine or on a machine you rent; we do not host it for you.</li>
+    </ul>
+    <h2>StrongDM Attractor</h2>
+    <p>Read on 2026-12-31 from <a href="https://github.com/strongdm/attractor">its repository</a>, <a href="https://raw.githubusercontent.com/strongdm/attractor/main/README.md">its README</a>, <a href="https://raw.githubusercontent.com/strongdm/attractor/main/attractor-spec.md">its pipeline spec</a> and <a href="https://raw.githubusercontent.com/strongdm/attractor/main/coding-agent-loop-spec.md">its coding agent spec</a>:</p>
+    <ul>
+      <li>It is a spec, not a program: the repository "contains NLSpecs to build your own version of Attractor to create your own software factory" (<a href="https://raw.githubusercontent.com/strongdm/attractor/main/README.md">README</a>). You "Supply the following prompt to a modern coding agent (Claude Code, Codex, OpenCode, Amp, Cursor, etc)" and that agent builds it.</li>
+      <li>A factory is "A DOT-based pipeline runner that uses directed graphs (defined in Graphviz DOT syntax) to orchestrate multi-stage AI workflows", with human gates: "The pipeline can pause at designated nodes, present choices to a human operator and route based on the human's decision" (<a href="https://raw.githubusercontent.com/strongdm/attractor/main/attractor-spec.md">pipeline spec</a>).</li>
+      <li>Sandboxing is out of scope. Under "Out of Scope (Nice-to-Haves)", the coding agent spec lists "Sandbox / Security Policies. OS-level sandboxing (macOS Seatbelt, Linux Landlock/Seccomp, Windows restricted tokens) constrains file and network access" and "Approval / Permission System. User approval gates for sensitive operations (file writes, shell commands, destructive actions)". Its required environment is "The default. Runs everything on the local machine." (<a href="https://raw.githubusercontent.com/strongdm/attractor/main/coding-agent-loop-spec.md">coding agent spec</a>). In Brigade, each cook is isolated to its project behind its network filter, and without these safeguards the kitchen cooks nothing.</li>
+      <li>It is under the Apache License 2.0.</li>
+    </ul>
+    <p>Its site (factory.strongdm.ai) could not be loaded when we read it, so we say nothing about what it holds.</p>
+    <h2>DeepSeek dsh-superagent</h2>
+    <p>Read on 2026-12-31 from <a href="https://github.com/deepseek-ai/dsh-superagent-prototype">its repository</a>, <a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/README.md">its README</a>, <a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/002-authorization.md">its authorization page</a>, <a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/003-execution.md">its execution page</a> and <a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/006-deployment.md">its deployment page</a>:</p>
+    <ul>
+      <li>It is a "Research prototype for reference only, not an official DeepSeek product", "a proactive coding agent for one GitHub repository", that "listens to GitHub and, optionally, Feishu" (<a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/README.md">README</a>). It needs "A repository on github.com; GitHub Enterprise Server is not supported" (<a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/006-deployment.md">deployment</a>).</li>
+      <li>Its workers run without approval or isolation: "Executor Sessions run commands without approval as the operator's OS user", and its wrappers "establish defaults, not a security boundary" (<a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/003-execution.md">execution</a>); "Both presets run with <code>danger-full-access</code> as the operator's OS user" and "A worker can execute programs by path and read the operator's home directory" (<a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/006-deployment.md">deployment</a>). In Brigade, a cook works in its project's clone alone and reaches only the sites the project allows.</li>
+      <li>It acts for an allowed list of people: "An allowed person who addresses the agent makes an explicit request", and "Messages, comments and quoted documents are inputs to a decision; they cannot change those permissions" (<a href="https://raw.githubusercontent.com/deepseek-ai/dsh-superagent-prototype/main/docs/002-authorization.md">authorization</a>). Brigade goes further: a stranger's text never reaches an agent at all, only the text of trusted authors does.</li>
+      <li>It is under the MIT license.</li>
     </ul>
     <h2>Orchestrator</h2>
     <p>Read on 2026-11-11 from <a href="https://github.com/Untrivial-ai/agent-orchestrator">its repository</a> and <a href="https://raw.githubusercontent.com/Untrivial-ai/agent-orchestrator/main/README.md">its README</a>:</p>
@@ -52,9 +69,9 @@
     </ul>
     <p>Its docs site (docs.paradev.com) could not be loaded when we read it.</p>
     <h2>What Brigade does differently</h2>
-    <p>In Brigade the manager splits the work, an independent pass judges each delivery, and you are asked only for product or design decisions. Everything stays on your GitHub issues and pull requests. See the <a href="faq.html">FAQ</a>.</p>
+    <p>In Brigade the manager splits the work, an independent pass judges each delivery, and you are asked only for product or design decisions. Everything stays on your issues and pull requests, on your own code host: GitHub, or GitLab (gitlab.com). See the <a href="faq.html">FAQ</a>.</p>
     <h2>Autonomy figures</h2>
-    <p>Public autonomy figures are not published yet. What the chef is asked, and only that, is written in the <a href="https://github.com/benomite/brigade/blob/main/CLAUDE.md#brigades-goal-autonomy">autonomy rule</a>. We will link the figures here once they exist.</p>
+    <p>Brigade builds itself, and its autonomy figures are public: <a href="autonomie.html">the live figures</a>, refreshed every day, each linked to the pull requests it is computed from. What the chef is asked, and only that, is written in the <a href="https://github.com/benomite/brigade/blob/main/CLAUDE.md#brigades-goal-autonomy">autonomy rule</a>.</p>
   </section>
 </main>
 

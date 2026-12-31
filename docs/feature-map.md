@@ -51,7 +51,7 @@ The first screen of a fresh install, before anything else: what Brigade is, then
 Pick one of the account's repositories with a click; the app prepares it and says who cooks it.
 
 - Reach: `Add a project` in the left bar.
-- Screens: `ajout`, `ajout-claude-non-connecte`, `ajout-gitlab`, `ajout-gitlab-non-connecte`, `installation-projet-sans-station`, `depart-du-projet`
+- Screens: `ajout`, `ajout-claude-non-connecte`, `ajout-gitlab`, `ajout-gitlab-non-connecte`, `installation-projet-sans-station`, `which-station-serves-stations-of-the-account`, `depart-du-projet`
 - Tests: `app/test/hold-the-addition.test.ts`, `app/test/addition.test.ts`
 
 ## Onboarding of a project
@@ -140,7 +140,7 @@ Choose a direction among two or three sketches before the code is written.
 Who cooks a project: this computer, a station, nobody; stop, move, quota, engine.
 
 - Reach: a project, then `Stations`.
-- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
+- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `who-cooks-stations-of-the-account`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
 - Tests: `app/test/vue/stations`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
 
 ## Move the kitchen

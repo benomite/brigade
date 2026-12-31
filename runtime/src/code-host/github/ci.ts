@@ -2,7 +2,10 @@ import type { Gh } from "./gh.ts";
 export type Step = { name: string; conclusion: string | null; status?: string };
 export type Failure = { run: string; job: number; name: string; steps?: Step[]; startedAt?: string | null };
 export type JobRow = { id: number; name: string; conclusion: string | null; steps?: Step[]; started_at?: string | null };
-export const failingJobs = (run: string, jobs: JobRow[]): Failure[] => jobs.filter((job) => ["failure", "timed_out"].includes(job.conclusion ?? "")).map((job) => ({ run, job: job.id, name: job.name, steps: job.steps ?? [], startedAt: job.started_at ?? null }));
+const playedAStep = (job: JobRow): boolean => (job.steps ?? []).some((step) => !["skipped", null].includes(step.conclusion));
+const failureOf = (run: string, job: JobRow): Failure => ({ run, job: job.id, name: job.name, steps: job.steps ?? [], startedAt: job.started_at ?? null });
+export const failingJobs = (run: string, jobs: JobRow[]): Failure[] => jobs.filter((job) => ["failure", "timed_out"].includes(job.conclusion ?? "")).map((job) => failureOf(run, job));
+export const startedFailingJobs = (run: string, jobs: JobRow[]): Failure[] => jobs.filter((job) => ["failure", "timed_out"].includes(job.conclusion ?? "") || (job.conclusion === "cancelled" && playedAStep(job))).map((job) => failureOf(run, job));
 export type Result = { state: "green" | "red" | "waiting"; failures: Failure[] };
 type Run = { id: number; workflow_id: number; name: string; status: string; conclusion: string | null };
 

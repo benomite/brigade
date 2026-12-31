@@ -6,6 +6,7 @@ import { confirmationOfAction } from "../components/confirmation/confirmation.js
 import { lineError } from "../components/line-error/line-error.js";
 import { lineEmpty } from "../components/line-empty/line-empty.js";
 import { brand } from "../components/pill/pill.js";
+import { addServer } from "../components/add-server/add-server.js";
 import { CANCEL, THIS_COMPUTER, RECORDING, READ_OF, YES } from "../lexicon/lexicon.js";
 import { setTheQuota } from "./stations-quota.js";
 import { setTheChoice } from "./choice.js";
@@ -18,8 +19,8 @@ import { nameOfRun } from "./engines.js";
 /** @typedef {import("./state.js").Serving} Serving */
 /** @typedef {import("./state.js").Kind} Kind */
 /** @typedef {import("./choice.js").Choice} Choice */
-/** @typedef {{ projet: string, poste: string, lues: boolean, haut: Top, ramener?: string, versIci?: boolean, cuireIci?: boolean, servantes: readonly Serving[], enCuisson?: boolean, choix?: { titre: string, choix: readonly Choice[], deplacement: boolean, enCours?: string, refus?: { ligne: string, detail: string } }, dit?: { texte: string, refus: boolean, detail?: string }, deplacable: { offert: boolean, pourquoi: string }, arret?: { id: string, enCours: boolean }, details: ReadonlyMap<string, readonly any[]>, ouverts: ReadonlySet<string>, lecture?: boolean, quiCuit?: boolean, quota?: import("./stations-quota.js").QuotaGithub, serveur?: string, avertir?: string, moteurIci?: { name: string, fallback: boolean, until: number | null }, }} SeenOfTheTab */
-/** @typedef {{ choisirQuiCuit(): void, deplacer(): void, versIci(): void, cuireIci(): void, confirmerIci(): void, renoncerIci(): void, choisir(choice: Choice): void, annuler(): void, arreter(id: string): void, confirmerArret(id: string): void, renoncerArret(): void, basculer(id: string, opened: boolean): void, }} ActionsOfTheTab */
+/** @typedef {{ projet: string, poste: string, lues: boolean, haut: Top, ramener?: string, versIci?: boolean, cuireIci?: boolean, servantes: readonly Serving[], enCuisson?: boolean, choix?: { titre: string, choix: readonly Choice[], deplacement: boolean, enCours?: string, refus?: { ligne: string, detail: string } }, dit?: { texte: string, refus: boolean, detail?: string }, deplacable: { offert: boolean, pourquoi: string }, arret?: { id: string, enCours: boolean }, details: ReadonlyMap<string, readonly any[]>, ouverts: ReadonlySet<string>, lecture?: boolean, quiCuit?: boolean, quota?: import("./stations-quota.js").QuotaGithub, serveur?: string, avertir?: string, moteurIci?: { name: string, fallback: boolean, until: number | null }, ajoutDeServeur?: boolean, }} SeenOfTheTab */
+/** @typedef {{ choisirQuiCuit(): void, deplacer(): void, versIci(): void, cuireIci(): void, confirmerIci(): void, renoncerIci(): void, choisir(choice: Choice): void, annuler(): void, arreter(id: string): void, confirmerArret(id: string): void, renoncerArret(): void, basculer(id: string, opened: boolean): void, basculerServeur(opened: boolean): void, copier(command: string): Promise<unknown> | undefined, }} ActionsOfTheTab */
 
 export const READING = READ_OF("your stations on GitHub");
 export const DISPLACE = "Move to another station";
@@ -108,6 +109,13 @@ function lineOfTop(doc, seenOne, actions) {
 
 /**
  * @param {Fabrique} doc
+ * @param {SeenOfTheTab} seenOne
+ * @param {ActionsOfTheTab} actions
+ */
+const addServerOf = (doc, seenOne, actions) => addServer(doc, { ouvert: seenOne.ajoutDeServeur === true, basculer: actions.basculerServeur, copier: actions.copier });
+
+/**
+ * @param {Fabrique} doc
  * @param {SeenOfTheTab} vu
  * @param {ActionsOfTheTab} actions
  */
@@ -124,9 +132,10 @@ function buttonOfDisplacement(doc, { deplacable: movable }, actions) {
 /**
  * @param {Fabrique} doc
  * @param {NonNullable<SeenOfTheTab["choix"]>} choice
+ * @param {SeenOfTheTab} seenOne
  * @param {ActionsOfTheTab} actions
  */
-function theChoice(doc, choice, actions) {
+function theChoice(doc, choice, seenOne, actions) {
   const root = created(doc, "section");
   root.className = "choix-des-stations";
   root.ariaLabel = choice.titre;
@@ -136,6 +145,7 @@ function theChoice(doc, choice, actions) {
   const state = { choix: choice.choix, ...(choice.enCours === undefined ? {} : { enCours: choice.enCours }), ...(choice.refus === undefined ? {} : { refus: choice.refus }) };
   root.append(...setTheChoice(doc, state, actions.choisir));
   if (choice.choix.length === 0) root.append(lineEmpty(doc, NO_CHOICE, { classe: "aucun-choix" }));
+  if (!choice.deplacement) root.append(addServerOf(doc, seenOne, actions));
   if (choice.deplacement) {
     const price = created(doc, "p", PRICE_OF_DISPLACEMENT);
     price.className = "prix";
@@ -248,13 +258,14 @@ export function setTheTabOfStations(doc, seenOne, actions) {
     return root;
   }
   root.append(lineOfTop(doc, seenOne, actions));
+  if (seenOne.quiCuit === true && seenOne.choix === undefined && seenOne.lecture !== true && seenOne.avertir === undefined) root.append(addServerOf(doc, seenOne, actions));
   if (seenOne.quota !== undefined) root.append(setTheQuota(doc, seenOne.quota));
   if (seenOne.dit !== undefined && seenOne.dit.texte !== "") {
     const said = created(doc, "p", seenOne.dit.texte);
     said.className = "dit-des-stations";
     root.append(seenOne.dit.refus ? lineError(doc, seenOne.dit.texte, seenOne.dit.detail ?? "", { classe: "dit-des-stations" }) : said);
   }
-  if (seenOne.choix !== undefined) root.append(theChoice(doc, seenOne.choix, actions));
+  if (seenOne.choix !== undefined) root.append(theChoice(doc, seenOne.choix, seenOne, actions));
   if (seenOne.servantes.length > 0) {
     const cards = created(doc, "div");
     cards.className = "cartes-des-stations";

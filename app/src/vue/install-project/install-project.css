@@ -16,6 +16,7 @@
 .installation-projet .dit { color: var(--text-muted); }
 .installation-projet .hote { color: var(--text-soft); }
 .installation-projet .gestes { display: flex; align-items: center; gap: var(--pas-2); }
+#installation-projet .installation-projet > .replie { margin: 0; }
 @media (max-width: 720px) {
   .installation-projet input { min-height: 44px; }
 }

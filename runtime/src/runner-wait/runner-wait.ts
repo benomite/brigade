@@ -2,7 +2,7 @@ import { readState, writeState } from "../shared/index.ts";
 import type { Issue, PullRequest, Gestures } from "../kitchen/index.ts";
 
 export const RERUN_BACKOFF_MS = 5 * 60_000;
-const RERUN_BACKOFF_MAX_MS = 60 * 60_000;
+export const RERUN_BACKOFF_MAX_MS = 60 * 60_000;
 type Wait = { head: string; at: number; reruns: number };
 type Deps = { file: string; act: Pick<Gestures, "failedLogs" | "failedJobs" | "rerunFailed" | "comment">; now: () => number; log: (line: string) => void };
 
