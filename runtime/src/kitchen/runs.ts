@@ -47,7 +47,8 @@ export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: L
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const full: RunMeta = { ...meta, started: Date.now(), ...(launch.engine === undefined ? {} : { engine: launch.engine }), ...(launch.model === undefined ? {} : { model: launch.model }) };
+  const { engine: id, model } = launch;
+  const full: RunMeta = { ...meta, started: Date.now(), engine: id, model };
   writeState(files(dir).meta, full);
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});

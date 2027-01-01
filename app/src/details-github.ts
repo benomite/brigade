@@ -84,8 +84,8 @@ async function readDetails(call: CallGitHub, repository: string, ticket: number,
     ...(refusal === undefined ? {} : { refusal: plain(text(refusal.body)) }),
     ...(card.waitsFor === undefined ? {} : { waitsFor: card.waitsFor }),
     ...(card.epic === undefined ? {} : { epic: card.epic }),
-    ...(cooked === undefined ? {} : { engine: cooked.engine }),
-    ...(cooked?.model === undefined ? {} : { model: cooked.model }),
+    ...(cooked === undefined ? {} : { engine: cooked[0] }),
+    ...(cooked?.[1] === undefined ? {} : { model: cooked[1] }),
   };
 }
 

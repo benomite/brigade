@@ -29,19 +29,6 @@ const CONNECTION = {
 const CONNECTION_KILLS = "not said";
 const CONNECTION_KILLS_HOVER = "this station has not published its Claude connection: it is offline, or its version does not say it";
 const ENDPOINT = "endpoint";
-const ENDPOINT_WORDS = {
-  row: "model endpoint",
-  unset: "not set yet",
-  keySaved: "key saved",
-  address: "address",
-  model: "model",
-  key: "key",
-  addressHint: "https://…/v1",
-  modelHint: "the model's name",
-  keyHint: "only if it needs one",
-  keyKept: "saved, not shown: empty keeps it",
-  save: "Try and save",
-};
 
 /**
  * @param {Fabrique} doc
@@ -90,26 +77,22 @@ function endpointControls(doc, saved, draft, slot, busy, { moteur: change, endpo
   const typing = { ...draft };
   /**
    * @param {keyof EndpointDraft} name
-   * @param {string} label
-   * @param {string} type
    * @param {string} hint
    */
-  const input = (name, label, type, hint) => {
-    const field = Object.assign(doc.createElement("input"), { type, ariaLabel: label, placeholder: hint, value: draft[name], disabled: busy, autocomplete: "off", spellcheck: false });
+  const input = (name, hint) => {
+    const field = Object.assign(doc.createElement("input"), { type: name === "key" ? "password" : "text", ariaLabel: name === "baseUrl" ? "address" : name, placeholder: hint, value: draft[name], disabled: busy });
     field.addEventListener("input", () => {
       typing[name] = field.value;
       typed({ ...typing });
     });
     return field;
   };
-  const address = input("baseUrl", ENDPOINT_WORDS.address, "text", ENDPOINT_WORDS.addressHint);
-  const model = input("model", ENDPOINT_WORDS.model, "text", ENDPOINT_WORDS.modelHint);
-  const key = input("key", ENDPOINT_WORDS.key, "password", saved?.key === true ? ENDPOINT_WORDS.keyKept : ENDPOINT_WORDS.keyHint);
+  const [address, model, key] = [input("baseUrl", "https://…/v1"), input("model", "the model's name"), input("key", saved?.key === true ? "saved, not shown: empty keeps it" : "only if it needs one")];
   const save = () => {
     const given = key.value.trim();
     change({ ...(slot === undefined ? {} : { [slot]: ENDPOINT }), endpoint: { baseUrl: address.value.trim(), model: model.value.trim(), ...(given === "" ? {} : { key: given }) } });
   };
-  return [address, model, key, buttonAction(doc, ENDPOINT_WORDS.save, save, { recommande: true })];
+  return [address, model, key, buttonAction(doc, "Try and save", save, { recommande: true })];
 }
 
 /**
@@ -145,12 +128,12 @@ function engines(doc, { moteurs: offered, moteurDit: said, endpointFor: slot, en
   const others = [{ value: "", text: WORDS.aucun }, ...offered.offerts.filter((one) => one.id !== offered.choix && (one.lacks === undefined || one.id === offered.secours)).map((one) => ({ value: one.id, text: one.name }))];
   const showsEndpoint = slot !== undefined || offered.choix === ENDPOINT || offered.secours === ENDPOINT;
   const saysBelow = said === undefined ? [] : saysOfSetting(doc, said);
-  const endpointShown = saved === null ? [created(doc, "span", ENDPOINT_WORDS.unset)] : [created(doc, "span", `${saved.model} · ${saved.host}`), ...(saved.key ? [created(doc, "small", ENDPOINT_WORDS.keySaved)] : [])];
+  const endpointShown = saved === null ? [created(doc, "span", "not set yet")] : [created(doc, "span", `${saved.model} · ${saved.host}`), ...(saved.key ? [created(doc, "small", "key saved")] : [])];
   const endpointTyping = draft ?? { baseUrl: saved?.baseUrl ?? "", model: saved?.model ?? "", key: "" };
   return [
     row2("engine", nameOf(offered.offerts, offered.choix), select("engine", all, slot === "engine" ? ENDPOINT : offered.choix, (value) => pick("engine", value))),
     row2("fallback engine", offered.secours === null ? WORDS.aucun : nameOf(offered.offerts, offered.secours), select("fallback engine", others, slot === "fallbackEngine" ? ENDPOINT : offered.secours ?? "", (value) => pick("fallbackEngine", value === "" ? null : value)), showsEndpoint ? [] : saysBelow),
-    ...(showsEndpoint ? [row(doc, { nom: ENDPOINT_WORDS.row, cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: endpointShown, controle: endpointControls(doc, saved, endpointTyping, slot, busy, { moteur: change, endpointChosen: chosen, endpointTyped: typed }), dessous: saysBelow })] : []),
+    ...(showsEndpoint ? [row(doc, { nom: "model endpoint", cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: endpointShown, controle: endpointControls(doc, saved, endpointTyping, slot, busy, { moteur: change, endpointChosen: chosen, endpointTyped: typed }), dessous: saysBelow })] : []),
   ];
 }
 

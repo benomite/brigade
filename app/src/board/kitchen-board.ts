@@ -81,10 +81,8 @@ export const tokensOf = (labels: readonly string[]): number | undefined => {
   const found = labels.flatMap((label) => { const m = /^spent:(\d+(?:\.\d)?)([km])$/.exec(label); return m === null ? [] : [Math.round(Number(m[1]) * (m[2] === "m" ? 1_000_000 : 1000))]; });
   return found.length === 0 ? undefined : Math.max(...found);
 };
-export const engineOfLabels = (labels: readonly string[]): { engine: string; model?: string } | undefined => {
-  const found = labels.flatMap((label) => { const m = /^engine:([^:]+)(?::(.+))?$/.exec(label); return m === null ? [] : [m[2] === undefined ? { engine: m[1] as string } : { engine: m[1] as string, model: m[2] }]; });
-  return found.at(-1);
-};
+const ENGINE_LABEL = /^engine:([^:]+)(?::(.+))?$/;
+export const engineOfLabels = (labels: readonly string[]) => labels.map((label) => ENGINE_LABEL.exec(label)).findLast((found) => found !== null)?.slice(1) as [engine: string, model?: string] | undefined;
 const parked = (labels: readonly string[]) => labels.some((label) => label === PARKED || label.startsWith(`${PARKED}:`) || LEGACY_PARKED.includes(label));
 
 // The column of an open issue, from its labels alone. A parked ticket is parked whatever else it carries; then the furthest
@@ -244,7 +242,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       url: text(issue.html_url),
       tries: triesOf(labels),
       ...(tokensOf(labels) === undefined ? {} : { tokens: tokensOf(labels) as number }),
-      ...(engineOfLabels(labels)?.model === undefined ? {} : { cookedOn: engineOfLabels(labels)?.model as string }),
+      ...(engineOfLabels(labels)?.[1] === undefined ? {} : { cookedOn: engineOfLabels(labels)?.[1] as string }),
       pr: prOf.get(ticket) ?? null,
       ...(epic === null || epic === ticket ? {} : { epic }),
       ...(labels.includes(LABEL_PARKED_CHEF) ? { forTheChef: true as const } : {}),

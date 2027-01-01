@@ -14,10 +14,9 @@ export const tokensOfLabel = (label: string): number => {
 };
 
 const ENGINE = /^engine:/;
-const LABEL_LIMIT = 50;
-const engineLabel = (run: Finished): string => (run.model === undefined ? `engine:${run.engine}` : `engine:${run.engine}:${run.model}`).slice(0, LABEL_LIMIT);
 async function writeEngine(run: Finished, labels: readonly string[], act: Act): Promise<void> {
-  const next = engineLabel(run);
+  const named = `engine:${run.engine}${run.model ? `:${run.model}` : ""}`;
+  const next = named.slice(0, 50);
   const old = labels.filter((label) => ENGINE.test(label) && label !== next);
   if (labels.includes(next) && old.length === 0) return;
   await act.labels(run.issue as number, [next], old);

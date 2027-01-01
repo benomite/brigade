@@ -11,7 +11,7 @@ import { versionOf } from "./engine/codex.ts";
 import { tryTheEndpoint, type EndpointTried, type TryAnswer } from "./engine/endpoint.ts";
 import { isOneMac } from "./platform.ts";
 import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
-import { writeSecret } from "../../runtime/src/engine/codex/permissions.ts";
+import { writeOwnerOnly } from "./owner-only-file.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
@@ -64,24 +64,19 @@ type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: 
 
 const ENDPOINT_KEY_FILE = "endpoint-key";
 const textOf = (value: unknown): string | null => (typeof value === "string" && value.trim() !== "" ? value.trim() : null);
-const hostOf = (url: string): string | null => {
-  try {
-    const parsed = new URL(url);
-    return parsed.protocol === "https:" || parsed.protocol === "http:" ? parsed.host : null;
-  } catch { return null; }
-};
+const hostOf = (url: string | null): string | null => (url !== null && URL.canParse(url) && /^https?:$/.test(new URL(url).protocol) ? new URL(url).host : null);
 function endpointOf(guards: Guards): EndpointShown | null {
-  const baseUrl = textOf(guards.endpoint?.baseUrl), model = textOf(guards.endpoint?.model);
-  const host = baseUrl === null ? null : hostOf(baseUrl);
+  const baseUrl = textOf(guards.endpoint?.baseUrl), host = hostOf(baseUrl), model = textOf(guards.endpoint?.model);
   return baseUrl === null || host === null || model === null ? null : { baseUrl, host, model, key: textOf(guards.endpoint?.keyFile) !== null };
 }
-function askedEndpoint(guards: Guards, change: EndpointChange): { baseUrl: string; model: string; key: string | null; keptKeyFile: string | null } | Refusal {
+const keptKey = (guards: Guards): string | null => {
+  try { return textOf(readFileSync(String(guards.endpoint?.keyFile), "utf8")); } catch { return null; }
+};
+function askedEndpoint(guards: Guards, change: EndpointChange): EndpointTried | Refusal {
   const baseUrl = textOf(change.baseUrl), model = textOf(change.model);
   if (baseUrl === null || hostOf(baseUrl) === null) return { refus: "nothing was saved: the address must be an http(s) URL", detail: `“${String(change.baseUrl)}” is not one` };
   if (model === null) return { refus: "nothing was saved: the model endpoint needs the name of its model" };
-  const saved = endpointOf(guards);
-  const keptKeyFile = saved?.host === hostOf(baseUrl) ? textOf(guards.endpoint?.keyFile) : null;
-  return { baseUrl, model, key: textOf(change.key), keptKeyFile };
+  return { baseUrl, model, key: textOf(change.key) ?? (endpointOf(guards)?.host === hostOf(baseUrl) ? keptKey(guards) : null) };
 }
 
 // `engines` is the registry; the tests pass a longer one.
@@ -175,10 +170,9 @@ export function writeSettingsOfTheStation(file: string, change: Change, engines:
   try {
     mkdirSync(dirname(file), { recursive: true });
     if (endpoint !== null) {
-      if (endpoint.key !== null) writeSecret(keyFile, endpoint.key);
-      const kept = endpoint.key === null ? endpoint.keptKeyFile : keyFile;
-      if (kept !== keyFile) rmSync(keyFile, { force: true });
-      guards.endpoint = { baseUrl: endpoint.baseUrl, model: endpoint.model, ...(kept === null ? {} : { keyFile: kept }) };
+      if (endpoint.key === null) rmSync(keyFile, { force: true });
+      else writeOwnerOnly(keyFile, endpoint.key);
+      guards.endpoint = { baseUrl: endpoint.baseUrl, model: endpoint.model, ...(endpoint.key === null ? {} : { keyFile }) };
     }
     writeFileSync(`${file}.tmp`, JSON.stringify(guards, null, 2));
     renameSync(`${file}.tmp`, file);
@@ -189,22 +183,12 @@ export function writeSettingsOfTheStation(file: string, change: Change, engines:
 }
 
 export async function tryThenWrite(file: string, change: Change, tryOne: (tried: EndpointTried) => Promise<TryAnswer> = tryTheEndpoint): Promise<{ fait: string } | Refusal> {
-  if (change.endpoint === undefined) return writeSettingsOfTheStation(file, change);
-  let guards: Guards;
+  let asked: EndpointTried | Refusal | undefined;
   try {
-    guards = readGuards(file);
-  } catch (error) {
-    return { refus: "nothing was changed: the saved file could not be read", detail: error instanceof Error ? error.message : String(error) };
-  }
-  const asked = askedEndpoint(guards, change.endpoint);
-  if ("refus" in asked) return asked;
-  let key = asked.key;
-  try {
-    key ??= asked.keptKeyFile === null ? null : textOf(readFileSync(asked.keptKeyFile, "utf8"));
-  } catch (error) {
-    return { refus: "nothing was saved: the saved key could not be read", detail: error instanceof Error ? error.message : String(error) };
-  }
-  const answer = await tryOne({ baseUrl: asked.baseUrl, model: asked.model, key });
+    asked = change.endpoint === undefined ? undefined : askedEndpoint(readGuards(file), change.endpoint);
+  } catch {}
+  if (asked === undefined || "refus" in asked) return asked ?? writeSettingsOfTheStation(file, change);
+  const answer = await tryOne(asked);
   if (!answer.answers) return { refus: `nothing was saved: ${answer.line}` };
   const done = writeSettingsOfTheStation(file, change);
   return "refus" in done ? done : { fait: `${answer.line} · ${done.fait}` };
