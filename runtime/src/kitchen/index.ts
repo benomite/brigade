@@ -34,6 +34,7 @@ export {
 export {
   engineOfRun,
   forget,
+  stopRun,
   listRuns,
   startRun,
   type Finished,

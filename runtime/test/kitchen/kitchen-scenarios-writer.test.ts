@@ -83,3 +83,18 @@ test("the scenarios are written again when the ticket's body changes, before the
   await turnsUntil(() => w.fake.issues.get(issue)?.closed === true, w.kitchen.turn, 20);
   assert.equal(writers(w.launched).length, 2);
 });
+
+test("a writer stuck for 20 minutes is stopped and never keeps the writer of another ticket from starting; each ticket's pass waits only for its own writer", async () => {
+  const w = world({ reply: REPLY, gated: true }), first = w.fake.add("First", ["fire"]);
+  await turnsUntil(() => writers(w.launched).length === 1, w.kitchen.turn, 20);
+  const second = w.fake.add("Second", ["fire"]);
+  await turnsUntil(() => writers(w.launched).length === 2, w.kitchen.turn, 20);
+  assert.equal(writers(w.launched)[1]?.input.includes("Second"), true);
+  for (let i = 0; i < 3; i++) await w.kitchen.turn();
+  assert.equal(passes(w.launched).length, 0, w.lines.join("\n"));
+  w.later(21 * 60_000);
+  await turnsUntil(() => passes(w.launched).length === 2, w.kitchen.turn, 40);
+  for (const ticket of [first, second]) assert.ok(w.lines.some((line) => line.startsWith(`#${ticket} its scenarios writer timed out after 20 min: the pass judges without scenarios`)), w.lines.join("\n"));
+  assert.equal(existsSync(w.file(first)) || existsSync(w.file(second)), false);
+  writeFileSync(w.gate, "");
+});

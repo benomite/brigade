@@ -33,6 +33,10 @@ export function listRuns(root: string, log: (line: string) => void): { running: 
   }
   return { running, finished };
 }
+export function stopRun(run: Run): void {
+  const pid = readJson<{ pid?: number } | null>(files(run.dir).relay, null)?.pid;
+  if (pid !== undefined) attempt(() => process.kill(pid, "SIGTERM"), false);
+}
 export function forget(run: Run) {
   const done = join(run.dir, "..", "..", "done");
   mkdirSync(done, { recursive: true });
