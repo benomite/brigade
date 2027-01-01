@@ -1,7 +1,7 @@
 import { readState, writeState, type Tool, GITHUB, decided, type KitchenSettings, sketchesState, timedOut, type Git, REFUSED, endpointHosts } from "../shared/index.ts";
 import { mkdirSync, statfsSync } from "node:fs";
 import { join } from "node:path";
-import { decide, LABELS, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
+import { decide, LABELS, lastReviewRound, redReason, silent, triesOf, TRIES_MAX, unjudged, type Action, type Issue, type PullRequest } from "./decide.ts";
 import { answeredBlock, parkForSupervisor } from "./ask-chef.ts";
 import { branchOf, gestures, type Gh } from "../code-host/index.ts";
 import { mainFacts } from "./gestures.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
@@ -145,7 +145,8 @@ export function openKitchen(options: KitchenOptions) {
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log, counts ? tries : undefined) : sendBack(issue, reason, counts));
     if (epic && pr !== undefined) await upkeep(() => userChangesInBody(act, pr.number, inert(run.result)), `#${issue.number} user changes not added to PR #${pr.number}`);
     if (verdict !== null && !verdict.merge && pr !== undefined && typeof run.worktree === "string" && proofAgain.again(issue.number, await reviews.head(run.worktree), verdict.reason)) return log(`#${issue.number} refused only for the kitchen's missing proof: judged again, no try counted`);
-    if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
+    const remarks = verdict !== null && !verdict.merge && lastReviewRound(issue) && parseTrifecta(run.result) === null ? verdict.reason : null;
+    if (verdict === null || (!verdict.merge && remarks === null)) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
     if (pr === undefined) return;
     if (pr.checks === "failure" || unjudged(pr)) return;
     if (settings() === null && !(await repairsSettings(pr))) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
@@ -154,6 +155,7 @@ export function openKitchen(options: KitchenOptions) {
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
     const size = issue.closing === true ? await act.prSize(pr.number) : null; if (size !== null && size.additions >= size.deletions) return toCook(`a closing ticket only removes code, and this pull request adds ${size.additions} lines and removes ${size.deletions}: remove more than it adds (dead code, duplicated passages factored into one place)`, true);
     const unnamed = await unnamedRemovedAgents(git, options.clone, `origin/${baseFor(issue)}`, judged, () => act.prBody(pr.number)); if (unnamed.length > 0) return toCook(`${REFUSED}this change removes the kitchen agent${unnamed.length > 1 ? "s" : ""} ${unnamed.join(", ")} and the PR description does not name ${unnamed.length > 1 ? "them" : "it"}: name ${unnamed.length > 1 ? "each" : "it"} in the description, or keep ${unnamed.length > 1 ? "them" : "it"}`, true);
+    if (remarks !== null) await act.comment(issue.number, `The pass refused this delivery at its last try (${TRIES_MAX}/${TRIES_MAX}): it goes back to no cook and goes on to its merge, its gates and CI green. The pass's remaining remarks, kept here for a later ticket:\n\n${remarks}`);
     await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false).then(() => false))) }, issue, pr.number, judged, parseTrifecta(run.result), run.result);
   }
   const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchFor(issue.number), zones: baseFor(issue) !== base ? [] : decided(settings()).zones, chefRelease: decided(settings()).release, judges: decided(settings()).judges, design: baseFor(issue) === base && decided(settings()).design ? settings() : null, comments: (n) => act.comments(n), merge, log, imageLink: act.imageLink });
