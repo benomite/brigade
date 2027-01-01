@@ -73,11 +73,23 @@ The kitchen merges, the app never does: an approval merges only the delivery the
 
 On every project, the code a cook writes is its own documentation: every line, function and object says what it does and is the example the next code copies. By default, a cook writes no comments (a needed comment means a missing name, type or split) and never leaves commented-out code, gives things names that say what they do, reuses an existing use instead of writing a second one, and deletes dead or outdated code. The pass sends back a delivery that adds a comment, commented-out code, an unreached export or a second implementation, naming the place, and the closer's periodic pass deletes the dead and outdated code it finds. It holds for any language and any code host. A project whose own written conventions (its `CLAUDE.md`, its project sheet) say otherwise keeps them: the kitchen follows the project. The rule is one text, [`agents/kitchen/self-documenting-code.md`](agents/kitchen/self-documenting-code.md), told to every cook and to the pass.
 
-## Where brigade is going
+## Direction
 
-1. **Autonomy now:** you leave brigade running and it calls you only for a product or design choice.
-2. **Humans as stations:** each human has their own role on each project, and brigade brings each question to the right one.
-3. **Any project run on its own, later:** you create a project, talk with the second, and development moves on without you.
+Brigade is a software factory for solo developers and small teams: you decide the product, and the kitchen ships it on its own. The watchword is autonomy: every step a human still has to take, when it is not a product or design decision, is a gap to close. That includes reading the code: the kitchen judges its own deliveries.
+
+### Next milestones
+
+1. **Any engine.** The cooks, the pass and the manager run on any LLM (a subscription, an API key or an open model), with the same safeguards. A factory tied to one vendor is worth no more than that vendor's own app.
+2. **Judging without relying on the cook.** The pass judges each delivery on scenarios the cook never saw, so the kitchen can be trusted to merge alone.
+3. **Flow.** Most tickets go from taken to merged in ten minutes or less: review rounds are bounded, and a card reaches you only for an open product or design decision.
+4. **From an idea to a first product.** The kitchen starts a project from a brief and ships a first useful version, not only its upkeep.
+5. **Cooking while your computer sleeps.** Stations in the cloud, last.
+
+### Out of scope
+
+- Weakening a safeguard (sandbox, network filter, trusted text only) to gain speed or an engine.
+- A workflow language or a graph engine on top of the kitchen: the rail, the cooks and the pass stay the only circuit.
+- Large organizations: many teams, approval chains.
 
 The full vision is in [`docs/superpowers/specs/2026-11-07-vision.md`](docs/superpowers/specs/2026-11-07-vision.md).
 
