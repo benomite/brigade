@@ -57,7 +57,6 @@ export const has = (issue: Issue, label: string) => issue.labels.includes(label)
 const LEGACY_PARKED = new Set(["waiting", "chef-todo", "blocked-on-human"]);
 export const isParked = (issue: Issue) => issue.labels.some((label) => label === LABELS.parked || label.startsWith(`${LABELS.parked}:`) || LEGACY_PARKED.has(label));
 export const triesOf = (labels: readonly string[]): number => Math.max(0, ...labels.filter((label) => /^try:\d+$/.test(label)).map((label) => Number(label.slice(4))));
-export const lastReviewRound = (issue: Issue) => triesOf(issue.labels) + 1 >= TRIES_MAX;
 export const priority = (issue: Issue): number => {
   const label = issue.labels.find((name) => /^prio:\d+$/.test(name));
   return label === undefined ? 9 : Number(label.slice(5));

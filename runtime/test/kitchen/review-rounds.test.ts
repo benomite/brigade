@@ -38,7 +38,7 @@ test("a delivery the pass refuses at every round is merged at its last round on 
   assert.equal(passCount(), TRIES_MAX);
   assert.ok(!ticket.labels.includes("parked"), ticket.labels.join(","));
   const remarks = ticket.comments.find((body) => body.startsWith("The pass refused this delivery at its last try")) ?? "";
-  assert.equal(remarks, `The pass refused this delivery at its last try (${TRIES_MAX}/${TRIES_MAX}): it goes back to no cook and goes on to its merge, its gates and CI green. The pass's remaining remarks, kept here for a later ticket:\n\n${REMARK}`);
+  assert.equal(remarks, `The pass refused this delivery at its last try: it goes back to no cook and goes on to its merge, its gates and CI green. The pass's remaining remarks, kept here for a later ticket:\n\n${REMARK}`);
 });
 
 for (const [trifecta, when] of [["TRIFECTA: a way out — it sends the report to example.com", "names a leg of the lethal trifecta"], ["", "does not say it reopens no leg"]] as const) {
