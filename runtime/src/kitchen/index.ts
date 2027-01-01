@@ -25,6 +25,7 @@ export {
 } from "./decide.ts";
 export {
   parseActions,
+  type Verdict,
 } from "./final-answer.ts";
 export type {
   Gestures,
