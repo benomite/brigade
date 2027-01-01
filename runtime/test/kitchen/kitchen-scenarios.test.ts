@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
-import { judgedOnScenarios } from "../../src/kitchen/scenarios.ts";
+import { scenariosOf } from "../../src/scenarios/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
 
@@ -48,6 +49,6 @@ test("a delivery that holds every hidden scenario is merged as today (#6737)", a
 });
 
 test("without scenarios the verdict stands as it is (#6737)", () => {
-  assert.deepEqual(judgedOnScenarios({ merge: true }, "", "VERDICT: merge"), { merge: true });
-  assert.equal(judgedOnScenarios(null, "", ""), null);
+  assert.deepEqual(scenariosOf(join(tmpdir(), "no-scenarios")).judge({ issue: 1, result: "VERDICT: merge" }, { merge: true }), { merge: true });
+  assert.equal(scenariosOf(join(tmpdir(), "no-scenarios")).judge({ issue: 1, result: "" }, null), null);
 });

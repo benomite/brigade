@@ -1,17 +1,17 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Verdict } from "./final-answer.ts";
+type Verdict = { merge: true } | { merge: false; reason: string };
 
-export const scenariosFile = (state: string, ticket: number): string => join(state, "scenarios", `${ticket}.md`);
+const scenariosFile = (state: string, ticket: number): string => join(state, "scenarios", `${ticket}.md`);
 
-export const scenarioCount = (scenarios: string): number => scenarios.split("\n").filter((line) => line.startsWith("## ")).length;
+const scenarioCount = (scenarios: string): number => scenarios.split("\n").filter((line) => line.startsWith("## ")).length;
 
-export function readScenarios(state: string, ticket: number): string {
+function readScenarios(state: string, ticket: number): string {
   const file = scenariosFile(state, ticket);
   return existsSync(file) ? readFileSync(file, "utf8").trim() : "";
 }
 
-export function judgedOnScenarios(verdict: Verdict | null, scenarios: string, answer: string): Verdict | null {
+function judgedOnScenarios(verdict: Verdict | null, scenarios: string, answer: string): Verdict | null {
   const count = scenarioCount(scenarios);
   if (count === 0) return verdict;
   const lines = Array.from({ length: count }, (_, at) => answer.split("\n").findLast((line) => new RegExp(`^\\s*SCENARIO ${at + 1}\\s*:`, "i").test(line)));
@@ -21,3 +21,8 @@ export function judgedOnScenarios(verdict: Verdict | null, scenarios: string, an
   if (failed.length > 0) return { merge: false, reason: `a hidden scenario of the ticket failed: ${failed.join(" ")}` };
   return verdict;
 }
+
+export const scenariosOf = (state: string) => ({
+  read: (ticket: number): string => readScenarios(state, ticket),
+  judge: (run: { issue: number | null; result: string }, verdict: Verdict | null): Verdict | null => judgedOnScenarios(verdict, run.issue === null ? "" : readScenarios(state, run.issue), run.result),
+});
