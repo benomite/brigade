@@ -1,18 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-type Verdict = { merge: true } | { merge: false; reason: string };
-
-const scenariosFile = (state: string, ticket: number): string => join(state, "scenarios", `${ticket}.md`);
-
-const scenarioCount = (scenarios: string): number => scenarios.split("\n").filter((line) => line.startsWith("## ")).length;
-
-function readScenarios(state: string, ticket: number): string {
-  const file = scenariosFile(state, ticket);
-  return existsSync(file) ? readFileSync(file, "utf8").trim() : "";
-}
+import type { Verdict } from "../kitchen/index.ts";
 
 function judgedOnScenarios(verdict: Verdict | null, scenarios: string, answer: string): Verdict | null {
-  const count = scenarioCount(scenarios);
+  const count = (scenarios.match(/^## /gm) ?? []).length;
   if (count === 0) return verdict;
   const lines = Array.from({ length: count }, (_, at) => answer.split("\n").findLast((line) => new RegExp(`^\\s*SCENARIO ${at + 1}\\s*:`, "i").test(line)));
   const missing = lines.flatMap((line, at) => (line === undefined ? [at + 1] : []));
@@ -22,7 +13,15 @@ function judgedOnScenarios(verdict: Verdict | null, scenarios: string, answer: s
   return verdict;
 }
 
-export const scenariosOf = (state: string) => ({
-  read: (ticket: number): string => readScenarios(state, ticket),
-  judge: (run: { issue: number | null; result: string }, verdict: Verdict | null): Verdict | null => judgedOnScenarios(verdict, run.issue === null ? "" : readScenarios(state, run.issue), run.result),
-});
+export const scenariosOf = (state: string) => {
+  const carried = new Map<number, string>();
+  return {
+    read: (ticket: number): string => {
+      const file = join(state, "scenarios", `${ticket}.md`);
+      const scenarios = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
+      carried.set(ticket, scenarios);
+      return scenarios;
+    },
+    judge: (run: { issue: number | null; result: string }, verdict: Verdict | null): Verdict | null => judgedOnScenarios(verdict, carried.get(run.issue as number) ?? "", run.result),
+  };
+};

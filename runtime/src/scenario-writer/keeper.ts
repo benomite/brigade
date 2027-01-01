@@ -43,6 +43,7 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
   };
 
   return {
+    writing: (ticket: number): boolean => Object.values(listRuns(runs, log)).flat().some((run) => run.issue === ticket),
     async turn(issues: readonly Served[]): Promise<number[]> {
       try {
         const writing = listRuns(runs, log);
