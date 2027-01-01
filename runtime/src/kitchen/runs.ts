@@ -5,7 +5,7 @@ import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "./final-answer.ts";
 import type { RelayInstruction, RelayEnd } from "../relay/index.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
-export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
+export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string; model?: string };
 export type Run = RunMeta & { name: string; dir: string };
 export type Finished = Run & { end: RelayEnd; result: string };
 const RELAY = join(import.meta.dirname, "..", "relay", "relay.ts");
@@ -41,13 +41,13 @@ export function forget(run: Run) {
   renameSync(run.dir, target);
   for (const old of readdirSync(done).sort().slice(0, -100)) rmSync(join(done, old), { recursive: true, force: true });
 }
-export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string; temp?: string };
+export type Launch = { command: string; args: string[]; input: string; cwd: string; env: NodeJS.ProcessEnv; secrets: Record<string, string>; engine?: string; model?: string; temp?: string };
 export function startRun(root: string, meta: Omit<RunMeta, "started">, launch: Launch): Run {
   const name = runName(meta.kind, meta.issue);
   const dir = join(root, name);
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  const full: RunMeta = { ...meta, started: Date.now(), ...(launch.engine === undefined ? {} : { engine: launch.engine }) };
+  const full: RunMeta = { ...meta, started: Date.now(), ...(launch.engine === undefined ? {} : { engine: launch.engine }), ...(launch.model === undefined ? {} : { model: launch.model }) };
   writeState(files(dir).meta, full);
   const relay = spawn(process.execPath, [RELAY, name], { detached: true, stdio: ["pipe", "ignore", "ignore"], env: process.env });
   relay.stdin?.on("error", () => {});
