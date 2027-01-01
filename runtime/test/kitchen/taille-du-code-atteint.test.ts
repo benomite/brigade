@@ -30,6 +30,7 @@ const CEILINGS: Record<string, number> = {
   "main-runner-wait": 50,
   "max-connection": 420,
   relay: 490,
+  scenarios: 60,
   "runner-wait": 70,
   repositories: 1380,
   sandbox: 1050,
