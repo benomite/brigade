@@ -6,6 +6,8 @@ import { test } from "node:test";
 import { gitCli } from "../../src/shared/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
+import { scenarioKeeper } from "../../src/scenario-writer/keeper.ts";
+import { LABELS } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
 
 const SENTINEL = "SCENARIO-SENTINEL-6736";
@@ -97,4 +99,20 @@ test("a writer stuck for 20 minutes is stopped and never keeps the writer of ano
   for (const ticket of [first, second]) assert.ok(w.lines.some((line) => line.startsWith(`#${ticket} its scenarios writer timed out after 20 min: the pass judges without scenarios`)), w.lines.join("\n"));
   assert.equal(existsSync(w.file(first)) || existsSync(w.file(second)), false);
   writeFileSync(w.gate, "");
+});
+
+test("a writer that timed out never keeps the next writer of its ticket from writing its file when the body changed", async () => {
+  const { root } = origin(), gate = join(root, "keeper-gate"), script = join(root, "keeper-writer.sh"), state = join(root, "keeper-state"), lines: string[] = [];
+  writeFileSync(script, `#!/bin/sh\nwhile [ ! -f "${gate}" ]; do sleep 0.05; done\nprintf '%s\\n' '{"type":"result","result":"## ${SENTINEL}\\nCritère : a"}'\n`, { mode: 0o755 });
+  let offset = 0;
+  const keeper = scenarioKeeper({ state, now: () => Date.now() + offset, log: (line) => lines.push(line), launch: async () => ({ command: script, args: [], input: "", cwd: root, env: process.env, secrets: {} }) });
+  const ticket = (digest: string) => [{ number: 7, labels: [LABELS.taken], trusted: true, bodyDigest: digest }];
+  await keeper.turn(ticket("first"));
+  offset = 21 * 60_000;
+  await keeper.turn(ticket("first"));
+  offset = 0;
+  writeFileSync(gate, "");
+  await turnsUntil(() => existsSync(join(state, "scenarios", "7.md")), async () => void (await keeper.turn(ticket("second"))), 20).catch((error: Error) => assert.fail(`${error.message}\n${lines.join("\n")}`));
+  assert.match(readFileSync(join(state, "scenarios", "7.md"), "utf8"), new RegExp(`^## ${SENTINEL}`));
+  assert.equal(lines.filter((line) => line.includes("timed out")).length, 1, lines.join("\n"));
 });
