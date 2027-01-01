@@ -105,9 +105,11 @@ test("a writer that timed out never keeps the next writer of its ticket from wri
   w.later(21 * 60_000);
   await w.kitchen.turn();
   w.later(-21 * 60_000);
+  const stoppedRun = join(w.root, "state", "scenario-runs", `scenarios-${issue}`);
+  await turnsUntil(() => !existsSync(stoppedRun), w.kitchen.turn, 40).catch((error: Error) => assert.fail(`${error.message}\n${w.lines.join("\n")}`));
   (w.fake.issues.get(issue) as { body: string }).body = "second body";
   writeFileSync(w.gate, "");
-  await turnsUntil(() => existsSync(w.file(issue)), w.kitchen.turn, 40);
+  await turnsUntil(() => existsSync(w.file(issue)), w.kitchen.turn, 40).catch((error: Error) => assert.fail(`${error.message}\n${w.lines.join("\n")}`));
   assert.equal(writers(w.launched).length, 2, w.lines.join("\n"));
   assert.match(readFileSync(w.file(issue), "utf8"), new RegExp(`^## ${SENTINEL}`));
 });
