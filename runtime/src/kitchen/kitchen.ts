@@ -29,6 +29,7 @@ export type KitchenOptions = {
   gh: Gh; git: Git; disk?: DiskProbe;
   tools?: { station: () => StationTools; declared: () => Promise<readonly Tool[]> };
   gl?: Parameters<typeof gestures>[3];
+  scenarios?: boolean;
   sandbox: TicketSandbox;
   launch: (kind: Kind, cwd: string, write: boolean, calibration: { model: string; effort: string }, input: string, brigade?: boolean, resume?: string) => Launch;
   finished?: (run: Finished) => void;
@@ -296,7 +297,7 @@ export function openKitchen(options: KitchenOptions) {
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
     const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeState(sinceFile, since);
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
-    const writing = await scenes.turn(state.issues);
+    const writing = options.scenarios === false ? [] : await scenes.turn(state.issues);
     const context = {
       places: options.places(),
       running: {

@@ -19,7 +19,7 @@ function world(writer: { reply?: string; gated?: boolean } = { reply: REPLY }) {
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k", SCENARIO_REPLY: writer.reply ?? "", ...(writer.gated === true ? { SCENARIO_GATE: gate } : {}) };
   let offset = 0;
   const kitchen = openKitchen({
-    repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
+    scenarios: true, repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
     launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push({ kind, input }), { command: agent, args: [], input, cwd, env, secrets: {} }),
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => Date.now() + offset, log: (line) => lines.push(line),
   });
