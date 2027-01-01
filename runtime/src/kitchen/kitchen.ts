@@ -17,6 +17,7 @@ import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";
 import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles, ciLogsOf } from "../ci/index.ts";
 import { mainRunnerWait } from "../main-runner-wait/index.ts";
 import { sentBackLedger } from "../tokens/index.ts"; import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
+import { judgedOnScenarios, readScenarios } from "./scenarios.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
  import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
@@ -118,7 +119,7 @@ export function openKitchen(options: KitchenOptions) {
       const proof = mask(done).trim(), ticket = await act.text(issue.number);
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
-      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket, description: proof })));
+      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket, description: proof, scenarios: readScenarios(options.state, issue.number) })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
     const sketches = parseSketchesQuestion(run.result);
@@ -134,7 +135,7 @@ export function openKitchen(options: KitchenOptions) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
     if (shellLost(join(run.dir, "stream.jsonl"))) return lostShell.lost(issue);
     lostShell.ran(issue.number);
-    const verdict = parseVerdict(run.result);
+    const verdict = judgedOnScenarios(parseVerdict(run.result), readScenarios(options.state, issue.number), run.result);
     if (run.pr === null) {
       if (verdict === null || !verdict.merge) return sendBack(issue, `${REFUSED}the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);
       await act.close(issue.number, "Already done: the pass accepted the proof above.", "completed");
@@ -211,7 +212,7 @@ export function openKitchen(options: KitchenOptions) {
         if (made === false || (made === "making" && fresh(action.issue))) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
         const captures = await gate(issue as Issue, judged).catch(unseen("read", "")); proofTemporary.delete(action.issue), delete since[action.issue];
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
-        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return;
+        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), scenarios: readScenarios(options.state, action.issue), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return;
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return reviewFailures.delete(action.issue), log(`#${action.issue} in review (PR #${action.pr})`);
       }
