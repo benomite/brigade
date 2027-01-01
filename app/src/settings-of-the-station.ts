@@ -4,12 +4,12 @@
 // là où la station le calcule. Le fichier est relu à chaque lecture : ce qui est écrit se montre au rechargement.
 // Le moteur de ses agents : `engine` et `fallbackEngine` aux valeurs de `ENGINES` du runtime (le second, autre que le premier,
 // prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
 import { CODEX_SHOWN, ENDPOINT_SHOWN, ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 import { versionOf } from "./engine/codex.ts";
-import { CLAUDE_SAFEGUARDS, codexSafeguards, enclosed, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
-import { enclosureBinary } from "../../runtime/src/shared/sandbox-probes.ts";
+import { missingSafeguard, safeguardsOn } from "../../runtime/src/shared/engine-safeguards.ts";
+import { hasEnclosure } from "../../runtime/src/shared/sandbox-probes.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
@@ -30,14 +30,14 @@ export function shownSettings<T extends object>(settings: T, root: string, lacks
   const engines = ENGINES_SHOWN.map((one) => ({ ...one, ...(lacks(one.id) === null ? {} : { lacks: lacks(one.id) as string }) }));
   return "refus" in settings ? settings : { ...settings, engines, ...(cooking === undefined ? {} : { cooking }) };
 }
-export function lacksOfEngine(binary: string, enclosure: () => boolean = () => existsSync(enclosureBinary(process.platform, process.env)), probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
-  let probed: { at: number; enclosure: boolean; version?: string | null } | undefined;
+export function lacksOfEngine(binary: string, enclosure = () => hasEnclosure(process.platform, process.env), probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
+  let seen = { at: 0, enclosure: false, version: null as string | null };
   return (id) => {
-    if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), enclosure: enclosure() };
-    const name = ENGINES_SHOWN.find((one) => one.id === id)?.name ?? id;
-    if (id !== CODEX_SHOWN.id && id !== ENDPOINT_SHOWN.id) return missingSafeguard({ name, safeguards: enclosed(CLAUDE_SAFEGUARDS, probed.enclosure) });
-    if (probed.enclosure && probed.version === undefined) probed.version = probe(binary);
-    return missingSafeguard({ name, safeguards: codexSafeguards({ version: probed.version ?? null, enclosure: probed.enclosure }) });
+    if (Date.now() - seen.at > 60_000) {
+      const inside = enclosure();
+      seen = { at: Date.now(), enclosure: inside, version: inside ? probe(binary) : null };
+    }
+    return missingSafeguard({ name: ENGINES_SHOWN.find((one) => one.id === id)?.name ?? id, safeguards: safeguardsOn(id === CODEX_SHOWN.id || id === ENDPOINT_SHOWN.id, seen) });
   };
 }
 

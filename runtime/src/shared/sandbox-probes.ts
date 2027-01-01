@@ -1,6 +1,9 @@
+import { existsSync } from "node:fs";
 export const SEATBELT = "/usr/bin/sandbox-exec";
 
-export const enclosureBinary = (platform: NodeJS.Platform, env: Record<string, string | undefined>): string => (platform === "darwin" ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap");
+export const enclosureBinary = (platform: NodeJS.Platform, env: NodeJS.ProcessEnv) => (platform === "darwin" ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap");
+
+export const hasEnclosure = (platform: NodeJS.Platform, env: NodeJS.ProcessEnv) => existsSync(enclosureBinary(platform, env));
 
 export const seatbeltBaseRules = (net: boolean): string[] => [
   "(version 1)", "(allow default)", "(deny network*)", ...(net ? ['(allow network* (remote ip "localhost:*"))'] : []),
