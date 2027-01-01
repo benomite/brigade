@@ -296,7 +296,7 @@ export function openKitchen(options: KitchenOptions) {
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
     const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeState(sinceFile, since);
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
-    const writing = await scenes.turn(state.issues, listRuns(runs, log).running);
+    const writing = await scenes.turn(state.issues);
     const context = {
       places: options.places(),
       running: {
