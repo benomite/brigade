@@ -4,7 +4,7 @@ import { claudeDir, hiddenDirs, privateEntries } from "./partition.ts";
 import { ENGINES } from "../engine/index.ts";
 import { FORBIDDEN_READS } from "../sandbox/index.ts";
 import { programSettings } from "./ticket-config.ts";
-import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits, execFileSync, spawn, type ChildProcess, SEATBELT, seatbeltBaseRules } from "../shared/index.ts";
+import { limitOf, GitTimeout, gitLimits, stop, strict, type GitLimits, execFileSync, spawn, type ChildProcess, enclosureBinary, seatbeltBaseRules } from "../shared/index.ts";
 
 export type TicketGit = (dir: string, args: string[], input?: string) => Promise<string>;
 
@@ -70,7 +70,7 @@ const isOwnFolder = (folder: string): boolean => {
 
 export function ticketGit(clone: string, write: boolean, options: { bin?: string; env?: NodeJS.ProcessEnv; limits?: GitLimits; platform?: NodeJS.Platform } = {}): TicketGit {
   const given = options.env ?? process.env, limits = options.limits ?? gitLimits(given), mac = (options.platform ?? process.platform) === "darwin";
-  const bin = options.bin ?? (mac ? SEATBELT : given.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap");
+  const bin = options.bin ?? enclosureBinary(options.platform ?? process.platform, given);
   let refusal: string | null | undefined;
   const exec = (dir: string, args: string[], input: string, write: boolean) =>
     new Promise<string>((done, reject) => {

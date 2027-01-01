@@ -9,7 +9,7 @@ import { announceInService } from "../update/index.ts";
 import { identityOf, ownGistFile, stationPublisher } from "../account/index.ts";
 import { terminalPublication } from "../terminal/index.ts";
 import { WANTED_FILE, wantedProjects } from "../wanted/index.ts";
-import { readDoors } from "../station/index.ts";
+import { readDoors, stationDoors } from "../station/index.ts";
 import { ghCli, deniedOn } from "../code-host/index.ts";
 import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools/index.ts";
 import { secretsOf, openKitchen, projectTurns } from "./index.ts";
@@ -24,7 +24,7 @@ const root = process.env.BRIGADE_STATION_DIR || (console.error("kitchen: BRIGADE
 if (process.argv[2] === "tokens") process.exit(await tokensCommand(root, process.argv.slice(3)));
 const TURN_MS = Number(process.env.BRIGADE_KITCHEN_TURN_SECONDS || 60) * 1000;
 const claudeBin = engineBinary(process.env);
-const portsFile = process.env.BRIGADE_STATION_PORTES;
+const doors = stationDoors(root, process.env);
 const engines = engineSwitch({ engines: ENGINES, settings: engineSettings(process.env.BRIGADE_STATION_SETTINGS), file: join(root, "kitchen", "engine-quota.json") });
 const log = (project: string) => (line: string) => console.log(`${new Date().toISOString()} ${project}: ${line}`);
 const footing = footingGuard(log("kitchen"));
@@ -32,13 +32,13 @@ const newGh = () => ghCli(process.env.BRIGADE_GH_BIN || "gh", process.env);
 function kitchenOf(project: KitchenProject) {
   const state = join(root, "kitchen", project.name);
   const git = footing.guarded(gitCli(process.env, project.clone));
-  const portOf = () => (portsFile ? (readDoors(portsFile).projets[project.name] ?? null) : null);
+  const portOf = () => readDoors(doors.file).projets[project.name] ?? null;
   serveTools({ clone: project.clone, base: project.base, worktrees: worktreesOf(project), stateDir: join(state, "tools"), secretsFile: process.env.BRIGADE_SECRETS_FILE, screen: screenRun(project.clone), log: log(project.name) });
   const watched = watchSettings(git, project.clone, project.base, log(project.name));
   const engineOf = enginesOfProject(engines, watched.engines, ENGINES);
   const rule = stationRule(watched, root);
   let hosts: HostRule[] = BASE_RULES, declaration: string | null = null;
-  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, allowed: engineOf.allowed, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portsFile, portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
+  const launcher = launcherOf({ project: project.name, env: process.env, binary: claudeBin, switch: engines, allowed: engineOf.allowed, state, clone: project.clone, worktrees: worktreesOf(project), hosts: () => hosts, declared: { declaration: () => declaration, etat: root, avertir: log(project.name) }, probes: machineProbes(claudeBin), portOf, denied: () => deniedOn(watched.settings()?.providers?.codeHost) });
   if ("refused" in launcher) return launcher;
   return {
     engineWaiting: engineOf.waiting,
@@ -77,8 +77,7 @@ function kitchenOf(project: KitchenProject) {
 }
 
 if (import.meta.main) {
-  const stationPort = portsFile ? readDoors(portsFile).station : null;
-  if (stationPort !== null) throughTheDoor(stationPort);
+  if (doors.station !== null) throughTheDoor(doors.station);
   try { stationId(root); } catch (error) { console.error(`kitchen: the station's ID is unusable — ${(error as Error).message}; every project is still served`); }
   type Served = Exclude<ReturnType<typeof kitchenOf>, { refused: string }>;
   const kitchens = new Map<string, Served>();

@@ -15,15 +15,19 @@ export function cookStart(worktree: string, sandbox: LocalSandbox | null, agent:
   if (!existsSync(join(worktree, WORKTREE_SETUP))) return agent();
   const setup = { commande: join(worktree, WORKTREE_SETUP), args: [basename(worktree), worktree] }, exports = sandbox === null ? undefined : `${worktree}.exports.sh`;
   const started = agent(exports);
-  return { commande: process.execPath, args: [START, JSON.stringify({ setup: sandbox === null ? setup : inSeatbelt(setup, localFilesystem(sandbox, worktree)), ...(exports === undefined ? {} : { exports }) }), started.commande, ...started.args] };
+  return { commande: process.execPath, args: [START, JSON.stringify({ setup: sandbox === null ? setup : seatbeltEnvelope(sandbox, tmpdir()).envelopper(setup, { cwd: worktree, depot: "ecriture" }), ...(exports === undefined ? {} : { exports }) }), started.commande, ...started.args] };
 }
 
-function inSeatbelt(setup: CommandLine, filesystem: ReturnType<typeof localFilesystem>): CommandLine {
-  const writable = [...filesystem.allowWrite, realpathSync.native(tmpdir())];
-  const profile = [
-    ...seatbeltBaseRules(true),
-    ...writable.map((_, i) => `(allow file-write* (subpath (param "WRITE${i}")))`), ...filesystem.denyRead.map((_, i) => `(deny file-read* (subpath (param "HIDDEN${i}")))`),
-  ].join("\n");
-  const places = [...writable.map((place, i) => `WRITE${i}=${place}`), ...filesystem.denyRead.map((place, i) => `HIDDEN${i}=${place}`)];
-  return { commande: SEATBELT, args: [...places.flatMap((place) => ["-D", place]), "-p", profile, setup.commande, ...setup.args] };
-}
+const TLS_RULE = '(allow mach-lookup (global-name "com.apple.trustd") (global-name "com.apple.trustd.agent"))';
+
+export const seatbeltEnvelope = (sandbox: LocalSandbox, temporary: string) => ({
+  envelopper(launch: CommandLine, access: { cwd: string; depot: "ecriture" | "lecture" | null }): CommandLine {
+    const filesystem = localFilesystem(sandbox, access.cwd, access.depot === "ecriture"), writable = [...filesystem.allowWrite, realpathSync.native(temporary)];
+    const profile = [
+      ...seatbeltBaseRules(true), TLS_RULE,
+      ...writable.map((_, i) => `(allow file-write* (subpath (param "WRITE${i}")))`), ...filesystem.denyRead.map((_, i) => `(deny file-read* (subpath (param "HIDDEN${i}")))`),
+    ].join("\n");
+    const places = [...writable.map((place, i) => `WRITE${i}=${place}`), ...filesystem.denyRead.map((place, i) => `HIDDEN${i}=${place}`)];
+    return { commande: SEATBELT, args: [...places.flatMap((place) => ["-D", place]), "-p", profile, launch.commande, ...launch.args] };
+  },
+});

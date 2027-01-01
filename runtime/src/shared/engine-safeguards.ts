@@ -30,14 +30,15 @@ export function assertSafeguards(name: string, safeguards: Partial<Record<Safegu
 
 export const MINIMUM_VERSION = "0.46.0";
 
-export type CodexStation = { version: string | null; platform: NodeJS.Platform; enclosure: boolean };
+const without = (safeguards: Partial<Record<Safeguard, string>>, lacks: Safeguard[]): Partial<Record<Safeguard, string>> =>
+  Object.fromEntries(Object.entries(safeguards).filter(([name]) => !lacks.includes(name as Safeguard)));
+
+export const enclosed = (safeguards: Partial<Record<Safeguard, string>>, enclosure: boolean): Partial<Record<Safeguard, string>> => (enclosure ? safeguards : without(safeguards, ["isolation"]));
+
+export type CodexStation = { version: string | null; enclosure: boolean };
 
 export function codexSafeguards(station: CodexStation): Partial<Record<Safeguard, string>> {
   const version = station.version === null ? undefined : /\d+\.\d+\.\d+/.exec(station.version)?.[0];
   const current = version !== undefined && atLeast(version, MINIMUM_VERSION);
-  const lacks: Safeguard[] = [
-    ...(station.enclosure && station.platform !== "darwin" ? [] : ["isolation" as const]),
-    ...(current ? [] : (["network-filter", "trusted-text"] as const)),
-  ];
-  return Object.fromEntries(Object.entries(CODEX_SAFEGUARDS).filter(([name]) => !lacks.includes(name as Safeguard)));
+  return enclosed(current ? CODEX_SAFEGUARDS : without(CODEX_SAFEGUARDS, ["network-filter", "trusted-text"]), station.enclosure);
 }

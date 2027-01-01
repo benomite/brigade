@@ -84,17 +84,20 @@ test("choosing the saved fallback as the engine swaps them instead of refusing (
   });
 });
 
-test("this computer cannot supply Codex's safeguards: the settings mark it, and a change that names it as engine or fallback is refused", () => {
-  const mac = lacksOfEngine("codex", "darwin", () => assert.fail("the CLI is not probed where isolation is missing anyway"));
-  const linux = lacksOfEngine("codex", "linux", () => "codex-cli 0.120.0");
-  const old = lacksOfEngine("codex", "linux", () => "codex-cli 0.40.0");
-  assert.match(mac("codex") ?? "", /^engine Codex cannot supply the safeguard "isolation"/);
-  assert.equal(mac("claude-subscription"), null);
-  assert.equal(linux("codex"), null);
+test("an engine is offered wherever this computer supplies its three safeguards, whatever its platform; one it cannot is marked, and a change that names it is refused", () => {
+  const unprobed = () => assert.fail("the CLI is not probed where isolation is missing anyway");
+  const enclosed = lacksOfEngine("codex", () => true, () => "codex-cli 0.120.0");
+  const bare = lacksOfEngine("codex", () => false, unprobed);
+  const old = lacksOfEngine("codex", () => true, () => "codex-cli 0.40.0");
+  for (const id of ENGINES) assert.equal(enclosed(id), null, id);
+  for (const [id, name] of [["claude-subscription", "Claude (subscription)"], ["claude-api-key", "Claude (API key)"], ["codex", "Codex"], ["endpoint", "Model endpoint"]] as const) {
+    assert.equal(bare(id), `engine ${name} cannot supply the safeguard "isolation": the agent is isolated to its project: it runs in the sandbox it is handed and loads no account, setting or memory beyond it`);
+  }
   assert.match(old("codex") ?? "", /^engine Codex cannot supply the safeguard "network-filter"/);
-  const shown = shownSettings({ engine: "codex" }, "/nowhere", mac) as unknown as { engines: { id: string; lacks?: string }[] };
+  assert.equal(old("claude-subscription"), null);
+  const shown = shownSettings({ engine: "codex" }, "/nowhere", old) as unknown as { engines: { id: string; lacks?: string }[] };
   assert.deepEqual(shown.engines.map(({ id, lacks }) => [id, lacks === undefined]), [["claude-subscription", true], ["claude-api-key", true], ["codex", false], ["endpoint", false]]);
-  for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(rejectsWhatLacks(change, mac)?.detail ?? "", /isolation/);
-  assert.equal(rejectsWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, mac), null);
-  assert.equal(rejectsWhatLacks({ engine: "codex" }, linux), null);
+  for (const change of [{ engine: "codex" }, { fallbackEngine: "codex" }]) assert.match(rejectsWhatLacks(change, bare)?.detail ?? "", /isolation/);
+  assert.equal(rejectsWhatLacks({ engine: "claude-api-key", fallbackEngine: null }, old), null);
+  assert.equal(rejectsWhatLacks({ engine: "codex" }, enclosed), null);
 });

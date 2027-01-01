@@ -2,7 +2,7 @@ import * as fs from "node:fs";
 import { dirname, join } from "node:path";
 import { openDoor } from "../station/index.ts";
 import { proxyVariables } from "../sandbox/index.ts";
-import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, SEATBELT, withScreen, type ToolRun } from "../shared/index.ts";
+import { ruleOf, type Tool, LIMITS, execFileSync, spawn, strict, enclosureBinary, withScreen, type ToolRun } from "../shared/index.ts";
 import { PROOF_DIR, type ProofRun } from "../design/index.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs } from "./ticket-git.ts";
 import { WORKTREE_SETUP } from "../worktree-setup/index.ts";
@@ -67,7 +67,7 @@ function cacheOf(from: string): string | undefined {
 }
 
 function enclosureOf(clone: string, env: Env, platform: NodeJS.Platform) {
-  const mac = platform === "darwin", bin = mac ? SEATBELT : env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap";
+  const mac = platform === "darwin", bin = enclosureBinary(platform, env);
   const enclose = (dir: string, net: boolean, tmp?: string, display = false) => (mac ? [bin, ...seatbeltArgs(clone, dir, true, hiddenOf(env), display, net)] : [bin, ...bwrapArgs(clone, dir, true, hiddenOf(env), net, tmp)]);
   const run = (folder: string, tool: Tool, args: string[]) => {
     const dir = fs.realpathSync.native(folder), [program = "", ...fixed] = tool.command.split(/\s+/);

@@ -10,11 +10,11 @@ const refused = (command: string) => {
 
 export const rulesFile = (denied: readonly string[] = DENIED_COMMANDS): string => denied.map(refused).join("\n") + "\n";
 
-export function argumentsCodex(calibration: { model: string; effort: string }, write: boolean, session?: string, provider: string[] = []): string[] {
+export function argumentsCodex(calibration: { model: string; effort: string }, session?: string, provider: string[] = []): string[] {
   return [
     "exec", ...(session === undefined ? [] : ["resume", session]), "--json", "--skip-git-repo-check",
     "--model", calibration.model, "-c", `model_reasoning_effort=${JSON.stringify(calibration.effort)}`,
-    "--sandbox", write ? "danger-full-access" : "read-only",
+    "--sandbox", "danger-full-access",
     "-c", 'approval_policy="never"',
     ...provider,
     ...TRUSTED_TEXT_ONLY,

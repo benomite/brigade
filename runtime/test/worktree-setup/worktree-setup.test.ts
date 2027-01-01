@@ -65,7 +65,7 @@ test("a cook's setup installs a tool into a home cache and exports its folder on
   const agent = join(disk, "agent", "fake-cook");
   writeExecutable(agent, "#!/bin/sh\ndemo-engine\necho \"engine home: $DEMO_ENGINE_HOME\"\n");
   const env = { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: temporary, BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
-  const launcher = launcherOf({ project: "demo", env, binary: agent, state, clone, worktrees, hosts: () => [], probes: LINUX, portsFile: "/ports", portOf: () => 9 });
+  const launcher = launcherOf({ project: "demo", env, binary: agent, state, clone, worktrees, hosts: () => [], probes: LINUX, portOf: () => 9 });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
 
   for (const issue of [42, 43]) {
@@ -94,7 +94,7 @@ test("the setup never gets the engine's credential that its agent gets (#6489)",
   mkdirSync(join(token, ".."), { recursive: true });
   writeFileSync(token, `sk-ant-oat01-${"a".repeat(80)}\n`);
   const env = { HOME: home, PATH: "/usr/bin:/bin", TMPDIR: temporary, BRIGADE_SANDBOX_BIN: "/usr/bin/bwrap", BRIGADE_SANDBOX_HIDDEN: [state, clone, join(disk, "secrets")].join(delimiter), BRIGADE_CLAUDE_TOKEN_FILE: token };
-  const launcher = launcherOf({ project: "demo", env, binary: agent, state, clone, worktrees, hosts: () => [], probes: LINUX, portsFile: "/ports", portOf: () => 9 });
+  const launcher = launcherOf({ project: "demo", env, binary: agent, state, clone, worktrees, hosts: () => [], probes: LINUX, portOf: () => 9 });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
   const run = startRun(runs, { kind: "cook", issue: 7, pr: null, worktree }, launcher.launch("cook", worktree, true, CALIBRATION, "the ticket"));
   assert.equal((await ended(run.dir)).code, 0);
@@ -106,7 +106,7 @@ test("a launch without a setup, or not a cook's, starts its agent as before (#64
   const disk = mkdtempSync(join(tmpdir(), "worktree-setup-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
-  const launcher = launcherOf({ project: "demo", env, binary: "claude", state, clone, worktrees: join(state, "worktrees"), hosts: () => [], probes: LINUX, portsFile: "/ports", portOf: () => 9 });
+  const launcher = launcherOf({ project: "demo", env, binary: "claude", state, clone, worktrees: join(state, "worktrees"), hosts: () => [], probes: LINUX, portOf: () => 9 });
   assert.ok("launch" in launcher);
   const bare = join(state, "worktrees", "8");
   mkdirSync(bare, { recursive: true });

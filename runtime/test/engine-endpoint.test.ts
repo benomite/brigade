@@ -110,7 +110,7 @@ test("an engine whose settings lack the URL, the model or a readable key file re
 });
 
 test("the engine supplies the three safeguards, and startAgent refuses it when the Codex CLI cannot", () => {
-  const station = { version: "codex-cli 0.50.1", platform: "linux", enclosure: true } as const;
+  const station = { version: "codex-cli 0.50.1", enclosure: true } as const;
   assert.ok(ENGINES.includes(endpoint));
   assert.equal(missingSafeguard(endpoint), null);
   assert.equal(missingSafeguard(endpointFor(station)), null);

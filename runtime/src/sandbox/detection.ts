@@ -4,7 +4,7 @@ import { execFile, execFileSync, SEATBELT, MINIMUM_VERSION as MIN_VERSION, VERSI
 import type { SandboxConfig } from "./configuration.ts";
 import { probeEscapeAsync, type Escape } from "./escape.ts";
 
-export type Detection = { disponible: true; version: string } | { disponible: false; raison: string };
+export type Detection = { disponible: true } | { disponible: false; raison: string };
 
 export type Probes = {
   plateforme: NodeJS.Platform;
@@ -16,16 +16,17 @@ export type Probes = {
 
 export { SEATBELT, MIN_VERSION, atLeast };
 
-export function detect(sondes: Probes): Detection {
+export function detect(sondes: Probes, claude = true): Detection {
   if (sondes.plateforme !== "darwin") return { disponible: false, raison: `le bac à sable des cooks est celui de macOS, et cette machine tourne sous ${sondes.plateforme}` };
   if (!sondes.existe(SEATBELT)) return { disponible: false, raison: `Seatbelt est introuvable : \`${SEATBELT}\` n'existe pas sur ce Mac` };
+  if (!claude) return { disponible: true };
   const output = sondes.versionDeClaude();
   if (output === null) return { disponible: false, raison: "`claude --version` n'a pas répondu : impossible de savoir si ce `claude` connaît le bac à sable" };
   const version = VERSION.exec(output)?.[0];
   if (version === undefined) return { disponible: false, raison: `\`claude --version\` ne donne pas de version lisible (« ${output.trim().slice(0, 80)} »)` };
   if (!atLeast(version, MIN_VERSION))
     return { disponible: false, raison: `\`claude\` ${version} est trop ancien : il faut ${MIN_VERSION} au moins pour qu'il lise la configuration du bac à sable — \`claude update\`` };
-  return { disponible: true, version };
+  return { disponible: true };
 }
 
 type Finding = { garde?: Escape; enCours: boolean; tour: number; inconnu?: { tour: number; constat: Escape } };

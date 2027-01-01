@@ -19,6 +19,14 @@ export function doorsFile(env: Record<string, string | undefined>): string | nul
   return portsFile;
 }
 
+export function stationDoors(root: string, env: NodeJS.ProcessEnv) {
+  const file = doorsFile(env);
+  if (file !== null) return { file, station: readDoors(file).station };
+  const own = join(root, "kitchen", "doors.json");
+  holdDoors({ racine: root, fichier: own, dire: console.log }).catch(console.error);
+  return { file: own, station: null };
+}
+
 export function readDoors(portsFile: string): Doors {
   const readOne = readJson<unknown>(portsFile, null);
   if (typeof readOne !== "object" || readOne === null) return NONE;

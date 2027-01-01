@@ -13,7 +13,7 @@ test("a ticket naming a file of .claude/brigade/ authorizes it, any other ticket
 });
 
 test("the sandbox of a cook whose ticket authorizes it opens .claude/brigade/ through the hook, in default mode; otherwise dontAsk", () => {
-  const bac = { version: "2.1.300", home: "/Users/chef", caches: [], hotes: () => [] };
+  const bac = { home: "/Users/chef", caches: [], hotes: () => [] };
   const args = argumentsClaude({ model: "sonnet", effort: "low" });
   const mode = (a: string[]) => a[a.indexOf("--permission-mode") + 1];
   assert.equal(mode(inLocalSandbox(bac, args, "/w/t", [], true)), "default");

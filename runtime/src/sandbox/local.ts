@@ -9,9 +9,9 @@ export const CACHES_VARIABLE = "BRIGADE_SANDBOX_CACHES";
 
 export const LOCAL_PLATFORM = "darwin";
 
-export type Verification = { ok: true; version: string } | { ok: false; raison: string };
+export type Verification = { ok: true } | { ok: false; raison: string };
 
-export type LocalSandbox = { version: string; home: string; caches: string[]; hotes: () => HostRule[]; services?: () => ServiceLocal[] } & Partial<Declared>;
+export type LocalSandbox = { home: string; caches: string[]; hotes: () => HostRule[]; services?: () => ServiceLocal[] } & Partial<Declared>;
 
 export type Declared = { declaration: () => string | null; etat: string; avertir: (message: string) => void };
 
@@ -21,8 +21,8 @@ export function readCaches(env: Record<string, string | undefined>): string[] {
   return (env[CACHES_VARIABLE] ?? "").split(":").filter(Boolean);
 }
 
-export function checkLocalSandbox(sondes: Probes, places: Places, hosts: HostRule[] = BASE_RULES): Verification {
-  const detection = detect(sondes);
+export function checkLocalSandbox(sondes: Probes, places: Places, ownSandbox = true, hosts: HostRule[] = BASE_RULES): Verification {
+  const detection = detect(sondes, ownSandbox);
   if (!detection.disponible) return { ok: false, raison: detection.raison };
   const { home, worktrees, caches } = places;
   if (home === undefined || !isAbsolute(home)) return { ok: false, raison: "HOME n'est pas un chemin absolu : le bac à sable ne sait pas quel compte protéger" };
@@ -40,9 +40,9 @@ export function checkLocalSandbox(sondes: Probes, places: Places, hosts: HostRul
   } catch (error) {
     return { ok: false, raison: `la configuration du bac à sable ne tient pas sur ce Mac pour les jugements du manager — ${error instanceof Error ? error.message : String(error)}` };
   }
-  const output = sondes.echappement?.((worktree) => configure({ worktree, caches, hotes: hosts, home }));
+  const output = ownSandbox ? sondes.echappement?.((worktree) => configure({ worktree, caches, hotes: hosts, home })) : undefined;
   if (output !== undefined && output.verdict !== "tenu") return { ok: false, raison: output.raison };
-  return { ok: true, version: detection.version };
+  return { ok: true };
 }
 
 export function setUpSandbox(args: readonly string[], config: SandboxConfig): string[] {
@@ -70,4 +70,4 @@ export function inLocalSandbox(sandbox: LocalSandbox | null | undefined, args: s
   return sandbox ? setUpSandbox(args, localConfig(sandbox, or, reads, brigade, written, exports)) : args;
 }
 
-export const localFilesystem = (sandbox: LocalSandbox, or: string) => localConfig(sandbox, or, [], false, true).reglages.sandbox.filesystem;
+export const localFilesystem = (sandbox: LocalSandbox, or: string, written = true) => localConfig(sandbox, or, [], false, written).reglages.sandbox.filesystem;

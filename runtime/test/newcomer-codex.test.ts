@@ -79,7 +79,7 @@ test("on a machine with no `claude`, a ticket is cooked by Codex, judged by the 
   writeFileSync(settings, '{"engine":"codex"}');
   const place = { PATH: `${m.bin}:/usr/bin:/bin`, HOME: repertoireTemporaire(t), BRIGADE_CODEX_BIN: join(m.bin, "codex"), BRIGADE_SANDBOX_BIN: FAUX_BWRAP, BRIGADE_SANDBOX_HIDDEN: root, TMPDIR: repertoireTemporaire(t) };
   assert.notEqual(spawnSync("/bin/sh", ["-c", "command -v claude"], { env: place }).status, 0, "a claude is on this machine's PATH");
-  const launcher = launcherOf({ project: "demo", env: place, binary: "claude", engines: [codex], probes: { plateforme: "linux", existe: () => false, versionDeClaude: () => null, temporaire: () => place.TMPDIR }, codexVersion: () => CODEX_CLI, state: join(root, "state"), clone, worktrees: join(root, "wt"), hosts: () => [], portsFile: join(root, "portes.json"), portOf: () => 9 });
+  const launcher = launcherOf({ project: "demo", env: place, binary: "claude", engines: [codex], probes: { plateforme: "linux", existe: () => false, versionDeClaude: () => null, temporaire: () => place.TMPDIR }, codexVersion: () => CODEX_CLI, state: join(root, "state"), clone, worktrees: join(root, "wt"), hosts: () => [], portOf: () => 9 });
   assert.ok("launch" in launcher, "refused" in launcher ? launcher.refused : "");
   const lines: string[] = [];
   const kitchen = openKitchen({

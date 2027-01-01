@@ -1,12 +1,12 @@
 import { existsSync, writeFileSync } from "node:fs";
 import { dirname } from "node:path";
-import { partitionConfig, wrap, under } from "./partition.ts";
+import { partitionConfig, wrap, under, type Partition } from "./partition.ts";
 import { answersOf } from "../tools/index.ts";
 import { ciLogPaths } from "../ci/index.ts";
 import { projectRules, type HostRule, type Probes, inLocalSandbox, readCaches, checkLocalSandbox, LOCAL_PLATFORM, type LocalSandbox } from "../sandbox/index.ts";
 import { LEGACY_NETWORK_FILE, projectNetwork, TOOLS_DECLARATION, type RefusalCode, timedOut } from "../shared/index.ts";
 import type { StartRequest } from "../engine/index.ts";
-import { cookStart } from "../worktree-setup/index.ts";
+import { cookStart, seatbeltEnvelope } from "../worktree-setup/index.ts";
 
 export const baseReader = (git: (cwd: string, args: string[]) => Promise<string>, clone: string, base: string) => (file: string) =>
   git(clone, ["show", `origin/${base}:${file}`]).catch((error: unknown) => {
@@ -31,25 +31,28 @@ export type EnclosurePlace = {
 
 export type Wrap = StartRequest["sandbox"];
 
-export function kitchenEnclosure(place: EnclosurePlace): { wrap: Wrap } | { refused: string; cause?: RefusalCode } {
+export function kitchenEnclosure(place: EnclosurePlace, temporary: string, ownSandbox: boolean): { wrap: Wrap; door: boolean } | { refused: string; cause?: RefusalCode } {
   const { env } = place;
-  const partition = partitionConfig(env, { repertoireEtat: place.state, clone: place.clone });
+  let envelope: Pick<Partition, "envelopper"> | null = partitionConfig(env, { repertoireEtat: place.state, clone: place.clone });
   let sandbox: LocalSandbox | null = null;
   if (place.probes.plateforme === LOCAL_PLATFORM) {
     const places = { home: env.HOME, worktrees: place.worktrees, caches: readCaches(env) };
-    const verification = checkLocalSandbox(place.probes, places);
-    if (!verification.ok) return { refused: `no agent launched: on macOS every agent runs inside Claude Code's sandbox, and it is not usable — ${verification.raison}`, cause: "sandbox-unusable" };
-    sandbox = { version: verification.version, home: places.home as string, caches: places.caches, hotes: place.hosts, ...place.declared };
-  } else if (partition === null) {
+    const verification = checkLocalSandbox(place.probes, places, ownSandbox);
+    if (!verification.ok) return { refused: `no agent launched: on macOS every agent runs inside ${ownSandbox ? "Claude Code's sandbox" : "Seatbelt"}, and it is not usable — ${verification.raison}`, cause: "sandbox-unusable" };
+    const local = { home: places.home as string, caches: places.caches, hotes: place.hosts, ...place.declared };
+    if (ownSandbox) sandbox = local;
+    else envelope = seatbeltEnvelope(local, temporary);
+  } else if (envelope === null) {
     return { refused: `no agent launched: on ${place.probes.plateforme} every agent runs inside the bwrap partition, and BRIGADE_SANDBOX_BIN is not set` };
   }
   return {
-    wrap: (claude, args, cwd, write, brigade) => {
+    door: envelope !== null,
+    wrap: (command, args, cwd, write, brigade) => {
       const answers = answersOf(cwd), ticket = under(place.worktrees, cwd) && cwd !== place.worktrees, logs = write && ticket ? ciLogPaths(cwd) : [];
-      const reads = partition !== null && ticket && existsSync(dirname(answers)) ? [answers, ...logs] : [];
+      const reads = envelope !== null && ticket && existsSync(dirname(answers)) ? [answers, ...logs] : [];
       if (reads.length > 0 && !existsSync(answers)) writeFileSync(answers, "{}");
-      const agent = (exports?: string) => ({ commande: claude, args: inLocalSandbox(sandbox, args, cwd, logs, brigade === true, write, exports) });
-      return wrap(partition, write && ticket ? cookStart(cwd, sandbox, agent) : agent(), { cwd, depot: write ? "ecriture" : "lecture", lit: reads });
+      const agent = (exports?: string) => ({ commande: command, args: inLocalSandbox(sandbox, args, cwd, logs, brigade === true, write, exports) });
+      return wrap(envelope, write && ticket ? cookStart(cwd, sandbox, agent) : agent(), { cwd, depot: write ? "ecriture" : "lecture", lit: reads });
     },
   };
 }

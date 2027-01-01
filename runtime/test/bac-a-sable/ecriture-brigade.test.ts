@@ -14,7 +14,7 @@ import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 import { posixOnly } from "../support/plateforme.ts";
 
 const FAUX_COOK = join(import.meta.dirname, "../aides/faux-cook.ts");
-const BAC: LocalSandbox = { version: "2.1.300", home: "/Users/chef", caches: [], hotes: () => [] };
+const BAC: LocalSandbox = { home: "/Users/chef", caches: [], hotes: () => [] };
 const git = (cwd: string, ...args: string[]) => spawnSync("git", ["-c", "user.name=t", "-c", "user.email=t@t", "-c", "commit.gpgsign=false", ...args], { cwd, encoding: "utf8" });
 
 // Un worktree, un cook lancé pour un ticket qui livre `corps`, et ce que git y

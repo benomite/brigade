@@ -63,7 +63,7 @@ test("Codex's input never reaches its command line, and both denied commands are
   assert.equal(launch.args[launch.args.indexOf("--model") + 1], "gpt-5-codex");
 });
 
-const station = { version: "codex-cli 0.50.1", platform: "linux", enclosure: true } as const;
+const station = { version: "codex-cli 0.50.1", enclosure: true } as const;
 const launchOf = () => startAgent(codexFor(station), "codex", { ...REQUEST, relay: { HTTPS_PROXY: "http://127.0.0.1:9" }, environment: { HOME: "/home/chef", PATH: "/bin", OPENAI_API_KEY: "sk-account" } });
 
 test("Codex is offered, and supplies the three safeguards", () => {
@@ -97,19 +97,16 @@ test("trusted-text: Codex reads nothing but its input (no AGENTS.md, MCP server,
 });
 
 test("a station whose Codex setup cannot supply a safeguard cooks nothing: the real launch probes it and refuses in missingSafeguard's words", () => {
-  const mac = { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300 (Claude Code)", temporaire: () => "/private/var/folders/xy/T" };
+  const mac = (seatbelt: boolean) => ({ plateforme: "darwin", existe: () => seatbelt, versionDeClaude: () => null, temporaire: () => "/private/var/folders/xy/T" });
   const place = (probes: object, version: string | null) => ({ project: "demo", env: { HOME: "/Users/chef" }, binary: "claude", engines: [codex], probes, codexVersion: () => version, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [], portOf: () => null });
   const refused = (probes: object, version: string | null) => (launcherOf(place(probes, version) as never) as { refused?: string }).refused;
-  const why = (setup: Parameters<typeof codexFor>[0], safeguard: "isolation" | "network-filter") => `no agent launched: engine Codex cannot supply the safeguard "${safeguard}": ${SAFEGUARDS[safeguard]}`;
-  // Linux without a sandbox to enter (BRIGADE_SANDBOX_BIN unset): isolation is missing.
-  assert.equal(refused({ plateforme: "linux" }, "codex-cli 0.50.1"), why(station, "isolation"));
-  // macOS: Codex's own Seatbelt profile is not written, so isolation is missing even with a usable sandbox.
-  assert.equal(refused(mac, "codex-cli 0.50.1"), why(station, "isolation"));
-  // A CLI too old or mute on `--version` loses the network filter (isolation is checked first, so give it a sandbox: on macOS it is still lost,
-  // so the refusal names isolation; the codexFor unit below names the rest).
+  const why = (safeguard: "isolation" | "network-filter") => `no agent launched: engine Codex cannot supply the safeguard "${safeguard}": ${SAFEGUARDS[safeguard]}`;
+  for (const probes of [{ plateforme: "linux" }, mac(false), { plateforme: "win32" }]) assert.equal(refused(probes, "codex-cli 0.50.1"), why("isolation"), JSON.stringify(probes));
+  assert.equal(refused(mac(true), "codex-cli 0.50.1"), undefined);
   for (const version of ["codex-cli 0.20.0", null]) {
+    assert.equal(refused(mac(true), version), why("network-filter"));
     const engine = codexFor({ ...station, version });
-    assert.equal(missingSafeguard(engine), why(station, "network-filter").slice("no agent launched: ".length));
+    assert.equal(missingSafeguard(engine), why("network-filter").slice("no agent launched: ".length));
     assert.throws(() => startAgent(engine, "codex", REQUEST), /safeguard "network-filter"/);
   }
   assert.equal(versionOf("/nonexistent/codex"), null);

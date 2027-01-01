@@ -24,7 +24,7 @@ export function configBacASableLocal(sondes: Probes, lieux: Places, hotes: () =>
   if (sondes.plateforme !== LOCAL_PLATFORM) return null;
   const verification = checkLocalSandbox(sondes, lieux);
   if (!verification.ok) throw new InvalidConfig(`sur ce Mac, chaque cook part dans le bac à sable, et il n'est pas utilisable — ${verification.raison}`, "sandbox-unusable");
-  return { version: verification.version, home: lieux.home as string, caches: lieux.caches, hotes, services, ...declaree };
+  return { home: lieux.home as string, caches: lieux.caches, hotes, services, ...declaree };
 }
 
 const rienNeReste = temporaireDuFichier();
@@ -121,7 +121,7 @@ test("sans déclaration, la configuration est celle d'avant, à l'identique", ()
   assert.equal(readSandboxDeclaration(undefined), null);
   const { etat: _etat, ...avant } = cook();
   assert.deepEqual(configure(cook()), configure(avant));
-  const bac: LocalSandbox = { version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES };
+  const bac: LocalSandbox = { home: HOME, caches: [], hotes: () => HOTES };
   const avertis: string[] = [];
   const declare: LocalSandbox = { ...bac, declaration: () => null, etat: ETAT, avertir: (m) => void avertis.push(m) };
   assert.deepEqual(inLocalSandbox(declare, ARGS, WORKTREE), inLocalSandbox(bac, ARGS, WORKTREE));
@@ -131,8 +131,8 @@ test("sans déclaration, la configuration est celle d'avant, à l'identique", ()
 test("refusée ou illisible, la déclaration ne s'applique pas du tout : le lancement part comme avant, et le refus se dit", () => {
   const avertis: string[] = [];
   let texte: () => string | null = () => '{"ports":[5037],"ecriture":["~/.gradle","~/.ssh"]}';
-  const bac: LocalSandbox = { version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES, declaration: () => texte(), etat: ETAT, avertir: (m) => void avertis.push(m) };
-  const avant = inLocalSandbox({ version: "2.1.300", home: HOME, caches: [], hotes: () => HOTES, etat: ETAT }, ARGS, WORKTREE);
+  const bac: LocalSandbox = { home: HOME, caches: [], hotes: () => HOTES, declaration: () => texte(), etat: ETAT, avertir: (m) => void avertis.push(m) };
+  const avant = inLocalSandbox({ home: HOME, caches: [], hotes: () => HOTES, etat: ETAT }, ARGS, WORKTREE);
   assert.deepEqual(inLocalSandbox(bac, ARGS, WORKTREE), avant);
   assert.equal(reglagesDe(inLocalSandbox(bac, ARGS, WORKTREE)).sandbox.filesystem.allowWrite.includes("/Users/chef/.gradle"), false);
   assert.match(avertis[0] ?? "", /^brigade : la déclaration de bac à sable du projet ne s'applique pas, ce lancement part sans elle — `\.claude\/brigade\/bac-a-sable\.json`, ecriture « ~\/\.ssh » : /);

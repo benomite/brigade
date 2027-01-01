@@ -79,7 +79,7 @@ test("an unknown verdict refuses the cook until a probe holds; a sorti stays a r
     const refus = kitchenEnclosure({
       env: { HOME: "/Users/chef" }, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [],
       probes: { plateforme: "darwin", existe: () => true, temporaire: () => "/tmp", versionDeClaude: () => "2.1.300", echappement: () => ({ verdict, raison: "why" }) },
-    });
+    }, "/tmp", true);
     assert.ok("refused" in refus && refus.cause === "sandbox-unusable", verdict);
   }
 });
@@ -88,6 +88,6 @@ test("the station's refusal for an unusable sandbox carries its cause, for the s
   const refus = kitchenEnclosure({
     env: { HOME: "/Users/chef" }, state: "/s", clone: "/c", worktrees: "/w", hosts: () => [],
     probes: { plateforme: "darwin", existe: () => true, versionDeClaude: () => "2.1.300", temporaire: () => "/private/var/folders/xy/T", echappement: () => ({ verdict: "sorti", raison: "out" }) },
-  });
+  }, "/private/var/folders/xy/T", true);
   assert.ok("refused" in refus && refus.refused.includes("out") && refus.cause === "sandbox-unusable");
 });

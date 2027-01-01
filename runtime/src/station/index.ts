@@ -11,3 +11,6 @@ export {
   holdDoors,
   DOORS_VARIABLE,
 } from "./doors.ts";
+export {
+  stationDoors,
+} from "./doors.ts";
