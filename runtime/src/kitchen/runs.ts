@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "./final-answer.ts";
 import type { RelayInstruction, RelayEnd } from "../relay/index.ts";
-export type Kind = "cook" | "pass" | "manager" | "supervisor";
+export type Kind = "cook" | "pass" | "manager" | "supervisor" | "scenarios";
 export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
 export type Run = RunMeta & { name: string; dir: string };
 export type Finished = Run & { end: RelayEnd; result: string };
@@ -32,6 +32,10 @@ export function listRuns(root: string, log: (line: string) => void): { running: 
     else finished.push({ ...run, end: end ?? { code: null, signal: null, erreur: "its relay is gone", masques: 0 }, result: end === null ? "" : resultOf(files(dir).stream, meta.engine) });
   }
   return { running, finished };
+}
+export function stopRun(run: Run): void {
+  const pid = readJson<{ pid?: number } | null>(files(run.dir).relay, null)?.pid;
+  if (pid !== undefined) attempt(() => process.kill(pid, "SIGTERM"), false);
 }
 export function forget(run: Run) {
   const done = join(run.dir, "..", "..", "done");

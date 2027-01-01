@@ -2,6 +2,7 @@
   "agents": [
     { "name": "cook", "prompt": "agents/kitchen/cook.md" },
     { "name": "pass", "prompt": "agents/kitchen/pass.md" },
+    { "name": "scenarios", "prompt": "agents/kitchen/scenarios.md" },
     { "name": "second-judge", "prompt": "agents/kitchen/second-judge.md" },
     { "name": "manager", "prompt": "agents/kitchen/manager.md" },
     { "name": "supervisor", "prompt": "agents/kitchen/supervisor.md" },

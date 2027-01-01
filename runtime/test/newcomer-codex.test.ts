@@ -88,7 +88,7 @@ test("on a machine with no `claude`, a ticket is cooked by Codex, judged by the 
     places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: (line) => lines.push(line),
   });
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"], lines.join("\n"));
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ") && !line.includes("its scenarios writer")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"], lines.join("\n"));
   sh(clone, "fetch", "-q", "origin");
   assert.ok(sh(clone, "ls-tree", "--name-only", "origin/cook/1").includes("feature.txt"));
   assert.equal(fake.prs[0]?.merged, true);

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/shared/index.ts";
 import type { Kind } from "../../src/kitchen/runs.ts";
+import { bodyDigest } from "../../src/ticket-store/body-digest.ts";
 import { scenariosOf } from "../../src/scenarios/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
@@ -20,6 +21,7 @@ async function passJudging(passAnswer: string) {
   writeFileSync(speaking, AGENT.replace(`printf '%s\\n' '{"type":"result","result":"fine\\nVERDICT: merge"}'`, `printf '%s' "$input" > "${passInput.replaceAll("\\", "/")}"; printf '{"type":"result","result":"%s"}\\n' '${passAnswer}'`), { mode: 0o755 });
   const fake = fakeGh();
   const issue = fake.add("Add a feature", ["fire"]);
+  writeFileSync(join(root, "state", "scenarios", "1.source"), bodyDigest("Add a feature", fake.issues.get(issue)?.body ?? ""));
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),

@@ -6,9 +6,6 @@ export {
   parkForSupervisor,
 } from "./ask-chef.ts";
 export {
-  bounded,
-} from "./bounded.ts";
-export {
   byPriorityThenAge,
   free,
   has,
@@ -35,11 +32,14 @@ export {
   type KitchenOptions,
 } from "./kitchen.ts";
 export {
-  projectTurns,
-} from "./project-turns.ts";
-export {
+  engineOfRun,
+  forget,
+  stopRun,
   listRuns,
+  startRun,
+  type Finished,
   type Launch,
+  type Run,
 } from "./runs.ts";
 export {
   secretsOf,

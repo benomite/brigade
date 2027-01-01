@@ -5,7 +5,7 @@ import { spawn } from "node:child_process";
 import { cpSync, mkdirSync, realpathSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { projectTurns, TURN_LIMIT_MS } from "../src/kitchen/project-turns.ts";
+import { projectTurns, TURN_LIMIT_MS } from "../src/project-turn/project-turns.ts";
 import { depotGit, ENV_GIT, FAUX_BWRAP, FAUX_CLAUDE, jusqua, repertoireTemporaire } from "./outils.ts";
 import { posixOnly } from "./support/plateforme.ts";
 
