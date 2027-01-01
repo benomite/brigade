@@ -16,4 +16,4 @@ export const plainSandbox: TicketSandbox = { write: plainGit, read: plainGit, up
 
 // A station disk with room to spare: the host's own, nearly full or not, never opens a disk alert in a test (#6145).
 export const ROOMY = { space: () => ({ free: 100 * 2 ** 30, total: 145 * 2 ** 30 }), biggest: async () => "" };
-export const openKitchen = (options: Omit<KitchenOptions, "sandbox"> & { sandbox?: TicketSandbox }) => open({ sandbox: plainSandbox, disk: ROOMY, ...options });
+export const openKitchen = (options: Omit<KitchenOptions, "sandbox"> & { sandbox?: TicketSandbox }) => open({ sandbox: plainSandbox, disk: ROOMY, scenarios: false, ...options });

@@ -127,7 +127,7 @@ test("a ready ticket is taken, cooked, delivered as a pull request, reviewed and
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn);
   assert.equal(fake.issues.get(issue)?.closed, true, lines.join("\n"));
   assert.equal(sh(clone, "fetch", "-q", "origin") === "" && sh(clone, "ls-tree", "--name-only", "origin/cook/1").includes("feature.txt"), true);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ") && !line.includes(" its scenarios writer ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
 test("a PR whose Actions runs are all over while a check suite stays unfinished is merged by the pass once the runs' verdict is read (#5484)", async () => {
@@ -398,7 +398,7 @@ test("a pull request parked for the chef's merge that starts conflicting goes ba
   assert.deepEqual(labels().filter((l) => l === "parked:chef" || l === "approved"), ["parked:chef", "approved"], lines.join("\n"));
   assert.equal(fake.prs.length, 1);
   assert.equal(fake.prs[0]?.merged, false);
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 sent back — its branch conflicts with the base branch", "#1 taken", "#1 delivered", "#1 in review (PR #100)"]);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ") && !line.includes(" its scenarios writer ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 sent back — its branch conflicts with the base branch", "#1 taken", "#1 delivered", "#1 in review (PR #100)"]);
 });
 
 async function riskZoneJudgedBy(trifecta: string) {
@@ -668,7 +668,7 @@ test("a child is cooked from its epic's branch, its PR goes into it, and once me
   assert.equal(fake.prs[0]?.base, "epic/7", lines.join("\n"));
   assert.equal(fake.prs[0]?.merged, true);
   assert.equal(ticket.comments.at(-1), "Merged into epic/7: ships with #7.");
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ") && !line.includes(" its scenarios writer ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
 test("an epic's PR into main whose CI is red and that conflicts gives its child the failed jobs (#6323, #6330)", async () => {

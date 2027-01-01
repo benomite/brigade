@@ -210,7 +210,7 @@ test("a cook's sketches wait while kitchen.json cannot be read: no delivery, no 
   await turnsUntil(() => lines.some((line) => line.includes("sketches wait")), kitchen.turn);
   for (let i = 0; i < 3; i++) await kitchen.turn();
   const ticket = fake.issues.get(issue) as FakeIssue;
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 sketches wait: kitchen.json cannot be read"]);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ") && !line.includes("scenarios writer")), ["#1 taken", "#1 sketches wait: kitchen.json cannot be read"]);
   assert.equal(fake.prs.length, 0);
   assert.deepEqual(ticket.labels.filter((label) => /^try:|^parked/.test(label)), []);
   assert.ok(ticket.labels.includes("taken"), ticket.labels.join(","));

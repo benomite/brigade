@@ -40,7 +40,7 @@ test("on an empty repository, the first ticket is cooked and delivered as a pull
   assert.equal(fake.issues.get(issue)?.labels.some((label) => /^try:/.test(label)), false);
   // Then as on any repository: reviewed and merged.
   await turnsUntil(() => fake.issues.get(issue)?.closed === true, kitchen.turn).catch(() => assert.fail([...new Set(lines)].join("\n")));
-  assert.deepEqual(lines.filter((line) => !line.startsWith("network ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
+  assert.deepEqual(lines.filter((line) => !line.startsWith("network ") && !line.includes(" its scenarios writer ")), ["#1 taken", "#1 delivered", "#1 in review (PR #100)", "#1 merged (PR #100)"]);
 });
 
 test("a repository with branches but none named as the base is never given one: the take fails, saying the base branch is wrong (#5611, 1)", async () => {

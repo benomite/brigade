@@ -69,7 +69,7 @@ export async function openWorld(): Promise<World> {
   const tipOf = (branch: string): string | null => { try { return git("rev-parse", "--verify", "--quiet", `refs/heads/${branch}`).trim() || null; } catch { return null; } };
 
   // The scripts the sequence queued, by role; an agent with none does the plain good thing.
-  const queues: Record<Kind, Script[]> = { cook: [], pass: [], manager: [], supervisor: [] };
+  const queues: Record<Kind, Script[]> = { cook: [], pass: [], manager: [], supervisor: [], scenarios: [] };
   let habit: CookAct = "good-plain";
   const plans = new Map<number, Plan[]>(); // the CI the next commits of a ticket get
   const tips = new Map<number, string>();
@@ -179,7 +179,7 @@ export async function openWorld(): Promise<World> {
   function launcher(gen: { dead: boolean }) {
     return (kind: Kind, cwd: string, _write: boolean, _calibration: unknown, input: string) => {
       if (gen.dead) throw new Error("this kitchen was stopped");
-      const issue = kind === "cook" || kind === "pass" ? Number(/^# #(\d+) /m.exec(input)?.[1]) || null : null;
+      const issue = kind === "cook" || kind === "pass" || kind === "scenarios" ? Number(/^# #(\d+) /m.exec(input)?.[1]) || null : null;
       const queued = queues[kind].shift();
       const id = ++seq;
       const name = runName(kind, issue);

@@ -1,0 +1,65 @@
+import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { engineOfRun, forget, listRuns, startRun, stopRun, type Finished, type Launch, type Run } from "../kitchen/index.ts";
+import { LABELS, readText } from "../shared/index.ts";
+import { recordRunTokens } from "../tokens/index.ts";
+
+const WRITER_TIMEOUT_MS = 20 * 60_000;
+
+type Served = { number: number; labels: string[]; trusted: boolean; bodyDigest?: string };
+
+export function scenarioKeeper({ state, now, log, launch }: { state: string; now: () => number; log: (line: string) => void; launch: (ticket: number) => Promise<Launch> }) {
+  const dir = join(state, "scenarios"), runs = join(state, "scenario-runs");
+  const scenariosOf = (ticket: number) => join(dir, `${ticket}.md`);
+  const sourceOf = (ticket: number) => join(dir, `${ticket}.source`);
+  const told = new Set<string>();
+  const stopped = new Set<string>();
+  const idOf = (run: Run) => `${run.name}@${run.started}`;
+  const tell = (line: string) => told.has(line) || (told.add(line), log(line));
+
+  const wanted = (issue: Served): boolean =>
+    issue.trusted && readText(sourceOf(issue.number), null) !== (issue.bodyDigest ?? "") && (issue.labels.includes(LABELS.taken) || issue.labels.includes(LABELS.inPass));
+
+  const timedOut = (ticket: number) => `#${ticket} its scenarios writer timed out after ${WRITER_TIMEOUT_MS / 60_000} min: the pass judges without scenarios`;
+
+  const ended = (run: Finished): void => {
+    const ticket = run.issue as number, scenarios = run.result.trim();
+    if (stopped.delete(idOf(run))) return;
+    if (run.end.code !== 0 || run.end.erreur !== null) return log(`#${ticket} its scenarios writer failed (${run.end.erreur ?? `exit code ${run.end.code}`}): the pass judges without scenarios`);
+    if (!/^## /m.test(scenarios)) return log(`#${ticket} its scenarios writer wrote no scenario: the pass judges without scenarios`);
+    mkdirSync(dir, { recursive: true });
+    writeFileSync(scenariosOf(ticket), `${scenarios}\n`);
+  };
+
+  const sweep = (open: ReadonlySet<number>): void => {
+    for (const name of readdirSync(dir, { withFileTypes: true }).map((entry) => entry.name)) if (!open.has(Number.parseInt(name, 10))) rmSync(join(dir, name), { force: true });
+  };
+
+  const begin = async (ticket: number, digest: string): Promise<void> => {
+    startRun(runs, { kind: "scenarios", issue: ticket, pr: null, worktree: null }, await launch(ticket));
+    mkdirSync(dir, { recursive: true });
+    rmSync(scenariosOf(ticket), { force: true });
+    writeFileSync(sourceOf(ticket), digest);
+  };
+
+  return {
+    writing: (ticket: number): boolean => Object.values(listRuns(runs, log)).flat().some((run) => run.issue === ticket),
+    async turn(issues: readonly Served[]): Promise<number[]> {
+      try {
+        const writing = listRuns(runs, log);
+        for (const run of writing.finished) (ended(run), recordRunTokens(state, run, undefined, engineOfRun(run.engine)), forget(run));
+        mkdirSync(dir, { recursive: true });
+        sweep(new Set(issues.map((issue) => issue.number)));
+        const expired = writing.running.filter((run) => now() - run.started >= WRITER_TIMEOUT_MS);
+        for (const run of expired) (stopRun(run), stopped.add(idOf(run)), tell(timedOut(run.issue as number)));
+        const busy = writing.running.filter((run) => !expired.includes(run));
+        const starting = issues.filter((issue) => wanted(issue) && !writing.running.some((run) => run.issue === issue.number));
+        for (const issue of starting) await begin(issue.number, issue.bodyDigest ?? "");
+        return busy.map((run) => run.issue as number).concat(starting.map((issue) => issue.number));
+      } catch (error) {
+        tell(`scenarios — ${(error as Error).message}`);
+        return [];
+      }
+    },
+  };
+}
