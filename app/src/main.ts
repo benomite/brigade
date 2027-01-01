@@ -21,8 +21,7 @@ import { followTheList, withoutSharedBeforeFirst } from "./shared-list/follow.ts
 import { lineOfTheRefusal, closerSaid } from "./station-refusal.ts";
 import { execFile } from "node:child_process";
 import { openCardConversations } from "./card-conversations.ts";
-import { CODEX, engineOfSettings } from "./engine/index.ts";
-import { sessionOfCodex } from "../../runtime/src/shared/engine/codex-session.ts";
+import { CLAUDE, CODEX, engineOfSettings } from "./engine/index.ts";
 import { askAtSecond, noteOfTheQuestion } from "./discussion.ts";
 import { noteOfTheHandover, passAtSecond } from "./handover-second.ts";
 import { discussionOfGitHub } from "./card-github.ts";
@@ -84,7 +83,7 @@ import { HEADINGS } from "./tabs.ts";
 import { repositoriesOfChef, readOneRepository } from "./account/projects/github.ts";
 import { projectsOfChefOnGitLab, readOneProjectOnGitLab } from "./account/projects/repositories-gitlab.ts";
 import { servicesOf, usesGitLab } from "./projects/services.ts";
-import { tryThenWrite, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, lacksOfEngine, rejectsWhatLacks, type Change } from "./settings-of-the-station.ts";
+import { tryThenWrite, readSettingsOfTheStation as readTheSettingsOfStation, shownSettings, lacksOfEngine, rejectsWhatLacks, ENGINES_SHOWN, type Change } from "./settings-of-the-station.ts";
 import { EFFORTS, MODELS, holdProjects, type FoldersOfTheStation } from "./projects/projects.ts";
 import { holdKitchensHere } from "./workstation/kitchen-here.ts";
 import { isOneMac, nameOfWorkstation, persistentOn, shellOfWorkstation } from "./platform.ts";
@@ -104,8 +103,9 @@ import { restartTheHostWithTheToken } from "./station-background/gitlab-token.ts
 import { holdConnectionGitLab, readTheAccountGitLab, tokenForTheStation, markGitLabSignIn, hasGitLabSignIn, withTheGitLabToken } from "./account/connection-gitlab.ts";
 import { followTheDemo, mergeTheDemo, startTheDemo } from "./demo/follow.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes } from "./newcomer-times.ts";
-import { claudeOf, connectionOfTheSession, openOfAStation } from "./first-launch.ts";
-import { openTheLocalCopy, sessionOfClaude } from "./account/local-copy.ts";
+import { claudeOf, connectionOfTheEngine, openOfAStation } from "./first-launch.ts";
+import { openTheLocalCopy } from "./account/local-copy.ts";
+import { enginesHere } from "./engine/here.ts";
 import { ticketStoreOfFolder } from "./second/card/store.ts";
 import { checkThePrerequisites, holdLoginOfClaude, PAGES_OF_PREREQUISITES, refusalWithoutGlab } from "./prerequisites.ts";
 import { canNameAKitchen, servedHere, probesOfThisMachine, serveHere, stopServingHere } from "./serve-here.ts";
@@ -186,7 +186,7 @@ const checkTheVersion = () => {
 };
 let verificationsOfVersion: ReturnType<typeof setInterval> | undefined;
 
-const engineOfTheStation = () => engineOfSettings(fileOfSettingsOfTheStation), onCodex = () => engineOfTheStation() === CODEX;
+const engineOfTheStation = () => engineOfSettings(fileOfSettingsOfTheStation);
 const turns = openTurns();
 const terminals = openTerminals({
   ouvrirPty: openPty,
@@ -612,7 +612,17 @@ ipcMain.handle("dossiersDeLaStation", async (_, name: unknown): Promise<FoldersO
 });
 const withoutSandbox = () => (projectsOfStations.vu()?.projets ?? []).some((project) => project.onboarding?.sansBacASable === true && project.suiviPar?.id === projectsOfStations.vu()?.locale);
 const lacksHere = lacksOfEngine(CODEX.engineBinary());
-ipcMain.handle("reglagesDeLaStation:lire", () => (role.role !== "station" ? { refus: "this device runs no station" } : shownSettings(readTheSettingsOfStation(fileOfSettingsOfTheStation, { clone: rootOfTheStation, worktrees: join(rootOfTheStation, "kitchen") }, withoutSandbox()), rootOfTheStation, lacksHere)));
+const settingsOfThisStation = () => readTheSettingsOfStation(fileOfSettingsOfTheStation, { clone: rootOfTheStation, worktrees: join(rootOfTheStation, "kitchen") }, withoutSandbox());
+const enginesOfThisStation = () => {
+  const settings = settingsOfThisStation();
+  const chosen = "refus" in settings ? { engine: CLAUDE.id, endpoint: null } : settings;
+  return { engine: chosen.engine, engines: { claude: claudeHere, env: process.env, endpointSaved: chosen.endpoint !== null, lacks: lacksHere } };
+};
+const engineOfThisStation = async () => {
+  const { engine, engines } = enginesOfThisStation();
+  return (await enginesHere(engines)).find((one) => one.id === engine);
+};
+ipcMain.handle("reglagesDeLaStation:lire", () => (role.role !== "station" ? { refus: "this device runs no station" } : shownSettings(settingsOfThisStation(), rootOfTheStation, lacksHere)));
 ipcMain.handle("reglagesDeLaStation:ecrire", (_, change: unknown) => {
   const asked = typeof change === "object" && change !== null ? (change as Change) : {};
   return role.role !== "station" ? { refus: "this device runs no station" } : (rejectsWhatLacks(asked, lacksHere) ?? tryThenWrite(fileOfSettingsOfTheStation, asked));
@@ -665,7 +675,7 @@ for (const page of PAGES_OF_PREREQUISITES) pagesOfFirst.add(page);
 const loginOfClaude = holdLoginOfClaude({ claude: claudeHere, env: process.env });
 ipcMain.handle("prerequis", async () => {
   const needsGlab = projects().some((project) => ticketStoreOfFolder(project.dossier) === "gitlab");
-  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, claude: claudeHere, codex: onCodex(), env: process.env, ...(needsGlab ? { glab: process.env.BRIGADE_GLAB_BIN || "glab" } : {}) });
+  const read = await checkThePrerequisites({ git: process.env.BRIGADE_GIT_BIN || "git", gh: ghHere, env: process.env, ...enginesOfThisStation(), ...(needsGlab ? { glab: process.env.BRIGADE_GLAB_BIN || "glab" } : {}) });
   recordPrerequisites(recordStep, read);
   return read;
 });
@@ -687,8 +697,8 @@ const openOneProjectOfAStation = openOfAStation({
     return refusal;
   },
   progres: (repository, step) => tell("ouverture", repository, step),
-  engineName: () => (onCodex() ? "Codex" : "Claude Code"),
-  connexionClaude: async () => connectionOfTheSession(await (onCodex() ? sessionOfCodex(process.env) : sessionOfClaude(claudeHere, process.env))),
+  engineName: () => ENGINES_SHOWN.find((one) => one.id === enginesOfThisStation().engine)?.name ?? CLAUDE.id,
+  connexionClaude: async () => connectionOfTheEngine((await engineOfThisStation())?.state),
 });
 ipcMain.handle("ouvrirDUneStation", async (_, name: unknown, repository: unknown, base: unknown, where: unknown) => {
   const { services, ticketsRepo } = (typeof where === "object" && where !== null ? where : {}) as { services?: unknown; ticketsRepo?: unknown };

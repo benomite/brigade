@@ -13,9 +13,9 @@ as a pull request. You need nothing but this page. The words (*cook*, *rail*, *s
 | What | Why |
 |---|---|
 | **A GitHub account**, and a repository you can push to and merge in. For a first run, use a **throwaway repository** with a `README.md` on its default branch. Or, for a project on GitLab, **a gitlab.com account** and a project you can push to and merge in (Developer or above) | the cooks push branches there; the pass merges there |
-| **A Claude Max subscription** | every cook, judgment and review runs on your Max session. **An API key does not fit**: the station refuses to start if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set in its environment |
+| **One engine** among those Brigade supports: **Claude (subscription)** or **Claude (API key)**, through Claude Code; **Codex**, with your ChatGPT account; or a **Model endpoint**, any API that speaks OpenAI's Responses API, hosted or served on your own machine | every cook, judgment and review runs on it. The welcome lists every engine this computer offers, and any one that is ready lets you go on. Claude (API key) reads its key from the file `BRIGADE_ANTHROPIC_API_KEY_FILE` names, never from `ANTHROPIC_API_KEY`: the station refuses to start if `ANTHROPIC_API_KEY` or `ANTHROPIC_AUTH_TOKEN` is set in its environment |
 | **Your own computer**: a Mac (Apple silicon, M1 or newer) | it runs the app, and the station that makes the cooks work. A Windows PC (64-bit x64) runs the app, and can be a station that serves the second (`installer-station.ps1`, no cook there) |
-| **`git`, `gh` (the GitHub CLI) and `claude` (Claude Code)** on that machine; **`glab` (the GitLab CLI)** too if a project uses GitLab | the app finds them through your shell's `PATH` |
+| **`git`, `gh` (the GitHub CLI), and the CLI of your engine** (`claude` for Claude, `codex` for Codex and a model endpoint) on that machine; **`glab` (the GitLab CLI)** too if a project uses GitLab | the app finds them through your shell's `PATH` |
 
 **Codex is your only engine** (a ChatGPT subscription, no Claude)? You need neither the Max subscription nor `claude`: see
 "Cooking on Codex" at the end of this page.
@@ -168,10 +168,11 @@ which engine cooked. Step by step:
 
 1. **Install the Codex CLI** (`npm install -g @openai/codex`) and sign in once, in a terminal: `codex login` (your ChatGPT account).
    Check: `codex login status` exits 0.
-2. **Choose Codex as the station's engine**: in the app's station settings, pick the engine **Codex**; or put `{"engine":"codex"}` in
-   `station-reglages.json` next to the app's configuration file.
-3. **Open the app.** Its first-run screen now lists **Git**, **GitHub** and **Codex**: it does not ask for Claude Code, on any step
-   (setup, project opening, checks). `Codex is not logged in on this computer` means step 1's sign-in is missing.
+2. **Open the app.** Its welcome lists **Git**, **GitHub**, then every engine this computer offers: with Codex ready, click
+   **Continue with Codex** (or **Continue**, when Codex is already the station's engine); it becomes the station's engine, and no
+   step asks for Claude Code (setup, project opening, checks). The app's station settings change it later; or put
+   `{"engine":"codex"}` in `station-reglages.json` next to the app's configuration file.
+3. **Codex not ready on the welcome**: `Not signed in` means step 1's sign-in is missing.
 4. **Create your ticket** (steps 2 to 6 above, unchanged): it is cooked by Codex, judged by the pass, and delivered.
 
 Codex cooks only where its three safeguards (isolation, network filter, trusted text only) are all supplied: **today a Linux station**.

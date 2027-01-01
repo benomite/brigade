@@ -1,9 +1,10 @@
 // Le premier lancement de l'app sur un ordinateur neuf : le chef retrouve les stations qu'il a appairées et leurs projets, et en ouvre
 // un d'un clic. Les stations sont lues par le process principal, la copie locale (existante, ou clonée dans le dossier de l'app) aussi ;
 // ce module fait le reste : la copie ouverte, le projet entre dans le fichier des projets (config.ts) avec son dépôt et sa branche
-// d'intégration (celle que la vue passe, sinon l'origine de la copie). Avant la copie, Claude Code doit être connecté : sinon rien ne
+// d'intégration (celle que la vue passe, sinon l'origine de la copie). Avant la copie, le moteur de la station doit être connecté : sinon rien ne
 // démarre et la vue propose « log in ».
 import type { Configuration, Declare } from "./config.ts";
+import type { StateOfEngine } from "./vue/bridge.d.ts";
 import { GITHUB_ON_BOTH, NAMES_OF_PROVIDERS, usesGitLab, type Services } from "./projects/services.ts";
 export type Connection = { id: "github-sign-in" | "gitlab-sign-in"; label: string; command: string[] };
 export type CauseOfFailure = "git-missing" | "gh-missing" | "sign-in-required" | "access-denied" | "repository-missing" | "network" | "timeout" | "folder-taken" | "invalid" | "unknown";
@@ -15,7 +16,7 @@ export type Session = "connectee" | "absente" | "introuvable" | "inconnue";
 
 // Ce que l'ouverture d'un projet rend à la vue : la copie du runtime — ouverte, ou pourquoi elle ne
 // l'est pas —, ou une copie faite que le fichier des projets n'a pas prise (`not-added`), et pourquoi —, ou rien de
-// commencé tant que Claude Code n'est pas connecté sur cet ordinateur (`login`).
+// commencé tant que le moteur de la station n'est pas connecté sur cet ordinateur (`login`).
 export type Opening =
   | LocalCopy
   | { state: "failed"; project: string; repository: string; cause: "not-added" | "busy"; reason: string; detail?: string }
@@ -23,11 +24,9 @@ export type Opening =
 
 export type ConnectionClaude = "connectee" | "perdue" | "inconnue";
 
-// Ce que `claude auth status` a dit (`Session`), en connexion : seul un « non » net la dit
-// perdue. Un binaire muet ou absent la laisse inconnue — l'écran de l'outil manquant, ou le premier cook, le dira.
-export function connectionOfTheSession(session: Session): ConnectionClaude {
-  if (session === "connectee") return "connectee";
-  return session === "absente" ? "perdue" : "inconnue";
+export function connectionOfTheEngine(state: StateOfEngine["state"] | undefined): ConnectionClaude {
+  if (state === "ready") return "connectee";
+  return state === "signed-out" ? "perdue" : "inconnue";
 }
 
 // Le `claude` de cet ordinateur : celui que nomme `BRIGADE_CLAUDE_BIN` (un essai), sinon celui du PATH.

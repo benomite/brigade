@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="google-site-verification" content="mU-kadi512LGzuTzR0wKTWdUoCdI_GdVQIAY9NPjB4w">
   <title>Brigade — a secure software factory: you decide, the kitchen ships</title>
-  <meta name="description" content="Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions. The code runs lights out, the product stays yours.">
+  <meta name="description" content="Brigade is a free, open-source secure software factory: coding agents on the engine you choose, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions. The code runs lights out, the product stays yours.">
   <meta property="og:title" content="Brigade — a secure software factory: you decide, the kitchen ships">
   <meta property="og:description" content="An open-source, secure software factory on your own code host, GitHub or GitLab: each agent isolated to its project, only trusted authors' text read. The code runs lights out, the product stays yours.">
   <meta property="og:type" content="website">
@@ -19,7 +19,7 @@
   "@context": "https://schema.org",
   "@type": "SoftwareApplication",
   "name": "Brigade",
-  "description": "Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.",
+  "description": "Brigade is a free, open-source secure software factory: coding agents on the engine you choose, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.",
   "applicationCategory": "DeveloperApplication",
   "operatingSystem": "macOS, Windows",
   "license": "https://github.com/benomite/brigade/blob/main/LICENSE",
@@ -42,15 +42,16 @@
     <div class="hero-text">
     <a class="brand" href="https://github.com/benomite/brigade"><img src="logo.svg" alt="" width="36" height="36"> brigade</a>
     <h1>You decide. The kitchen ships.</h1>
-    <p class="lead">A secure software factory. You write the ticket, a cook takes it, the pass merges it: the code runs lights out, the product stays the chef's, and the chef is you, called only for product choices. Open source, free. No Brigade account needed — just your code host, GitHub or GitLab (gitlab.com), and your Claude subscription.</p>
+    <p class="lead">A secure software factory. You write the ticket, a cook takes it, the pass merges it: the code runs lights out, the product stays the chef's, and the chef is you, called only for product choices. Open source, free. No Brigade account needed — just your code host, GitHub or GitLab (gitlab.com), and one engine of your choice.</p>
+    <p class="lead what-you-need"><strong>What you need:</strong> your code host account (GitHub, or GitLab (gitlab.com)) and one engine among those Brigade supports, remote or local: <strong>Claude (subscription)</strong> or <strong>Claude (API key)</strong>, through Claude Code, on a Mac or Linux station; <strong>Codex</strong>, with your ChatGPT account, or a <strong>Model endpoint</strong>, any API that speaks OpenAI's Responses API, hosted or served on your own machine, on a Linux station.</p>
     <p class="lead">Secure by construction: each cook is isolated to its project, behind its network filter, and only text from trusted authors reaches an agent. <a href="autonomie.html">Brigade builds itself: see its live autonomy figures</a>.</p>
-    <p class="lead kitchen-words">The kitchen's words: the <strong>rail</strong> is the line of your tickets, from queued to served; a <strong>cook</strong> is a Claude session that takes one ticket and opens its pull request; the <strong>pass</strong> is the check that judges a pull request (gates, CI, review) and merges it; the <strong>second</strong> is your product assistant, who helps you write the tickets.</p>
-    <p class="lead definition"><strong>Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.</strong> It is for developers who already use Claude Code on a project and want to stop steering it.</p>
+    <p class="lead kitchen-words">The kitchen's words: the <strong>rail</strong> is the line of your tickets, from queued to served; a <strong>cook</strong> is an agent session, on the engine you chose, that takes one ticket and opens its pull request; the <strong>pass</strong> is the check that judges a pull request (gates, CI, review) and merges it; the <strong>second</strong> is your product assistant, who helps you write the tickets.</p>
+    <p class="lead definition"><strong>Brigade is a free, open-source secure software factory: coding agents on the engine you choose, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.</strong> It is for developers who already use a coding agent on a project and want to stop steering it.</p>
     <div class="actions">
       <a class="btn primary" id="download-mac" data-os="mac" href="https://github.com/benomite/brigade/releases/latest">Download for Mac</a>
       <a class="btn primary" id="download-windows" data-os="windows" href="https://github.com/benomite/brigade/releases/latest">Download for Windows</a>
     </div>
-    <p class="fine">Open source (MIT). Mac (Apple silicon) and Windows. Runs on your Claude Max subscription.</p>
+    <p class="fine">Open source (MIT). Mac (Apple silicon) and Windows. Runs on the engine you choose.</p>
     </div>
 
     <figure class="phone-shot">
@@ -117,7 +118,7 @@
       <dt>kitchen</dt><dd>Brigade running on your project: the cooks and the pass.</dd>
       <dt>fire</dt><dd>the label you put on an issue to send it to the kitchen.</dd>
       <dt>rail</dt><dd>the queue of fired tickets, served in order.</dd>
-      <dt>cook</dt><dd>a Claude Code session that works on one ticket, in its own git worktree.</dd>
+      <dt>cook</dt><dd>an agent session, on the engine you chose, that works on one ticket, in its own git worktree.</dd>
       <dt>pass</dt><dd>the step where a ticket is judged: your gates, type check and CI, then an independent review.</dd>
     </dl>
     <p><strong>The phone is where you answer</strong>: a question reaches you there, you reply, the kitchen carries on.</p>
@@ -171,11 +172,11 @@
 
   <section id="install">
     <h2>Install Brigade, ship your first ticket</h2>
-    <p>You need a repository you can push to, on GitHub or on gitlab.com (a throwaway one is fine), and a Claude Max subscription: the agents run on your Max session, an API key does not fit.</p>
+    <p>You need a repository you can push to, on GitHub or on gitlab.com (a throwaway one is fine), and one engine among those Brigade supports (<strong>What you need</strong>, at the top of this page).</p>
     <ol class="install">
       <li><strong>Download the app</strong> with the button at the top of this page. The app is <strong>unsigned</strong>: Mac and Windows refuse it the first time you open it. <a href="https://github.com/benomite/brigade/blob/main/docs/installation.md">docs/installation.md</a> shows how to open it anyway.</li>
       <li><strong>Sign in with GitHub</strong>: the app shows a code to type on the page it opens.</li>
-      <li><strong>Sign in with Claude</strong> with your Max account, if the app asks.</li>
+      <li><strong>Get one engine ready</strong>: the welcome lists every engine your computer offers; <em>Log in to Claude</em>, or give a model endpoint's address and model, then <em>Continue</em> with the one that is ready.</li>
       <li><strong>Open your repository</strong>: type it as <code>owner/repo</code> and click <em>open this project</em>.</li>
       <li><strong>Choose a station</strong>: the app asks which machine cooks the project. Pick this computer, then click <em>Start the kitchen</em>.</li>
       <li><strong>Wait for the setup PR</strong>: brigade first cooks a setup pull request for your repository, before your own issue.</li>
@@ -189,7 +190,7 @@
     <p>Brigade is young and moving fast. These are the next things to build, and they are open to contributors.</p>
     <ul class="next taped">
       <li><h3>Shared setups for small teams</h3><p>Today one person runs one setup. Next: several people sending tickets to the same agents, each with their own account.</p></li>
-      <li><h3>More engines than Claude</h3><p>Agents run on Claude Code today. Codex and other engines are the next step.</p></li>
+      <li><h3>Every engine on every station</h3><p>Claude runs on Mac and Linux stations today, Codex and a model endpoint on Linux stations. Next: each engine on each station platform, with the same safeguards.</p></li>
       <li><h3>Your use case</h3><p>Tried it on your repository and hit a wall? That's a ticket.</p></li>
     </ul>
     <div class="actions">
