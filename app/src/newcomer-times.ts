@@ -3,7 +3,7 @@
 import { appendFileSync, mkdirSync, readFileSync } from "node:fs";
 import { dirname } from "node:path";
 import type { Followed, Prerequisites } from "./vue/bridge.d.ts";
-export const STEPS = ["first-opening", "git-ready", "gh-ready", "claude-ready", "demo-offered", "demo-created", "kitchen-started", "ticket-taken", "pr-ready", "pr-merged", "add-project-opened"] as const;
+export const STEPS = ["first-opening", "git-ready", "gh-ready", "engine-ready", "demo-offered", "demo-created", "kitchen-started", "ticket-taken", "pr-ready", "pr-merged", "add-project-opened"] as const;
 export type StepOfPath = (typeof STEPS)[number];
 export type RecordStep = (step: StepOfPath) => void;
 
@@ -35,7 +35,8 @@ export function recorderOfTimes(file: string, now: () => number = Date.now): Rec
 }
 
 export function recordPrerequisites(record: RecordStep, read: Prerequisites): void {
-  for (const item of read.items) if (item.state === "ready" && (item.id === "git" || item.id === "gh" || item.id === "claude")) record(`${item.id}-ready`);
+  for (const item of read.items) if (item.state === "ready" && (item.id === "git" || item.id === "gh")) record(`${item.id}-ready`);
+  if (read.engines.some((one) => one.state === "ready")) record("engine-ready");
 }
 
 // A step seen late implies the ones before it: a poll that finds the pull request merged has the ticket taken and the pull request ready too.

@@ -1,6 +1,6 @@
 // @ts-check
 
-import { buttonAction } from "../../components/action-button/action-button.js";
+import { endpointFields } from "../../components/endpoint-fields/endpoint-fields.js";
 import { created } from "../../components/element/element.js";
 import { hover } from "../../components/hover/hover.js";
 import { lineError } from "../../components/line-error/line-error.js";
@@ -15,7 +15,7 @@ import { READING, NOT_REACHED, THIS_COMPUTER } from "../../lexicon/lexicon.js";
 /** @typedef {import("../../../settings-of-the-station.ts").EndpointShown} EndpointShown */
 /** @typedef {{ choix: string, secours: string | null, offerts: readonly import("../../stations/engines.js").EngineShown[], endpoint?: EndpointShown | null }} EnginesOffered */
 /** @typedef {"engine" | "fallbackEngine"} EngineSlot */
-/** @typedef {{ baseUrl: string, model: string, key: string }} EndpointDraft */
+/** @typedef {import("../../components/endpoint-fields/endpoint-fields.js").EndpointDraft} EndpointDraft */
 /** @typedef {{ poste: string, projet: string, station?: Station | null, dossiers?: Folders, moteurs?: EnginesOffered, moteurDit?: import("../../components/setting/setting.js").Says, endpointFor?: EngineSlot, endpointDraft?: EndpointDraft }} StateOfTheStationLocale */
 /** @typedef {{ engine?: string, fallbackEngine?: string | null, endpoint?: { baseUrl: string, model: string, key?: string } }} EngineChange */
 export { READING };
@@ -67,36 +67,6 @@ function connection(doc, station) {
 
 /**
  * @param {Fabrique} doc
- * @param {EndpointShown | null} saved
- * @param {EndpointDraft} draft
- * @param {EngineSlot | undefined} slot
- * @param {boolean} busy
- * @param {Required<EngineGestures>} gestures
- */
-function endpointControls(doc, saved, draft, slot, busy, { moteur: change, endpointTyped: typed }) {
-  const typing = { ...draft };
-  /**
-   * @param {keyof EndpointDraft} name
-   * @param {string} hint
-   */
-  const input = (name, hint) => {
-    const field = Object.assign(doc.createElement("input"), { type: name === "key" ? "password" : "text", ariaLabel: name === "baseUrl" ? "address" : name, placeholder: hint, value: draft[name], disabled: busy });
-    field.addEventListener("input", () => {
-      typing[name] = field.value;
-      typed({ ...typing });
-    });
-    return field;
-  };
-  const [address, model, key] = [input("baseUrl", "https://…/v1"), input("model", "the model's name"), input("key", saved?.key === true ? "saved, not shown: empty keeps it" : "only if it needs one")];
-  const save = () => {
-    const given = key.value.trim();
-    change({ ...(slot === undefined ? {} : { [slot]: ENDPOINT }), endpoint: { baseUrl: address.value.trim(), model: model.value.trim(), ...(given === "" ? {} : { key: given }) } });
-  };
-  return [address, model, key, buttonAction(doc, "Try and save", save, { recommande: true })];
-}
-
-/**
- * @param {Fabrique} doc
  * @param {StateOfTheStationLocale} state
  * @param {EngineGestures} gestures
  */
@@ -133,7 +103,7 @@ function engines(doc, { moteurs: offered, moteurDit: said, endpointFor: slot, en
   return [
     row2("engine", nameOf(offered.offerts, offered.choix), select("engine", all, slot === "engine" ? ENDPOINT : offered.choix, (value) => pick("engine", value))),
     row2("fallback engine", offered.secours === null ? WORDS.aucun : nameOf(offered.offerts, offered.secours), select("fallback engine", others, slot === "fallbackEngine" ? ENDPOINT : offered.secours ?? "", (value) => pick("fallbackEngine", value === "" ? null : value)), showsEndpoint ? [] : saysBelow),
-    ...(showsEndpoint ? [row(doc, { nom: "model endpoint", cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: endpointShown, controle: endpointControls(doc, saved, endpointTyping, slot, busy, { moteur: change, endpointChosen: chosen, endpointTyped: typed }), dessous: saysBelow })] : []),
+    ...(showsEndpoint ? [row(doc, { nom: "model endpoint", cle: "moteur", niveau: levelOf(doc, "moteur"), valeur: endpointShown, controle: endpointFields(doc, { saved, draft: endpointTyping, busy }, { save: (endpoint) => change({ ...(slot === undefined ? {} : { [slot]: ENDPOINT }), endpoint }), typed }), dessous: saysBelow })] : []),
   ];
 }
 

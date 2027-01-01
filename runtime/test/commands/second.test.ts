@@ -155,7 +155,7 @@ describe("a station that lacks a tool the second needs", { skip: SKIP }, () => {
     const { start, said } = station(t, { loggedIn: false });
     const { code, launched } = await start("mirrorlab");
     assert.deepEqual([code, launched], [1, []]);
-    assert.deepEqual(said, ["second: the second of mirrorlab cannot start on this station:", "- Claude Code: Claude Code is not logged in on this computer. Log in to Claude: run `claude auth login`"]);
+    assert.deepEqual(said, ["second: the second of mirrorlab cannot start on this station:", "- Claude (subscription): Claude (subscription) is not logged in on this computer. Log in to Claude: run `claude auth login`"]);
   });
 
   test("a Codex that is not logged in says so in the words of the computer's prerequisites", async (t) => {

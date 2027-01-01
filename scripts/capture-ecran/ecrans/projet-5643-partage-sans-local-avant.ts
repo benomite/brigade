@@ -12,8 +12,9 @@ export const PRETS: Prerequisites = {
   items: [
     { id: "git", name: "Git", state: "ready" },
     { id: "gh", name: "GitHub", state: "ready", login: "chef" },
-    { id: "claude", name: "Claude Code", state: "ready" },
   ],
+  engines: [{ id: "claude-subscription", name: "Claude (subscription)", state: "ready" }],
+  engine: "claude-subscription",
 };
 
 export const suivie = (suivi: Followed) => {

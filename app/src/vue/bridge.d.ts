@@ -145,14 +145,15 @@ export type Phone = { github?: { compte: string | null }; liste?: ListOfPhone };
 
 export type ActionOfPrerequisite = { kind: "install"; page: string; label: string } | { kind: "app"; id: "github-sign-in" | "claude-login"; label: string } | { kind: "words"; words: string };
 export type StateOfPrerequisite = {
-  id: "git" | "gh" | "glab" | "claude" | "codex";
+  id: "git" | "gh" | "glab";
   name: string;
   state: "ready" | "missing" | "signed-out" | "unknown";
   login?: string;
   detail?: string;
   action?: ActionOfPrerequisite;
 };
-export type Prerequisites = { ready: boolean; items: StateOfPrerequisite[] };
+export type StateOfEngine = { id: string; name: string; state: StateOfPrerequisite["state"] | "not-set"; action?: ActionOfPrerequisite | { kind: "endpoint" } };
+export type Prerequisites = { ready: boolean; items: StateOfPrerequisite[]; engines: StateOfEngine[]; engine: string };
 export type ResultOfClaudeLogin = { state: "logged-in" } | { state: "cancelled" } | { state: "failed"; reason: string; detail?: string };
 export type Step = "queued" | "cooking" | "pr-open" | "ready" | "merged";
 export type Stopped = { kind: "parked"; why: string; who?: string } | { kind: "question"; why: string } | { kind: "take-failed"; why: string };

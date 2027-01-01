@@ -9,7 +9,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test, type TestContext } from "node:test";
 import { readConfiguration } from "../src/config.ts";
-import { claudeOf, connectionOfTheSession, openOfAStation, type LocalCopy, type OptionsOfOpen, type Progress } from "../src/first-launch.ts";
+import { claudeOf, connectionOfTheEngine, openOfAStation, type LocalCopy, type OptionsOfOpen, type Progress } from "../src/first-launch.ts";
 import { followConfiguration } from "../src/tracking.ts";
 
 type Request = Parameters<OptionsOfOpen["ouvrirLaCopie"]>[0];
@@ -133,12 +133,10 @@ test("un clone à la fois ; sans dépôt, rien ne part", async (t) => {
   assert.equal(runtime.demandes.length, 2);
 });
 
-// Ce que `claude auth status` dit de cet ordinateur (#4057), lu en connexion : seul un « non » net retient l'ouverture.
-test("only a clear no from Claude Code reads as not logged in", () => {
-  assert.equal(connectionOfTheSession("connectee"), "connectee");
-  assert.equal(connectionOfTheSession("absente"), "perdue");
-  assert.equal(connectionOfTheSession("inconnue"), "inconnue");
-  assert.equal(connectionOfTheSession("introuvable"), "inconnue");
+test("only a clear no from the station's engine reads as not logged in: an engine that is ready, missing or not set holds nothing back", () => {
+  assert.equal(connectionOfTheEngine("ready"), "connectee");
+  assert.equal(connectionOfTheEngine("signed-out"), "perdue");
+  for (const state of ["unknown", "missing", "not-set", undefined] as const) assert.equal(connectionOfTheEngine(state), "inconnue");
 });
 
 test("a reading that fails or says nothing holds nothing back: the project opens", async () => {

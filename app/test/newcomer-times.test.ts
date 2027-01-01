@@ -9,7 +9,7 @@ import type { Result, Run } from "../src/account/demo/demo.ts";
 import { recordFollowed, recordPrerequisites, recorderOfTimes, readTheTimes, STEPS } from "../src/newcomer-times.ts";
 
 const ok = (stdout = ""): Result => ({ code: 0, stdout, stderr: "" });
-const item = (id: "git" | "gh" | "claude", state: "ready" | "missing") => ({ id, name: id, state }) as never;
+const item = (id: string, state: "ready" | "missing") => ({ id, name: id, state }) as never;
 
 test("each step of the newcomer path is written once, in order, with its time", async () => {
   const dir = mkdtempSync(join(tmpdir(), "newcomer-"));
@@ -18,8 +18,8 @@ test("each step of the newcomer path is written once, in order, with its time", 
     let clock = Date.parse("2026-01-01T10:00:00Z");
     const record = recorderOfTimes(file, () => (clock += 60_000));
     record("first-opening");
-    recordPrerequisites(record, { ready: false, items: [item("git", "ready"), item("gh", "missing"), item("claude", "missing")] });
-    recordPrerequisites(record, { ready: true, items: [item("git", "ready"), item("gh", "ready"), item("claude", "ready")] });
+    recordPrerequisites(record, { ready: false, items: [item("git", "ready"), item("gh", "missing")], engines: [item("codex", "missing")], engine: "codex" });
+    recordPrerequisites(record, { ready: true, items: [item("git", "ready"), item("gh", "ready")], engines: [item("codex", "ready")], engine: "codex" });
     record("demo-offered");
     await startTheDemo({
       record,

@@ -23,7 +23,7 @@ test("a push to main touches the workflow only for site/ or the workflow itself"
 // GEO (#3101): what an AI assistant reads of the built site (`site/` is the artifact).
 const SITE = join(import.meta.dirname, "../../site");
 const BASE = "https://benomite.github.io/brigade/";
-const DEFINITION = "Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.";
+const DEFINITION = "Brigade is a free, open-source secure software factory: coding agents on the engine you choose, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.";
 const pages = readdirSync(SITE).filter((f) => f.endsWith(".html"));
 const urlOf = (f: string) => (f === "index.html" ? BASE : BASE + f);
 
