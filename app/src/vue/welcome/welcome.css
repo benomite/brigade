@@ -21,3 +21,13 @@
 #bienvenue .point.manque { background: var(--jaune); }
 #bienvenue .etat-du-prerequis { color: var(--text-muted); }
 #bienvenue .geste-du-prerequis, #bienvenue .refus-du-prerequis { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: var(--pas-2); align-items: center; margin: 0; }
+#bienvenue .suite-de-bienvenue { display: flex; flex-wrap: wrap; gap: var(--pas-2); align-items: center; }
+#bienvenue .geste-du-prerequis :is(input[type="text"], input[type="password"]) {
+  flex: 1 1 10rem;
+  padding: var(--pas-1) var(--pas-2);
+  font-size: var(--taille-corps);
+  color: var(--text);
+  background: var(--surface-page);
+  border: 1px solid var(--line-control);
+  border-radius: var(--rayon-bouton);
+}

@@ -10,8 +10,9 @@ const PREREQUIS: Prerequisites = {
   items: [
     { id: "git", name: "git", state: "ready" },
     { id: "gh", name: "GitHub", state: "ready", login: "chef" },
-    { id: "claude", name: "Claude Code", state: "signed-out", action: { kind: "app", id: "claude-login", label: "Log in to Claude Code" } },
   ],
+  engines: [{ id: "claude-subscription", name: "Claude (subscription)", state: "signed-out", action: { kind: "app", id: "claude-login", label: "Log in to Claude" } }],
+  engine: "claude-subscription",
 };
 
 export const ecran: Ecran = {

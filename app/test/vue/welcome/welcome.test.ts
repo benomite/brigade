@@ -15,18 +15,17 @@ const everything = (node: Fake): Fake[] => [node, ...node.descendants()];
 const buttons = (place: Fake) => everything(place).filter((node) => node.balise === "button");
 const named = (place: Fake, text: string) => buttons(place).find((node) => node.textContent === text);
 
-const READY: Prerequisites = {
-  ready: true,
-  items: [
-    { id: "git", name: "Git", state: "ready" },
-    { id: "gh", name: "GitHub", state: "ready", login: "chef" },
-    { id: "claude", name: "Claude Code", state: "ready" },
-  ],
-};
-const LOGGED_OUT: Prerequisites = {
-  ready: false,
-  items: [READY.items[0]!, READY.items[1]!, { id: "claude", name: "Claude Code", state: "signed-out", action: { kind: "app", id: "claude-login", label: "Log in to Claude" } }],
-};
+const TOOLS: Prerequisites["items"] = [
+  { id: "git", name: "Git", state: "ready" },
+  { id: "gh", name: "GitHub", state: "ready", login: "chef" },
+];
+const CLAUDE_READY = { id: "claude-subscription", name: "Claude (subscription)", state: "ready" } as const;
+const CLAUDE_OUT = { id: "claude-subscription", name: "Claude (subscription)", state: "signed-out", action: { kind: "app", id: "claude-login", label: "Log in to Claude" } } as const;
+const CODEX_MISSING = { id: "codex", name: "Codex", state: "missing", action: { kind: "words", words: "Install the Codex CLI (npm install -g @openai/codex)." } } as const;
+const CODEX_READY = { id: "codex", name: "Codex", state: "ready" } as const;
+const ENDPOINT_NOT_SET = { id: "endpoint", name: "Model endpoint", state: "not-set", action: { kind: "endpoint" } } as const;
+const READY: Prerequisites = { ready: true, items: TOOLS, engines: [CLAUDE_READY, CODEX_MISSING], engine: "claude-subscription" };
+const LOGGED_OUT: Prerequisites = { ready: false, items: TOOLS, engines: [CLAUDE_OUT, CODEX_MISSING], engine: "claude-subscription" };
 
 describe("the welcome", () => {
   test("Claude logged out: a Log in to Claude button runs the log in, and the row turns green", async () => {
@@ -46,7 +45,7 @@ describe("the welcome", () => {
     });
     assert.equal(place.hidden, false);
     assert.match(place.textContent, /Brigade cooks your tickets/);
-    const row = () => everything(place).find((node) => node.dataset.prerequis === "claude")!;
+    const row = () => everything(place).find((node) => node.dataset.prerequis === "claude-subscription")!;
     assert.equal(row().dataset.etat, "signed-out");
     assert.match(row().textContent, /Not logged in/);
     assert.equal(named(place, "Continue"), undefined);
@@ -77,7 +76,7 @@ describe("the welcome", () => {
       pont: {
         prerequis: async () => {
           checks += 1;
-          return { ready: false, items: [{ id: "git", name: "Git", state: "missing", action: { kind: "install", page: "https://git-scm.com/downloads", label: "get Git" } }] };
+          return { ready: false, items: [{ id: "git", name: "Git", state: "missing", action: { kind: "install", page: "https://git-scm.com/downloads", label: "get Git" } }], engines: [CLAUDE_READY], engine: "claude-subscription" };
         },
         ouvrirLaPage: async (url) => (opened.push(url), true),
       },
@@ -90,14 +89,79 @@ describe("the welcome", () => {
     assert.equal(checks, 2);
   });
 
-  test("all met: it says so and Continue goes on", async () => {
+  test("all met: it says so and Continue goes on with the station's engine, changing nothing", async () => {
     let went = 0;
+    const written: unknown[] = [];
     const place = new Fake("section");
-    await holdWelcome(place as never, doc, { pont: { prerequis: async () => READY }, apres: () => void (went += 1) });
+    await holdWelcome(place as never, doc, { pont: { prerequis: async () => READY, ecrireReglagesDeLaStation: async (change) => (written.push(change), { fait: "saved" }) }, apres: () => void (went += 1) });
     assert.match(place.textContent, /Everything Brigade needs is ready/);
     named(place, "Continue")!.click();
+    await repos();
     assert.equal(went, 1);
     assert.equal(place.hidden, true);
+    assert.deepEqual(written, []);
+  });
+
+  test("every engine this computer offers has its row, and any one ready lets the newcomer continue with it, not only one vendor's sign-in", async () => {
+    let went = 0;
+    const written: unknown[] = [];
+    const place = new Fake("section");
+    const onCodex: Prerequisites = { ready: true, items: TOOLS, engines: [CLAUDE_OUT, CODEX_READY, ENDPOINT_NOT_SET], engine: "claude-subscription" };
+    await holdWelcome(place as never, doc, { pont: { prerequis: async () => onCodex, ecrireReglagesDeLaStation: async (change) => (written.push(change), { fait: "saved" }) }, apres: () => void (went += 1) });
+    assert.deepEqual(everything(place).filter((node) => node.dataset.prerequis !== undefined).map((node) => [node.dataset.prerequis, node.dataset.etat]), [["git", "ready"], ["gh", "ready"], ["claude-subscription", "signed-out"], ["codex", "ready"], ["endpoint", "not-set"]]);
+    assert.match(place.textContent, /any one of these/);
+    assert.equal(named(place, "Continue"), undefined, "the station's engine is not ready: no plain Continue");
+    named(place, "Continue with Codex")!.click();
+    await repos();
+    assert.deepEqual(written, [{ engine: "codex" }]);
+    assert.equal(went, 1);
+  });
+
+  test("the station's engine ready, another ready too: Continue keeps it, Continue with the other switches to it", async () => {
+    const written: unknown[] = [];
+    const place = new Fake("section");
+    await holdWelcome(place as never, doc, { pont: { prerequis: async () => ({ ...READY, engines: [CLAUDE_READY, CODEX_READY] }), ecrireReglagesDeLaStation: async (change) => (written.push(change), { fait: "saved" }) }, apres: () => undefined });
+    assert.ok(named(place, "Continue"));
+    named(place, "Continue with Codex")!.click();
+    await repos();
+    assert.deepEqual(written, [{ engine: "codex" }]);
+  });
+
+  test("an engine change the station refuses says why, and the welcome stays", async () => {
+    let went = 0;
+    const place = new Fake("section");
+    const onCodex: Prerequisites = { ready: true, items: TOOLS, engines: [CLAUDE_OUT, CODEX_READY], engine: "claude-subscription" };
+    await holdWelcome(place as never, doc, { pont: { prerequis: async () => onCodex, ecrireReglagesDeLaStation: async () => ({ refus: "nothing was changed: this computer cannot cook on that engine", detail: "engine Codex cannot supply the safeguard" }) }, apres: () => void (went += 1) });
+    named(place, "Continue with Codex")!.click();
+    await repos();
+    assert.equal(went, 0);
+    assert.equal(place.hidden, false);
+    assert.match(place.textContent, /cannot cook on that engine: engine Codex cannot supply/);
+  });
+
+  test("a model endpoint not set up is set up in place: Try and save makes it the station's engine, then the welcome checks again", async () => {
+    const written: unknown[] = [];
+    let current: Prerequisites = { ready: false, items: TOOLS, engines: [CLAUDE_OUT, ENDPOINT_NOT_SET], engine: "claude-subscription" };
+    const place = new Fake("section");
+    await holdWelcome(place as never, doc, {
+      pont: {
+        prerequis: async () => current,
+        ecrireReglagesDeLaStation: async (change) => {
+          written.push(change);
+          current = { ...current, ready: true, engines: [CLAUDE_OUT, { id: "endpoint", name: "Model endpoint", state: "ready" }], engine: "endpoint" };
+          return { fait: "saved" };
+        },
+      },
+      apres: () => undefined,
+    });
+    const fields = everything(place).filter((node) => node.balise === "input");
+    assert.deepEqual(fields.map((node) => node.ariaLabel), ["address", "model", "key"]);
+    fields[0]!.value = "http://127.0.0.1:11434/v1";
+    fields[1]!.value = "a-local-model";
+    named(place, "Try and save")!.click();
+    await repos();
+    assert.deepEqual(written, [{ engine: "endpoint", endpoint: { baseUrl: "http://127.0.0.1:11434/v1", model: "a-local-model" } }]);
+    assert.ok(named(place, "Continue"), "the endpoint is now the station's engine, and ready");
   });
 });
 

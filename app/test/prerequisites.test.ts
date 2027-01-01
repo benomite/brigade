@@ -1,11 +1,13 @@
-// The newcomer's prerequisites (prerequisites.ts): `git`, `gh` and `claude` read at once, each missing piece with its
-// action; and the Claude Code log in the app runs itself. The stand-ins are fake `git`, `gh` and `claude` programs.
+// The newcomer's prerequisites (prerequisites.ts): `git`, `gh` and every engine this computer offers read at once, each missing
+// piece with its action; and the Claude Code log in the app runs itself. The stand-ins are fake `git`, `gh`, `claude` and `codex` programs.
 import assert from "node:assert/strict";
 import { chmodSync, existsSync, mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { describe, test, type TestContext } from "node:test";
-import { checkThePrerequisites, holdLoginOfClaude, PAGE_OF_CLAUDE, PAGE_OF_GH, PAGE_OF_GIT, PAGE_OF_GLAB, refusalWithoutGlab } from "../src/prerequisites.ts";
+import { checkThePrerequisites, holdLoginOfClaude, PAGE_OF_GH, PAGE_OF_GIT, PAGE_OF_GLAB, refusalWithoutGlab } from "../src/prerequisites.ts";
+import { PAGE_OF_CLAUDE } from "../src/engine/here.ts";
+import type { Prerequisites } from "../src/vue/bridge.d.ts";
 import { WITHOUT_POSIX } from "./helpers/posix.ts";
 
 const folder = (t: TestContext) => {
@@ -37,16 +39,21 @@ login) ${loginBody ?? `touch "${session}"`} ;;
 esac`,
   );
   const missing = join(directory, "not-installed");
-  return { directory, git, gh, claude, missing, env: process.env, check: (over: Partial<{ git: string; gh: string; glab: string; claude: string; codex: boolean; env: NodeJS.ProcessEnv }> = {}) => checkThePrerequisites({ git, gh, claude, env: process.env, ...over }) };
+  const env = { ...process.env, BRIGADE_CODEX_BIN: missing, BRIGADE_ANTHROPIC_API_KEY_FILE: "" };
+  type Over = Partial<{ git: string; gh: string; glab: string; claude: string; env: NodeJS.ProcessEnv; endpointSaved: boolean; platform: NodeJS.Platform; lacks: (id: string) => string | null; engine: string }>;
+  const check = ({ claude: engineClaude = claude, env: engineEnv = env, endpointSaved = false, platform = "linux", lacks = () => null, engine = "claude-subscription", ...over }: Over = {}) =>
+    checkThePrerequisites({ git, gh, env, ...over, engines: { claude: engineClaude, env: engineEnv, endpointSaved, lacks, platform }, engine });
+  return { directory, git, gh, claude, missing, env, check };
 }
+const engineOf = (read: Prerequisites, id: string) => read.engines.find((one) => one.id === id);
 
 describe("the GitLab CLI, needed only by a project on GitLab", { skip: WITHOUT_POSIX }, () => {
   test("not asked without a GitLab project; asked, ready when signed in, signed-out or missing otherwise", async (t) => {
     const { directory, check } = computer(t);
-    assert.deepEqual((await check()).items.map((item) => item.id), ["git", "gh", "claude"]);
+    assert.deepEqual((await check()).items.map((item) => item.id), ["git", "gh"]);
     const ready = program(directory, "glab", `exit 0`);
     const asked = await check({ glab: ready });
-    assert.deepEqual(asked.items.map(({ id, state }) => [id, state]), [["git", "ready"], ["gh", "ready"], ["glab", "ready"], ["claude", "ready"]]);
+    assert.deepEqual(asked.items.map(({ id, state }) => [id, state]), [["git", "ready"], ["gh", "ready"], ["glab", "ready"]]);
     const out = program(directory, "glab-out", `echo "not logged in" >&2; exit 1`);
     const signedOut = await check({ glab: out });
     assert.equal(signedOut.ready, false);
@@ -74,29 +81,64 @@ describe("the prerequisites of a newcomer", { skip: WITHOUT_POSIX }, () => {
     assert.equal(result.ready, true);
     assert.deepEqual(
       result.items.map(({ id, state }) => [id, state]),
-      [["git", "ready"], ["gh", "ready"], ["claude", "ready"]],
+      [["git", "ready"], ["gh", "ready"]],
     );
+    assert.equal(engineOf(result, "claude-subscription")?.state, "ready");
     assert.equal(result.items.find((item) => item.id === "gh")?.login, "chef");
   });
 
-  test("a station on Codex asks for Codex and never for Claude: a `claude` that is missing or logged out changes nothing (#5865)", async (t) => {
-    const { directory, check, missing } = computer(t, { logged: false });
+  test("any engine this computer offers is enough: Claude missing, Codex signed in, the newcomer is ready on Codex", async (t) => {
+    const { directory, check, missing, env } = computer(t, { logged: false });
     const signed = join(directory, "codex-session");
     const codex = program(directory, "codex", `[ "$1 $2" = "login status" ] && [ -e "${signed}" ]`);
-    const out = await check({ codex: true, claude: missing, env: { ...process.env, BRIGADE_CODEX_BIN: codex } });
-    assert.deepEqual(out.items.map(({ id, state }) => [id, state]), [["git", "ready"], ["gh", "ready"], ["codex", "signed-out"]]);
-    assert.equal(out.items.at(-1)?.action?.kind, "words");
+    const onCodex = { ...env, BRIGADE_CODEX_BIN: codex };
+    const out = await check({ claude: missing, env: onCodex });
+    assert.equal(out.ready, false, "no engine ready, nothing goes on");
+    assert.deepEqual(out.engines.map(({ id, state }) => [id, state]), [["claude-subscription", "missing"], ["claude-api-key", "missing"], ["codex", "signed-out"], ["endpoint", "not-set"]]);
+    assert.equal(engineOf(out, "codex")?.action?.kind, "words");
     writeFileSync(signed, "");
-    const ready = await check({ codex: true, claude: missing, env: { ...process.env, BRIGADE_CODEX_BIN: codex } });
+    const ready = await check({ claude: missing, env: onCodex });
     assert.equal(ready.ready, true);
-    const absent = (await check({ codex: true, claude: missing, env: { ...process.env, BRIGADE_CODEX_BIN: missing } })).items.at(-1);
-    assert.deepEqual([absent?.id, absent?.state], ["codex", "missing"]);
+    assert.equal(engineOf(ready, "codex")?.state, "ready");
   });
 
-  test("Claude logged out: its piece offers the log in action, and the others stay ready", async (t) => {
+  test("a platform that cannot supply an engine's safeguards does not offer it: a Mac lists the Claude engines only", async (t) => {
+    const onAMac = await computer(t).check({ platform: "darwin" });
+    assert.deepEqual(onAMac.engines.map(({ id }) => id), ["claude-subscription", "claude-api-key"]);
+  });
+
+  test("Codex too old for its safeguards says what it lacks and is not ready", async (t) => {
+    const { directory, check, env, missing } = computer(t, { logged: false });
+    const codex = program(directory, "codex", "exit 0");
+    const read = await check({ claude: missing, env: { ...env, BRIGADE_CODEX_BIN: codex }, lacks: (id) => (id === "codex" ? "engine Codex cannot supply the safeguard" : null) });
+    assert.deepEqual([engineOf(read, "codex")?.state, engineOf(read, "codex")?.action], ["unknown", { kind: "words", words: "engine Codex cannot supply the safeguard" }]);
+  });
+
+  test("the Claude API key is ready once its file holds a key, and says how to set it until then", async (t) => {
+    const { directory, check, env, missing } = computer(t, { logged: false });
+    const unset = engineOf(await check(), "claude-api-key");
+    assert.equal(unset?.state, "not-set");
+    assert.match(unset?.action?.kind === "words" ? unset.action.words : "", /BRIGADE_ANTHROPIC_API_KEY_FILE/);
+    const file = join(directory, "anthropic-key");
+    writeFileSync(file, "sk-ant-test\n");
+    const set = await check({ env: { ...env, BRIGADE_ANTHROPIC_API_KEY_FILE: file } });
+    assert.equal(engineOf(set, "claude-api-key")?.state, "ready");
+    assert.equal(set.ready, true, "Claude logged out, the API key is enough");
+    assert.equal(engineOf(await check({ claude: missing, env: { ...env, BRIGADE_ANTHROPIC_API_KEY_FILE: file } }), "claude-api-key")?.state, "missing");
+  });
+
+  test("the model endpoint asks its address in place until one answered and was saved, then is ready", async (t) => {
+    const { directory, check, env } = computer(t, { logged: false });
+    const onCodexCli = { ...env, BRIGADE_CODEX_BIN: program(directory, "codex", "exit 1") };
+    assert.deepEqual(engineOf(await check({ env: onCodexCli }), "endpoint"), { id: "endpoint", name: "Model endpoint", state: "not-set", action: { kind: "endpoint" } });
+    const saved = await check({ env: onCodexCli, endpointSaved: true, engine: "endpoint" });
+    assert.deepEqual([engineOf(saved, "endpoint")?.state, saved.engine, saved.ready], ["ready", "endpoint", true]);
+  });
+
+  test("Claude logged out: its engine offers the log in action, and the others stay ready", async (t) => {
     const result = await computer(t, { logged: false }).check();
     assert.equal(result.ready, false);
-    const claude = result.items.find((item) => item.id === "claude");
+    const claude = engineOf(result, "claude-subscription");
     assert.equal(claude?.state, "signed-out");
     assert.deepEqual(claude?.action, { kind: "app", id: "claude-login", label: "Log in to Claude" });
     assert.deepEqual(result.items.filter((item) => item.state === "ready").map((item) => item.id), ["git", "gh"]);
@@ -113,8 +155,8 @@ describe("the prerequisites of a newcomer", { skip: WITHOUT_POSIX }, () => {
     const { check, missing } = computer(t);
     const result = await check({ git: missing, gh: missing, claude: missing });
     assert.deepEqual(
-      result.items.map(({ id, state, action }) => [id, state, action?.kind === "install" ? action.page : undefined]),
-      [["git", "missing", PAGE_OF_GIT], ["gh", "missing", PAGE_OF_GH], ["claude", "missing", PAGE_OF_CLAUDE]],
+      [...result.items, ...result.engines.slice(0, 1)].map(({ id, state, action }) => [id, state, action?.kind === "install" ? action.page : undefined]),
+      [["git", "missing", PAGE_OF_GIT], ["gh", "missing", PAGE_OF_GH], ["claude-subscription", "missing", PAGE_OF_CLAUDE]],
     );
     assert.equal(result.ready, false);
   });
@@ -123,10 +165,10 @@ describe("the prerequisites of a newcomer", { skip: WITHOUT_POSIX }, () => {
 describe("the Claude Code log in the app runs itself", { skip: WITHOUT_POSIX }, () => {
   test("a login that succeeds leaves the check green on the next call", async (t) => {
     const { check, claude, env } = computer(t, { logged: false });
-    assert.equal((await check()).items.find((item) => item.id === "claude")?.state, "signed-out");
+    assert.equal(engineOf(await check(), "claude-subscription")?.state, "signed-out");
     assert.deepEqual(await holdLoginOfClaude({ claude, env })(), { state: "logged-in" });
     const after = await check();
-    assert.equal(after.items.find((item) => item.id === "claude")?.state, "ready");
+    assert.equal(engineOf(after, "claude-subscription")?.state, "ready");
     assert.equal(after.ready, true);
   });
 

@@ -1,4 +1,4 @@
-// Ce dont un nouveau venu a besoin avant son premier projet : `git`, `gh` connecté à GitHub, `claude` connecté. Un appel
+// Ce dont un nouveau venu a besoin avant son premier projet : `git`, `gh` connecté à GitHub, un moteur prêt parmi ceux de cet ordinateur. Un appel
 // rend l'état de chacun d'un coup, et pour chaque pièce qui manque son geste — la page où l'installer, ou un geste que
 // l'app mène elle-même (`github-sign-in`, `claude-login`). Le login de Claude Code se lance d'ici, sans terminal : `claude
 // auth login` ouvre le navigateur, et rend connecté, annulé, ou raté avec sa raison.
@@ -7,16 +7,14 @@ import type { ActionOfPrerequisite, Prerequisites, ResultOfClaudeLogin, StateOfP
 import { stateOfGlab } from "./account/glab-state.ts";
 import { readTheAccountGitHub } from "./account/connection-github.ts";
 import { sessionOfClaude } from "./account/local-copy.ts";
-import { prerequisiteOfCodex } from "../../runtime/src/shared/engine/codex-session.ts";
+import { enginesHere, PAGE_OF_CLAUDE, type OptionsOfEngines } from "./engine/here.ts";
 
 export const PAGE_OF_GIT = "https://git-scm.com/downloads";
 export const PAGE_OF_GH = "https://cli.github.com";
-export const PAGE_OF_CLAUDE = "https://docs.claude.com/en/docs/claude-code/setup";
 export const PAGE_OF_GLAB = "https://gitlab.com/gitlab-org/cli";
 export const PAGES_OF_PREREQUISITES: readonly string[] = [PAGE_OF_GIT, PAGE_OF_GH, PAGE_OF_GLAB, PAGE_OF_CLAUDE];
 // `glab`: given only when a project keeps its tickets on GitLab; then the GitLab CLI, signed in to gitlab.com, is a prerequisite too.
-// `codex`: the station cooks on Codex, which takes the place of Claude Code.
-export type OptionsOfPrerequisites = { git: string; gh: string; glab?: string; claude: string; codex?: boolean; env: NodeJS.ProcessEnv };
+export type OptionsOfPrerequisites = { git: string; gh: string; glab?: string; env: NodeJS.ProcessEnv; engines: OptionsOfEngines; engine: string };
 const installOf = (page: string, label: string): ActionOfPrerequisite => ({ kind: "install", page, label });
 
 function readGit(git: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
@@ -53,16 +51,9 @@ export async function refusalWithoutGlab(glab: string, env: NodeJS.ProcessEnv): 
   return "nothing was sent: this project keeps its tickets on GitLab and `glab` is not signed in to gitlab.com: run `glab auth login --hostname gitlab.com`, then send again.";
 }
 
-async function readClaude(claude: string, env: NodeJS.ProcessEnv): Promise<StateOfPrerequisite> {
-  const session = await sessionOfClaude(claude, env);
-  if (session === "connectee") return { id: "claude", name: "Claude Code", state: "ready" };
-  if (session === "introuvable") return { id: "claude", name: "Claude Code", state: "missing", action: installOf(PAGE_OF_CLAUDE, "get Claude Code") };
-  return { id: "claude", name: "Claude Code", state: session === "absente" ? "signed-out" : "unknown", action: { kind: "app", id: "claude-login", label: "Log in to Claude" } };
-}
-
 export async function checkThePrerequisites(options: OptionsOfPrerequisites): Promise<Prerequisites> {
-  const items = await Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), ...(options.glab === undefined ? [] : [readGlab(options.glab, options.env)]), options.codex ? prerequisiteOfCodex(options.env) : readClaude(options.claude, options.env)]);
-  return { ready: items.every((item) => item.state === "ready"), items };
+  const [items, engines] = await Promise.all([Promise.all([readGit(options.git, options.env), readGh(options.gh, options.env), ...(options.glab === undefined ? [] : [readGlab(options.glab, options.env)])]), enginesHere(options.engines)]);
+  return { ready: items.every((item) => item.state === "ready") && engines.some((one) => one.state === "ready"), items, engines, engine: options.engine };
 }
 
 export type OptionsOfClaudeLogin = { claude: string; env: NodeJS.ProcessEnv; gardeMs?: number };

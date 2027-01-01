@@ -17,7 +17,7 @@ file `BRIGADE_APP_CONFIG` names). One JSON line per step, each step written once
 | step | when |
 | --- | --- |
 | `first-opening` | the app starts on this computer |
-| `git-ready`, `gh-ready`, `claude-ready` | each prerequisite turns green on the welcome screen (in the order they turn) |
+| `git-ready`, `gh-ready`, `engine-ready` | Git, GitHub, then the first engine of this computer turn green on the welcome screen (in the order they turn) |
 | `demo-offered` | the welcome offers the demo |
 | `demo-created` | the demo repository exists on the newcomer's account |
 | `kitchen-started` | this computer's kitchen serves the demo |

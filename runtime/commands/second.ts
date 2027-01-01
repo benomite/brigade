@@ -1,5 +1,5 @@
 import { homedir } from "node:os";
-import { CODEX, engineOfSettings, type AppEngine } from "../../app/src/engine/index.ts";
+import { CLAUDE, engineOfSettings, type AppEngine } from "../../app/src/engine/index.ts";
 import { refusalOfEngine } from "../../app/src/engine/allowed.ts";
 import { hooksOfSecond } from "../../app/src/second/hooks-of-second.ts";
 import { passFirstRun } from "../../app/src/second/first-run.ts";
@@ -42,7 +42,7 @@ export async function startTheSecond(start: Start): Promise<number> {
     return CANNOT_START;
   }
   const gh = env.BRIGADE_GH_BIN || "gh";
-  const missing = await toolsMissingOf({ git: env.BRIGADE_GIT_BIN || "git", gh, claude: engine.engineBinary(env), codex: engine === CODEX, env });
+  const missing = await toolsMissingOf({ git: env.BRIGADE_GIT_BIN || "git", gh, env, engines: { claude: CLAUDE.engineBinary(env), env, endpointSaved: false, lacks: () => null }, engine: engine.id });
   if (missing.length > 0) {
     say(`second: the second of ${project.name} cannot start on this station:`);
     for (const one of missing) say(`- ${sentenceOfMissing(one)}`);

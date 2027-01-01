@@ -127,9 +127,16 @@ earlier projects. A project whose folder is gone stays in the bar, dashed.
 
 With no project yet, the first screen is the welcome (`app/src/vue/welcome/`, #5594; direction `docs/captures/5587/direction.md`),
 laid over the app before anything else. It reads the prerequisites (`prerequis`, `app/src/prerequisites.ts`): one row each for
-Git, GitHub and Claude Code, with a dot, its state and, when missing, its gesture: `Sign in with GitHub`, `Log in to Claude`
-(`seConnecterAClaude`; the row turns green when the login holds), or the install page with `I installed it`, which checks again.
-All ready, it says so and `Continue` goes on. A phone, or an app with a project, never shows it.
+Git and GitHub, then, under `Brigade cooks on one engine of your choice`, one row for every engine this computer offers
+(`app/src/engine/here.ts`: the runtime's engines whose safeguards this platform can supply, so a Mac lists the two Claude engines),
+each with a dot, its state and, when not ready, its gesture: `Sign in with GitHub`, `Log in to Claude` (`seConnecterAClaude`; the
+row turns green when the login holds), the install page with `I installed it`, which checks again, the words to set it up
+(Claude (API key): the file `BRIGADE_ANTHROPIC_API_KEY_FILE` names), or, for a model endpoint not set up, its address, model and key
+with `Try and save`, which tries it and saves it as the station's engine, as the station settings do. Git, GitHub and any one engine
+ready, it says so: `Continue` goes on with the station's engine when it is ready, and `Continue with <engine>` makes another ready
+engine the station's engine first (`ecrireReglagesDeLaStation`; a refusal is said under the buttons and the welcome stays). Opening a
+project then checks that engine, not Claude Code: only a clear `Not signed in` holds it back. A phone, or an app with a project,
+never shows it.
 
 ## Connect GitHub, then add a project
 
@@ -145,7 +152,7 @@ All ready, it says so and `Continue` goes on. A phone, or an app with a project,
   (`app/src/projects/github.ts`); a public repository is pasted as a link or `owner/name`. One click opens it: the app reuses
   a copy that exists or clones it into `~/Brigade/<name>` (`BRIGADE_PROJECTS_DIR`) — `app/src/local-copy.ts`,
   `app/src/first-launch.ts` — and writes the project into the projects file. A failure says why in one sentence, with
-  `Try again`. Claude Code must be logged in on this computer before a project opens (`claude auth status`).
+  `Try again`. The station's engine must not be signed out on this computer before a project opens (`app/src/engine/here.ts`).
   **On GitLab** (docs/captures/5759/direction.md): a `GitHub | GitLab` switch sits at the top of the screen, GitHub the default, so the
   GitHub flow is the one above, unchanged. With GitLab picked, the screen asks for the GitLab sign-in (`glab auth login`, in the
   browser, `app/src/vue/add-project/gitlab.js`) only if this computer holds none — GitHub's sign-in is never asked of a project
