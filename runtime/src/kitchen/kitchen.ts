@@ -6,7 +6,7 @@ import { answeredBlock, parkForSupervisor } from "./ask-chef.ts";
 import { branchOf, gestures, type Gh } from "../code-host/index.ts";
 import { mainFacts } from "./gestures.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/index.ts";
-import { SplitStopped, proofOfConceptRead, keepEpicBranchesGreen, syncEpicBranches, backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody, applyManagerEnd, replayStoppedSplit } from "../epics/index.ts"; import { isTemporary, temporaryErrors } from "./host-temporary.ts"; import { takeFailures, takeStuck, stationSteady, diskGuard, isDiskFull, diskWatch, stationDisk, type DiskProbe, failingSteps } from "../supervision/index.ts";
+import { SplitStopped, proofOfConceptRead, keepEpicBranchesGreen, syncEpicBranches, backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody, applyManagerEnd, replayStoppedSplit } from "../epics/index.ts"; import { isTemporary, temporaryErrors } from "./host-temporary.ts"; import { bounded, takeFailures, takeStuck, stationSteady, diskGuard, isDiskFull, diskWatch, stationDisk, type DiskProbe, failingSteps } from "../supervision/index.ts";
 import { droppedRun } from "./stale-pass.ts"; import { keptAnswers, unlessTemporary } from "./kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseTrifecta, parseVerdict } from "./final-answer.ts";
 import { inert, mergeOrAsk, onChefAnswer, type ChefKitchen, proofAgain as failedProofsAgain, proofMaker, type ProofRun, capturesGate, sketchesDelivery, proofRefusals, changesSettings, saySettingsHold } from "../design/index.ts";
@@ -19,7 +19,8 @@ import { mainRunnerWait } from "../main-runner-wait/index.ts";
 import { sentBackLedger } from "../tokens/index.ts"; import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
- import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts"; import { bounded } from "./bounded.ts";
+import { scenarioKeeper } from "../scenarios/index.ts";
+ import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts";
 
 export type KitchenOptions = {
   repo: string; ticketsRepo?: string; base: string; clone: string; worktrees: string; state: string;
@@ -52,6 +53,7 @@ export function openKitchen(options: KitchenOptions) {
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now, steady = stationSteady(options);
   const settings = options.settings ?? (() => ({ reviews: [] }));
   const text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
+  const scenes = scenarioKeeper({ state: options.state, now, log, launch: async (ticket) => options.launch("pass", options.clone, false, JUDGE, text.scenarios({ ticket: await act.text(ticket) })) });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
   const maskSecrets = secretsMask(options.secrets ?? {}), mask = (raw: string) => maskCredentials(maskSecrets(raw)).texte;
@@ -296,6 +298,7 @@ export function openKitchen(options: KitchenOptions) {
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
     const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeState(sinceFile, since);
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
+    const writing = await scenes.turn(state.issues, running);
     const context = {
       places: options.places(),
       running: {
@@ -304,7 +307,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor") || steady.held(),
         publishing: [...publishing, ...heldIssues],
-        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, making.filter(fresh)),
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, making.filter(fresh), writing),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),

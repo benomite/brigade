@@ -5,11 +5,12 @@ import { ENGINES, engine, type Engine } from "../engine/index.ts";
 import { finalAnswer } from "./final-answer.ts";
 import type { RelayInstruction, RelayEnd } from "../relay/index.ts";
 export type Kind = "cook" | "pass" | "manager" | "supervisor";
-export type RunMeta = { kind: Kind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
+export type RunKind = Kind | "scenarios";
+export type RunMeta = { kind: RunKind; issue: number | null; pr: number | null; started: number; worktree: string | null; given?: number[]; engine?: string };
 export type Run = RunMeta & { name: string; dir: string };
 export type Finished = Run & { end: RelayEnd; result: string };
 const RELAY = join(import.meta.dirname, "..", "relay", "relay.ts");
-export const runName = (kind: Kind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
+export const runName = (kind: RunKind, issue: number | null) => (issue === null ? kind : `${kind}-${issue}`);
 const files = (dir: string) => ({ meta: join(dir, "meta.json"), relay: join(dir, "relay.json"), stream: join(dir, "stream.jsonl"), pid: join(dir, "agent.pid"), end: join(dir, "end.json") });
 function alive(dir: string, name: string): boolean {
   const pid = readJson<{ pid?: number } | null>(files(dir).relay, null)?.pid;

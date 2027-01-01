@@ -21,6 +21,7 @@ export function prompts(options: Prompts = { dir: DEFAULT_DIR }) {
     pass: (input: { issue: number; base: string; pr: number; ticket: string; description: string; captures?: string }) =>
       [role("pass", input), ownDocumentation(), ...design("pass", input), role("proof-tool"), ...(options.design?.() === "chef" ? ["# Les captures de cette livraison (vérifiées par la cuisine)", input.captures || NO_PROOF] : []), `# Le ticket de la PR #${input.pr}`, input.ticket, `# La description de la PR #${input.pr} (le compte rendu du cook)`, input.description].join("\n\n"),
     resumed: () => role("cook-resumed"),
+    scenarios: (input: { ticket: string }) => [role("scenarios"), "# Le ticket", input.ticket].join("\n\n"),
     manager: (input: { tickets: string[] }) => [role("manager"), ...design("manager"), "# Les prochains tickets", ...input.tickets].join("\n\n"),
     supervisor: (input: { issues: Issue[]; running: Run[]; now: number; main: string; parked: string[]; defects?: string; pulls?: string; prs?: PullRequest[]; notTaken?: ReadonlyMap<number, string>; proofs?: readonly number[]; passWaits?: readonly number[]; failing?: readonly string[]; refusedDefects?: readonly string[] }) =>
       [

@@ -1,4 +1,7 @@
 export {
+  bounded,
+} from "./bounded.ts";
+export {
   diskWatch,
   stationDisk,
   type DiskProbe,

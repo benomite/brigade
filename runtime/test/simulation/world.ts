@@ -179,6 +179,7 @@ export async function openWorld(): Promise<World> {
   function launcher(gen: { dead: boolean }) {
     return (kind: Kind, cwd: string, _write: boolean, _calibration: unknown, input: string) => {
       if (gen.dead) throw new Error("this kitchen was stopped");
+      if (input.includes("rédacteur de scénarios")) return { command: "/bin/sh", args: ["-c", "cat >/dev/null; echo '{\"type\":\"result\",\"result\":\"## a\"}'"], input, cwd, env, secrets: {} };
       const issue = kind === "cook" || kind === "pass" ? Number(/^# #(\d+) /m.exec(input)?.[1]) || null : null;
       const queued = queues[kind].shift();
       const id = ++seq;
