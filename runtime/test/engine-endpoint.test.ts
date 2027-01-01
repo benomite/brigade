@@ -39,6 +39,7 @@ test("a launch runs the Codex launcher on the endpoint's model and sends the key
     const { settings } = withKey(baseUrl);
     const launch = startAgent(endpoint, "codex", request(settings));
     assert.equal(launch.args[launch.args.indexOf("--model") + 1], "open-model");
+    assert.equal(launch.model, "open-model");
     assert.ok(launch.args.includes('model_provider="brigade-endpoint"'));
     assert.ok(launch.args.includes(`model_providers.brigade-endpoint={name="Model endpoint", base_url=${JSON.stringify(baseUrl)}, wire_api="responses", env_key="BRIGADE_ENDPOINT_API_KEY"}`));
     assert.ok(!launch.args.join(" ").includes("sk-endpoint-key"));

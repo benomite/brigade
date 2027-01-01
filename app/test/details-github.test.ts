@@ -36,6 +36,14 @@ describe("the engine that cooked a ticket (#5861)", () => {
     const none = await read(timeline);
     assert.ok(!("sans" in none) && none.engine === undefined && "history" in none);
   });
+
+  test("a label that names the model, `engine:<id>:<model>`, gives the engine and its model, a colon of the model included (#6734)", async () => {
+    const read = (life: unknown[]) => holdTheDetailsGitHub({ appeler: fake({ "/issues/7/timeline": life }).call, enPause: () => null }).lire("o/r", 7, null, key("a"));
+    const cooked = await read([label("labeled", "engine:codex", "2026-01-02T08:00:00Z"), label("labeled", "engine:endpoint:qwen2.5-coder:32b", "2026-01-03T08:00:00Z")]);
+    assert.deepEqual("engine" in cooked ? [cooked.engine, cooked.model] : [], ["endpoint", "qwen2.5-coder:32b"]);
+    const before = await read([label("labeled", "engine:endpoint:open-model", "2026-01-02T08:00:00Z"), label("labeled", "engine:codex", "2026-01-03T08:00:00Z")]);
+    assert.deepEqual("engine" in before ? [before.engine, before.model] : [], ["codex", undefined]);
+  });
 });
 
 describe("the details of a sheet (#5279)", () => {

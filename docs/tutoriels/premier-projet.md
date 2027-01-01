@@ -53,7 +53,7 @@ The pass waits for the pull request's CI, then reviews the diff. A red CI, a con
 
 A ticket waits for you, in **Parked** and counted in **TODO**, only when:
 
-- it was refused three times (`try:3`);
+- it was refused three times (`try:3`), unless its third refusal is the pass's on a green CI: then it is merged, and the pass's remarks stay on the ticket;
 - the manager needs a product or design choice from you;
 - its pull request touches a risk zone the project declares in `.brigade/kitchen.json`: approved by the pass, it waits for your merge.
 

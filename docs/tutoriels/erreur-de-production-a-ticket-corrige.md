@@ -42,7 +42,7 @@ Once the issue is accepted, this is Brigade's ordinary path:
 5. **The pass judges it**: it waits for the CI, then reviews the diff. A red CI or a refused review sends it back to a cook, with the reason on the issue.
 6. **The ticket is fixed**: a green delivery is merged by the kitchen, the issue closed, the card is in **Served**.
 
-A ticket refused three times waits for you in **Parked**, counted in **TODO**.
+A ticket refused three times waits for you in **Parked**, counted in **TODO**, unless its third refusal is the pass's on a green CI: then it is merged, and the pass's remarks stay on the issue.
 
 Brigade fixes what the issue lets a cook understand. It does not watch your production, deploy anything or confirm the error stopped: merging the fix is where it ends, and deploying it stays yours.
 

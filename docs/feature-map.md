@@ -91,7 +91,7 @@ The median and p75 time of a served ticket, and the time since a project was add
 A card opened: its details, its life as a line, its tokens by role (each role with its mark, color and tokens, next to the total), the conversation with the second.
 
 - Reach: click a card's title on the board.
-- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`, `projet-6579-jetons-par-role`, `projet-6579-jetons-sur-la-carte`
+- Screens: `espace-projet-feuille`, `espace-projet-feuille-echec`, `espace-projet-feuille-frise`, `espace-projet-feuille-moteur`, `espace-projet-feuille-endpoint`, `espace-projet-gestes`, `projet-5275-feuille`, `projet-5275-feuille-illisible`, `projet-6579-jetons-par-role`, `projet-6579-jetons-sur-la-carte`
 - Tests: `app/test/vue/components/card-opened.test.ts`, `app/test/details-github.test.ts`, `app/test/board/tokens-by-role.test.ts`
 
 ## Conversation with the second
@@ -140,8 +140,8 @@ Choose a direction among two or three sketches before the code is written.
 Who cooks a project: this computer, a station, nobody; stop, move, quota, engine.
 
 - Reach: a project, then `Stations`.
-- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `who-cooks-stations-of-the-account`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
-- Tests: `app/test/vue/stations`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
+- Screens: `stations-tab-ajoute`, `stations-tab-arret`, `stations-tab-cuit`, `stations-tab-deplacement`, `stations-tab-hors-ligne`, `stations-tab-ici-refuse`, `stations-tab-non-servi`, `stations-tab-personne`, `stations-tab-quota`, `choix-station-qui-cuit`, `who-cooks-stations-of-the-account`, `moteur-carte`, `moteur-carte-principal`, `moteur-carte-sans-secours`, `moteur-carte-listes`, `moteur-carte-secours`, `engine-card-endpoint`, `engine-card-endpoint-unset`, `stations-tab-moteur-publie`, `stations-tab-moteur-sans`, `cooks-box-hors-fichier`
+- Tests: `app/test/vue/stations`, `app/test/settings-of-the-station-endpoint.test.ts`, `app/test/engine-endpoint-try.test.ts`, `app/test/serve-here.test.ts`, `app/test/git-sign-in.test.ts`, `app/test/quota-github.test.ts`
 
 ## Move the kitchen
 
