@@ -53,7 +53,7 @@ export function openKitchen(options: KitchenOptions) {
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now, steady = stationSteady(options);
   const settings = options.settings ?? (() => ({ reviews: [] }));
   const text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
-  const scenes = scenarioKeeper({ state: options.state, now, log, launch: async (ticket) => options.launch("pass", options.clone, false, JUDGE, text.scenarios({ ticket: await act.text(ticket) })) });
+  const scenes = scenarioKeeper({ state: options.state, now, log, launch: async (ticket) => options.launch("scenarios", options.clone, false, JUDGE, text.scenarios({ ticket: await act.text(ticket) })) });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
   const maskSecrets = secretsMask(options.secrets ?? {}), mask = (raw: string) => maskCredentials(maskSecrets(raw)).texte;
@@ -298,7 +298,7 @@ export function openKitchen(options: KitchenOptions) {
     if (superseded()) return; const running = live(), held = running.filter(answers.held), heldIssues = held.map((run) => run.issue as number), waiting = settings() === null;
     const making = proving.making(); for (const n of making) since[n] ??= now(); for (const { number: n, labels } of state.issues) if (!labels.includes(LABELS.inPass)) delete since[n]; writeState(sinceFile, since);
     if (!waiting) for (const key of waited) if (/^(review|take) /.test(key)) waited.delete(key);
-    const writing = await scenes.turn(state.issues, running);
+    const writing = await scenes.turn(state.issues, listRuns(runs, log).running);
     const context = {
       places: options.places(),
       running: {

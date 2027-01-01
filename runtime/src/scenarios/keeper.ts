@@ -28,7 +28,6 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
     if (!/^## /m.test(scenarios)) return log(`#${ticket} its scenarios writer wrote no scenario: the pass judges without scenarios`);
     mkdirSync(dir, { recursive: true });
     writeFileSync(scenariosOf(ticket), `${scenarios}\n`);
-    log(`#${ticket} scenarios written`);
   };
 
   const sweep = (open: ReadonlySet<number>): void => {

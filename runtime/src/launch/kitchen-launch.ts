@@ -25,7 +25,8 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const temporary = place.probes.plateforme === LOCAL_PLATFORM ? null : resolve(place.env.TMPDIR || tmpdir());
   return {
     finished: (run) => place.switch?.observe(run.engine, readText(join(run.dir, "stream.jsonl"))),
-    launch: (kind, cwd, write, calibration, input, brigade, resume) => {
+    launch: (asked, cwd, write, calibration, input, brigade, resume) => {
+      const kind = asked === "scenarios" ? "pass" : asked;
       const chosen = place.switch?.choose(place.allowed?.()) ?? { engine: (place.engines ?? ENGINES)[0] as Engine, fallback: false, until: null };
       if ("blocked" in chosen) throw new Error(`no agent launched: ${chosen.blocked}`);
       if ("waitUntil" in chosen) throw new Error(`no agent launched: the engine's quota is used up until ${new Date(chosen.waitUntil).toISOString()} and no fallback engine is set`);

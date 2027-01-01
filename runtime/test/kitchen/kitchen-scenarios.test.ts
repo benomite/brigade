@@ -27,8 +27,8 @@ function world(writer: { reply?: string; gated?: boolean } = { reply: REPLY }) {
   return { root, fake, lines, launched, kitchen, file, gate, later: (ms: number) => void (offset += ms) };
 }
 
-const writers = (launched: Array<{ kind: Kind; input: string }>) => launched.filter((launch) => launch.input.includes("rédacteur de scénarios"));
-const passes = (launched: Array<{ kind: Kind; input: string }>) => launched.filter((launch) => launch.kind === "pass" && !writers([launch]).length);
+const writers = (launched: Array<{ kind: Kind; input: string }>) => launched.filter((launch) => launch.kind === "scenarios");
+const passes = (launched: Array<{ kind: Kind; input: string }>) => launched.filter((launch) => launch.kind === "pass");
 
 const filesUnder = (folder: string): string[] => readdirSync(folder).flatMap((name) => (name === ".git" ? [] : statSync(join(folder, name)).isDirectory() ? filesUnder(join(folder, name)) : [join(folder, name)]));
 
@@ -40,7 +40,7 @@ test("taking a ticket writes its scenarios in the kitchen state, and nothing of 
   assert.match(writer?.input ?? "", /it adds a feature/);
   await turnsUntil(() => w.fake.issues.get(issue)?.closed === true, w.kitchen.turn, 20);
   assert.equal(writers(w.launched).length, 1);
-  for (const launch of w.launched.filter((one) => !writers([one]).length)) assert.ok(!launch.input.includes(SENTINEL), launch.kind);
+  for (const launch of w.launched.filter((one) => one.kind !== "scenarios")) assert.ok(!launch.input.includes(SENTINEL), launch.kind);
   assert.ok(![...w.fake.issues.values()].some((one) => one.comments.some((comment) => comment.includes(SENTINEL))));
   assert.ok(!w.fake.prs.some((pr) => (pr.body ?? "").includes(SENTINEL)));
   const worktree = join(w.root, "wt");
