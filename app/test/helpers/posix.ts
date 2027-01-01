@@ -17,3 +17,5 @@ export const PACKAGES: string | false = UNDER_WINDOWS ? "the app's packages and 
 // Un lien vers un fichier absent : Windows doit savoir, en le créant, s'il mène à un fichier ou à
 // un dossier — sans cible, il en fait un lien de dossier, que l'app ne lit pas comme un fichier.
 export const LINKS: string | false = UNDER_WINDOWS ? "Windows creates a link to a missing target as a folder link, not a file link" : false;
+
+export const FILE_MODES: string | false = UNDER_WINDOWS ? "Windows has no POSIX file modes: a secret file is closed by its access list there (writeSecret)" : false;

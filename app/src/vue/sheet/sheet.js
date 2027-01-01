@@ -109,7 +109,7 @@ export function renderSheet(doc, m) {
   const rows = [...m.lignes];
   if (d !== undefined && !("sans" in d)) {
     if (d.epic !== undefined && !rows.some(([name]) => name === "epic")) rows.push(["epic", `#${d.epic}`]);
-    if (d.engine !== undefined && !rows.some(([name]) => name === WORDS.moteur)) rows.push([WORDS.moteur, nameOfRun(d.engine)]);
+    if (d.engine !== undefined && !rows.some(([name]) => name === WORDS.moteur)) rows.push([WORDS.moteur, d.model === undefined ? nameOfRun(d.engine) : `${nameOfRun(d.engine)} · ${d.model}`]);
     if (d.waitsFor !== undefined && d.waitsFor.length > 0 && !rows.some(([name]) => name === "waits for")) rows.push(waitsForRow(d.waitsFor));
   }
   const list = doc.createElement("dl");
