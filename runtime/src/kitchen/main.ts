@@ -12,11 +12,11 @@ import { WANTED_FILE, wantedProjects } from "../wanted/index.ts";
 import { readDoors } from "../station/index.ts";
 import { ghCli, deniedOn } from "../code-host/index.ts";
 import { capabilitiesOf, declaredTools, secretNames, serveTools } from "../tools/index.ts";
-import { secretsOf, openKitchen, projectTurns } from "./index.ts";
+import { secretsOf, openKitchen } from "./index.ts";
 import { watchSettings } from "../design/index.ts";
 import { stationId, projectLock } from "../lock/index.ts";
 import { stationRule } from "../stations/index.ts";
-import { projectTurn } from "../project-turn/index.ts";
+import { projectTurn, projectTurns } from "../project-turn/index.ts";
 import { tokensCommand } from "../token-report/index.ts";
 
 maskConsole();

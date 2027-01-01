@@ -15,6 +15,7 @@ export type Issue = {
   zones?: string[];
   tools?: string[];
   closing?: boolean;
+  bodyDigest?: string;
 };
 
 export type PullRequest = {

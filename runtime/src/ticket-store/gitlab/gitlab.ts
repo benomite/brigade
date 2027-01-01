@@ -5,6 +5,7 @@ import { isClosing, dependsOn, ACCEPTED, trustedIssue } from "../../shared/index
 import { toolsOf } from "../../tools/index.ts";
 import { zonesOf } from "../../epics/index.ts";
 import type { TicketStore } from "../store.ts";
+import { bodyDigest } from "../body-digest.ts";
 
 export const DEVELOPER = 30, NOT_PLANNED = "not-planned";
 type Raw = { iid: number; title: string; description: string | null; state: string; created_at: string; labels: string[]; author?: { id: number; username: string; bot?: boolean } | null; user_notes_count?: number; updated_at?: string };
@@ -44,7 +45,7 @@ export function gitlabTicketStore(gl: Gl, repo: string, host: HostReader = async
       for (const raw of await listed({ state: "opened", order_by: "created_at", sort: "asc" })) {
         const body = raw.description ?? "";
         const said = raw.labels.includes("epic") ? (await notes(raw.iid).catch(() => [])).find((one) => SPLIT.test(one.body)) : undefined;
-        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, saidAt: Date.parse(raw.updated_at ?? "") || undefined, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, zones: zonesOf(body), dependsOn: dependsOn(body) });
+        issues.push({ number: raw.iid, title: raw.title, labels: raw.labels, author: raw.author?.username, comments: raw.user_notes_count, saidAt: Date.parse(raw.updated_at ?? "") || undefined, trusted: await trustOf(raw, members), split: said === undefined && !epicBranches.includes(raw.iid) ? undefined : true, children: said === undefined ? undefined : [...said.body.matchAll(/#(\d+)/g)].map((match) => Number(match[1])), closing: isClosing({ title: raw.title, body }) || undefined, bodyDigest: bodyDigest(raw.title, body), epic: Number(/^Epic: #(\d+)/m.exec(body)?.[1]) || undefined, tools: toolsOf(body).length > 0 ? toolsOf(body) : undefined, zones: zonesOf(body), dependsOn: dependsOn(body) });
       }
       return { issues, prs, epicBranches, viewer: (await gl.user()).username };
     },

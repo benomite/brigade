@@ -1,9 +1,7 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import type { Role as EngineRole } from "../engine/index.ts";
 import { isClosing, TOKEN_ROLES } from "../shared/index.ts";
 
-const ROLES = TOKEN_ROLES satisfies readonly EngineRole[];
 type Role = (typeof TOKEN_ROLES)[number];
 type TokenRecord = {
   run: string;
@@ -37,7 +35,7 @@ function recordTokens(file: string, record: TokenRecord): void {
 }
 
 function tokensByRole(records: readonly TokenRecord[]): Record<Role, number> {
-  const split = Object.fromEntries(ROLES.map((role) => [role, 0])) as Record<Role, number>;
+  const split = Object.fromEntries(TOKEN_ROLES.map((role) => [role, 0])) as Record<Role, number>;
   for (const record of records) split[record.role] += record.tokens;
   return split;
 }
@@ -64,13 +62,13 @@ function totalOfProject(station: string, project: string) {
 export const tokenSplits = { records: ledgerOf, of: splitTokens, byTicket: splitsByTicket, ofProject: totalOfProject };
 
 export type Ticket = { labels: string[]; title?: string; body?: string };
-type Ran = { started: number; name: string; kind: Exclude<Role, "closer">; issue: number | null; dir: string };
+type Ran = { started: number; name: string; kind: Exclude<Role, "closer"> | "scenarios"; issue: number | null; dir: string };
 type Engine = { id: string; readQuota: (stream: string) => number };
 
 export function recordRunTokens(state: string, run: Ran, ticket: Ticket | undefined, engine: Engine): number {
   const stream = join(run.dir, "stream.jsonl");
   const tokens = existsSync(stream) ? engine.readQuota(readFileSync(stream, "utf8")) : 0;
-  const role = run.kind === "cook" && ticket !== undefined && isClosing(ticket) ? "closer" : run.kind;
+  const role = run.kind === "cook" && ticket !== undefined && isClosing(ticket) ? "closer" : run.kind === "scenarios" ? "pass" : run.kind;
   recordTokens(tokenLedgerFile(state), { run: `${run.started}-${run.name}`, at: Date.now(), role, issue: run.issue, engine: engine.id, tokens });
   return tokens;
 }

@@ -1,6 +1,6 @@
 import type { Gh } from "../../code-host/index.ts";
 import { imagesOf, visible, decided, type KitchenSettings, LABELS } from "../../shared/index.ts";
-import { bounded } from "../../kitchen/index.ts";
+import { bounded } from "../../supervision/index.ts";
 import { runtimeVersion } from "../../update/index.ts";
 import { githubTicketStore, saidSince } from "./github.ts";
 

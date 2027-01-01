@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { afterAwake, awakeSince, SLEPT_MS, station, stationPauses } from "../src/supervision/station-pause.ts";
-import { projectTurns, TURN_LIMIT_MS } from "../src/kitchen/project-turns.ts";
+import { projectTurns, TURN_LIMIT_MS } from "../src/project-turn/project-turns.ts";
 
 const MINUTE = 60_000, at = (ms: number) => new Date(ms).toISOString();
 
