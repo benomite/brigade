@@ -16,8 +16,9 @@ export function launcherOf(place: LaunchPlace): { launch: KitchenOptions["launch
   const now = place.switch?.choose();
   const candidates = now !== undefined && "engine" in now ? [now.engine] : (place.engines ?? [ENGINES[0] as Engine]);
   for (const engine of candidates) {
-    const missing = missingSafeguard(stationed(engine)), enclosure = enclosureOf(engine);
+    const missing = missingSafeguard(stationed(engine));
     if (missing !== null) return { refused: `no agent launched: ${missing}` };
+    const enclosure = enclosureOf(engine);
     if ("refused" in enclosure) return enclosure;
   }
   return {
