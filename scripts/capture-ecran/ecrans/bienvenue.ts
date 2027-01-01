@@ -1,5 +1,5 @@
-// The welcome of the first opening (#5594): no project yet, Claude logged out. Each prerequisite with its state, and the
-// `Log in to Claude` button on the missing one.
+// The welcome of the first opening (#5594): no project yet, no engine ready. Each prerequisite with its state, then every engine
+// this computer offers with its gesture: any one of them ready lets the newcomer go on (#6739).
 import type { Prerequisites } from "../../../app/src/vue/bridge.d.ts";
 import { configuration, demarrage, type Ecran, MAINTENANT } from "./commun.ts";
 
@@ -8,12 +8,18 @@ const PREREQUIS: Prerequisites = {
   items: [
     { id: "git", name: "Git", state: "ready" },
     { id: "gh", name: "GitHub", state: "ready", login: "chef" },
-    { id: "claude", name: "Claude Code", state: "signed-out", action: { kind: "app", id: "claude-login", label: "Log in to Claude" } },
   ],
+  engines: [
+    { id: "claude-subscription", name: "Claude (subscription)", state: "signed-out", action: { kind: "app", id: "claude-login", label: "Log in to Claude" } },
+    { id: "claude-api-key", name: "Claude (API key)", state: "not-set", action: { kind: "words", words: "Put an Anthropic API key in a file only you can read, then open Brigade with BRIGADE_ANTHROPIC_API_KEY_FILE naming that file." } },
+    { id: "codex", name: "Codex", state: "missing", action: { kind: "words", words: "Install the Codex CLI (npm install -g @openai/codex)." } },
+    { id: "endpoint", name: "Model endpoint", state: "not-set", action: { kind: "endpoint" } },
+  ],
+  engine: "claude-subscription",
 };
 
 export const ecran: Ecran = {
-  dit: "The welcome of the first opening: no project yet, the prerequisites with their state, and `Log in to Claude` on the missing one (#5594)",
+  dit: "The welcome of the first opening: no project yet, the prerequisites with their state, then every engine this computer offers, each with its gesture (#5594, #6739)",
   largeur: 1440,
   hauteur: 900,
   etapes: [],
