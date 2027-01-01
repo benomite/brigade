@@ -114,7 +114,7 @@ export function openKitchen(options: KitchenOptions) {
     }
     const done = parseDone(run.result);
     if (read.ahead === 0 && done !== null) {
-      if (options.quotaWait?.() != null) return (waited.add(run.name), "wait");
+      if (options.quotaWait?.() != null || scenes.writing(issue.number)) return (waited.add(run.name), "wait");
       const proof = mask(done).trim(), ticket = await act.text(issue.number);
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);

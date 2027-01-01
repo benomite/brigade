@@ -14,9 +14,11 @@ const SENTINEL = "SCENARIO-SENTINEL-6736";
 const WRITER = `  *"rédacteur de scénarios"*) while [ -n "$SCENARIO_GATE" ] && [ ! -f "$SCENARIO_GATE" ]; do sleep 0.05; done; [ -n "$SCENARIO_REPLY" ] || exit 1; printf '%s\\n' "{\\"type\\":\\"result\\",\\"result\\":\\"$SCENARIO_REPLY\\"}" ;;\n  *"Tu es le **pass**"*"scénarios cachés"*) printf '%s\\n' '{"type":"result","result":"fine\\nSCENARIO 1: held\\nVERDICT: merge"}' ;;\n`;
 const REPLY = `## ${SENTINEL}\\nCritère : a\\nSituation : b\\nAttendu : c`;
 
-function world(writer: { reply?: string; gated?: boolean } = { reply: REPLY }) {
+const COOK_DONE = `  *"Tu es un **cook**"*) echo '{"type":"result","result":"DONE: the feature is already there, see README"}' ;;\n`;
+
+function world(writer: { reply?: string; gated?: boolean; cookDone?: boolean } = { reply: REPLY }) {
   const { root, clone, agent } = origin();
-  writeFileSync(agent, AGENT.replace('case "$input" in\n', `case "$input" in\n${WRITER}`), { mode: 0o755 });
+  writeFileSync(agent, AGENT.replace('case "$input" in\n', `case "$input" in\n${writer.cookDone === true ? COOK_DONE : ""}${WRITER}`), { mode: 0o755 });
   const gate = join(root, "scenario-gate"), fake = fakeGh(), lines: string[] = [], launched: Array<{ kind: Kind; input: string }> = [];
   const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k", SCENARIO_REPLY: writer.reply ?? "", ...(writer.gated === true ? { SCENARIO_GATE: gate } : {}) };
   let offset = 0;
@@ -115,4 +117,15 @@ test("a writer that timed out never keeps the next writer of its ticket from wri
   await turnsUntil(() => existsSync(join(state, "scenarios", "7.md")), async () => void (await keeper.turn(ticket("second"))), 20).catch((error: Error) => assert.fail(`${error.message}\n${lines.join("\n")}`));
   assert.match(readFileSync(join(state, "scenarios", "7.md"), "utf8"), new RegExp(`^## ${SENTINEL}`));
   assert.equal(lines.filter((line) => line.includes("timed out")).length, 1, lines.join("\n"));
+});
+
+test("a cook's DONE proof waits for the ticket's writer, and the pass then judges on the scenarios its prompt carried, never refused for lines of scenarios it was not given", async () => {
+  const w = world({ reply: REPLY, gated: true, cookDone: true }), issue = w.fake.add("Add a feature", ["fire"]);
+  await turnsUntil(() => w.launched.some((launch) => launch.kind === "cook"), w.kitchen.turn, 20);
+  for (let i = 0; i < 6; i++) await w.kitchen.turn();
+  assert.equal(passes(w.launched).length, 0, w.lines.join("\n"));
+  writeFileSync(w.gate, "");
+  await turnsUntil(() => w.fake.issues.get(issue)?.closed === true, w.kitchen.turn, 20);
+  assert.match(passes(w.launched)[0]?.input ?? "", new RegExp(SENTINEL));
+  assert.ok(!(w.fake.issues.get(issue)?.comments ?? []).some((comment) => comment.includes("leaves out the line of scenario")));
 });

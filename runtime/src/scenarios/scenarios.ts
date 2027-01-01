@@ -22,7 +22,14 @@ function judgedOnScenarios(verdict: Verdict | null, scenarios: string, answer: s
   return verdict;
 }
 
-export const scenariosOf = (state: string) => ({
-  read: (ticket: number): string => readScenarios(state, ticket),
-  judge: (run: { issue: number | null; result: string }, verdict: Verdict | null): Verdict | null => judgedOnScenarios(verdict, run.issue === null ? "" : readScenarios(state, run.issue), run.result),
-});
+export const scenariosOf = (state: string) => {
+  const carried = new Map<number, string>();
+  return {
+    read: (ticket: number): string => {
+      const scenarios = readScenarios(state, ticket);
+      carried.set(ticket, scenarios);
+      return scenarios;
+    },
+    judge: (run: { issue: number | null; result: string }, verdict: Verdict | null): Verdict | null => judgedOnScenarios(verdict, carried.get(run.issue as number) ?? "", run.result),
+  };
+};
