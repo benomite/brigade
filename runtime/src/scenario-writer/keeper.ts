@@ -1,6 +1,6 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { engineOfRun, forget, listRuns, startRun, stopRun, type Finished, type Launch, type Run } from "../kitchen/index.ts";
+import { engineOfRun, forget, listRuns, startRun, stopRun, type Finished, type Launch } from "../kitchen/index.ts";
 import { LABELS, readText } from "../shared/index.ts";
 import { recordRunTokens } from "../tokens/index.ts";
 
@@ -15,12 +15,8 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
   const told = new Set<string>();
   const tell = (line: string) => told.has(line) || (told.add(line), log(line));
 
-  const wanted = (issue: Served, cooking: ReadonlySet<number>): boolean => {
-    const before = readText(sourceOf(issue.number), null);
-    if (!issue.trusted || before === (issue.bodyDigest ?? "")) return false;
-    const taken = issue.labels.includes(LABELS.taken);
-    return before === null ? taken && cooking.has(issue.number) : taken || issue.labels.includes(LABELS.inPass);
-  };
+  const wanted = (issue: Served): boolean =>
+    issue.trusted && readText(sourceOf(issue.number), null) !== (issue.bodyDigest ?? "") && (issue.labels.includes(LABELS.taken) || issue.labels.includes(LABELS.inPass));
 
   const timedOut = (ticket: number) => `#${ticket} its scenarios writer timed out after ${WRITER_TIMEOUT_MS / 60_000} min: the pass judges without scenarios`;
 
@@ -45,7 +41,7 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
   };
 
   return {
-    async turn(issues: readonly Served[], running: readonly Run[]): Promise<number[]> {
+    async turn(issues: readonly Served[]): Promise<number[]> {
       try {
         const writing = listRuns(runs, log);
         for (const run of writing.finished) (ended(run), recordRunTokens(state, run, undefined, engineOfRun(run.engine)), forget(run));
@@ -54,8 +50,7 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
         const expired = writing.running.filter((run) => now() - run.started >= WRITER_TIMEOUT_MS);
         for (const run of expired) (stopRun(run), tell(timedOut(run.issue as number)));
         const busy = writing.running.filter((run) => !expired.includes(run));
-        const cooking = new Set(running.filter((run) => run.kind === "cook").map((run) => run.issue as number));
-        const starting = issues.filter((issue) => wanted(issue, cooking) && !writing.running.some((run) => run.issue === issue.number));
+        const starting = issues.filter((issue) => wanted(issue) && !writing.running.some((run) => run.issue === issue.number));
         for (const issue of starting) await begin(issue.number, issue.bodyDigest ?? "");
         return busy.map((run) => run.issue as number).concat(starting.map((issue) => issue.number));
       } catch (error) {
