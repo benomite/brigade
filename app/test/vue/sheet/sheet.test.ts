@@ -90,6 +90,12 @@ describe("the ticket sheet", () => {
     assert.equal(sheet.hidden, false);
   });
 
+  test("a delivery cooked on a model endpoint names the engine and its model (#6734)", async () => {
+    const engineRow = (sheet: Fake) => sheet.dessous("dl")[0]?.children.map((row) => row.children.map(({ textContent }) => textContent)).find(([name]) => name === "engine");
+    const { sheet } = await open(async () => ({ ...DETAILS, engine: "endpoint", model: "open-model" }));
+    assert.deepEqual(engineRow(sheet), ["engine", "Model endpoint · open-model"]);
+  });
+
   test("the history is the ticket's life on one line, a stretch per dated fact, its last step said (#4045)", async () => {
     const { sheet } = await open(async () => DETAILS);
     const line = sheet.dessous("div").find(({ className }) => className === "frise") ?? assert.fail("no timeline");

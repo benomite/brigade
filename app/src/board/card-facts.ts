@@ -42,6 +42,7 @@ function tagsOf(card: BoardCard, column: BoardColumn["key"], median: number | nu
     ...(card.pr === null || card.lines === undefined ? [] : [{ text: `+${card.lines.added} −${card.lines.removed}` }]),
     ...(card.tries >= 2 ? [{ text: "last try · 3 of 3", yellow: true as const }] : card.tries === 1 ? [{ text: "try 2 of 3" }] : []),
     ...(card.tokens === undefined ? [] : [{ text: tokensTag(card.tokens) }]),
+    ...(card.cookedOn === undefined ? [] : [{ text: `cooked on ${card.cookedOn}` }]),
     ...(card.waiting !== undefined ? (card.priority === undefined ? [] : [{ text: `prio ${card.priority} when back` }]) : card.urgent === true ? [{ text: "urgent" }] : []),
     ...(slow ? [{ text: "longer than usual", yellow: true as const }] : []),
   ];
