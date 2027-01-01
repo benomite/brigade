@@ -4,12 +4,15 @@
 // là où la station le calcule. Le fichier est relu à chaque lecture : ce qui est écrit se montre au rechargement.
 // Le moteur de ses agents : `engine` et `fallbackEngine` aux valeurs de `ENGINES` du runtime (le second, autre que le premier,
 // prend le relais quand le quota du premier est épuisé). Un moteur qui ne tourne pas n'est plus un choix : la prochaine écriture le retire.
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join, posix, win32 } from "node:path";
 import { CODEX_SHOWN, ENDPOINT_SHOWN, ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
+import { hostOfBaseUrl, readEndpoint, trimmedText } from "../../runtime/src/shared/endpoint-settings.ts";
 import { versionOf } from "./engine/codex.ts";
+import { tryTheEndpoint, type EndpointTried, type TryAnswer } from "./engine/endpoint.ts";
 import { isOneMac } from "./platform.ts";
 import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
+import { writeOwnerOnly } from "./owner-only-file.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
 export const ENGINES: readonly string[] = ENGINES_SHOWN.map((one) => one.id);
@@ -52,11 +55,26 @@ export function rejectsWhatLacks(change: Change, lacks: (id: string) => string |
 }
 
 export type SettingsShown = Settings & { engines: { id: string; name: string; lacks?: string }[]; cooking?: { id: string; fallback: boolean; until: number | null } };
-export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: string; fallbackEngine: string | null };
+export type EndpointShown = { baseUrl: string; host: string; model: string; key: boolean };
+export type Settings = { clones: string; worktrees: string; bac: "on" | "off"; hotes: { hote: string; origine: string; ajoute: boolean }[]; engine: string; fallbackEngine: string | null; endpoint: EndpointShown | null };
+export type EndpointChange = { baseUrl: string; model: string; key?: string };
 // `fallbackEngine: null` removes the fallback.
-export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null };
+export type Change = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: string | null; endpoint?: EndpointChange };
 export type Refusal = { refus: string; detail?: string };
-type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown };
+type Guards = { clones?: string; worktrees?: string; hotes?: string[]; engine?: string; fallbackEngine?: unknown; endpoint?: { baseUrl?: unknown; model?: unknown; keyFile?: unknown } };
+
+const ENDPOINT_KEY_FILE = "endpoint-key";
+function endpointShown(file: string): EndpointShown | null {
+  const reading = readEndpoint(file);
+  return "endpoint" in reading ? { baseUrl: reading.endpoint.baseUrl, host: reading.endpoint.host, model: reading.endpoint.model, key: reading.endpoint.key !== null } : null;
+}
+function askedEndpoint(file: string, change: EndpointChange): EndpointTried | Refusal {
+  const baseUrl = trimmedText(change.baseUrl), host = baseUrl === null ? null : hostOfBaseUrl(baseUrl), model = trimmedText(change.model);
+  if (baseUrl === null || host === null) return { refus: "nothing was saved: the address must be an http(s) URL", detail: `“${String(change.baseUrl)}” is not one` };
+  if (model === null) return { refus: "nothing was saved: the model endpoint needs the name of its model" };
+  const saved = readEndpoint(file);
+  return { baseUrl, model, key: trimmedText(change.key) ?? ("endpoint" in saved && saved.endpoint.host === host ? saved.endpoint.key : null) };
+}
 
 // `engines` is the registry; the tests pass a longer one.
 const isOneEngine = (value: unknown, engines: readonly string[]): value is string => typeof value === "string" && engines.includes(value);
@@ -103,6 +121,7 @@ export function readSettingsOfTheStation(file: string, computed: { clone: string
     // Ce sur quoi les agents tournent : un moteur qui tourne, quoi que garde un ancien fichier.
     engine: mainOf(guards, engines) as string,
     fallbackEngine: fallbackOf(guards, engines) as string | null,
+    endpoint: endpointShown(file),
   };
 }
 
@@ -136,17 +155,35 @@ export function writeSettingsOfTheStation(file: string, change: Change, engines:
   // Choosing the saved fallback as the engine swaps them: the previous main engine becomes the fallback.
   const fallback = change.fallbackEngine === undefined ? (saved === main && change.engine !== undefined ? mainOf(guards, engines) : saved) : change.fallbackEngine;
   if (fallback === main) return { refus: "nothing was changed: the fallback is the main engine", detail: `“${main}” cannot be its own fallback` };
+  const endpoint = change.endpoint === undefined ? null : askedEndpoint(file, change.endpoint);
+  if (endpoint !== null && "refus" in endpoint) return endpoint;
+  if ([change.engine, change.fallbackEngine].includes(ENDPOINT_SHOWN.id) && endpoint === null && endpointShown(file) === null) return { refus: "nothing was changed: the model endpoint has no address and model yet", detail: "give them, then try and save" };
   const keepMain = change.engine !== undefined || isOneEngine(guards.engine, engines);
   delete guards.engine;
   delete guards.fallbackEngine;
   if (keepMain) guards.engine = main;
   if (fallback !== null) guards.fallbackEngine = fallback;
+  const keyFile = join(dirname(file), ENDPOINT_KEY_FILE);
   try {
     mkdirSync(dirname(file), { recursive: true });
+    if (endpoint !== null) {
+      if (endpoint.key === null) rmSync(keyFile, { force: true });
+      else writeOwnerOnly(keyFile, endpoint.key);
+      guards.endpoint = { baseUrl: endpoint.baseUrl, model: endpoint.model, ...(endpoint.key === null ? {} : { keyFile }) };
+    }
     writeFileSync(`${file}.tmp`, JSON.stringify(guards, null, 2));
     renameSync(`${file}.tmp`, file);
   } catch (error) {
     return { refus: "nothing was changed", detail: error instanceof Error ? error.message : String(error) };
   }
   return { fait: "saved on this computer" };
+}
+
+export async function tryThenWrite(file: string, change: Change, tryOne: (tried: EndpointTried) => Promise<TryAnswer> = tryTheEndpoint): Promise<{ fait: string } | Refusal> {
+  const asked = change.endpoint === undefined ? undefined : askedEndpoint(file, change.endpoint);
+  if (asked === undefined || "refus" in asked) return asked ?? writeSettingsOfTheStation(file, change);
+  const answer = await tryOne(asked);
+  if (!answer.answers) return { refus: `nothing was saved: ${answer.line}` };
+  const done = writeSettingsOfTheStation(file, change);
+  return "refus" in done ? done : { fait: `${answer.line} · ${done.fait}` };
 }

@@ -12,7 +12,7 @@
 .reglage > .valeur strong { font-weight: 600; }
 .reglage[data-retrait] > .valeur strong { font-weight: 400; color: var(--text-muted); }
 .reglage > .valeur small { font-size: var(--taille-corps); color: var(--text-muted); }
-.reglage > .champ :is(input[type="text"], input[type="number"], input:not([type]), select, textarea) {
+.reglage > .champ :is(input[type="text"], input[type="password"], input[type="number"], input:not([type]), select, textarea) {
   padding: var(--pas-1) var(--pas-2);
   font-size: var(--taille-corps);
   color: var(--text);
@@ -20,7 +20,7 @@
   border: 1px solid var(--line-control);
   border-radius: var(--rayon-bouton);
 }
-.reglage > .champ input[type="text"] { width: 100%; max-width: 320px; }
+.reglage > .champ :is(input[type="text"], input[type="password"]) { width: 100%; max-width: 320px; }
 .reglage > .champ textarea { width: 100%; max-width: 420px; resize: vertical; }
 .reglage > .champ :is(input, textarea)::placeholder { color: var(--text-muted); font-family: var(--police-interface); }
 .reglage > .champ .action > button { white-space: nowrap; }

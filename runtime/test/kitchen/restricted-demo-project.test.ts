@@ -118,4 +118,5 @@ test("a ticket of the declared project is cooked from the rail to a merge on the
   assert.ok(host.called.some((call) => call.startsWith("PUT /projects/demo%2Fclib/merge_requests/1/merge")));
   assert.deepEqual([allowed.inService()?.servis, allowed.inService()?.engine?.id, allowed.claudeLaunches()], [["demo"], "endpoint", 0]);
   assert.ok(model.roles.includes("cook") && model.roles.includes("pass"), `the model endpoint was called by ${model.roles.join(", ")}`);
+  assert.ok(issue.labels.includes("engine:endpoint:open-model"), `the ticket names the model that cooked it: ${issue.labels.join(", ")}`);
 });

@@ -1,15 +1,15 @@
 // The chef's GitLab token reaches the station's host through a file only the user can read (`gitlab-token` in the station's
 // directory), read by the host at its start: the launchd plist names no secret. After a GitLab sign-in the host is stopped and started again.
-import { chmodSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { stopTheHostOfTheStation } from "./replacement.ts";
+import { writeOwnerOnly } from "../owner-only-file.ts";
 import { holdingOfTheStation } from "../workstation/station.ts";
 
 export const TOKEN_FILE = "gitlab-token";
 export function keepTheTokenForTheHost(root: string, token: string): void {
   mkdirSync(root, { recursive: true });
-  writeFileSync(join(root, TOKEN_FILE), `${token}\n`, { mode: 0o600 });
-  chmodSync(join(root, TOKEN_FILE), 0o600);
+  writeOwnerOnly(join(root, TOKEN_FILE), `${token}\n`);
 }
 export function readTheTokenForTheHost(root: string): string | null {
   try {

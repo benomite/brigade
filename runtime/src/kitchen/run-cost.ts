@@ -15,7 +15,8 @@ export const tokensOfLabel = (label: string): number => {
 
 const ENGINE = /^engine:/;
 async function writeEngine(run: Finished, labels: readonly string[], act: Act): Promise<void> {
-  const next = `engine:${run.engine}`;
+  const named = `engine:${run.engine}${run.model ? `:${run.model}` : ""}`;
+  const next = named.slice(0, 50);
   const old = labels.filter((label) => ENGINE.test(label) && label !== next);
   if (labels.includes(next) && old.length === 0) return;
   await act.labels(run.issue as number, [next], old);

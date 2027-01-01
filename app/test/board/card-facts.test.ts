@@ -133,3 +133,11 @@ test("a fire card the kitchen skips for its author says so; the publication aler
   assert.deepEqual(by[1]?.facts?.[0], { text: "not taken: author not trusted", yellow: true });
   assert.deepEqual([2, 3, 4, 5, 6].map((n) => by[n]?.untrusted), [undefined, undefined, undefined, undefined, undefined]);
 });
+
+test("a card cooked on a named model says so in its tags, from its `engine:<id>:<model>` label; an engine label with no model adds none (#6734)", () => {
+  const by = cards(issue(1, ["fire", "taken", "in-pass", "engine:endpoint:open-model"]), issue(2, ["fire", "taken", "in-pass", "engine:codex"]));
+  const tags = (ticket: number) => withFacts([column("pass", by[ticket] as BoardCard)], new Set())[0]?.cards[0]?.facts?.map(({ text }) => text) ?? [];
+  assert.equal(by[1]?.cookedOn, "open-model");
+  assert.ok(tags(1).includes("cooked on open-model"), tags(1).join(", "));
+  assert.ok(!tags(2).some((text) => text.startsWith("cooked on")), tags(2).join(", "));
+});
