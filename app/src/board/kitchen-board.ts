@@ -22,7 +22,7 @@ const { ready: FIRE, taken: TAKEN, inPass: IN_PASS, parked: PARKED, parkedChef: 
 // The old process's waiting labels, which the kitchen still reads as parked (decide.ts, `LEGACY_PARKED`).
 const LEGACY_PARKED = ["waiting", "chef-todo", "blocked-on-human"];
 export type BoardColumnKey = "backlog" | "ready" | "cooking" | "pass" | "parked" | "served";
-export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; byRole?: TokensByRole; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; takeFailed?: string; priority?: number; waiting?: Waiting; untrusted?: true };
+export type BoardCard = { ticket: number; title: string; url: string; tries: number; tokens?: number; byRole?: TokensByRole; pr: { number: number; url: string } | null; forTheChef?: true; waitsFor?: number[]; durationMs?: number; lines?: { added: number; removed: number }; epic?: number; notReleased?: true; mergedAt?: number; size?: "large" | "medium" | "small"; action?: CardAction; urgent?: true; fact?: { text: string; yellow?: true }; facts?: CardTag[]; summary?: string; kind?: CardKind; plan?: PlanStep[]; takeFailed?: string; priority?: number; waiting?: Waiting; untrusted?: true; cookedOn?: string };
 // `takeFailed`: why the last take of a Ready card failed, in the kitchen's words. `waiting`: a card parked for someone other than the chef — who, for what, until when (card-waiting.ts); `priority`, its `prio:N`,
 // which then says only where it goes when it comes back. What a Backlog card is, from its labels: an idea kept for later (`idea`), a
 // bug (`bug`, `fix`), a product need (`product`, `feature`), an information ticket (`information`, `info`). Any other Backlog card is
@@ -81,6 +81,8 @@ export const tokensOf = (labels: readonly string[]): number | undefined => {
   const found = labels.flatMap((label) => { const m = /^spent:(\d+(?:\.\d)?)([km])$/.exec(label); return m === null ? [] : [Math.round(Number(m[1]) * (m[2] === "m" ? 1_000_000 : 1000))]; });
   return found.length === 0 ? undefined : Math.max(...found);
 };
+const ENGINE_LABEL = /^engine:([^:]+)(?::(.+))?$/;
+export const engineOfLabels = (labels: readonly string[]) => labels.map((label) => ENGINE_LABEL.exec(label)).findLast((found) => found !== null)?.slice(1) as [engine: string, model?: string] | undefined;
 const parked = (labels: readonly string[]) => labels.some((label) => label === PARKED || label.startsWith(`${PARKED}:`) || LEGACY_PARKED.includes(label));
 
 // The column of an open issue, from its labels alone. A parked ticket is parked whatever else it carries; then the furthest
@@ -240,6 +242,7 @@ export function boardOf({ issues, openPrs, closedPrs, now, closedChildren = new 
       url: text(issue.html_url),
       tries: triesOf(labels),
       ...(tokensOf(labels) === undefined ? {} : { tokens: tokensOf(labels) as number }),
+      ...(engineOfLabels(labels)?.[1] === undefined ? {} : { cookedOn: engineOfLabels(labels)?.[1] as string }),
       pr: prOf.get(ticket) ?? null,
       ...(epic === null || epic === ticket ? {} : { epic }),
       ...(labels.includes(LABEL_PARKED_CHEF) ? { forTheChef: true as const } : {}),
@@ -362,6 +365,7 @@ export const CARD_READERS: { [K in keyof Required<BoardCard>]: (value: unknown) 
   byRole: (v) => (typeof v === "object" && v !== null && TOKEN_ROLES.every((role) => typeof (v as Record<string, unknown>)[role] === "number") ? parseRoles(v as Record<string, unknown>) : undefined),
   forTheChef: (v) => (v === true ? true : undefined),
   untrusted: (v) => (v === true ? true : undefined),
+  cookedOn: (v) => (typeof v === "string" ? v : undefined),
   waitsFor: (v) => (Array.isArray(v) && v.length > 0 && v.every((n) => typeof n === "number") ? (v as number[]) : undefined),
   durationMs: (v) => (typeof v === "number" ? v : undefined),
   lines: (v) => { const one = object(v); return typeof one?.added === "number" && typeof one.removed === "number" ? { added: one.added, removed: one.removed } : undefined; },

@@ -73,6 +73,16 @@ test("a cook's engine is written on its ticket as `engine:<id>`, replacing anoth
   assert.deepEqual(calls.map(([, add]) => add), [["spent:60k"], ["spent:60k"]]);
 });
 
+test("a cook run on a named model writes it in its engine label, `engine:<id>:<model>`, cut to GitHub's 50 characters (#6734)", async () => {
+  const dir = mkdtempSync(join(tmpdir(), "cost-model-"));
+  const calls: Array<[number, string[], string[]]> = [];
+  const act = { labels: async (issue: number, add: string[], remove: string[] = []) => { calls.push([issue, add, remove]); } };
+  writeFileSync(join(dir, "stream.jsonl"), "");
+  await recordCost({ issue: 7, dir, kind: "cook", engine: "endpoint", model: "qwen2.5-coder:32b" } as Finished, ticket(["engine:claude-subscription"]), act, ledger, () => {});
+  await recordCost({ issue: 8, dir, kind: "cook", engine: "endpoint", model: "organisation/a-very-long-model-name-for-the-label" } as Finished, ticket([]), act, ledger, () => {});
+  assert.deepEqual(calls, [[7, ["engine:endpoint:qwen2.5-coder:32b"], ["engine:claude-subscription"]], [8, ["engine:endpoint:organisation/a-very-long-model-nam"], []]]);
+});
+
 test("every finished run is recorded once, by role, ticket and engine; the command prints a ticket's tokens by role, summing what the engine counted, and the label keeps the total", async () => {
   const station = mkdtempSync(join(tmpdir(), "tokens-"));
   const state = join(station, "kitchen", "demo");
