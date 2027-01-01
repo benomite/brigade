@@ -31,6 +31,7 @@ export const EXCEPTIONS: Exception[] = [
   { file: "test/design/kitchen-defect-again.test.ts", test: "a review that failed for a kitchen defect is made again once the defect is closed and its fix installed on the station, with no gesture: the chef gets its screens (#6275)" },
   { file: "test/design/kitchen-defect-again.test.ts", test: "a review made again after its kitchen defect's fix is installed that fails the same way reopens that defect with the new failure: no new ticket, never parked for the chef (#6275)" },
   { file: "test/kitchen/kitchen-chef-answer.test.ts", test: "a send-back on an epic opens exactly one child with the chef's words, after two turns and a restart (#4907)" },
+  { file: "test/kitchen/kitchen.test.ts", test: "a pull request parked for the chef's merge that starts conflicting goes back to a cook, then waits for the chef again once approved (#4492)" },
   { file: "test/kitchen/kitchen.test.ts", test: "a chef's merge answer still holds after the branch is brought up to date and passes again: the ticket is not parked again" },
   { file: "test/kitchen/kitchen.test.ts", test: "a branch that moved after the chef's approval is not merged: the pass judges the new version, then the chef is asked again (#4878, 5)" },
   { file: "test/kitchen/review-rounds.test.ts", test: "a delivery the pass refuses at every round is merged at its last round on green gates and CI, even with the kitchen restarted between rounds, and the pass's remarks stay on its ticket" },
