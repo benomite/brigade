@@ -1,14 +1,14 @@
 import { realpathSync } from "node:fs";
 import type { TicketSandbox } from "../repositories/index.ts";
-import { SEATBELT } from "../shared/index.ts";
+import { enclosureBinary, SEATBELT } from "../shared/index.ts";
 import { bwrapArgs, hiddenOf, seatbeltArgs, seatbeltRefusal, ticketGit } from "./ticket-git.ts";
 
 export function ticketSandbox(clone: string, env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform, seatbelt: string = SEATBELT): TicketSandbox {
-  const bin = env.BRIGADE_SANDBOX_BIN ?? "/usr/bin/bwrap", mac = platform === "darwin";
+  const mac = platform === "darwin", bin = mac ? seatbelt : enclosureBinary(platform, env);
   let refusal: string | null | undefined;
   return {
-    write: ticketGit(clone, true, { env, platform, bin: mac ? seatbelt : bin }),
-    read: ticketGit(clone, false, { env, platform, bin: mac ? seatbelt : bin }),
+    write: ticketGit(clone, true, { env, platform, bin }),
+    read: ticketGit(clone, false, { env, platform, bin }),
     uploadPack: (folder) => {
       if (mac) {
         refusal ??= seatbeltRefusal(seatbelt);

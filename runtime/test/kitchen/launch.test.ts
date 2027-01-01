@@ -91,7 +91,7 @@ test("on Linux, the launch goes through bwrap unchanged, without Claude Code's s
   const bwrap = process.execPath;
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
-  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env: { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: bwrap, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) }, state, clone, worktrees: join(state, "worktrees") });
+  const launcher = launcherOf({ ...place(linux), portOf: () => 4000, env: { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: bwrap, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) }, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
   const launch = launcher.launch("cook", join(state, "worktrees", "7"), true, CALIBRATION, "ticket");
   assert.ok(launch.args.includes(bwrap) && launch.args.includes("--unshare-pid"), launch.args.join(" "));
@@ -100,22 +100,15 @@ test("on Linux, the launch goes through bwrap unchanged, without Claude Code's s
   assert.ok(!launch.args.includes("--settings"));
 });
 
-test("on Linux with BRIGADE_STATION_PORTES not set, no agent is launched and the reason names the variable; with it set, the gate is still required", () => {
+test("on Linux, an agent launches only through its project's open door", () => {
   const linux: Probes = { plateforme: "linux", existe: () => false, temporaire: () => "/tmp", versionDeClaude: () => null };
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
   const base = { ...place(linux), env, state, clone, worktrees: join(state, "worktrees") };
-  const without = launcherOf(base);
-  assert.ok("refused" in without);
-  assert.equal(without.refused, "no agent launched: on linux no agent leaves without its project's network gate, and BRIGADE_STATION_PORTES is not set (a test that spawns the kitchen sets it to a missing file)");
-  const shut = launcherOf({ ...base, portsFile: "/ports" });
+  const shut = launcherOf(base);
   assert.ok("launch" in shut);
   assert.throws(() => shut.launch("cook", join(state, "worktrees", "7"), true, CALIBRATION, "ticket"), /no network gate is open for demo/);
-});
-
-test("on darwin, no gates file is needed: nothing changes", () => {
-  assert.ok("launch" in launcherOf({ ...place(mac()), portsFile: undefined }));
 });
 
 test("in bwrap, each agent gets a Claude Code root of its own, made empty, short enough, that is also its TMPDIR and is named to its relay (#5156, #6145)", () => {
@@ -123,7 +116,7 @@ test("in bwrap, each agent gets a Claude Code root of its own, made empty, short
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
-  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
+  const launcher = launcherOf({ ...place(linux), portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
   const [seven, eight] = [join(state, "worktrees", "7"), join(state, "worktrees", "8")];
   const rootOf = (kind: "cook" | "pass" | "manager", cwd: string) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;
@@ -153,7 +146,7 @@ test("a cook started again in place continues its own conversation, forked; any 
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone] = [join(disk, "state"), join(disk, "depot")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: join(disk, "tmp"), BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
-  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
+  const launcher = launcherOf({ ...place(linux), portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
   const seven = join(state, "worktrees", "7");
   const resumed = launcher.launch("cook", seven, true, CALIBRATION, "input", false, "0b5e5510-6132").args;
@@ -167,7 +160,7 @@ function swapped() {
   const disk = mkdtempSync(join(tmpdir(), "kitchen-launch-"));
   const [state, clone, temporary, elsewhere] = [join(disk, "state"), join(disk, "depot"), join(disk, "tmp"), join(disk, "elsewhere")];
   const env = { HOME: join(disk, "home"), PATH: process.env.PATH, TMPDIR: temporary, BRIGADE_SANDBOX_BIN: process.execPath, BRIGADE_SANDBOX_HIDDEN: [state, clone].join(delimiter) };
-  const launcher = launcherOf({ ...place(linux), portsFile: "/ports", portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
+  const launcher = launcherOf({ ...place(linux), portOf: () => 4000, env, state, clone, worktrees: join(state, "worktrees") });
   assert.ok("launch" in launcher);
   const seven = join(state, "worktrees", "7");
   const rootOf = (kind: "cook" | "supervisor" | "manager" = "cook", cwd: string = seven) => launcher.launch(kind, cwd, kind === "cook", CALIBRATION, "input").env.CLAUDE_CODE_TMPDIR as string;

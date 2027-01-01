@@ -351,7 +351,8 @@ a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`),
 folders, the Claude connection). **The engine on a card**: this computer's card reads its settings; another station's card shows the
 engine it publishes in its gist (`moteur` of `brigade-station.json`: id, fallback, until when, copied from `engine` of its `en-service`),
 read-only: its engine is chosen on that machine (`station-reglages.json`). An engine this computer cannot supply the three safeguards for
-(Codex on macOS, or with a missing or old CLI: `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
+(`lacksOfEngine` of `app/src/settings-of-the-station.ts`: isolation wherever this computer has no enclosure to enter, whatever its platform,
+for every engine; for the engines run by the Codex CLI, also a missing or old CLI, `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
 names it, and, when the file already names it, the card says `nothing cooks here` with the missing safeguard instead of `engine: Codex`.
 **The model endpoint** (#6734): with `Model endpoint` as the engine or the fallback, a row under them asks its address (an OpenAI-compatible
 API, remote or on this computer), its model and, if it needs one, its key; picked before it has them, it writes nothing until they are given.

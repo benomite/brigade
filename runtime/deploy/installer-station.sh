@@ -404,6 +404,8 @@ LANCER
     <string>$(xml "$RACINE")</string>
     <key>HOME</key>
     <string>$(xml "$HOME")</string>
+    <key>BRIGADE_CODEX_CREDENTIAL_FILE</key>
+    <string>$(xml "$HOME/.codex/auth.json")</string>
     <key>PATH</key>
     <string>$(xml "$PATH_STATION")</string>
     <key>LANG</key>

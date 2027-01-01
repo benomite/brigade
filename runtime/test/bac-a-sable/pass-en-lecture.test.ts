@@ -4,7 +4,7 @@ import { test } from "node:test";
 import { inLocalSandbox, type LocalSandbox } from "../../src/sandbox/local.ts";
 import { argumentsClaude } from "../../src/engine/claude/launch.ts";
 
-const BAC: LocalSandbox = { version: "2.1.300", home: "/Users/chef", caches: ["/Users/chef/.cache/projet"], hotes: () => [] };
+const BAC: LocalSandbox = { home: "/Users/chef", caches: ["/Users/chef/.cache/projet"], hotes: () => [] };
 
 test("a launch that reads writes in no folder: no folder is writable and no edit is allowed", () => {
   const args = inLocalSandbox(BAC, argumentsClaude({ model: "opus", effort: "medium" }), "/Users/chef/wt/review-1", [], false, false);

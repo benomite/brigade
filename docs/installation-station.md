@@ -102,7 +102,8 @@ resume: fix what it says, and rerun the same command.
 
 ## Cooking on Codex (a ChatGPT subscription, no Claude)
 
-If Codex is your only engine, the station never needs `claude`, a Max subscription or a Max token. Step by step, on the Debian server:
+If Codex is your only engine, the station never needs `claude`, a Max subscription or a Max token. Step by step, on a Debian server
+(a Mac follows, after step 4):
 
 1. **Install the Codex CLI** where the station's account finds it, once (it is not in the package): `sudo npm install -g @openai/codex`
    (any way that puts `codex` in `/usr/local/bin` or `/usr/bin` does). Check it: `codex --version` (the station refuses a version older
@@ -123,8 +124,17 @@ If Codex is your only engine, the station never needs `claude`, a Max subscripti
 4. **Add your projects** as above. Each ticket is then cooked by Codex, judged by the pass and delivered as a pull request, exactly as
    on Claude: the same rail, the same pass, the same screens. The delivery sheet and the card say which engine cooked.
 
-Codex keeps the three safeguards (isolation, network filter, trusted text only): without one of them the station cooks nothing and says
-which. Today that means a **Linux station** (on macOS Codex's isolation is not written yet, so the station refuses it).
+**On a Mac**, the same steps run under your account: install the Codex CLI (`npm install -g @openai/codex` or `brew install codex`), then
+run the same command with `BRIGADE_STATION_CODEX=1` from a terminal (no `sudo`). It installs no `claude` and signs in with
+`codex login --device-auth`; the kitchen reads that sign-in from `~/.codex/auth.json` (`BRIGADE_CODEX_CREDENTIAL_FILE`, set in its
+launchd agent) and hands each agent a private copy, while `~/.codex` itself stays out of every agent's reach. Choose Codex as the engine
+on this computer's card in the app.
+
+Every engine keeps the three safeguards (isolation, network filter, trusted text only) on every station platform, inside that platform's
+enclosure: the `bwrap` partition on Linux; on macOS, Claude Code's own sandbox for the Claude engines and a Seatbelt profile for the
+engines run by the Codex CLI, whose only way out is its project's network door (the kitchen holds the doors itself when no door service
+runs, as on a Mac). A station that cannot supply one (no enclosure to enter, as on Windows, or a Codex CLI too old) cooks nothing on that
+engine and says which safeguard is missing.
 **To sign in again** (expired login, new account), rerun step 2, or `sudo /usr/lib/brigade-station/node/bin/node
 /usr/lib/brigade-station/runtime/src/engine/codex/connect-cli.ts`; with an OpenAI key rather than a subscription, add `--with-api-key`
 and give the key on the standard input.

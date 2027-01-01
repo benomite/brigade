@@ -19,7 +19,7 @@ test("askTool inside the real cloison gets the kitchen's answer", { skip: !usabl
   mkdirSync(join(clone, ".git", "objects"), { recursive: true });
   mkdirSync(other, { recursive: true });
   execFileSync("git", ["init", "-q", "-b", "main", worktree], { stdio: "ignore" });
-  const enclosure = kitchenEnclosure({ env: { BRIGADE_SANDBOX_BIN: BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "hidden"), HOME: join(dir, "home"), TMPDIR: join(dir, "tmp") }, state, clone, worktrees, hosts: () => [], probes: { plateforme: "linux" } as never });
+  const enclosure = kitchenEnclosure({ env: { BRIGADE_SANDBOX_BIN: BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "hidden"), HOME: join(dir, "home"), TMPDIR: join(dir, "tmp") }, state, clone, worktrees, hosts: () => [], probes: { plateforme: "linux" } as never }, join(dir, "tmp"), true);
   assert.ok("wrap" in enclosure, JSON.stringify(enclosure));
   mkdirSync(join(dir, "home"), { recursive: true });
   mkdirSync(join(dir, "tmp"), { recursive: true });

@@ -31,7 +31,7 @@ export const codex: Engine = {
   start(binary: string, request: StartRequest) {
     const base = { ...codexEnvironment(request.environment), ...(request.privateTemp === undefined ? {} : { TMPDIR: request.privateTemp }), ...request.relay };
     if (request.privateTemp === undefined) throw new Error("Codex needs a private temporary root for its denied commands");
-    const wrapped = request.sandbox(binary, argumentsCodex(request.calibration, request.write, request.resume), request.cwd, request.write);
+    const wrapped = request.sandbox(binary, argumentsCodex(request.calibration, request.resume), request.cwd, request.write);
     return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env: withCredential(base, request.environment, request.privateTemp, [...DENIED_COMMANDS, ...(request.denied ?? [])]), secrets: {} };
   },
   readAnswers(stream) {

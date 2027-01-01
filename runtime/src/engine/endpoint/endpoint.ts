@@ -28,7 +28,7 @@ export const endpoint: Engine = {
     const home = privateHome(request.privateTemp, [...DENIED_COMMANDS, ...(request.denied ?? [])]);
     const env = { ...codexEnvironment(request.environment), TMPDIR: request.privateTemp, ...request.relay, CODEX_HOME: home, ...(reading.endpoint.key === null ? {} : { [KEY_VARIABLE]: reading.endpoint.key }) };
     const calibration = { model: reading.endpoint.model, effort: request.calibration.effort };
-    const wrapped = request.sandbox(binary, argumentsCodex(calibration, request.write, request.resume, providerArguments(reading.endpoint)), request.cwd, request.write);
+    const wrapped = request.sandbox(binary, argumentsCodex(calibration, request.resume, providerArguments(reading.endpoint)), request.cwd, request.write);
     return { command: wrapped.commande, args: wrapped.args, input: request.input, cwd: request.cwd, env, secrets: {}, model: reading.endpoint.model };
   },
   retainCredential(env) {

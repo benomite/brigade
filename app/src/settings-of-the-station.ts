@@ -9,9 +9,9 @@ import { dirname, join, posix, win32 } from "node:path";
 import { CODEX_SHOWN, ENDPOINT_SHOWN, ENGINES_SHOWN } from "../../runtime/src/shared/engines-shown.ts";
 import { hostOfBaseUrl, readEndpoint, trimmedText } from "../../runtime/src/shared/endpoint-settings.ts";
 import { versionOf } from "./engine/codex.ts";
+import { missingSafeguard, safeguardsOn } from "../../runtime/src/shared/engine-safeguards.ts";
+import { hasEnclosure } from "../../runtime/src/shared/sandbox-probes.ts";
 import { tryTheEndpoint, type EndpointTried, type TryAnswer } from "./engine/endpoint.ts";
-import { isOneMac } from "./platform.ts";
-import { codexSafeguards, missingSafeguard } from "../../runtime/src/shared/engine-safeguards.ts";
 import { writeOwnerOnly } from "./owner-only-file.ts";
 
 // The engines that really run are the runtime's `ENGINES`: the settings offer those and none other.
@@ -33,15 +33,14 @@ export function shownSettings<T extends object>(settings: T, root: string, lacks
   const engines = ENGINES_SHOWN.map((one) => ({ ...one, ...(lacks(one.id) === null ? {} : { lacks: lacks(one.id) as string }) }));
   return "refus" in settings ? settings : { ...settings, engines, ...(cooking === undefined ? {} : { cooking }) };
 }
-// Why this computer cannot cook on an engine, in the words of `missingSafeguard`, or null: only the engines run by the Codex CLI (Codex, the model endpoint) can lack one here (its CLI, its
-// platform, a sandbox to enter); the kitchen refuses it at each launch, so the settings neither offer it nor take it. The CLI is probed
-// once a minute at most. `enclosure`: a sandbox can be entered, which off macOS the kitchen's launch tries for real.
-export function lacksOfEngine(binary: string, platform: NodeJS.Platform = process.platform, probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
-  let probed: { at: number; version: string | null } | undefined;
+export function lacksOfEngine(binary: string, enclosure = () => hasEnclosure(process.platform, process.env), probe: (binary: string) => string | null = versionOf): (id: string) => string | null {
+  let seen = { at: 0, enclosure: false, version: null as string | null };
   return (id) => {
-    if (id !== CODEX_SHOWN.id && id !== ENDPOINT_SHOWN.id) return null;
-    if (probed === undefined || Date.now() - probed.at > 60_000) probed = { at: Date.now(), version: isOneMac(platform) ? null : probe(binary) };
-    return missingSafeguard({ name: "Codex", safeguards: codexSafeguards({ version: probed.version, platform, enclosure: !isOneMac(platform) }) });
+    if (Date.now() - seen.at > 60_000) {
+      const inside = enclosure();
+      seen = { at: Date.now(), enclosure: inside, version: inside ? probe(binary) : null };
+    }
+    return missingSafeguard({ name: ENGINES_SHOWN.find((one) => one.id === id)?.name ?? id, safeguards: safeguardsOn(id === CODEX_SHOWN.id || id === ENDPOINT_SHOWN.id, seen) });
   };
 }
 

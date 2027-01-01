@@ -10,9 +10,9 @@ import { atLeast, detect, SEATBELT, machineProbes, MIN_VERSION, type Probes } fr
 
 const MAC: Probes = { plateforme: "darwin", existe: (chemin) => chemin === SEATBELT, temporaire: () => "/tmp", versionDeClaude: () => "2.1.300 (Claude Code)\n" };
 
-test("un Mac avec Seatbelt et un `claude` récent : le bac à sable est disponible, et la version est dite", () => {
-  assert.deepEqual(detect(MAC), { disponible: true, version: "2.1.300" });
-  assert.deepEqual(detect({ ...MAC, versionDeClaude: () => MIN_VERSION }), { disponible: true, version: MIN_VERSION });
+test("un Mac avec Seatbelt et un `claude` récent : le bac à sable est disponible", () => {
+  assert.deepEqual(detect(MAC), { disponible: true });
+  assert.deepEqual(detect({ ...MAC, versionDeClaude: () => MIN_VERSION }), { disponible: true });
 });
 
 test("hors de macOS, le bac à sable des cooks est indisponible, et la raison nomme la plateforme — même si tout le reste y est", () => {

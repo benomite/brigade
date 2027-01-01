@@ -14,7 +14,7 @@ export { maskConsole as maskConsole } from "./claude/token.ts";
 const ON_CODEX_CLI: Record<string, typeof codexFor> = { [codex.id]: codexFor, [endpoint.id]: endpointFor };
 export const runsOnCodexCli = (one: Engine): boolean => one.id in ON_CODEX_CLI;
 
-export const engineOf = (chosen: Engine, station: { binary: string; platform: NodeJS.Platform; enclosure: boolean; version?: () => string | null }): Engine =>
-  ON_CODEX_CLI[chosen.id]?.({ version: (station.version ?? (() => versionOf(station.binary)))(), platform: station.platform, enclosure: station.enclosure }) ?? chosen;
+export const engineOf = (chosen: Engine, station: { binary: string; enclosure: boolean; version?: () => string | null }): Engine =>
+  ON_CODEX_CLI[chosen.id]?.({ version: (station.version ?? (() => versionOf(station.binary)))(), enclosure: station.enclosure }) ?? chosen;
 
 export const binaryOfEngine = (one: Engine, env: NodeJS.ProcessEnv, binary: string): string => runsOnCodexCli(one) ? env.BRIGADE_CODEX_BIN || "codex" : binary;

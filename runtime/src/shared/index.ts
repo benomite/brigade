@@ -140,6 +140,7 @@ export {
 } from "./restart-check.ts";
 export {
   atLeast,
+  enclosureBinary,
   MINIMUM_VERSION,
   SEATBELT,
   seatbeltBaseRules,

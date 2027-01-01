@@ -174,9 +174,10 @@ which engine cooked. Step by step:
    (setup, project opening, checks). `Codex is not logged in on this computer` means step 1's sign-in is missing.
 4. **Create your ticket** (steps 2 to 6 above, unchanged): it is cooked by Codex, judged by the pass, and delivered.
 
-Codex cooks only where its three safeguards (isolation, network filter, trusted text only) are all supplied: **today a Linux station**.
-On a Mac or Windows PC the station refuses to cook on Codex and says which safeguard is missing; to cook on Codex, install a server
-station ([`installation-station.md`](installation-station.md), "Cooking on Codex").
+Codex cooks only where its three safeguards (isolation, network filter, trusted text only) are all supplied, as every engine does, on a
+Mac as on a Linux station: inside the enclosure of the platform (on a Mac, a Seatbelt profile whose only way out is the project's network
+door). A computer that cannot supply one (Windows, which has no enclosure for its cooks, or a Codex CLI too old) does not offer the engine
+and says which safeguard is missing ([`installation-station.md`](installation-station.md), "Cooking on Codex").
 
 ## Troubleshooting
 

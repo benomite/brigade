@@ -303,7 +303,7 @@ the previous package comes back. `gel=oui` in `/var/lib/brigade/reglages` freeze
 | `BRIGADE_CLAUDE_BIN` | `claude` | The `claude` the agents run (the tests give a fake one) |
 | `BRIGADE_GH_BIN` | `gh` | The `gh` the kitchen runs |
 | `BRIGADE_STATION_PROVIDES` | none | The capabilities this station provides (`godot, macos`). A ticket's `Tools: a, b` line names project tools (`.brigade/tools.json`): a station lacking a tool's capability, or a value for its secret name (in `BRIGADE_SECRETS_FILE`, checked by name, never read out), does not take the ticket and says once on it what is missing and where (`tools/ticket-tools.ts`) |
-| `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate |
+| `BRIGADE_STATION_PORTES` | none | The gates' ports file: the kitchen and each project go out through their gate; unset (a Mac), the kitchen holds its projects' gates itself and writes their ports to `<station>/kitchen/doors.json` |
 | `BRIGADE_SANDBOX_BIN`, `BRIGADE_SANDBOX_HIDDEN` | none | `bwrap`, and the folders it hides from agents (Linux) |
 | `GH_TOKEN`, `GITHUB_TOKEN` | none | The kitchen's own GitHub token; never given to an agent |
 | `GITLAB_TOKEN` | none | The kitchen's own gitlab.com token (the app gives the station the one of the chef's `glab`); never given to an agent |

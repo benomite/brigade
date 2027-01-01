@@ -22,7 +22,7 @@ test("a cook inside the real cloison reads its red CI's log files, read-only; a 
   mkdirSync(ciLogsDir(worktree));
   const file = join(ciLogsDir(worktree), "gates.log");
   writeFileSync(file, "== Run GUT ==\n    [Failed]:  expected 3 to equal 5\n");
-  const enclosure = kitchenEnclosure({ env: { BRIGADE_SANDBOX_BIN: BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "hidden"), HOME: join(dir, "home"), TMPDIR: join(dir, "tmp") }, state, clone, worktrees, hosts: () => [], probes: { plateforme: "linux" } as never });
+  const enclosure = kitchenEnclosure({ env: { BRIGADE_SANDBOX_BIN: BWRAP, BRIGADE_SANDBOX_HIDDEN: join(dir, "hidden"), HOME: join(dir, "home"), TMPDIR: join(dir, "tmp") }, state, clone, worktrees, hosts: () => [], probes: { plateforme: "linux" } as never }, join(dir, "tmp"), true);
   assert.ok("wrap" in enclosure, JSON.stringify(enclosure));
   const run = (write: boolean, script: string) => { const one = enclosure.wrap("/bin/sh", ["-c", script], worktree, write); return spawnSync(one.commande, one.args, { cwd: worktree, encoding: "utf8" }); };
   const read = run(true, `cat '${file}'`);

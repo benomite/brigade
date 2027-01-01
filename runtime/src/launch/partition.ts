@@ -206,6 +206,6 @@ export function partitionConfig(env: Record<string, string | undefined>, places:
   };
 }
 
-export function wrap(partition: Partition | null | undefined, launch: CommandLine, access: Access): CommandLine {
+export function wrap(partition: Pick<Partition, "envelopper"> | null, launch: CommandLine, access: Access): CommandLine {
   return partition ? partition.envelopper(launch, access) : launch;
 }
