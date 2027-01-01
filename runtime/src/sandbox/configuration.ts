@@ -20,6 +20,7 @@ export const FORBIDDEN_READS = [
   ".terraform.d",
   ".config/op",
   ".claude/.credentials.json",
+  ".codex",
   ".config/brigade",
 ];
 

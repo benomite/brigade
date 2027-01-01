@@ -275,6 +275,7 @@ describe("sous macOS", { skip: posixOnly("plays deploy/installer-station.sh thro
     // Le même répertoire que la station de l'app : une seule tourne à la fois.
     assert.equal(valeur("BRIGADE_STATION_DIR"), join(mac.home, ".config/brigade/station"));
     assert.equal(valeur("HOME"), mac.home);
+    assert.equal(valeur("BRIGADE_CODEX_CREDENTIAL_FILE"), join(mac.home, ".codex/auth.json"));
     assert.deepEqual(valeur("PATH")?.split(":").slice(0, 3), [join(mac.base, "node/bin"), join(mac.base, "bin"), join(mac.home, ".local/bin")]);
     assert.ok(valeur("PATH")?.split(":").includes("/opt/homebrew/bin"));
     assert.match(plist, /<key>RunAtLoad<\/key>\s*<true\/>/);

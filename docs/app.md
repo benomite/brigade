@@ -351,7 +351,8 @@ a station`, `Stop cooking here` (this computer's list, `app/src/serve-here.ts`),
 folders, the Claude connection). **The engine on a card**: this computer's card reads its settings; another station's card shows the
 engine it publishes in its gist (`moteur` of `brigade-station.json`: id, fallback, until when, copied from `engine` of its `en-service`),
 read-only: its engine is chosen on that machine (`station-reglages.json`). An engine this computer cannot supply the three safeguards for
-(Codex on macOS, or with a missing or old CLI: `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
+(`lacksOfEngine` of `app/src/settings-of-the-station.ts`: isolation wherever this computer has no enclosure to enter, whatever its platform,
+for every engine; for the engines run by the Codex CLI, also a missing or old CLI, `codexSafeguards`) is not offered in the engine and fallback lists, is refused if a change
 names it, and, when the file already names it, the card says `nothing cooks here` with the missing safeguard instead of `engine: Codex`.
 `Move to another station` is offered but refused: the runtime no longer carries a move (#4712).
 **`Who cooks <project>?`** offers `this computer` and, while no station cooks the project, by name every station of the account
