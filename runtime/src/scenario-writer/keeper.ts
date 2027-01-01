@@ -1,10 +1,10 @@
 import { mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { engineOfRun, forget, listRuns, startRun, stopRun, type Finished, type Launch } from "../kitchen/index.ts";
+import { engineOfRun, forget, listRuns, startRun, stopRun, type Finished, type Launch, type Run } from "../kitchen/index.ts";
 import { LABELS, readText } from "../shared/index.ts";
 import { recordRunTokens } from "../tokens/index.ts";
 
-export const WRITER_TIMEOUT_MS = 20 * 60_000;
+const WRITER_TIMEOUT_MS = 20 * 60_000;
 
 type Served = { number: number; labels: string[]; trusted: boolean; bodyDigest?: string };
 
@@ -13,6 +13,8 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
   const scenariosOf = (ticket: number) => join(dir, `${ticket}.md`);
   const sourceOf = (ticket: number) => join(dir, `${ticket}.source`);
   const told = new Set<string>();
+  const stopped = new Set<string>();
+  const idOf = (run: Run) => `${run.name}@${run.started}`;
   const tell = (line: string) => told.has(line) || (told.add(line), log(line));
 
   const wanted = (issue: Served): boolean =>
@@ -22,7 +24,7 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
 
   const ended = (run: Finished): void => {
     const ticket = run.issue as number, scenarios = run.result.trim();
-    if (told.has(timedOut(ticket))) return;
+    if (stopped.delete(idOf(run))) return;
     if (run.end.code !== 0 || run.end.erreur !== null) return log(`#${ticket} its scenarios writer failed (${run.end.erreur ?? `exit code ${run.end.code}`}): the pass judges without scenarios`);
     if (!/^## /m.test(scenarios)) return log(`#${ticket} its scenarios writer wrote no scenario: the pass judges without scenarios`);
     mkdirSync(dir, { recursive: true });
@@ -48,7 +50,7 @@ export function scenarioKeeper({ state, now, log, launch }: { state: string; now
         mkdirSync(dir, { recursive: true });
         sweep(new Set(issues.map((issue) => issue.number)));
         const expired = writing.running.filter((run) => now() - run.started >= WRITER_TIMEOUT_MS);
-        for (const run of expired) (stopRun(run), tell(timedOut(run.issue as number)));
+        for (const run of expired) (stopRun(run), stopped.add(idOf(run)), tell(timedOut(run.issue as number)));
         const busy = writing.running.filter((run) => !expired.includes(run));
         const starting = issues.filter((issue) => wanted(issue) && !writing.running.some((run) => run.issue === issue.number));
         for (const issue of starting) await begin(issue.number, issue.bodyDigest ?? "");

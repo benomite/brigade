@@ -98,3 +98,16 @@ test("a writer stuck for 20 minutes is stopped and never keeps the writer of ano
   assert.equal(existsSync(w.file(first)) || existsSync(w.file(second)), false);
   writeFileSync(w.gate, "");
 });
+
+test("a writer that timed out never keeps the next writer of its ticket from writing its file when the body changed", async () => {
+  const w = world({ reply: REPLY, gated: true }), issue = w.fake.add("Add a feature", ["fire"], "first body");
+  await turnsUntil(() => writers(w.launched).length === 1, w.kitchen.turn, 20);
+  w.later(21 * 60_000);
+  await w.kitchen.turn();
+  w.later(-21 * 60_000);
+  (w.fake.issues.get(issue) as { body: string }).body = "second body";
+  writeFileSync(w.gate, "");
+  await turnsUntil(() => existsSync(w.file(issue)), w.kitchen.turn, 40);
+  assert.equal(writers(w.launched).length, 2, w.lines.join("\n"));
+  assert.match(readFileSync(w.file(issue), "utf8"), new RegExp(`^## ${SENTINEL}`));
+});
