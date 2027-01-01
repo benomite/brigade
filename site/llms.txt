@@ -1,8 +1,8 @@
 # Brigade
 
-> Brigade is a free, open-source secure software factory: Claude Code agents, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.
+> Brigade is a free, open-source secure software factory: coding agents on the engine you choose, each isolated to its project, work through your issues on GitHub or GitLab (gitlab.com), then open, review and merge the changes, and ask you only for product decisions.
 
-Each cook is isolated to its project behind its network filter, and only text from trusted authors reaches an agent. It needs a repository on GitHub or gitlab.com and a Claude subscription. It is MIT licensed and charges nothing.
+Each cook is isolated to its project behind its network filter, and only text from trusted authors reaches an agent. It needs a repository on GitHub or gitlab.com and one engine among those Brigade supports: Claude (subscription), Claude (API key), Codex or a Model endpoint, remote or local. It is MIT licensed and charges nothing.
 
 - [Home](https://benomite.github.io/brigade/): what Brigade does and how it works
 - [Pricing](https://benomite.github.io/brigade/tarifs.html): what is paid, and to whom
