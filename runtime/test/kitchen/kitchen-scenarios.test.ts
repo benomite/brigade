@@ -1,85 +1,56 @@
-// The hidden scenarios of a ticket (#6736): written by their own agent when the ticket is taken, held back from the cook, waited for by the pass, gone when the ticket closes.
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { gitCli } from "../../src/shared/index.ts";
+import type { Kind } from "../../src/kitchen/runs.ts";
+import { bodyDigest } from "../../src/ticket-store/body-digest.ts";
+import { scenariosOf } from "../../src/scenarios/index.ts";
 import { openKitchen } from "../support/plain-kitchen.ts";
 import { AGENT, fakeGh, origin, turnsUntil } from "../support/fake-kitchen.ts";
-import type { Kind } from "../../src/kitchen/runs.ts";
 
-const SENTINEL = "SCENARIO-SENTINEL-6736";
-const WRITER = `  *"rédacteur de scénarios"*) while [ -n "$SCENARIO_GATE" ] && [ ! -f "$SCENARIO_GATE" ]; do sleep 0.05; done; [ -n "$SCENARIO_REPLY" ] || exit 1; printf '%s\\n' "{\\"type\\":\\"result\\",\\"result\\":\\"$SCENARIO_REPLY\\"}" ;;\n`;
-const REPLY = `## ${SENTINEL}\\nCritère : a\\nSituation : b\\nAttendu : c`;
+const SCENARIOS = "## Criterion 1: a blank name is refused\nGiven a blank name, the form shows an error.\n\n## Criterion 2: a long name is cut\nGiven 300 characters, 100 are kept.\n";
 
-function world(writer: { reply?: string; gated?: boolean } = { reply: REPLY }) {
-  const { root, clone, agent } = origin();
-  writeFileSync(agent, AGENT.replace('case "$input" in\n', `case "$input" in\n${WRITER}`), { mode: 0o755 });
-  const gate = join(root, "scenario-gate"), fake = fakeGh(), lines: string[] = [], launched: Array<{ kind: Kind; input: string }> = [];
-  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k", SCENARIO_REPLY: writer.reply ?? "", ...(writer.gated === true ? { SCENARIO_GATE: gate } : {}) };
-  let offset = 0;
+async function passJudging(passAnswer: string) {
+  const { root, clone } = origin();
+  mkdirSync(join(root, "state", "scenarios"), { recursive: true });
+  writeFileSync(join(root, "state", "scenarios", "1.md"), SCENARIOS);
+  const passInput = join(root, "pass-input");
+  const speaking = join(root, "speaking-agent.sh");
+  writeFileSync(speaking, AGENT.replace(`printf '%s\\n' '{"type":"result","result":"fine\\nVERDICT: merge"}'`, `printf '%s' "$input" > "${passInput.replaceAll("\\", "/")}"; printf '{"type":"result","result":"%s"}\\n' '${passAnswer}'`), { mode: 0o755 });
+  const fake = fakeGh();
+  const issue = fake.add("Add a feature", ["fire"]);
+  writeFileSync(join(root, "state", "scenarios", "1.source"), bodyDigest("Add a feature", fake.issues.get(issue)?.body ?? ""));
+  const env = { ...process.env, GIT_AUTHOR_NAME: "k", GIT_AUTHOR_EMAIL: "k@k", GIT_COMMITTER_NAME: "k", GIT_COMMITTER_EMAIL: "k@k" };
   const kitchen = openKitchen({
     repo: "o/r", base: "main", clone, worktrees: join(root, "wt"), state: join(root, "state"), gh: fake.gh, git: gitCli(env, clone),
-    launch: (kind: Kind, cwd, _write, _calibration, input) => (launched.push({ kind, input }), { command: agent, args: [], input, cwd, env, secrets: {} }),
-    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, now: () => Date.now() + offset, log: (line) => lines.push(line),
+    launch: (_kind: Kind, cwd, _write, _calibration, input) => ({ command: speaking, args: [], input, cwd, env, secrets: {} }),
+    places: () => 2, supervisorEveryMs: Number.MAX_SAFE_INTEGER, log: () => undefined,
   });
-  const file = (n: number) => join(root, "state", "scenarios", `${n}.md`);
-  return { root, fake, lines, launched, kitchen, file, gate, later: (ms: number) => void (offset += ms) };
+  await turnsUntil(() => fake.issues.get(issue)?.closed === true || fake.issues.get(issue)?.comments.some((body) => body.includes("refused by the pass")) === true, kitchen.turn);
+  return { ticket: fake.issues.get(issue), passInput: readFileSync(passInput, "utf8") };
 }
 
-const writers = (launched: Array<{ kind: Kind; input: string }>) => launched.filter((launch) => launch.kind === "scenarios");
-const passes = (launched: Array<{ kind: Kind; input: string }>) => launched.filter((launch) => launch.kind === "pass");
-
-const filesUnder = (folder: string): string[] => readdirSync(folder).flatMap((name) => (name === ".git" ? [] : statSync(join(folder, name)).isDirectory() ? filesUnder(join(folder, name)) : [join(folder, name)]));
-
-test("taking a ticket writes its scenarios in the kitchen state, and nothing of them reaches the cook's prompt, its worktree, a comment or the PR; closing the ticket removes them", async () => {
-  const w = world(), issue = w.fake.add("Add a feature", ["fire"], "Acceptance criteria:\n- it adds a feature");
-  await turnsUntil(() => existsSync(w.file(issue)), w.kitchen.turn, 20);
-  assert.match(readFileSync(w.file(issue), "utf8"), new RegExp(`^## ${SENTINEL}\\nCritère : a\\nSituation : b\\nAttendu : c\\n$`), w.lines.join("\n"));
-  const writer = writers(w.launched)[0];
-  assert.match(writer?.input ?? "", /it adds a feature/);
-  await turnsUntil(() => w.fake.issues.get(issue)?.closed === true, w.kitchen.turn, 20);
-  assert.equal(writers(w.launched).length, 1);
-  for (const launch of w.launched.filter((one) => one.kind !== "scenarios")) assert.ok(!launch.input.includes(SENTINEL), launch.kind);
-  assert.ok(![...w.fake.issues.values()].some((one) => one.comments.some((comment) => comment.includes(SENTINEL))));
-  assert.ok(!w.fake.prs.some((pr) => (pr.body ?? "").includes(SENTINEL)));
-  const worktree = join(w.root, "wt");
-  if (existsSync(worktree)) assert.deepEqual(filesUnder(worktree).filter((path) => readFileSync(path, "utf8").includes(SENTINEL)), []);
-  await w.kitchen.turn();
-  assert.equal(existsSync(w.file(issue)), false, "the scenarios of a closed ticket are removed");
-  assert.equal(existsSync(join(w.root, "state", "scenarios", `${issue}.source`)), false);
+test("a delivery whose tests are green but which fails a hidden scenario goes back to the cook, naming the criterion (#6737)", async () => {
+  const { ticket, passInput } = await passJudging("SCENARIO 1: held\\nSCENARIO 2: failed — criterion 2: 300 characters keep 300\\nVERDICT: merge");
+  assert.match(passInput, /# Les scénarios cachés du ticket[\s\S]*## Criterion 2: a long name is cut/);
+  assert.equal(ticket?.closed, false);
+  assert.match(ticket?.comments.join("\n") ?? "", /refused by the pass: a hidden scenario of the ticket failed: SCENARIO 2: failed — criterion 2: 300 characters keep 300/);
 });
 
-test("the pass of a ticket waits for its scenarios writer, and judges without scenarios once the writer timed out, the log saying so", async () => {
-  const w = world({ reply: REPLY, gated: true }), issue = w.fake.add("Add a feature", ["fire"]);
-  await turnsUntil(() => w.fake.prs.length > 0, w.kitchen.turn, 20);
-  for (let i = 0; i < 3; i++) await w.kitchen.turn();
-  assert.equal(passes(w.launched).length, 0, w.lines.join("\n"));
-  assert.equal(writers(w.launched).length, 1, w.lines.join("\n"));
-  w.later(21 * 60_000);
-  await turnsUntil(() => passes(w.launched).length > 0, w.kitchen.turn, 20);
-  assert.ok(w.lines.some((line) => line.startsWith(`#${issue} its scenarios writer timed out after 20 min: the pass judges without scenarios`)), w.lines.join("\n"));
-  writeFileSync(w.gate, "");
+test("a pass answer that leaves out a scenario's line is refused like one with no verdict (#6737)", async () => {
+  const { ticket } = await passJudging("SCENARIO 1: held\\nVERDICT: merge");
+  assert.equal(ticket?.closed, false);
+  assert.match(ticket?.comments.join("\n") ?? "", /leaves out the line of scenario 2/);
 });
 
-test("a writer that fails, or writes no scenario, never blocks the ticket: the pass runs, and the log names why", async () => {
-  for (const [reply, why] of [[undefined, "its scenarios writer failed (exit code 1)"], ["nothing to say", "its scenarios writer wrote no scenario"]] as const) {
-    const w = world({ reply }), issue = w.fake.add("Add a feature", ["fire"]);
-    await turnsUntil(() => w.fake.issues.get(issue)?.closed === true, w.kitchen.turn, 20);
-    assert.ok(w.lines.some((line) => line.startsWith(`#${issue} ${why}: the pass judges without scenarios`)), w.lines.join("\n"));
-    assert.equal(passes(w.launched).length, 1);
-    assert.equal(existsSync(w.file(issue)), false);
-  }
+test("a delivery that holds every hidden scenario is merged as today (#6737)", async () => {
+  const { ticket } = await passJudging("SCENARIO 1: held\\nSCENARIO 2: held\\nVERDICT: merge");
+  assert.equal(ticket?.closed, true);
 });
 
-test("the scenarios are written again when the ticket's body changes, before the pass judges", async () => {
-  const w = world({ reply: REPLY, gated: true }), issue = w.fake.add("Add a feature", ["fire"], "first body");
-  await turnsUntil(() => writers(w.launched).length === 1, w.kitchen.turn, 20);
-  (w.fake.issues.get(issue) as { body: string }).body = "second body";
-  writeFileSync(w.gate, "");
-  await turnsUntil(() => writers(w.launched).length === 2, w.kitchen.turn, 20);
-  assert.match(writers(w.launched)[1]?.input ?? "", /second body/);
-  assert.equal(passes(w.launched).length, 0, w.lines.join("\n"));
-  await turnsUntil(() => w.fake.issues.get(issue)?.closed === true, w.kitchen.turn, 20);
-  assert.equal(writers(w.launched).length, 2);
+test("without scenarios the verdict stands as it is (#6737)", () => {
+  assert.deepEqual(scenariosOf(join(tmpdir(), "no-scenarios")).judge({ issue: 1, result: "VERDICT: merge" }, { merge: true }), { merge: true });
+  assert.equal(scenariosOf(join(tmpdir(), "no-scenarios")).judge({ issue: 1, result: "" }, null), null);
 });

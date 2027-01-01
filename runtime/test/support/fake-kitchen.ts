@@ -209,7 +209,7 @@ export const AGENT = `#!/bin/sh
 input=$(cat)
 case "$input" in
   *"Tu es un **cook**"*) echo work > feature.txt; git add feature.txt; git -c user.email=c@k -c user.name=cook commit -qm "#1 — work"; echo '{"type":"result","result":"Done: the work is committed, and this report is long enough to be one"}' ;;
-  *"rédacteur de scénarios"*) printf '%s\\n' '{"type":"result","result":"## scenario\\nCritère : the ticket"}' ;;
+  *"rédacteur de scénarios"*) printf '%s\\n' '{"type":"result","result":"no scenario"}' ;;
   *"Tu es le **pass**"*) printf '%s\\n' '{"type":"result","result":"fine\\nVERDICT: merge"}' ;;
   *) echo '{"type":"result","result":"none"}' ;;
 esac

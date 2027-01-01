@@ -1,3 +1,3 @@
 export {
-  scenarioKeeper,
-} from "./keeper.ts";
+  scenariosOf,
+} from "./scenarios.ts";

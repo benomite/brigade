@@ -7,6 +7,7 @@ import { branchOf, gestures, type Gh } from "../code-host/index.ts";
 import { mainFacts } from "./gestures.ts"; import { baseWorkflowFiles } from "./base-workflows.ts";
 import { brigadeRail, kitchenDefects, watchReviewImages } from "../ticket-store/index.ts";
 import { SplitStopped, proofOfConceptRead, keepEpicBranchesGreen, syncEpicBranches, backToThePass, baseOf, closeFinishedEpics, closeMergedChild, epicBranch, epicChildOfAction, epicTries, keepEpicLabels, openFinishedEpics, userChangesInBody, applyManagerEnd, replayStoppedSplit } from "../epics/index.ts"; import { isTemporary, temporaryErrors } from "./host-temporary.ts"; import { bounded, takeFailures, takeStuck, stationSteady, diskGuard, isDiskFull, diskWatch, stationDisk, type DiskProbe, failingSteps } from "../supervision/index.ts";
+import { reviewOutcome } from "../review-rounds/index.ts";
 import { droppedRun } from "./stale-pass.ts"; import { keptAnswers, unlessTemporary } from "./kept-answers.ts"; import { applyAgentActions, DEFAULT_DIR, prompts } from "./agents.ts";
 import { filesMarker, parseDepends, parseDone, parsePark, parseStuck, parseSketchesQuestion, parseTrifecta, parseVerdict } from "./final-answer.ts";
 import { inert, mergeOrAsk, onChefAnswer, type ChefKitchen, proofAgain as failedProofsAgain, proofMaker, type ProofRun, capturesGate, sketchesDelivery, proofRefusals, changesSettings, saySettingsHold } from "../design/index.ts";
@@ -17,9 +18,10 @@ import { toolsGate, toolsHelp, type StationTools } from "../tools/index.ts";
 import { redAgainstBase, noCiWatch, stuckCiWatch, ciTries, mainRerun, ciLogFiles, ciLogsOf } from "../ci/index.ts";
 import { mainRunnerWait } from "../main-runner-wait/index.ts";
 import { sentBackLedger } from "../tokens/index.ts"; import { recordCost } from "./run-cost.ts"; import { managerRetries } from "./manager-retries.ts"; import { cookPlans } from "./cook-plan.ts";
+import { scenariosOf } from "../scenarios/index.ts"; import { scenarioKeeper } from "../scenario-writer/index.ts";
+import { calibrationOf } from "../project-engines/index.ts";
 import { lostShells, sessionOf, shellLost } from "./lost-shell.ts";
 import { heldNotice, idleLog, readyReasons, waitingLog } from "./waiting-log.ts";
-import { scenarioKeeper } from "../scenarios/index.ts";
  import { authorizesBrigade } from "../sandbox/index.ts"; import { closerOf } from "../closing/index.ts";
 
 export type KitchenOptions = {
@@ -39,12 +41,7 @@ export type KitchenOptions = {
   secrets?: Record<string, string>;
   supervisorEveryMs?: number; stepLimitMs?: number; now?: () => number; resumed?: () => number; log: (line: string) => void;
 };
-const calibrationOf = (labels: readonly string[], fallback: { model: string; effort: string }) => ({
-  model: labels.find((label) => label.startsWith("model:"))?.slice(6) ?? fallback.model,
-  effort: labels.find((label) => label.startsWith("effort:"))?.slice(7) ?? fallback.effort,
-});
 const COOK = { model: "sonnet", effort: "medium" }, JUDGE = { model: "opus", effort: "medium" };
-const REVIEW_RETRY_MS = 5 * 60_000;
 
 export function openKitchen(options: KitchenOptions) {
   const { repo, base, gh, git, log } = options;
@@ -52,7 +49,7 @@ export function openKitchen(options: KitchenOptions) {
   const runs = join(options.state, "runs");
   const lastSupervisorFile = join(options.state, "supervisor.last"), now = options.now ?? Date.now, steady = stationSteady(options);
   const settings = options.settings ?? (() => ({ reviews: [] }));
-  const text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
+  const scenarios = scenariosOf(options.state), text = prompts({ dir: DEFAULT_DIR, design: () => decided(settings()).design ? "chef" : "auto" });
   const scenes = scenarioKeeper({ state: options.state, now, log, launch: async (ticket) => options.launch("scenarios", options.clone, false, JUDGE, text.scenarios({ ticket: await act.text(ticket) })) });
   const tickets = ticketCooks({ clone: options.clone, worktrees: options.worktrees, git, sandbox: options.sandbox, log, base });
   mkdirSync(runs, { recursive: true });
@@ -120,7 +117,7 @@ export function openKitchen(options: KitchenOptions) {
       const proof = mask(done).trim(), ticket = await act.text(issue.number);
       await act.comment(issue.number, `Already done, according to its cook:\n\n${proof}`);
       await act.labels(issue.number, [LABELS.inPass], [LABELS.taken]);
-      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket, description: proof })));
+      startRun(runs, { kind: "pass", issue: issue.number, pr: null, worktree: wt }, options.launch("pass", wt, false, JUDGE, text.pass({ issue: issue.number, base: baseFor(issue), pr: 0, ticket, description: proof, scenarios: scenarios.read(issue.number) })));
       return log(`#${issue.number} already done, its proof is in review`);
     }
     const sketches = parseSketchesQuestion(run.result);
@@ -136,7 +133,7 @@ export function openKitchen(options: KitchenOptions) {
     if (issue === undefined || !issue.labels.includes(LABELS.inPass)) return;
     if (shellLost(join(run.dir, "stream.jsonl"))) return lostShell.lost(issue);
     lostShell.ran(issue.number);
-    const verdict = parseVerdict(run.result);
+    const verdict = scenarios.judge(run, parseVerdict(run.result));
     if (run.pr === null) {
       if (verdict === null || !verdict.merge) return sendBack(issue, `${REFUSED}the proof that it is already done was refused: ${verdict === null ? "the pass gave no verdict" : verdict.reason}`, true);
       await act.close(issue.number, "Already done: the pass accepted the proof above.", "completed");
@@ -146,17 +143,18 @@ export function openKitchen(options: KitchenOptions) {
     const epic = issue.labels.includes(LABELS.epic);
     const toCook = (reason: string, counts: boolean) => (epic ? epicChildOfAction(act, issue, reason, log, counts ? tries : undefined) : sendBack(issue, reason, counts));
     if (epic && pr !== undefined) await upkeep(() => userChangesInBody(act, pr.number, inert(run.result)), `#${issue.number} user changes not added to PR #${pr.number}`);
-    if (verdict !== null && !verdict.merge && pr !== undefined && typeof run.worktree === "string" && proofAgain.again(issue.number, await reviews.head(run.worktree), verdict.reason)) return log(`#${issue.number} refused only for the kitchen's missing proof: judged again, no try counted`);
-    if (verdict === null || !verdict.merge) return toCook(`${REFUSED}${verdict === null ? "it gave no verdict" : verdict.reason}`, true);
-    if (pr === undefined) return;
-    if (pr.checks === "failure" || unjudged(pr)) return;
+    if (verdict?.merge === false && pr !== undefined && typeof run.worktree === "string" && proofAgain.again(issue.number, await reviews.head(run.worktree), verdict.reason)) return log(`#${issue.number} refused only for the kitchen's missing proof: judged again, no try counted`);
+    const leg = parseTrifecta(run.result), { back, remarks } = reviewOutcome(issue, verdict, leg);
+    if (back !== null) return toCook(back, true);
+    if (pr === undefined || pr.checks === "failure" || unjudged(pr)) return;
     if (settings() === null && !(await repairsSettings(pr))) return log(`#${issue.number} not merged: kitchen.json cannot be read`);
     const judged = await reviews.head(run.worktree as string);
     if ((await gate(issue, judged)) === null) return;
     if (pr.head !== undefined && pr.head !== judged) return log(`#${issue.number} not merged: the CI read is for ${pr.head.slice(0, 7)}, the pass judged ${judged.slice(0, 7)}`);
     const size = issue.closing === true ? await act.prSize(pr.number) : null; if (size !== null && size.additions >= size.deletions) return toCook(`a closing ticket only removes code, and this pull request adds ${size.additions} lines and removes ${size.deletions}: remove more than it adds (dead code, duplicated passages factored into one place)`, true);
     const unnamed = await unnamedRemovedAgents(git, options.clone, `origin/${baseFor(issue)}`, judged, () => act.prBody(pr.number)); if (unnamed.length > 0) return toCook(`${REFUSED}this change removes the kitchen agent${unnamed.length > 1 ? "s" : ""} ${unnamed.join(", ")} and the PR description does not name ${unnamed.length > 1 ? "them" : "it"}: name ${unnamed.length > 1 ? "each" : "it"} in the description, or keep ${unnamed.length > 1 ? "them" : "it"}`, true);
-    await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false).then(() => false))) }, issue, pr.number, judged, parseTrifecta(run.result), run.result);
+    if (remarks !== null) await act.comment(issue.number, remarks);
+    await mergeOrAsk({ ...chef(issue), merge: (one, n, head) => merge(one, n, head).catch(unlessTemporary((error) => toCook(`the merge failed: ${error.message}`, false).then(() => false))) }, issue, pr.number, judged, leg, run.result);
   }
   const chef = (issue: Issue): ChefKitchen => ({ act, git, clone: options.clone, base: baseFor(issue), branch: issue.labels.includes(LABELS.epic) ? epicBranch(issue.number) : branchFor(issue.number), zones: baseFor(issue) !== base ? [] : decided(settings()).zones, chefRelease: decided(settings()).release, judges: decided(settings()).judges, design: baseFor(issue) === base && decided(settings()).design ? settings() : null, comments: (n) => act.comments(n), merge, log, imageLink: act.imageLink });
   async function merge(issue: Issue, pr: number, head: string) {
@@ -213,7 +211,7 @@ export function openKitchen(options: KitchenOptions) {
         if (made === false || (made === "making" && fresh(action.issue))) return log(`#${action.issue} review held back (PR #${action.pr}): ${made === false ? "the pass cannot make its proof" : "its proof tool still runs, the other tickets go on"}`);
         const captures = await gate(issue as Issue, judged).catch(unseen("read", "")); proofTemporary.delete(action.issue), delete since[action.issue];
         if (captures === null) return log(`#${action.issue} review held back (PR #${action.pr}): its proof is not valid`);
-        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return;
+        const input = text.pass({ issue: action.issue, base: baseFor(issue), pr: action.pr, ticket: await act.text(action.issue), description: await act.prBody(action.pr), scenarios: scenarios.read(action.issue), captures: proofAgain.told(action.issue, judged, captures) }); if (turnOf !== generation) return;
         startRun(runs, { kind: "pass", issue: action.issue, pr: action.pr, worktree: wt }, options.launch("pass", wt, false, JUDGE, input));
         return reviewFailures.delete(action.issue), log(`#${action.issue} in review (PR #${action.pr})`);
       }
@@ -307,7 +305,7 @@ export function openKitchen(options: KitchenOptions) {
         manager: running.some((run) => run.kind === "manager"),
         supervisor: running.some((run) => run.kind === "supervisor") || steady.held(),
         publishing: [...publishing, ...heldIssues],
-        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < REVIEW_RETRY_MS ? [n] : [])).concat(heldIssues, making.filter(fresh), writing),
+        heldReviews: [...reviewFailedAt].flatMap(([n, at]) => (now() - at < 5 * 60_000 ? [n] : [])).concat(heldIssues, making.filter(fresh), writing),
       },
       now: now(),
       lastSupervisor: lastSupervisor(),
