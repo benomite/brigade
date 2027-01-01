@@ -63,6 +63,7 @@ works. Open a service's internal files only when your ticket touches that servic
 | `stations/` | The stations a project allows (`.brigade/kitchen.json`), and the reason an agent of it does not start on another |
 | `main-runner-wait/` | A main-branch run that ended without any job starting is an infrastructure wait, not a red main: no repair ticket, the run goes again with a growing delay |
 | `runner-wait/` | A PR job that never started because no runner was acquired: no try counted, no cook sent, its jobs run again with a growing delay |
+| `review-rounds/` | What the pass's verdict leads to: a refusal sends the delivery back to a cook, except at its last try, when its pass says it reopens no leg of the lethal trifecta: it goes on to its merge on green gates and CI, the pass's remarks kept on its ticket |
 | `project-turn/` | One project's turn on a station: its lock and base checked, the kitchen turned, and a project refused after two identical failures in a row |
 | `shared/` | What every service uses and the app reads alike: launching with no prompt (`no-prompt.ts`), the kitchen's git, state files, projects, labels, trust, the design review's files |
 

@@ -32,6 +32,7 @@ const CEILINGS: Record<string, number> = {
   relay: 490,
   scenarios: 60,
   "runner-wait": 70,
+  "review-rounds": 50,
   repositories: 1380,
   sandbox: 1050,
   shared: 3280,
